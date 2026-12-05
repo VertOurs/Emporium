@@ -148,7 +148,7 @@ DiscoverObject::DiscoverObject(const QVariantMap &initialProperties)
     }
 
     {
-        QQmlComponent component(m_engine.get(), discoverQmlUri, u"DiscoverWindow"_s);
+        QQmlComponent component(m_engine.get(), discoverQmlUri, u"SoukWindow"_s);
         auto object = component.beginCreate(m_engine->rootContext());
         auto window = qobject_cast<QQuickWindow *>(object);
         if (!object || !window) {

@@ -47,6 +47,12 @@
     <file>qml/ConvertDiscoverAction.qml</file>
     <file>qml/WebflowDialog.qml</file>
 
+    <!-- Souk interface -->
+    <file>qml/SoukWindow.qml</file>
+    <file>qml/SoukHeader.qml</file>
+    <file>qml/SoukFooter.qml</file>
+    <file>qml/SoukDrawerStub.qml</file>
+
     <!-- Singleton -->
     <file>qml/Navigation.qml</file>
 

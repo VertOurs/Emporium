@@ -5,3 +5,4 @@ module org.kde.discover.qml
 
 singleton Navigation Navigation.qml
 DiscoverWindow DiscoverWindow.qml
+SoukWindow SoukWindow.qml

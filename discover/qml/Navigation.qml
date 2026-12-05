@@ -12,7 +12,7 @@ import org.kde.discover as Discover
 
 QtObject {
     // Initialized from C++
-    property DiscoverWindow window
+    property SoukWindow window
 
     function clearStack() {
         window.currentTopLevel = "";
