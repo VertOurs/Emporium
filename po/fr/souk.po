@@ -1,0 +1,110 @@
+# French translation of the strings added by the Souk interface.
+# SPDX-FileCopyrightText: 2026 Souk contributors
+# SPDX-License-Identifier: LGPL-2.0-or-later
+#
+# Strings shared with Discover stay in plasma-discover.po and libdiscover.po.
+# This catalogue only holds the strings that Souk*.qml request with
+# i18nd("souk", …). It is maintained by hand: when such a string is added or
+# changed in the QML, update this file.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: souk\n"
+"Report-Msgid-Bugs-To: \n"
+"PO-Revision-Date: 2026-12-05 20:00+0100\n"
+"Last-Translator: Souk contributors\n"
+"Language-Team: French\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@title:tab the top-level page to discover applications"
+msgid "&Explore"
+msgstr "&Explorer"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@title:tab the top-level page listing installed applications"
+msgid "&Installed"
+msgstr "&Installées"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@title:tab %1 is the number of available updates"
+msgid "&Updates (%1)"
+msgstr "Mises à jo&ur (%1)"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@title:tab"
+msgid "&Updates"
+msgstr "Mises à jo&ur"
+
+#: discover/qml/SoukHeader.qml
+msgctxt "@action:button"
+msgid "Menu"
+msgstr "Menu"
+
+#: discover/qml/SoukBrowsingPage.qml
+msgctxt "@title:window the top-level page to discover applications"
+msgid "Explore"
+msgstr "Explorer"
+
+#: discover/qml/SoukBrowsingPage.qml
+msgctxt "@title:group"
+msgid "Categories"
+msgstr "Catégories"
+
+#: discover/qml/SoukBrowsingPage.qml
+msgctxt "@title:group"
+msgid "Customize Plasma"
+msgstr "Personnaliser Plasma"
+
+#: discover/qml/SoukFeaturedBanner.qml
+msgctxt "@title:group"
+msgid "Featured Applications"
+msgstr "Applications mises en avant"
+
+#: discover/qml/SoukFeaturedBanner.qml
+msgctxt "@action:button"
+msgid "Previous featured application"
+msgstr "Application mise en avant précédente"
+
+#: discover/qml/SoukFeaturedBanner.qml
+msgctxt "@action:button"
+msgid "Next featured application"
+msgstr "Application mise en avant suivante"
+
+#: discover/qml/SoukInfoTile.qml
+#, kde-format
+msgctxt ""
+"@info accessible name of a tile, %1 is a caption such as 'Size', %2 the value"
+msgid "%1: %2"
+msgstr "%1 : %2"
+
+#: discover/qml/SoukApplicationPage.qml
+msgctxt "@label caption of an information tile"
+msgid "Version"
+msgstr "Version"
+
+#: discover/qml/SoukApplicationPage.qml
+msgctxt "@label caption of an information tile"
+msgid "Size"
+msgstr "Taille"
+
+#: discover/qml/SoukApplicationPage.qml
+msgctxt "@label caption of an information tile"
+msgid "License"
+msgid_plural "Licenses"
+msgstr[0] "Licence"
+msgstr[1] "Licences"
+
+#: discover/qml/SoukApplicationPage.qml
+msgctxt "Separator between license names e.g. 'GPL-3.0, Proprietary'"
+msgid ", "
+msgstr ", "
+
+#: discover/qml/SoukApplicationPage.qml
+msgctxt "@label caption of an information tile: minimum age to use the app"
+msgid "Age Rating"
+msgstr "Classification par âge"
