@@ -49,7 +49,7 @@ QtObject {
 
     function openApplication(application: Discover.AbstractResource) {
         console.assert(application)
-        window.pageStack.push(Qt.resolvedUrl("ApplicationPage.qml"), { application })
+        window.pageStack.push(Qt.resolvedUrl("SoukApplicationPage.qml"), { application })
     }
 
     function openExtends(extending: string, appname: string) {

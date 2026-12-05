@@ -58,6 +58,8 @@
     <file>qml/SoukTileGrid.qml</file>
     <file>qml/SoukCategoryPage.qml</file>
     <file>qml/SoukAppRow.qml</file>
+    <file>qml/SoukApplicationPage.qml</file>
+    <file>qml/SoukInfoTile.qml</file>
 
     <!-- Singleton -->
     <file>qml/Navigation.qml</file>
