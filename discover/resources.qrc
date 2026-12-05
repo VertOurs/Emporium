@@ -52,6 +52,12 @@
     <file>qml/SoukHeader.qml</file>
     <file>qml/SoukFooter.qml</file>
     <file>qml/SoukDrawerStub.qml</file>
+    <file>qml/SoukBrowsingPage.qml</file>
+    <file>qml/SoukFeaturedBanner.qml</file>
+    <file>qml/SoukCategoryTile.qml</file>
+    <file>qml/SoukTileGrid.qml</file>
+    <file>qml/SoukCategoryPage.qml</file>
+    <file>qml/SoukAppRow.qml</file>
 
     <!-- Singleton -->
     <file>qml/Navigation.qml</file>

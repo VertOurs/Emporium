@@ -26,7 +26,7 @@ Kirigami.ApplicationWindow {
 
     property string currentTopLevel
 
-    readonly property string topBrowsingComp: "BrowsingPage.qml"
+    readonly property string topBrowsingComp: "SoukBrowsingPage.qml"
     readonly property string topInstalledComp: "InstalledPage.qml"
     readonly property string topSearchComp: "SearchPage.qml"
     readonly property string topUpdateComp: "UpdatesPage.qml"
