@@ -30,7 +30,7 @@ QQC2.ToolBar {
     property bool showTabs: true
 
     // Width under which the tabs no longer fit next to the search field
-    readonly property real tabsMinimumWidth: tabBar.maximumContentWidth + 2 * sideWidth + 2 * layout.spacing + leftPadding + rightPadding
+    readonly property real tabsMinimumWidth: tabBar.implicitWidth + 2 * sideWidth + 2 * layout.spacing + leftPadding + rightPadding
     readonly property real sideWidth: Kirigami.Units.gridUnit * 12
 
     // The list page the search field filters, if the current page is one
@@ -100,21 +100,78 @@ QQC2.ToolBar {
             }
         }
 
-        Kirigami.NavigationTabBar {
-            id: tabBar
-
+        // The top-level pages, as pills: icon and text side by side, the
+        // current page filled with the highlight colour.
+        Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            implicitHeight: tabBar.implicitHeight
 
             visible: root.showTabs
-            actions: root.tabActions
-            // The enclosing toolbar already paints the background
-            background: null
-            position: QQC2.ToolBar.Header
 
-            Component.onCompleted: {
-                // Exclusivity is already handled by the actions. This prevents BUG:448460
-                tabGroup.exclusive = false
+            Row {
+                id: tabBar
+
+                anchors.centerIn: parent
+                spacing: Kirigami.Units.smallSpacing
+
+                Repeater {
+                    model: root.tabActions
+
+                    delegate: T.AbstractButton {
+                        id: tab
+
+                        required property T.Action modelData
+
+                        action: modelData
+                        hoverEnabled: true
+                        activeFocusOnTab: true
+
+                        implicitWidth: implicitContentWidth + leftPadding + rightPadding
+                        implicitHeight: implicitContentHeight + topPadding + bottomPadding
+                        padding: Kirigami.Units.smallSpacing * 1.5
+                        leftPadding: Kirigami.Units.largeSpacing * 1.5
+                        rightPadding: Kirigami.Units.largeSpacing * 1.5
+
+                        Accessible.role: Accessible.PageTab
+                        Accessible.name: tab.Kirigami.MnemonicData.plainTextLabel ?? ""
+
+                        // The "&" of the action text is the Alt shortcut of the page
+                        Kirigami.MnemonicData.enabled: enabled && visible
+                        Kirigami.MnemonicData.controlType: Kirigami.MnemonicData.MenuItem
+                        Kirigami.MnemonicData.label: tab.text
+
+                        Shortcut {
+                            sequence: tab.Kirigami.MnemonicData.sequence
+                            onActivated: tab.action.trigger()
+                        }
+
+                        background: Rectangle {
+                            radius: height / 2
+                            color: tab.checked
+                                ? Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.highlightColor, tab.down ? 0.5 : 0.35)
+                                : Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, tab.down ? 0.2 : (tab.hovered ? 0.1 : 0))
+                            border.width: tab.visualFocus ? 2 : 0
+                            border.color: Kirigami.Theme.focusColor
+                        }
+
+                        contentItem: RowLayout {
+                            spacing: Kirigami.Units.smallSpacing
+
+                            Kirigami.Icon {
+                                implicitWidth: Kirigami.Units.iconSizes.smallMedium
+                                implicitHeight: Kirigami.Units.iconSizes.smallMedium
+                                source: tab.icon.name
+                            }
+
+                            QQC2.Label {
+                                text: tab.Kirigami.MnemonicData.richTextLabel
+                                textFormat: Text.StyledText
+                                font.bold: tab.checked
+                            }
+                        }
+                    }
+                }
             }
         }
 

@@ -36,13 +36,13 @@ wide window and below it on a narrow one, and for a hamburger menu
 
 | GNOME Software | Souk | Data source |
 |---|---|---|
-| View switcher in the header bar | `Kirigami.NavigationTabBar` | `ResourcesModel.updatesCount` |
+| View switcher in the header bar | pill buttons in `SoukHeader.qml` on a wide window, `Kirigami.NavigationTabBar` in the footer on a narrow one | `ResourcesModel.updatesCount` |
 | Search button | `Kirigami.SearchField` (upstream `SearchField.qml`), Ctrl+F and type-to-search kept | `Navigation.openApplicationList()` |
 | Primary menu | `QQC2.ToolButton` + `QQC2.Menu` | upstream top-level actions |
 | Featured carousel | `QQC2.SwipeView` + `QQC2.PageIndicator` in a `Kirigami.AbstractCard` | `FeaturedModel` |
-| Category tiles | `Kirigami.AbstractCard` in a `Grid` (`SoukTileGrid.qml`) | `CategoryModel.rootCategories` |
+| Category tiles | `SoukCategoryTile.qml` in a `Grid` with balanced rows (`SoukTileGrid.qml`) | `CategoryModel.rootCategories` |
 | (sub-categories: sidebar in Discover) | `Kirigami.Chip` above the list | `Category.subcategories` |
-| App rows | `Kirigami.Heading` + `Kirigami.CardsLayout` + upstream `GridApplicationDelegate` | `OdrsAppsModel`, `ResourcesProxyModel` |
+| App rows | `Kirigami.Heading` + a `Grid` of `SoukAppCard.qml` (`SoukAppRow.qml`) | `OdrsAppsModel`, `ResourcesProxyModel` |
 | (none) | "Customize Plasma" tiles | sub-categories of the KNS root categories |
 | App header | `Kirigami.Icon`, `Kirigami.Heading`, upstream `InstallApplicationButton`, `QQC2.Button` + `QQC2.Menu` for the source | `AbstractResource` |
 | Screenshots | upstream `CarouselInlineView` | `ScreenshotsModel` |
@@ -57,6 +57,29 @@ Differences from the brief, imposed by the sources:
 - Permissions are not a property of `AbstractResource`. The Flatpak backend
   provides them as a QML block (`bottomObjects`), shown below the tiles.
 - Firmware has no page of its own in Discover: it is part of Updates.
+
+## Look
+
+The surfaces of the Explore page have no outline and no shadow; they differ
+from the page by their fill only, with corners of twice
+`Kirigami.Units.cornerRadius`.
+
+- Category tiles: the page background tinted with one of five colours of the
+  colour scheme (highlight, positive, neutral, visited link, negative), in
+  turn, and the symbolic Breeze icon of the category drawn in that colour.
+- Application cards and banner: the background of views (white in Breeze),
+  tinted with the main colour of the icon for the banner.
+- Hover and press strengthen the tint; keyboard focus draws a ring in
+  `Kirigami.Theme.focusColor`.
+- Grids take the whole content width. Category tiles are spread over
+  balanced rows; application cards use the same number of columns in every
+  group, so that the columns line up down the page, and only full rows are
+  shown.
+- The window header keeps the colour of toolbars: the upstream pages
+  (Installed, Updates) draw their own toolbar right under it, in that colour.
+
+Every colour comes from `Kirigami.Theme`, mixed with
+`Kirigami.ColorUtils.tintWithAlpha`: other colour schemes keep working.
 
 ## Rules that keep upstream merges cheap
 

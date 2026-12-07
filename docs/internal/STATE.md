@@ -18,10 +18,14 @@ SPDX-License-Identifier: CC0-1.0
   session done on 2026-12-07 (see below). The empty Explore and Installed
   pages found by that test are fixed and the fix was checked in a Mageia 10
   container with the real PackageKit backend, not yet on the real machine.
+- Since then: search fix, own identity (the program is `souk`, see
+  "Identity"), new look of the Explore page (lead 1 below).
 - Not done: installing, removing or updating anything through Souk; Flatpak
-  with a real remote; the visual refresh (two leads below, none coded).
-- Next action: on the Mageia 10 machine, check out this branch, run
-  `tools/build-mageia.sh`, and look at Explore and Installed.
+  with a real remote; an icon for Souk; the look of the pages reused from
+  Discover.
+- Next action: on the Mageia 10 machine, pull this branch, run
+  `tools/build-mageia.sh`, and look at Explore on a maximised window, the
+  title bar, and a search for "vlc".
 - To check a change: `tools/check.sh --screenshots`, then look at the files
   in `docs/screenshots/`.
 
@@ -114,7 +118,7 @@ Questions raised, with the answers found:
   dropped. Reproduced and fixed in the container with `LANG=fr_FR.UTF-8`.
   Kdenlive was found because it was not installed.
 
-### Leads for a more modern look
+### Leads for a more modern look (lead 1 done)
 
 Why it looks dated: the tiles and cards are white boxes with a grey outline,
 the category icons are the full-colour Breeze `applications-*` icons, all
@@ -127,6 +131,17 @@ with boxed tabs.
    spacing, a header that takes the colour of the page with pill-shaped
    tabs. Kirigami primitives and theme colours only, so light, dark and
    other colour schemes keep working. No C++, no new dependency.
+   Done on the same day, see "Look" in `DESIGN.md`: `SoukCategoryTile`,
+   `SoukTileGrid`, `SoukAppRow`, the new `SoukAppCard` (it replaces the
+   upstream `GridApplicationDelegate` on the Explore page), the banner and
+   the tabs of `SoukHeader`. The badly arranged tiles of a maximised window
+   came from the application rows: narrow cards centred in the page, not
+   aligned with the category tiles, with cut names. Checked on screenshots
+   only (dummy data in light, dark and narrow; real catalog at 936 and 1920
+   pixels wide in the container), not yet on the real machine. The header
+   kept its colour, see `DESIGN.md`. The pages reused from Discover
+   (Installed, Updates, search results, category list) still have the
+   outlined cards of Discover.
 2. Alternative: make Explore richer instead of restyling it: a list of
    featured applications chosen for Mageia (`featuredurlrc`, see
    `README.md`) so that the banner always shows, with screenshots in it.
@@ -143,6 +158,7 @@ with boxed tabs.
 | J3 | Application page: `SoukApplicationPage`, `SoukInfoTile` |
 | J4 | French catalogue `po/fr/souk.po` |
 | J5 | Screenshots, `tools/build-mageia.sh`, `docs/TESTING.md`, `CHANGELOG.md` |
+| J6 | Catalog fallback for Mageia (`RepoCatalogFallback`), own identity, look of the Explore page (`SoukAppCard`) |
 
 Only the last commit of the branch was run through `tools/check.sh`; the
 intermediate commits were not built one by one.

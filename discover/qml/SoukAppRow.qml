@@ -1,5 +1,4 @@
 /*
- *   SPDX-FileCopyrightText: 2021 Carl Schwan <carlschwan@kde.org>
  *   SPDX-FileCopyrightText: 2026 Souk contributors
  *
  *   SPDX-License-Identifier: LGPL-2.0-or-later
@@ -10,11 +9,14 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
+import org.kde.discover as Discover
 import org.kde.kirigami as Kirigami
 
 /*
- * A titled group of application cards, with an optional "See More" button.
- * It hides itself while its model is empty.
+ * A titled group of application cards on the Explore page. The cards take the
+ * whole width, in as many columns as fit (at most maximumColumns), the same
+ * number for every group of the page so that the columns line up. Only full
+ * rows are shown, except when there is less than one row of applications.
  */
 ColumnLayout {
     id: root
@@ -26,6 +28,11 @@ ColumnLayout {
     property int maximumColumns: 4
     // Shows the "See More" button when set
     property bool showMore: false
+
+    readonly property real minimumCellWidth: Kirigami.Units.gridUnit * 14
+    readonly property int columns: Math.max(1, Math.min(maximumColumns, Math.floor((grid.width + grid.spacing) / (minimumCellWidth + grid.spacing))))
+    readonly property real cellWidth: Math.floor((grid.width - (columns - 1) * grid.spacing) / columns)
+    readonly property int shownCount: count > columns ? count - count % columns : count
 
     signal moreClicked()
 
@@ -45,28 +52,29 @@ ColumnLayout {
 
         QQC2.Button {
             visible: root.showMore
+            flat: true
             text: i18nc("@action:button", "See More")
             icon.name: "go-next-view"
             onClicked: root.moreClicked()
         }
     }
 
-    Kirigami.CardsLayout {
-        id: cards
+    Grid {
+        id: grid
 
         Layout.fillWidth: true
 
-        maximumColumns: root.maximumColumns
-        rowSpacing: Kirigami.Units.largeSpacing
-        columnSpacing: Kirigami.Units.largeSpacing
-        maximumColumnWidth: Kirigami.Units.gridUnit * 6
+        columns: root.columns
+        spacing: Kirigami.Units.largeSpacing
 
         Repeater {
             id: repeater
 
-            delegate: GridApplicationDelegate {
-                count: repeater.count
-                columns: cards.columns
+            delegate: SoukAppCard {
+                visible: index < root.shownCount
+                width: root.cellWidth
+                count: root.shownCount
+                columns: root.columns
             }
         }
     }

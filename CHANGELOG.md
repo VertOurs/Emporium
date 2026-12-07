@@ -41,6 +41,11 @@ Base: KDE Discover `v6.5.5`.
 
 ### Changed
 
+- New look of the Explore page: tiles and cards without outline, category
+  tiles tinted with the colours of the colour scheme and symbolic icons,
+  tabs as pills in the header. On a wide window the category tiles are
+  spread over balanced rows and the application cards take the whole width,
+  aligned with them.
 - The application is now Souk and no longer shares anything with a Discover
   installed next to it: program `souk`, desktop file and metainfo
   `io.github.vertours.Souk`, unique D-Bus name `io.github.vertours.souk`,

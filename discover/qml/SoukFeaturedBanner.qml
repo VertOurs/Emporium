@@ -74,10 +74,7 @@ QQC2.Control {
                         id: card
 
                         anchors.fill: parent
-                        // Leave room for the shadow of the card, but stay
-                        // aligned with the rest of the page on the sides
-                        anchors.topMargin: Kirigami.Units.smallSpacing
-                        anchors.bottomMargin: Kirigami.Units.smallSpacing
+                        hoverEnabled: true
 
                         showClickFeedback: true
                         activeFocusOnTab: QQC2.SwipeView.isCurrentItem
@@ -94,13 +91,13 @@ QQC2.Control {
 
                         onClicked: Navigation.openApplication(slide.application)
 
-                        // Tint the standard card background with the main colour of
-                        // the icon, like the header of the application page in Discover
-                        Rectangle {
-                            parent: card.background
-                            anchors.fill: parent
-                            radius: Kirigami.Units.cornerRadius
-                            color: Qt.alpha(iconColors.dominant, 0.15)
+                        // No outline: a surface tinted with the main colour of the icon,
+                        // like the header of the application page in Discover
+                        background: Rectangle {
+                            radius: Kirigami.Units.cornerRadius * 2
+                            color: Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, iconColors.dominant, card.hovered ? 0.3 : 0.22)
+                            border.width: card.visualFocus ? 2 : 0
+                            border.color: Kirigami.Theme.focusColor
                         }
 
                         contentItem: RowLayout {
