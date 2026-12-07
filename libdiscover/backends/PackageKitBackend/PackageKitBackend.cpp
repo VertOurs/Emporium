@@ -845,7 +845,10 @@ ResultsStream *PackageKitBackend::search(const AbstractResourcesBackend::Filters
                 QSet<QString> ids;
                 AppStream::ComponentBox components = futureComponents.result();
                 kFilterInPlace<AppStream::ComponentBox>(components, [&ids](const AppStream::Component &component) {
-                    if (ids.contains(component.id())) {
+                    // An installed application is found twice when the catalog comes from RepoCatalogFallback:
+                    // in the catalog, and as its own metainfo file, which has no package and, when it is
+                    // translated, the better score. Keeping that one would drop the application.
+                    if (component.packageNames().isEmpty() || ids.contains(component.id())) {
                         return false;
                     }
                     ids.insert(component.id());
