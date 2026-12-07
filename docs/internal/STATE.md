@@ -17,15 +17,16 @@ SPDX-License-Identifier: CC0-1.0
 - Status: milestones J0 to J5 done, first test on a real Mageia 10 Plasma
   session done on 2026-12-07 (see below). The empty Explore and Installed
   pages found by that test are fixed and the fix was checked in a Mageia 10
-  container with the real PackageKit backend, not yet on the real machine.
+  container with the real PackageKit backend, then on the real machine.
 - Since then: search fix, own identity (the program is `souk`, see
-  "Identity"), new look of the Explore page (lead 1 below).
+  "Identity"), new look of the Explore page (lead 1 below). All of it was
+  confirmed by the tester on the real Mageia 10 machine on 2026-12-07, see
+  "Third round" below.
 - Not done: installing, removing or updating anything through Souk; Flatpak
   with a real remote; an icon for Souk; the look of the pages reused from
   Discover.
-- Next action: on the Mageia 10 machine, pull this branch, run
-  `tools/build-mageia.sh`, and look at Explore on a maximised window, the
-  title bar, and a search for "vlc".
+- Next action: none pending. The next real test is to install, remove and
+  update one application through Souk (`docs/TESTING.md`).
 - To check a change: `tools/check.sh --screenshots`, then look at the files
   in `docs/screenshots/`.
 
@@ -110,13 +111,29 @@ Questions raised, with the answers found:
 - Steam is not found: it is in the `nonfree` repository
   (`com.valvesoftware.Steam.desktop`, package `steam`). It appears once
   "Mageia 10 - x86_64 - Nonfree" is ticked in the settings and the list was
-  refreshed. Checked on the mirror, not on the machine.
+  refreshed. Checked on the mirror, then confirmed on the machine.
 - Searching "vlc" found nothing although VLC is on the Explore page: fixed.
   An installed application is returned twice with the catalog fallback (the
   catalog entry, and its own metainfo file, which has no package); in a
   French session the translated metainfo scored higher, was kept and then
   dropped. Reproduced and fixed in the container with `LANG=fr_FR.UTF-8`.
   Kdenlive was found because it was not installed.
+
+### Third round (same day): everything confirmed on the real machine
+
+The tester went through a checklist on the Mageia 10 machine and reported
+that every item passes:
+
+- identity: title bar and About page say Souk, Souk and Discover run side by
+  side in two windows, Souk starts with its own default settings;
+- Explore: tinted tiles without outline, pill tabs, three rows of four
+  categories and aligned application cards on a maximised window, tabs at
+  the bottom on a narrow window, readable in a dark colour scheme;
+- search: "vlc", "kdenlive" and another installed application are found;
+- Steam is found once the Nonfree repository is ticked and the list
+  refreshed;
+- Installed still lists the applications, Updates shows no error, category
+  tiles and application pages open.
 
 ### Leads for a more modern look (lead 1 done)
 
@@ -138,7 +155,7 @@ with boxed tabs.
    came from the application rows: narrow cards centred in the page, not
    aligned with the category tiles, with cut names. Checked on screenshots
    only (dummy data in light, dark and narrow; real catalog at 936 and 1920
-   pixels wide in the container), not yet on the real machine. The header
+   pixels wide in the container), then confirmed on the real machine. The header
    kept its colour, see `DESIGN.md`. The pages reused from Discover
    (Installed, Updates, search results, category list) still have the
    outlined cards of Discover.
