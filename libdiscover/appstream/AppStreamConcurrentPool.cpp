@@ -12,6 +12,8 @@ using namespace AppStream;
 
 void ConcurrentPool::reset(AppStream::Pool *pool, QThreadPool *threadPool)
 {
+    // Queries of the previous pool may still be running in the thread pool
+    QMutexLocker lock(&m_mutex);
     m_pool.reset(pool);
     connect(pool, &Pool::loadFinished, this, &ConcurrentPool::loadFinished);
 

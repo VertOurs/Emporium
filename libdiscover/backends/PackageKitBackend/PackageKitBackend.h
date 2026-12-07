@@ -7,6 +7,7 @@
 #pragma once
 
 #include "PackageKitResource.h"
+#include "RepoCatalogFallback.h"
 
 #include <PackageKit/Offline>
 #include <PackageKit/Transaction>
@@ -202,4 +203,11 @@ private:
     QPointer<PKResolveTransaction> m_resolveTransaction;
     QStringList m_globalHints;
     bool m_allPackagesLoaded = false;
+
+    /// The catalogs of the repositories to use when the system has none, empty when it has one
+    QList<RepoCatalogFallback::RepoCatalog> missingSystemCatalogReplacement() const;
+    /// The ones the pool was loaded with
+    QList<RepoCatalogFallback::RepoCatalog> m_repoCatalogs;
+    /// Loads the pool again if they are no longer the ones PackageKit has
+    void reloadIfRepoCatalogsChanged();
 };

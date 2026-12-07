@@ -24,10 +24,18 @@ Base: KDE Discover `v6.5.5`.
 - New application page layout: large header with the Install, Launch and
   source buttons, then tiles for version, size, license and age rating.
 - French translation of the new strings (`po/fr/souk.po`).
-- `tools/check.sh`: build, qmllint, headless start of every page, screenshots
+- `tools/check.sh`: build, unit tests, qmllint, headless start of every page, screenshots
   in Breeze light and dark (`docs/screenshots/`).
 - `tools/build-mageia.sh`: build and run on Mageia 10 in a private prefix.
 - `DESIGN.md`, `docs/TESTING.md`, `docs/internal/STATE.md`.
+
+### Fixed
+
+- Mageia 10: Explore said "Unable to load applications" and Installed stayed
+  empty, in Souk as in the Discover of Mageia. The system has no AppStream
+  catalog there (it is downloaded but never installed), so the PackageKit
+  backend knew no application. It now reads the catalogs from PackageKit's
+  cache when the system has none (`RepoCatalogFallback`).
 
 ### Changed
 
@@ -39,8 +47,9 @@ Base: KDE Discover `v6.5.5`.
 
 ### Unchanged
 
-- `libdiscover/`, the backends and all C++ logic (one line of
-  `DiscoverObject.cpp` names the new window type).
+- `libdiscover/`, the backends and all C++ logic, except one line of
+  `DiscoverObject.cpp` that names the new window type and the catalog
+  fallback of the PackageKit backend described under "Fixed".
 - The Installed, Updates, Settings (sources) and About pages, and the search
   results list.
 - Program name, command line options and D-Bus name: Souk still installs

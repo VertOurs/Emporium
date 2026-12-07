@@ -34,7 +34,10 @@ Window
 
 Explore
 
-- [ ] Banner, "Categories" tiles and rows of applications appear.
+- [ ] Banner, "Categories" tiles and rows of applications appear. If the page
+      says "Unable to load applications", run `appstreamcli status`: with
+      `Catalog XML: 0` Souk reads the catalogs from PackageKit's cache, which
+      needs one successful refresh (menu, Refresh).
 - [ ] A click on a banner slide or a card opens the application page.
 - [ ] A category tile opens the category; sub-category chips filter further.
 - [ ] "Customize Plasma" shows the kinds of Plasma add-ons (see below).
@@ -51,7 +54,8 @@ Install, remove (pick a small application, e.g. `kcalc`)
       (version, size, license, age rating), screenshots and reviews.
 - [ ] Install: password prompt, progress shown, the button becomes Remove,
       Launch appears and starts the application.
-- [ ] The application is listed in Installed.
+- [ ] The application is listed in Installed, next to the RPM applications
+      that were already there (the page must not be empty).
 - [ ] Remove: the button comes back to Install.
 - [ ] An application available as RPM and as Flatpak: the source button under
       Install lists both, and switching changes the page.
