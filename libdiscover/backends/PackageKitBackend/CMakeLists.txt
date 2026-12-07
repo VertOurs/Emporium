@@ -19,18 +19,6 @@ target_link_libraries(libdiscover-backend-packagekit-logging-category
         Qt::Core
 )
 
-# Souk: catalogs of the repositories when the system has no AppStream catalog.
-# A library of its own so that it can be tested without PackageKit.
-add_library(packagekit-repo-catalog-fallback STATIC RepoCatalogFallback.cpp)
-set_property(TARGET packagekit-repo-catalog-fallback PROPERTY POSITION_INDEPENDENT_CODE ON)
-target_link_libraries(packagekit-repo-catalog-fallback
-    PUBLIC
-        Qt::Core
-    PRIVATE
-        KF6::Archive
-        libdiscover-backend-packagekit-logging-category
-)
-
 #packagekit-backend
 set(packagekit-backend_SRCS
     PackageKitBackend.cpp
@@ -54,7 +42,6 @@ target_link_libraries(packagekit-backend
         Qt::Core
         Qt::Concurrent
         PK::packagekitqt6
-        packagekit-repo-catalog-fallback
         KF6::ConfigGui
         KF6::KIOCore
         KF6::KIOGui
@@ -96,8 +83,4 @@ install(FILES org.kde.discover.packagekit.appdata.xml DESTINATION ${KDE_INSTALL_
 option(PACKAGEKIT_AUTOREMOVE "Enable auto-removing unused dependencies when removing packages with PackageKit." "OFF")
 if (PACKAGEKIT_AUTOREMOVE)
     add_definitions(-DPACKAGEKIT_AUTOREMOVE)
-endif()
-
-if(BUILD_TESTING)
-    add_subdirectory(tests)
 endif()

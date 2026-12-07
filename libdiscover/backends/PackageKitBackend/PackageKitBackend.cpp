@@ -13,7 +13,6 @@
 #include "PKTransaction.h"
 #include "PackageKitSourcesBackend.h"
 #include "PackageKitUpdater.h"
-#include "RepoCatalogFallback.h"
 #include <AppStreamQt/release.h>
 #include <AppStreamQt/systeminfo.h>
 #include <AppStreamQt/utils.h>
@@ -27,7 +26,6 @@
 
 #include <QDebug>
 #include <QDesktopServices>
-#include <QElapsedTimer>
 #include <QFileSystemWatcher>
 #include <QFutureWatcher>
 #include <QHash>
@@ -325,19 +323,7 @@ void PackageKitBackend::reloadPackageList()
 {
     acquireFetching(true);
 
-    auto pool = new AppStream::Pool;
-    m_repoCatalogs = missingSystemCatalogReplacement();
-    if (!m_repoCatalogs.isEmpty()) {
-        const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + u"/packagekit-swcatalog"_s;
-        QElapsedTimer timer;
-        timer.start();
-        if (RepoCatalogFallback::install(m_repoCatalogs, dir)) {
-            qCDebug(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG).nospace() << "No AppStream catalog on the system: using the ones of " << m_repoCatalogs.size()
-                                                                  << " repositories, prepared in " << timer.elapsed() << " ms in " << dir;
-            pool->addExtraDataLocation(dir, AppStream::Metadata::FormatStyleCatalog);
-        }
-    }
-    m_appdata->reset(pool, &m_threadPool);
+    m_appdata->reset(new AppStream::Pool, &m_threadPool);
 
     const auto loadDone = [this](bool correct) {
         if (!correct && m_packages.packages.isEmpty()) {
@@ -358,7 +344,6 @@ void PackageKitBackend::reloadPackageList()
             Q_EMIT loadedAppStream();
         }
         acquireFetching(false);
-        reloadIfRepoCatalogsChanged();
 
         const auto distroComponents = m_appdata->componentsById(AppStream::SystemInfo::currentDistroComponentId());
         if (distroComponents.result().isEmpty()) {
@@ -387,48 +372,21 @@ void PackageKitBackend::reloadPackageList()
         }
     };
 
-    // Single shot: this function runs again when the repositories bring a catalog, see reloadIfRepoCatalogsChanged()
-    connect(
-        m_appdata.get(),
-        &AppStream::ConcurrentPool::loadFinished,
-        this,
-        [this, loadDone](bool success) {
-            m_appdataLoaded = true;
-            if (!success) {
-                qWarning() << "PackageKitBackend: Could not open the AppStream metadata pool" << m_appdata->lastError();
-            }
-            // We do not want to block the GUI for very long, so we load appstream pools via queued
-            // invocation for the post-load state changes.
-            QMetaObject::invokeMethod(
-                this,
-                [loadDone, success] {
-                    loadDone(success);
-                },
-                Qt::QueuedConnection);
-        },
-        Qt::SingleShotConnection);
+    connect(m_appdata.get(), &AppStream::ConcurrentPool::loadFinished, this, [this, loadDone](bool success) {
+        m_appdataLoaded = true;
+        if (!success) {
+            qWarning() << "PackageKitBackend: Could not open the AppStream metadata pool" << m_appdata->lastError();
+        }
+        // We do not want to block the GUI for very long, so we load appstream pools via queued
+        // invocation for the post-load state changes.
+        QMetaObject::invokeMethod(
+            this,
+            [loadDone, success] {
+                loadDone(success);
+            },
+            Qt::QueuedConnection);
+    });
     m_appdata->loadAsync();
-}
-
-void PackageKitBackend::reloadIfRepoCatalogsChanged()
-{
-    // PackageKit downloads the metadata of a repository when it first needs it: on the first start, or
-    // after a repository was added, the catalogs arrive while we run. During a load there is nothing
-    // to do: its end calls this again.
-    if (!m_appdataLoaded || missingSystemCatalogReplacement() == m_repoCatalogs) {
-        return;
-    }
-    m_appdataLoaded = false;
-    m_allPackagesLoaded = false;
-    reloadPackageList();
-}
-
-QList<RepoCatalogFallback::RepoCatalog> PackageKitBackend::missingSystemCatalogReplacement() const
-{
-    if (RepoCatalogFallback::hasCatalog(RepoCatalogFallback::systemCatalogDirs())) {
-        return {};
-    }
-    return RepoCatalogFallback::find(RepoCatalogFallback::packageKitCacheDir(), AppStreamIntegration::global()->osRelease()->versionId());
 }
 
 AppPackageKitResource *PackageKitBackend::addComponent(const AppStream::Component &component) const
@@ -638,7 +596,6 @@ void PackageKitBackend::checkForUpdates()
         connect(m_refresher.data(), &PackageKit::Transaction::percentageChanged, this, &PackageKitBackend::fetchingUpdatesProgressChanged);
         connect(m_refresher.data(), &PackageKit::Transaction::finished, this, [this]() {
             m_refresher = nullptr;
-            reloadIfRepoCatalogsChanged();
             fetchUpdates();
             acquireFetching(false);
             Q_EMIT m_updater->fetchingChanged();
@@ -845,9 +802,9 @@ ResultsStream *PackageKitBackend::search(const AbstractResourcesBackend::Filters
                 QSet<QString> ids;
                 AppStream::ComponentBox components = futureComponents.result();
                 kFilterInPlace<AppStream::ComponentBox>(components, [&ids](const AppStream::Component &component) {
-                    // An installed application is found twice when the catalog comes from RepoCatalogFallback:
-                    // in the catalog, and as its own metainfo file, which has no package and, when it is
-                    // translated, the better score. Keeping that one would drop the application.
+                    // Emporium (2026): an installed application is found twice, as its catalog entry and as its
+                    // own metainfo file. The metainfo file has no package and, in a translated session, the
+                    // better score: keeping it would drop the application later (resultsByComponents()).
                     if (component.packageNames().isEmpty() || ids.contains(component.id())) {
                         return false;
                     }
@@ -1049,8 +1006,6 @@ void PackageKitBackend::getUpdatesFinished(PackageKit::Transaction::Exit, uint)
         Q_EMIT updatesCountChanged();
     }
 
-    reloadIfRepoCatalogsChanged();
-
     if (!m_updater->isDistroUpgrade() && !PackageKit::Daemon::global()->offline()->upgradeTriggered()) {
         const auto loadDone = [this] {
             auto nextRelease = AppStreamIntegration::global()->getDistroUpgrade(m_appdata->get());
@@ -1061,7 +1016,7 @@ void PackageKitBackend::getUpdatesFinished(PackageKit::Transaction::Exit, uint)
         if (m_appdataLoaded) {
             loadDone();
         } else {
-            connect(m_appdata.get(), &AppStream::ConcurrentPool::loadFinished, this, loadDone, Qt::SingleShotConnection);
+            connect(m_appdata.get(), &AppStream::ConcurrentPool::loadFinished, this, loadDone);
         }
     }
 }
