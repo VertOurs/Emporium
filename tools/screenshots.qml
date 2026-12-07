@@ -10,7 +10,7 @@ import org.kde.kirigami as Kirigami
 
 /*
  * Takes one screenshot per page. Run by tools/check.sh --screenshots through
- * "plasma-discover --test", which loads the dummy backend and sets appRoot to
+ * "souk --test", which loads the dummy backend and sets appRoot to
  * the main window.
  *
  * The files go to docs/screenshots/<page>-<light|dark>.png; light or dark is

@@ -38,6 +38,8 @@ add_executable(plasma-discover ${plasma_discover_SRCS}
 )
 add_executable(Plasma::Discover ALIAS plasma-discover)
 set_target_properties(plasma-discover PROPERTIES INSTALL_RPATH ${CMAKE_INSTALL_FULL_LIBDIR}/plasma-discover)
+# Souk: only the installed program is renamed, the target keeps its upstream name
+set_target_properties(plasma-discover PROPERTIES OUTPUT_NAME souk)
 
 target_link_libraries(plasma-discover PUBLIC
                                      KF6::Crash
@@ -75,6 +77,9 @@ install(TARGETS plasma-discover ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
 #     target_compile_definitions(plasma-discover PRIVATE $<$<CONFIG:Debug>:QT_QML_DEBUG=1>)
 # endif()
 
+# Souk: the desktop files and the metainfo file are io.github.vertours.Souk.*, made from files of its
+# own. org.kde.discover.desktop.cmake and org.kde.discover.appdata.xml are kept but no longer installed.
+
 # Standard desktop file accepts local files as input.
 set(DesktopNoDisplay "false")
 find_program(DPKG dpkg)
@@ -89,40 +94,40 @@ endif()
 if(Flatpak_FOUND)
   set(DesktopMimeType "${DesktopMimeType}application/vnd.flatpak;application/vnd.flatpak.repo;application/vnd.flatpak.ref;")
 endif()
-set(DesktopExec "plasma-discover %F")
-configure_file(org.kde.discover.desktop.cmake ${CMAKE_CURRENT_BINARY_DIR}/org.kde.discover.desktop)
-install(PROGRAMS ${CMAKE_CURRENT_BINARY_DIR}/org.kde.discover.desktop DESTINATION ${KDE_INSTALL_APPDIR} )
+set(DesktopExec "souk %F")
+configure_file(io.github.vertours.Souk.desktop.cmake ${CMAKE_CURRENT_BINARY_DIR}/io.github.vertours.Souk.desktop)
+install(PROGRAMS ${CMAKE_CURRENT_BINARY_DIR}/io.github.vertours.Souk.desktop DESTINATION ${KDE_INSTALL_APPDIR} )
 
 # Support appstream:// URI
 set(DesktopNoDisplay "true")
 set(DesktopMimeType "x-scheme-handler/appstream;")
-set(DesktopExec "plasma-discover %U")
-configure_file(org.kde.discover.desktop.cmake ${CMAKE_CURRENT_BINARY_DIR}/org.kde.discover.urlhandler.desktop)
-install(PROGRAMS ${CMAKE_CURRENT_BINARY_DIR}/org.kde.discover.urlhandler.desktop DESTINATION ${KDE_INSTALL_APPDIR} )
+set(DesktopExec "souk %U")
+configure_file(io.github.vertours.Souk.desktop.cmake ${CMAKE_CURRENT_BINARY_DIR}/io.github.vertours.Souk.urlhandler.desktop)
+install(PROGRAMS ${CMAKE_CURRENT_BINARY_DIR}/io.github.vertours.Souk.urlhandler.desktop DESTINATION ${KDE_INSTALL_APPDIR} )
 
 if(Flatpak_FOUND)
     # support Flatpak flatpak+https URI
     set(DesktopNoDisplay "true")
     set(DesktopMimeType "x-scheme-handler/flatpak+https;")
-    set(DesktopExec "plasma-discover %U")
-    configure_file(org.kde.discover.desktop.cmake ${CMAKE_CURRENT_BINARY_DIR}/org.kde.discover.flatpak.desktop)
-    install(PROGRAMS ${CMAKE_CURRENT_BINARY_DIR}/org.kde.discover.flatpak.desktop DESTINATION ${KDE_INSTALL_APPDIR} )
+    set(DesktopExec "souk %U")
+    configure_file(io.github.vertours.Souk.desktop.cmake ${CMAKE_CURRENT_BINARY_DIR}/io.github.vertours.Souk.flatpak.desktop)
+    install(PROGRAMS ${CMAKE_CURRENT_BINARY_DIR}/io.github.vertours.Souk.flatpak.desktop DESTINATION ${KDE_INSTALL_APPDIR} )
 endif()
 
 # support snap:/ URI
 set(DesktopNoDisplay "true")
 set(DesktopMimeType "x-scheme-handler/snap;")
-set(DesktopExec "plasma-discover %U")
-configure_file(org.kde.discover.desktop.cmake ${CMAKE_CURRENT_BINARY_DIR}/org.kde.discover.snap.desktop)
-install(PROGRAMS ${CMAKE_CURRENT_BINARY_DIR}/org.kde.discover.snap.desktop DESTINATION ${KDE_INSTALL_APPDIR} )
+set(DesktopExec "souk %U")
+configure_file(io.github.vertours.Souk.desktop.cmake ${CMAKE_CURRENT_BINARY_DIR}/io.github.vertours.Souk.snap.desktop)
+install(PROGRAMS ${CMAKE_CURRENT_BINARY_DIR}/io.github.vertours.Souk.snap.desktop DESTINATION ${KDE_INSTALL_APPDIR} )
 
 if(EXISTS "/etc/debian_version")
     set(DesktopNoDisplay "true")
     set(DesktopMimeType "x-scheme-handler/apt")
-    set(DesktopExec "plasma-discover %U")
-    configure_file(org.kde.discover.desktop.cmake ${CMAKE_CURRENT_BINARY_DIR}/org.kde.discover.apt.urlhandler.desktop)
-    install(PROGRAMS ${CMAKE_CURRENT_BINARY_DIR}/org.kde.discover.apt.urlhandler.desktop DESTINATION ${KDE_INSTALL_APPDIR} )
+    set(DesktopExec "souk %U")
+    configure_file(io.github.vertours.Souk.desktop.cmake ${CMAKE_CURRENT_BINARY_DIR}/io.github.vertours.Souk.apt.urlhandler.desktop)
+    install(PROGRAMS ${CMAKE_CURRENT_BINARY_DIR}/io.github.vertours.Souk.apt.urlhandler.desktop DESTINATION ${KDE_INSTALL_APPDIR} )
 endif()
 
 install(FILES plasmadiscoverui.rc DESTINATION ${KDE_INSTALL_KXMLGUIDIR}/plasmadiscover)
-install(FILES org.kde.discover.appdata.xml DESTINATION ${KDE_INSTALL_METAINFODIR} )
+install(FILES io.github.vertours.Souk.metainfo.xml DESTINATION ${KDE_INSTALL_METAINFODIR} )

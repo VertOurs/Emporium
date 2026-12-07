@@ -8,7 +8,9 @@
 #   3. runs qmllint on every QML file added or changed since the upstream base,
 #   4. starts the application without a display, once per top-level page, and
 #      fails if the log contains a QML error,
-#   5. with --screenshots, also renders every page in Breeze light and dark
+#   5. checks that the application has its own identity (program, desktop file,
+#      D-Bus name, configuration and cache), separate from Discover,
+#   6. with --screenshots, also renders every page in Breeze light and dark
 #      into docs/screenshots/.
 #
 # Usage: tools/check.sh [--screenshots] [--no-build]
@@ -59,11 +61,13 @@ if [ "$DO_BUILD" = 1 ]; then
         -DWITH_NOTIFIER=OFF \
         > "$LOG_DIR/configure.log" 2>&1 || { tail -n 30 "$LOG_DIR/configure.log"; fail "cmake configure (see $LOG_DIR/configure.log)"; }
     cmake --build "$BUILD_DIR" > "$LOG_DIR/build.log" 2>&1 || { tail -n 40 "$LOG_DIR/build.log"; fail "build (see $LOG_DIR/build.log)"; }
+    # A prefix filled by an older build would keep files that are no longer installed
+    rm -rf "$PREFIX"
     cmake --install "$BUILD_DIR" > "$LOG_DIR/install.log" 2>&1 || { tail -n 20 "$LOG_DIR/install.log"; fail "install (see $LOG_DIR/install.log)"; }
     echo "Build OK"
 fi
 
-[ -x "$PREFIX/bin/plasma-discover" ] || fail "$PREFIX/bin/plasma-discover not found, run without --no-build first"
+[ -x "$PREFIX/bin/souk" ] || fail "$PREFIX/bin/souk not found, run without --no-build first"
 
 # --- 2. Unit tests -----------------------------------------------------------
 
@@ -128,7 +132,7 @@ set -u
 
 RUN_HOME=$BUILD_DIR/check-home
 rm -rf "$RUN_HOME"
-# "plasma-discover --test" switches Qt to its test mode, which keeps its
+# "souk --test" switches Qt to its test mode, which keeps its
 # settings in ~/.qttest instead of XDG_CONFIG_HOME: use a private HOME too.
 mkdir -p "$RUN_HOME"/{config,cache,data,runtime,home/.qttest/config}
 chmod 700 "$RUN_HOME/runtime"
@@ -203,7 +207,7 @@ color_scheme BreezeLight
 # cache with applications of the dummy backend so that the banner and the
 # "Editor's Choice" row have something to show when there is no network.
 FEATURED='["dummy://dummy.1","dummy://dummy.2","dummy://dummy.3","dummy://dummy.4","dummy://dummy.5","dummy://dummy.6","dummy://dummy.7","dummy://dummy.8"]'
-for cache in "$XDG_CACHE_HOME/discover" "$HOME/.qttest/cache/discover"; do
+for cache in "$XDG_CACHE_HOME/souk" "$HOME/.qttest/cache/souk"; do
     mkdir -p "$cache"
     echo "$FEATURED" > "$cache/featured-5.9.json"
 done
@@ -213,14 +217,39 @@ for mode in browsing installed update sources about search; do
     log=$LOG_DIR/run-$mode.log
     rc=0
     timeout "$RUN_SECONDS" dbus-run-session -- \
-        "$PREFIX/bin/plasma-discover" --backends dummy-backend --mode "$mode" > "$log" 2>&1 || rc=$?
+        "$PREFIX/bin/souk" --backends dummy-backend --mode "$mode" > "$log" 2>&1 || rc=$?
     # 124: still running when the time was up, which is what we expect
-    [ "$rc" = 124 ] || { tail -n 20 "$log"; fail "plasma-discover --mode $mode exited with code $rc (log: $log)"; }
+    [ "$rc" = 124 ] || { tail -n 20 "$log"; fail "souk --mode $mode exited with code $rc (log: $log)"; }
     check_log "$log" "--mode $mode"
     echo "  $mode: OK"
 done
 
-# --- 5. Screenshots ----------------------------------------------------------
+# --- 5. Identity -------------------------------------------------------------
+
+# Souk must be able to live next to the Discover of the distribution: its own
+# program, desktop file, metainfo, D-Bus name, configuration and cache.
+step "Identity of the application"
+for file in bin/souk share/applications/io.github.vertours.Souk.desktop share/metainfo/io.github.vertours.Souk.metainfo.xml; do
+    [ -e "$PREFIX/$file" ] || fail "$PREFIX/$file is not installed"
+done
+for file in bin/plasma-discover share/applications/org.kde.discover.desktop share/metainfo/org.kde.discover.appdata.xml; do
+    [ ! -e "$PREFIX/$file" ] || fail "$PREFIX/$file is installed: it belongs to Discover"
+done
+log=$LOG_DIR/run-identity.log
+# shellcheck disable=SC2016
+names=$(timeout 30 dbus-run-session -- bash -c '
+    "$0" --backends dummy-backend > "$1" 2>&1 &
+    sleep 8
+    dbus-send --session --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.ListNames
+    kill $!' "$PREFIX/bin/souk" "$log" 2> "$LOG_DIR/run-identity-dbus.log") || { tail -n 20 "$log"; fail "could not list the D-Bus names (log: $log)"; }
+grep -q '"io.github.vertours.souk"' <<< "$names" || fail "the D-Bus name io.github.vertours.souk is not taken"
+! grep -q '"org.kde.discover"' <<< "$names" || fail "the D-Bus name of Discover, org.kde.discover, is taken"
+for path in "$XDG_CONFIG_HOME/discoverrc" "$XDG_CACHE_HOME/discover" "$XDG_DATA_HOME/discover"; do
+    [ ! -e "$path" ] || fail "$path was created: it belongs to Discover"
+done
+echo "Identity OK: souk, io.github.vertours.Souk, D-Bus name io.github.vertours.souk"
+
+# --- 6. Screenshots ----------------------------------------------------------
 
 if [ "$DO_SCREENSHOTS" = 1 ]; then
     step "Screenshots in docs/screenshots/"
@@ -232,7 +261,7 @@ if [ "$DO_SCREENSHOTS" = 1 ]; then
         log=$LOG_DIR/screenshots-$suffix.log
         rc=0
         timeout 180 dbus-run-session -- \
-            "$PREFIX/bin/plasma-discover" --test "$ROOT/tools/screenshots.qml" > "$log" 2>&1 || rc=$?
+            "$PREFIX/bin/souk" --test "$ROOT/tools/screenshots.qml" > "$log" 2>&1 || rc=$?
         # With --test the exit code is the number of QML warnings, known ones
         # included, so judge the run on its log instead.
         check_log "$log" "the screenshots ($suffix)"

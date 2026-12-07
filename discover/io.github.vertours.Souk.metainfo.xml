@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Souk contributors
+SPDX-License-Identifier: CC0-1.0
+-->
+<component type="desktop-application">
+  <id>io.github.vertours.Souk</id>
+  <launchable type="desktop-id">io.github.vertours.Souk.desktop</launchable>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-2.0-only OR GPL-3.0-only</project_license>
+  <name>Souk</name>
+  <summary>Install and remove apps and add-ons</summary>
+  <summary xml:lang="fr">Installer et supprimer des applications et des modules</summary>
+  <description>
+    <p>Souk is a software center for Mageia and Plasma. It finds, installs, updates and removes RPM packages and Flatpak applications, as well as Plasma add-ons and firmware.</p>
+    <p xml:lang="fr">Souk est une logithèque pour Mageia et Plasma. Elle trouve, installe, met à jour et supprime les paquets RPM et les applications Flatpak, ainsi que les modules pour Plasma et les micrologiciels.</p>
+    <p>Souk is based on KDE Discover, with an interface organised like GNOME Software: Explore, Installed and Updates.</p>
+    <p xml:lang="fr">Souk repose sur KDE Discover, avec une interface organisée comme celle de GNOME Logiciels : Explorer, Installées et Mises à jour.</p>
+  </description>
+  <developer id="io.github.vertours">
+    <name>Souk contributors</name>
+  </developer>
+  <url type="homepage">https://github.com/VertOurs/souk</url>
+  <url type="bugtracker">https://github.com/VertOurs/souk/issues</url>
+  <categories>
+    <category>System</category>
+  </categories>
+  <provides>
+    <binary>souk</binary>
+  </provides>
+  <content_rating type="oars-1.1"/>
+</component>

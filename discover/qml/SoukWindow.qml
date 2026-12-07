@@ -80,7 +80,7 @@ Kirigami.ApplicationWindow {
         objectName: "discover"
     }
 
-    // Kept for the "search" mode (plasma-discover --mode search). The search
+    // Kept for the "search" mode (souk --mode search). The search
     // field always lives in the window header (it handles Ctrl+F itself), so
     // there is no search tab.
     TopLevelPageData {
@@ -515,7 +515,7 @@ Kirigami.ApplicationWindow {
     }
 
     DiscoverApp.UnityLauncher {
-        launcherId: "org.kde.discover.desktop"
+        launcherId: "io.github.vertours.Souk.desktop"
         progressVisible: Discover.TransactionModel.count > 0
         progress: Discover.TransactionModel.progress
     }

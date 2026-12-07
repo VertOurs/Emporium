@@ -36,8 +36,17 @@ Base: KDE Discover `v6.5.5`.
   catalog there (it is downloaded but never installed), so the PackageKit
   backend knew no application. It now reads the catalogs from PackageKit's
   cache when the system has none (`RepoCatalogFallback`).
+- Mageia 10, translated sessions: searching an installed application by name
+  (for example "vlc" in French) found nothing.
 
 ### Changed
+
+- The application is now Souk and no longer shares anything with a Discover
+  installed next to it: program `souk`, desktop file and metainfo
+  `io.github.vertours.Souk`, unique D-Bus name `io.github.vertours.souk`,
+  configuration in `soukrc`, cache in `~/.cache/souk`. Both can run at the
+  same time. The "apply updates at the next restart" setting of System
+  Settings is still followed (read from `discoverrc`).
 
 - The sidebar of Discover is gone: its search field is in the header, its
   categories are tiles on the Explore page, its other entries are tabs or
@@ -52,5 +61,5 @@ Base: KDE Discover `v6.5.5`.
   fallback of the PackageKit backend described under "Fixed".
 - The Installed, Updates, Settings (sources) and About pages, and the search
   results list.
-- Program name, command line options and D-Bus name: Souk still installs
-  `plasma-discover`.
+- Command line options, and the names of everything internal (plugins,
+  libraries, QML modules).

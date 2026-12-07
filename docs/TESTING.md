@@ -17,7 +17,7 @@ tools/build-mageia.sh         # build, then start Souk
 ```
 
 Souk is installed in `build-mageia/prefix`; the Discover of Mageia is left
-untouched. Close Discover before starting Souk (single instance). To see QML
+untouched, and both can run at the same time. To see QML
 warnings, start it from a terminal with `QT_FORCE_STDERR_LOGGING=1
 tools/build-mageia.sh run`.
 
@@ -27,6 +27,8 @@ Do it once in Breeze and once in Breeze Dark (System Settings, Colors).
 
 Window
 
+- [ ] The title bar and the About page say Souk; starting Souk while Discover
+      is open gives a second window, not the one of Discover.
 - [ ] Three tabs at the top: Explore, Installed, Updates. No sidebar.
 - [ ] Narrow the window: the tabs move to the bottom, the search field stays.
 - [ ] Menu button (top right): Refresh, Settings, About all work.

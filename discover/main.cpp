@@ -125,8 +125,10 @@ int main(int argc, char **argv)
     app.setQuitLockEnabled(false);
     KCrash::initialize();
     KLocalizedString::setApplicationDomain("plasma-discover");
-    KAboutData about(QStringLiteral("discover"),
-                     i18n("Discover"),
+    // Souk: an identity of its own (name, configuration, cache, D-Bus name, desktop file), see below.
+    // The translation domain stays the one of Discover so that the upstream strings stay translated.
+    KAboutData about(QStringLiteral("souk"),
+                     QStringLiteral("Souk"),
                      version,
                      i18n("An application explorer"),
                      KAboutLicense::GPL,
@@ -142,7 +144,13 @@ int main(int argc, char **argv)
                     QStringLiteral("admin@leinir.dk"),
                     QStringLiteral("https://leinir.dk/"),
                     QStringLiteral("leinir"));
-    about.setProductName("discover/discover");
+    // "souk" above gives soukrc, ~/.cache/souk and so on; the domain gives the unique D-Bus name
+    // io.github.vertours.souk; the desktop file name is also the Wayland application id.
+    about.setOrganizationDomain("vertours.github.io");
+    about.setDesktopFileName(QStringLiteral("io.github.vertours.Souk"));
+    about.setHomepage(QStringLiteral("https://github.com/VertOurs/souk"));
+    about.setBugAddress("https://github.com/VertOurs/souk/issues");
+    about.addCredit(QStringLiteral("Souk contributors"), i18nd("souk", "Souk, based on KDE Discover"));
     about.setProgramLogo(app.windowIcon());
 
     about.setTranslator(i18nc("NAME OF TRANSLATORS", "Your names"), i18nc("EMAIL OF TRANSLATORS", "Your emails"));

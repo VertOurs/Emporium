@@ -155,7 +155,9 @@ void ResourcesUpdatesModel::init()
 
     // To enable from command line use:
     // kwriteconfig6 --file discoverrc --group Software --key UseOfflineUpdates true
-    auto sharedConfig = KSharedConfig::openConfig();
+    // Souk: named explicitly. This is the setting of System Settings (Software Update), which writes it
+    // to discoverrc, while the configuration file of the application is soukrc.
+    auto sharedConfig = KSharedConfig::openConfig(QStringLiteral("discoverrc"));
     KConfigGroup group(sharedConfig, u"Software"_s);
     m_offlineUpdates = group.readEntry<bool>("UseOfflineUpdates", false);
 

@@ -68,7 +68,7 @@ libdnf5 5.4.0, discover 6.5.5):
 `libdiscover/backends/PackageKitBackend/RepoCatalogFallback.{h,cpp}`: when
 the system has no AppStream catalog at all, the PackageKit backend gives
 AppStream the catalogs found in PackageKit's cache, through a private
-directory (`~/.cache/discover/packagekit-swcatalog`: links to the XML files,
+directory (`~/.cache/souk/packagekit-swcatalog`: links to the XML files,
 icons extracted once per archive). The pool is loaded again when PackageKit
 downloads new metadata (first start, new repository). Nothing changes on a
 system that has a catalog, so the day Mageia fixes libdnf5 the code simply
@@ -89,7 +89,32 @@ Limits of the fix:
 - The real fix belongs to Mageia (libdnf5 built with AppStream). Not
   reported to them yet.
 
-### Leads for a more modern look (not coded)
+### Second round of feedback (same day, with the fix)
+
+On the real machine: Explore shows the banner and the rows, Installed lists
+75 applications, the sources are listed, Updates says "Up to date" (the
+machine is up to date; updating was not exercised). Lead 1 below was chosen
+for the look, and the tiles look badly arranged on a maximised window.
+
+Questions raised, with the answers found:
+
+- Nothing goes through urpmi: Souk talks to PackageKit, whose only backend
+  on Mageia 10 is dnf5 (`libpk_backend_dnf5.so`). The sources listed in
+  Souk are the dnf repositories (`/etc/yum.repos.d`), which are configured
+  separately from the urpmi media: a medium enabled only in urpmi is not
+  seen.
+- Steam is not found: it is in the `nonfree` repository
+  (`com.valvesoftware.Steam.desktop`, package `steam`). It appears once
+  "Mageia 10 - x86_64 - Nonfree" is ticked in the settings and the list was
+  refreshed. Checked on the mirror, not on the machine.
+- Searching "vlc" found nothing although VLC is on the Explore page: fixed.
+  An installed application is returned twice with the catalog fallback (the
+  catalog entry, and its own metainfo file, which has no package); in a
+  French session the translated metainfo scored higher, was kept and then
+  dropped. Reproduced and fixed in the container with `LANG=fr_FR.UTF-8`.
+  Kdenlive was found because it was not installed.
+
+### Leads for a more modern look
 
 Why it looks dated: the tiles and cards are white boxes with a grey outline,
 the category icons are the full-colour Breeze `applications-*` icons, all
@@ -135,6 +160,47 @@ intermediate commits were not built one by one.
   Breeze and Breeze Dark, screen readers.
 - Languages other than French and English: the new strings are English there.
 
+## Identity
+
+Souk shares nothing with the Discover installed next to it:
+
+| | Souk | Discover |
+|---|---|---|
+| Program | `souk` | `plasma-discover` |
+| Displayed name | Souk (window title, About) | Discover |
+| Desktop file, Wayland application id, metainfo | `io.github.vertours.Souk` | `org.kde.discover` |
+| Unique D-Bus name | `io.github.vertours.souk` | `org.kde.discover` |
+| Configuration | `~/.config/soukrc`, `~/.local/state/soukstaterc` | `discoverrc`, `discoverstaterc` |
+| Cache and data | `~/.cache/souk`, `~/.local/share/souk` | `~/.cache/discover`… |
+
+How: three lines of `KAboutData` in `discover/main.cpp` (component name
+`souk`, organisation domain `vertours.github.io`, desktop file name), the
+`OUTPUT_NAME` of the program and the names of the installed desktop and
+metainfo files in `discover/CMakeLists.txt`. KDBusService builds the D-Bus
+name from the reversed domain and the lower-case component name, hence
+`…souk` and not `…Souk`. `tools/check.sh` checks all of it (step
+"Identity").
+
+Kept on purpose, so that upstream merges stay simple: the names of the
+CMake targets, the plugins, the libraries, the QML modules
+(`org.kde.discover*`), the translation domain `plasma-discover` (it is what
+keeps the upstream strings translated) and the D-Bus signal
+`org.kde.discover.NotifyNotifier`, a broadcast that tells the system tray
+notifier to refresh; no name is owned for it.
+
+Update settings: the only one the application reads is `UseOfflineUpdates`
+(apply the updates at the next restart), set in System Settings, Software
+Update, which writes it to `discoverrc`. Souk reads it from `discoverrc`
+explicitly (one line in `libdiscover/resources/ResourcesUpdatesModel.cpp`).
+Simplest choice: there is one update policy per machine, System Settings and
+the notifier of the distribution only know `discoverrc`, and Souk needs
+neither a settings page of its own nor a copy to keep in sync. Souk never
+writes to that file. Everything else Souk stores (sorting, default source,
+Flatpak sources, accepted licences, window size) is in `soukrc`.
+
+Files left behind by the versions that were still called Discover:
+`~/.cache/discover/packagekit-swcatalog` can be removed.
+
 ## Known limits
 
 - `appiumtests/` are the upstream tests; they look for the sidebar and were
@@ -144,14 +210,23 @@ intermediate commits were not built one by one.
   untouched so that upstream merges stay trivial.
 - Flatpak permissions are not a tile: the backend provides them as a block,
   shown under the tiles as in Discover.
-- The program is still called Discover (`plasma-discover`,
-  `org.kde.discover`): renaming needs C++ and desktop files, out of scope.
+- Souk has no icon of its own: it uses `plasmadiscover`, which comes with the
+  Discover of the distribution.
+- Souk cannot be installed into `/usr` next to Discover yet: the internal
+  files (libraries in `lib64/plasma-discover`, plugins in `plugins/discover`,
+  `share/libdiscover`, the metainfo of the backends) keep their upstream
+  names and paths on purpose. A private prefix, as `tools/build-mageia.sh`
+  does, is required.
+- Strings of Discover that name it ("Open Discover in a said mode…") are
+  kept: changing them would lose their translations.
+- The notifier of Mageia (system tray) starts Discover, not Souk, when its
+  notification is clicked: the notifier is not built by Souk.
 
 ## Things that cost time (do not rediscover)
 
 - On Mageia, Qt logs to the journal when stderr is not a terminal:
   `QT_FORCE_STDERR_LOGGING=1` is required to see QML errors in a log.
-- `plasma-discover --test file.qml` uses `~/.qttest/` instead of the XDG
+- `souk --test file.qml` uses `~/.qttest/` instead of the XDG
   directories, and its exit code is the number of QML warnings.
 - The desktop style sets a padding on each side of a `QQC2.Control`:
   `padding: 0` alone does not remove it.
@@ -183,8 +258,17 @@ intermediate commits were not built one by one.
 
 1. Merge or rebase onto the new tag; conflicts can only come from
    `resources.qrc`, `qml/qmldir`, `qml/Navigation.qml`, `DiscoverObject.cpp`
-   and, for the catalog fallback, `PackageKitBackend.{h,cpp}`, its
-   `CMakeLists.txt` and `AppStreamConcurrentPool.cpp`.
+   and, in C++ and CMake:
+   - identity: `discover/main.cpp` (the `KAboutData` block),
+     `discover/CMakeLists.txt` (`OUTPUT_NAME`, desktop and metainfo files);
+   - update setting read from `discoverrc`:
+     `libdiscover/resources/ResourcesUpdatesModel.cpp` (one line);
+   - catalog fallback and search: `PackageKitBackend.{h,cpp}`, its
+     `CMakeLists.txt` and `libdiscover/appstream/AppStreamConcurrentPool.cpp`.
+
+   `discover/org.kde.discover.desktop.cmake` and
+   `discover/org.kde.discover.appdata.xml` are no longer installed but kept
+   untouched: upstream changes them at every translation sync.
 2. `git diff <old tag> <new tag> -- discover/qml/DiscoverWindow.qml
    discover/qml/ApplicationPage.qml discover/qml/BrowsingPage.qml` and port
    what changed to `SoukWindow.qml`, `SoukApplicationPage.qml`,

@@ -8,7 +8,9 @@ SPDX-License-Identifier: CC0-1.0
 Souk is a fork of KDE Discover (base: tag `v6.5.5`) that only replaces the QML
 interface. The layout follows GNOME Software; the look stays 100 % KDE
 (Kirigami, Breeze, `Kirigami.Theme` and `Kirigami.Units` only, no hard-coded
-colour or size). `libdiscover/`, the backends and all C++ are untouched.
+colour or size). `libdiscover/`, the backends and the C++ are left alone,
+with the few exceptions listed in `docs/internal/STATE.md` ("Moving to a
+newer Discover").
 
 ## Pages
 
@@ -59,7 +61,7 @@ Differences from the brief, imposed by the sources:
 ## Rules that keep upstream merges cheap
 
 - New files are named `Souk*.qml` and live next to the upstream ones.
-- Only four upstream files are edited, a few lines each: `resources.qrc`,
+- For the interface, only four upstream files are edited, a few lines each: `resources.qrc`,
   `qml/qmldir`, `DiscoverObject.cpp` (window type name) and
   `qml/Navigation.qml` (window type, application page URL).
 - `SoukWindow.qml` keeps the contract the C++ side expects from

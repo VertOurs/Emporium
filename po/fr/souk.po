@@ -108,3 +108,7 @@ msgstr ", "
 msgctxt "@label caption of an information tile: minimum age to use the app"
 msgid "Age Rating"
 msgstr "Classification par âge"
+
+#: discover/main.cpp
+msgid "Souk, based on KDE Discover"
+msgstr "Souk, fondé sur KDE Discover"
