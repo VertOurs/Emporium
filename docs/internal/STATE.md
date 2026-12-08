@@ -14,9 +14,9 @@ proves it, or says "not verified".
   `claude/lot7-bugs-real-machine`, from `Main` at `725819349` (lots 0 to 6).
   Never work on `master` or `Plasma/6.5`: they are KDE's branches.
 - Last lot finished: 10 (R1 to R4, D7: menu Preferences, Sources, Keyboard
-  Shortcuts; title "Emporium"; Installed in sections). Next: the owner's
-  test of lot 10. The owner tried lots 7 to 9 (lot 9 with its button, 8
-  Dec.); lot 10 is not yet seen by the owner.
+  Shortcuts; title "Emporium"; Installed in sections). The owner tried lots
+  7 to 10 on the real machine (lot 10 on 8 Dec., see "Owner's test of lot
+  10"). Next: the items left for later in that section.
 - What the second session did: built the branch again in a new `mageia:10`
   container and ran `tools/check.sh --screenshots` as an unprivileged user:
   "All checks passed", 5 unit tests, 9 headless starts, 14 keyboard paths.
@@ -127,6 +127,23 @@ Defects and requests (owner's report, none investigated yet):
 - R4 "Configuration" only configures the sources: rename it "Sources". Lot
   10: entry "Sources", the former "Repositories" tab; no more tabs in that
   page.
+
+## Owner's test of lot 10 (8 Dec. 2026)
+
+Branch `claude/lot10-finishing` at `1879c45e2`, owner's prefix
+(`tools/build-mageia.sh run`), real PackageKit and Flatpak. The owner's
+words, summed up:
+
+- R1 title "Emporium" alone: validated. Left for later: the icon looks too
+  small in the title bar; the owner prefers to rework the icon itself (less
+  empty space around the drawing) rather than the decoration settings.
+- R2, R3, R4 menu (Preferences, Sources, Keyboard Shortcuts, About):
+  "parfait", "Sources" much better. Left for later: finishing touches on
+  the Sources page, not detailed yet.
+- D7 Installed in sections: much better. Left for later: not finished,
+  details not given yet.
+- Lot 9 again (`pkgcli repo-disable updates-x86_64-tainted`, then "Enable
+  for Emporium"): works, the icon of the work message turns.
 
 ## urpmi and dnf do not use the same repositories (8 Dec. 2026)
 
