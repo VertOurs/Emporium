@@ -198,7 +198,7 @@ export QT_FORCE_STDERR_LOGGING=1
 # The upstream tests that pass without services (PackageKit, Flatpak, a
 # network connection); the other ones fail or time out on a pristine Discover
 # too in a mageia:10 container.
-EMPORIUM_TESTS='^(CategoriesTest|DuplicateKeyTest|FlatpakProgressTest|RemovalConfirmationTest|SelectionParserTest|listbackends|listmodes)$'
+EMPORIUM_TESTS='^(CategoriesTest|DuplicateKeyTest|FlatpakProgressTest|RemovalConfirmationTest|SelectionParserTest|UrpmiMediaTest|listbackends|listmodes)$'
 
 step "Unit tests of Emporium"
 TEST_LOG=$LOG_DIR/tests.log

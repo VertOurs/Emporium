@@ -37,6 +37,13 @@ private:
     void addRepositoryDetails(const QString &id, const QString &description, bool enabled);
     QStandardItem *findItemForId(const QString &id) const;
 
+    // Emporium: repositories on for urpmi and off for dnf (UrpmiMedia.h)
+    void checkUrpmiAlignment();
+    void showAlignmentMessage(const QStringList &missingIds, const QStringList &sections);
+    void enableRepositories(QStringList ids);
+    bool m_alignmentMessageShown = false;
+    bool m_enablingRepositories = false;
+
     PKSourcesModel *m_sources;
     QVariantList m_actions;
 };

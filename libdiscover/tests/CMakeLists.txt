@@ -4,3 +4,5 @@ ecm_add_test(DuplicateKeyTest.cpp TEST_NAME DuplicateKeyTest LINK_LIBRARIES Qt::
 target_compile_definitions(DuplicateKeyTest PRIVATE SAME_APPLICATIONS_FILE="${CMAKE_SOURCE_DIR}/libdiscover/data/emporium-same-applications.txt")
 ecm_add_test(RemovalConfirmationTest.cpp TEST_NAME RemovalConfirmationTest LINK_LIBRARIES Qt::Test KF6::I18n)
 ecm_add_test(FlatpakProgressTest.cpp TEST_NAME FlatpakProgressTest LINK_LIBRARIES Qt::Test)
+ecm_add_test(UrpmiMediaTest.cpp TEST_NAME UrpmiMediaTest LINK_LIBRARIES Qt::Test)
+target_compile_definitions(UrpmiMediaTest PRIVATE URPMI_CFG="${CMAKE_CURRENT_SOURCE_DIR}/data/urpmi-mageia10.cfg")

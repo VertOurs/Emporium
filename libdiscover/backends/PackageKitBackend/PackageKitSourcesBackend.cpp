@@ -6,12 +6,17 @@
 
 #include "PackageKitSourcesBackend.h"
 #include "PackageKitBackend.h"
+#include "UrpmiMedia.h"
+#include "libdiscover_backend_packagekit_debug.h"
 #include "config-paths.h"
 #include <KDesktopFile>
 #include <KIO/ApplicationLauncherJob>
 #include <KLocalizedString>
 #include <PackageKit/Daemon>
 #include <QDebug>
+#include <QFile>
+#include <QSysInfo>
+#include <QTimer>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QStandardItemModel>
@@ -98,6 +103,114 @@ PackageKitSourcesBackend::PackageKitSourcesBackend(AbstractResourcesBackend *par
 
     // OpenSuse
     addNativeSourcesManager(QStringLiteral("YaST2/sw_source.desktop"));
+
+    // Emporium: compare with urpmi once the backend is up, and again whenever
+    // the repositories of PackageKit change (for instance after "Enable")
+    QTimer::singleShot(0, this, &PackageKitSourcesBackend::checkUrpmiAlignment);
+    connect(PackageKit::Daemon::global(), &PackageKit::Daemon::repoListChanged, this, &PackageKitSourcesBackend::checkUrpmiAlignment);
+}
+
+void PackageKitSourcesBackend::checkUrpmiAlignment()
+{
+    // Written by root, readable by everyone; see UrpmiMedia.h
+    QFile file(QStringLiteral("/etc/urpmi/urpmi.cfg"));
+    if (!file.exists()) {
+        qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "urpmi alignment: no" << file.fileName() << "- nothing to compare";
+        return;
+    }
+    if (file.size() > UrpmiMedia::maxFileSize || !file.open(QIODevice::ReadOnly)) {
+        qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "urpmi alignment: cannot read" << file.fileName() << "or larger than" << UrpmiMedia::maxFileSize << "bytes, skipped";
+        return;
+    }
+    const auto wanted = UrpmiMedia::activeRepositories(file.read(UrpmiMedia::maxFileSize), QSysInfo::currentCpuArchitecture());
+    if (wanted.isEmpty()) {
+        qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "urpmi alignment: urpmi uses no Tainted or Nonfree medium";
+        showAlignmentMessage({}, {});
+        return;
+    }
+
+    auto states = QSharedPointer<QHash<QString, bool>>::create();
+    auto transaction = PackageKit::Daemon::global()->getRepoList();
+    connect(transaction, &PackageKit::Transaction::repoDetail, this, [states](const QString &id, const QString &, bool enabled) {
+        // a few hundred at most on Mageia (debug, source, 32-bit variants)
+        if (states->size() < 10000) {
+            states->insert(id, enabled);
+        }
+    });
+    connect(transaction, &PackageKit::Transaction::finished, this, [this, wanted, states] {
+        QStringList missing;
+        QStringList sections;
+        for (const auto &repository : wanted) {
+            // A repository dnf does not know is left alone: nothing to enable
+            if (states->contains(repository.dnfId) && !states->value(repository.dnfId)) {
+                missing << repository.dnfId;
+                if (!sections.contains(repository.section)) {
+                    sections << repository.section;
+                }
+            }
+        }
+        QStringList wantedIds;
+        for (const auto &repository : wanted) {
+            wantedIds << repository.dnfId;
+        }
+        qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "urpmi alignment: on for urpmi" << wantedIds << "- off for dnf" << missing;
+        showAlignmentMessage(missing, sections);
+    });
+}
+
+void PackageKitSourcesBackend::showAlignmentMessage(const QStringList &missingIds, const QStringList &sections)
+{
+    if (missingIds.isEmpty()) {
+        if (m_alignmentMessageShown) {
+            m_alignmentMessageShown = false;
+            Q_EMIT resourcesBackend()->inlineMessageChanged({});
+        }
+        return;
+    }
+
+    QStringList names;
+    for (const QString &section : sections) {
+        // The names of the media in Mageia's tools, the same in every language
+        names << (section == QLatin1String("tainted") ? QStringLiteral("Tainted") : QStringLiteral("Nonfree"));
+    }
+    auto enable = new DiscoverAction(QStringLiteral("emblem-checked"), i18ndc("emporium", "@action:button", "Enable for Emporium"), this);
+    connect(enable, &DiscoverAction::triggered, this, [this, missingIds] {
+        // a second click while the first one runs does nothing
+        if (!m_enablingRepositories) {
+            m_enablingRepositories = true;
+            enableRepositories(missingIds);
+        }
+    });
+    const QString text = i18ndc("emporium",
+                                "@info %1 is a list of repository names such as Tainted, Nonfree",
+                                "Repositories used by urpmi, the tool of Mageia's update applet, are off for Emporium: %1. Updates installed from Emporium can then replace their packages with other builds.",
+                                names.join(QStringLiteral(", ")));
+    m_alignmentMessageShown = true;
+    Q_EMIT resourcesBackend()->inlineMessageChanged(QSharedPointer<InlineMessage>::create(InlineMessage::Warning, QStringLiteral("dialog-warning"), text, enable));
+}
+
+void PackageKitSourcesBackend::enableRepositories(QStringList ids)
+{
+    // One after the other: polkit asks for the password once and keeps it
+    // for the next ones (auth_admin_keep), instead of several dialogs at once
+    if (ids.isEmpty()) {
+        m_enablingRepositories = false;
+        qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "urpmi alignment: repositories enabled, refreshing the package lists";
+        resourcesBackend()->checkForUpdates();
+        return;
+    }
+    const QString id = ids.takeFirst();
+    qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "urpmi alignment: enabling" << id;
+    auto transaction = PackageKit::Daemon::global()->repoEnable(id, true);
+    connect(transaction, &PackageKit::Transaction::errorCode, this, &PackageKitSourcesBackend::transactionError);
+    connect(transaction, &PackageKit::Transaction::finished, this, [this, ids](PackageKit::Transaction::Exit exit) {
+        if (exit != PackageKit::Transaction::ExitSuccess) {
+            m_enablingRepositories = false;
+            qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "urpmi alignment: stopped, exit" << exit;
+            return;
+        }
+        enableRepositories(ids);
+    });
 }
 
 QString PackageKitSourcesBackend::idDescription()

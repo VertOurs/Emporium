@@ -10,12 +10,12 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- Branch: `claude/lot8-progress`, from `claude/lot7-bugs-real-machine`
-  (lot 7), itself from `Main` at `725819349` (lots 0 to 6). Never work on
-  `master` or `Plasma/6.5`: they are KDE's branches.
-- Last lot finished: 8 (D1, D2, D3: progress). Next: lot 9 (R1 to R4, D7).
-  The owner has tried neither lot 7 nor lot 8 on the real machine; the RPM
-  side of the progress was never measured (see D1).
+- Branch: `claude/lot9-repo-alignment`, from `claude/lot8-progress`, from
+  `claude/lot7-bugs-real-machine`, from `Main` at `725819349` (lots 0 to 6).
+  Never work on `master` or `Plasma/6.5`: they are KDE's branches.
+- Last lot finished: 9 (warning when urpmi and dnf use different Tainted and
+  Nonfree repositories). Next: lot 10 (R1 to R4, D7). The owner tried lots
+  7 and 8 (see D1 to D6); lot 9 is not yet seen by the owner.
 - What the second session did: built the branch again in a new `mageia:10`
   container and ran `tools/check.sh --screenshots` as an unprivileged user:
   "All checks passed", 5 unit tests, 9 headless starts, 14 keyboard paths.
@@ -122,10 +122,18 @@ and `mageia-nonfree-x86_64.repo`; `dnf5 repolist` lists only
 and 9 more), and Mageia's applet keeps offering the `.tainted` builds back
 (`urpmq --auto-select -f`: `lib64dri-drivers-26.2.8-1.mga10.tainted`, mesa,
 mplayer, gstreamer1.0-plugins-ugly…). Mageia's own Discover goes through dnf
-too and would do the same (deduction, not tried). Not handled by Emporium
-yet; the owner was given the `dnf config-manager setopt` line to align dnf
-with urpmi (not verified that `dnf upgrade` then brings the `.tainted`
-builds back).
+too and would do the same (deduction, not tried). Lot 9, owner's choice
+(warn, do not change anything alone): `UrpmiMedia.h` reads urpmi.cfg,
+`PackageKitSourcesBackend` compares with the repositories of PackageKit and
+publishes an inline message (Explore and Updates) with "Enable for
+Emporium", which enables them one after the other and refreshes. Checked on
+the owner's machine with the real PackageKit (private session bus,
+offscreen, 45 s, log at info level): "on for urpmi" and "off for dnf" both
+list the four repositories. The message and the button were not looked at
+or used yet. Known limit: Discover has a single inline message, so this one
+and the offer of a major upgrade (`PackageKitBackend.cpp`) replace each
+other. Not verified that `dnf upgrade` then brings the `.tainted` builds
+back.
 
 ## Test bench
 
@@ -694,6 +702,8 @@ scratch tree; the other steps were never run as a whole.
 | `discover/qml/InstallApplicationButton.qml` | the indicator is `busy` while the task runs |
 | `discover/qml/ProgressView.qml` | the bar is indeterminate while a task runs at 0 % |
 | `discover/qml/ApplicationDelegate.qml` | no Install button in list rows, only the progress of a running task |
+| `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.cpp` | compares the Tainted and Nonfree media of urpmi with the dnf repositories, warning with "Enable for Emporium" (`UrpmiMedia.h`) |
+| `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.h` | same |
 | `discover/FeaturedModel.cpp`, `discover/FeaturedModel.h` | the featured applications are the local selection file; `selection` property; vendor file `emporium/featuredurlrc` |
 | `discover/autotests/CMakeLists.txt` | `SelectionParserTest` |
 | `discover/discoversettings.kcfg` | `showReviews` |

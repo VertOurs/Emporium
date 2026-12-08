@@ -15,6 +15,13 @@ Base: KDE Discover `v6.5.6`.
 
 ### Added
 
+- Mageia: when urpmi (Mageia's update applet) uses the Tainted or Nonfree
+  repositories and dnf does not, Explore and Updates show a warning with an
+  "Enable for Emporium" button, which enables the same repositories for dnf
+  (password asked by polkit) and refreshes the lists. Without it, updates
+  from Emporium replaced the .tainted builds of mesa on the owner's machine.
+  Parser tested by `UrpmiMediaTest`; the button was not yet used on a real
+  machine.
 - New main window: Explore, Installed and Updates tabs at the top (pill
   buttons in the header), search field in the header, application menu
   with Settings and About. On a narrow window the tabs move to the
