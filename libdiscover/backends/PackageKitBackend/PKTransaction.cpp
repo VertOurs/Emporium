@@ -129,6 +129,8 @@ void PKTransaction::trigger(PackageKit::Transaction::TransactionFlags flags)
 
 void PKTransaction::statusChanged()
 {
+    // Emporium: the raw status, to see where the bar stops moving (lot 8)
+    qCDebug(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "transaction status" << m_trans->status() << "percentage" << m_trans->percentage();
     setStatus(m_trans->status() == PackageKit::Transaction::StatusDownload ? Transaction::DownloadingStatus : Transaction::CommittingStatus);
     progressChanged();
 }

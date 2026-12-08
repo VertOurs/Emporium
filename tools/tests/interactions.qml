@@ -26,6 +26,7 @@ Item {
 
     readonly property int settle: 700
     property real widthBefore: 0
+    property Item indicator: null
 
     // --- helpers -------------------------------------------------------------
 
@@ -377,6 +378,33 @@ Item {
                     verify(!appRoot.header.compact, "wide enough again: the search field is back");
                     verify(searchField.visible, "the field is shown");
                     appRoot.width = root.widthBefore;
+                },
+            ],
+        },
+        {
+            name: "A running task shows a sign of life at 0 % and while its bar moves; a row that waits stays still",
+            steps: [
+                () => {
+                    const component = Qt.createComponent("qrc:/qt/qml/org/kde/discover/qml/TransactionProgressIndicator.qml");
+                    verify(component.status === Component.Ready, `the indicator loads: ${component.errorString()}`);
+                    root.indicator = component.createObject(appRoot.contentItem, { width: 200, busy: true, progress: 0, text: "test" });
+                    verify(root.indicator !== null, "the indicator is created");
+                },
+                () => {
+                    verify(root.indicator.background.visible, "busy at 0 %: the frame shows");
+                    verify(Kirigami.Units.longDuration === 0 || root.indicator.animate, "busy: the sign of life runs (unless animations are off)");
+                    root.indicator.progress = 0.4;
+                },
+                () => {
+                    verify(root.indicator.background.visible && (Kirigami.Units.longDuration === 0 || root.indicator.animate), "busy at 40 %: still alive");
+                    root.indicator.busy = false;
+                    root.indicator.progress = 0;
+                },
+                () => {
+                    verify(!root.indicator.background.visible, "not busy at 0 % (an update row that waits): nothing shown");
+                    verify(!root.indicator.animate, "and nothing moves");
+                    root.indicator.destroy();
+                    root.indicator = null;
                 },
             ],
         },

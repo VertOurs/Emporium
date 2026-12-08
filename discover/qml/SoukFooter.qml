@@ -32,7 +32,10 @@ ColumnLayout {
            // only while its header, where the progress is, is on screen
            (applicationWindow().pageStack.currentItem instanceof SoukApplicationPage && applicationWindow().pageStack.currentItem.showsProgressInline)
         || applicationWindow().pageStack.currentItem instanceof ApplicationsListPage
-        || applicationWindow().pageStack.currentItem instanceof UpdatesPage
+        // Not the Updates page: its rows may show no progress with the dnf5
+        // backend of PackageKit, and then only its Cancel button said that
+        // something ran (owner's report, 2026-12-08). The footer shows the
+        // overall progress there.
 
     spacing: 0
 

@@ -97,6 +97,17 @@ Base: KDE Discover `v6.5.6`.
 
 ### Changed
 
+- Flatpak: the progress bar is weighted by download size instead of giving
+  each operation (runtime, extension, application) the same share. With the
+  sizes of a real install of Pinta (8 operations), the bar now goes from 29
+  to 78 % while the GNOME runtime downloads, instead of 75 to 87 %. Unit test
+  `FlatpakProgressTest`; not yet seen on a real install.
+- A running task always shows a sign of life: the frame of its bar from 0 %,
+  a segment that slides while nothing is known, then a light that sweeps the
+  filled part. On the Updates page the window footer now shows the overall
+  progress ("Tasks"), whose bar moves (indeterminate) while nothing is known
+  yet. The indicator is checked by `tools/tests/interactions.qml`; none of
+  it was seen yet on the owner's machine.
 - Compact header: when the window is too narrow for the search field and the
   tabs (the default size is), the search field folds into a button and the
   tabs stay at the top. Ctrl+F or the button shows the field in place of the

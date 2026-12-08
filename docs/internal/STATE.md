@@ -10,12 +10,12 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- Branch: `claude/lot7-bugs-real-machine`, from `Main` at `725819349`
-  (which holds lots 0 to 6). Never work on `master` or `Plasma/6.5`: they
-  are KDE's branches.
-- Last lot finished: 7 (D4, D5, D6 of "Owner's tests on the real machine").
-  Next: lot 8, progress (D1, D2, D3), then lot 9 (R1 to R4, D7). The owner
-  has not yet tried lot 7 on the real machine.
+- Branch: `claude/lot8-progress`, from `claude/lot7-bugs-real-machine`
+  (lot 7), itself from `Main` at `725819349` (lots 0 to 6). Never work on
+  `master` or `Plasma/6.5`: they are KDE's branches.
+- Last lot finished: 8 (D1, D2, D3: progress). Next: lot 9 (R1 to R4, D7).
+  The owner has tried neither lot 7 nor lot 8 on the real machine; the RPM
+  side of the progress was never measured (see D1).
 - What the second session did: built the branch again in a new `mageia:10`
   container and ran `tools/check.sh --screenshots` as an unprivileged user:
   "All checks passed", 5 unit tests, 9 headless starts, 14 keyboard paths.
@@ -54,13 +54,32 @@ Works (owner's report unless said otherwise):
 Defects and requests (owner's report, none investigated yet):
 
 - D1 Progress on the Updates page: during the 34 s only the "Cancel" button
-  showed that something ran; no per-row progress seen. Cause not looked for
-  (perhaps the dnf5 backend reports no per-package progress, not verified).
+  showed that something ran; no per-row progress seen. Cause not measured:
+  the measuring run of lot 8 installed KMines from Flathub (the preferred
+  source), so PackageKit was not used. Debug lines are in place for the
+  next run (`transaction status`, `item progress`, `reporting progress`,
+  category `org.kde.plasma.libdiscover.backend.packagekit`). Lot 8: the
+  window footer ("Tasks") now also shows on the Updates page, and its bar is
+  indeterminate while a task runs at 0 % (`SoukFooter.qml`,
+  `ProgressView.qml`). Not seen on the real machine.
 - D2 Flatpak install: the button says "pending" for a long time with no other
   sign, then the bar appears already above 80 % and does not move until the
-  end. Flatpak removal: 2 s of "pending", no bar.
+  end. Flatpak removal: 2 s of "pending", no bar. Measured (owner's machine,
+  `QT_LOGGING_RULES="org.kde.plasma.libdiscover.backend.*.debug=true"
+  tools/build-mageia.sh run`, log `~/emporium-progress.log`, no timestamps):
+  Pinta and KMines each took 8 Flatpak operations (runtimes, GL drivers,
+  codecs, translations), 590 and 520 MB; Discover gave each operation 1/8 of
+  the bar, and the GNOME runtime (334 MB) was the 7th. Lot 8: shares weighted
+  by download size (`FlatpakProgress.h`, `FlatpakProgressTest` replays the
+  measured sizes). The long "pending" before the first operation was not
+  measured (no timestamps in that log).
 - D3 No sign of life while a task runs (the bar does not move, nothing
-  animates); the owner wants a visible activity indicator.
+  animates); the owner wants a visible activity indicator. Lot 8:
+  `TransactionProgressIndicator.busy` (frame from 0 %, sliding segment, light
+  over the bar), on the install button; checked by
+  `tools/tests/interactions.qml`. Stops when `Kirigami.Units.longDuration` is
+  0; that this is the case when Plasma's animations are off was not
+  verified.
 - D4 Removing audacity from Installed: the maximised window got un-maximised
   by itself. Lot 7: `DiscoverObject::restore()` called `QWindow::show()`,
   which calls `showNormal()` on a desktop (read in qtbase v6.10.0
@@ -651,7 +670,12 @@ scratch tree; the other steps were never run as a whole.
 | `CMakeLists.txt` (root) | `WITH_KCM` and `WITH_NOTIFIER` off by default |
 | `discover/CMakeLists.txt` | program name, desktop and metainfo files, icon, no `snap:` and `apt:` handlers |
 | `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews` saved when changed; `restore()` keeps the maximised state |
-| `libdiscover/backends/PackageKitBackend/PKTransaction.cpp` | removal asks for confirmation only when other applications go too, with a text for beginners |
+| `libdiscover/backends/PackageKitBackend/PKTransaction.cpp` | removal asks for confirmation only when other applications go too, with a text for beginners; raw status logged at debug level |
+| `libdiscover/backends/PackageKitBackend/PackageKitUpdater.cpp` | progress per package logged at debug level |
+| `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.h` | overall progress weighted by download size (`FlatpakProgress.h`); operations logged at debug level |
+| `discover/qml/TransactionProgressIndicator.qml` | `busy`: frame at 0 %, sliding segment, light over the bar |
+| `discover/qml/InstallApplicationButton.qml` | the indicator is `busy` while the task runs |
+| `discover/qml/ProgressView.qml` | the bar is indeterminate while a task runs at 0 % |
 | `discover/FeaturedModel.cpp`, `discover/FeaturedModel.h` | the featured applications are the local selection file; `selection` property; vendor file `emporium/featuredurlrc` |
 | `discover/autotests/CMakeLists.txt` | `SelectionParserTest` |
 | `discover/discoversettings.kcfg` | `showReviews` |
