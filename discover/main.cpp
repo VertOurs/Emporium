@@ -139,8 +139,8 @@ int main(int argc, char **argv)
                      QStringLiteral("© 2026 Raphaël Perrin\n© 2010-2025 KDE Discover"));
     about.setOrganizationDomain("vertours.github.io");
     about.setDesktopFileName(QStringLiteral("io.github.vertours.Emporium"));
-    about.setHomepage(QStringLiteral("https://github.com/VertOurs/souk"));
-    about.setBugAddress("https://github.com/VertOurs/souk/issues");
+    about.setHomepage(QStringLiteral("https://github.com/VertOurs/emporium"));
+    about.setBugAddress("https://github.com/VertOurs/emporium/issues");
     about.addAuthor(QStringLiteral("Raphaël Perrin (Raf)"), i18ndc("emporium", "@info:credit", "Author and maintainer"));
     // Emporium is KDE Discover with another interface: its authors, as Discover names them
     about.addCredit(i18n("Aleix Pol Gonzalez"),

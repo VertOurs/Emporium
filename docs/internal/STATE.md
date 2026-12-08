@@ -24,6 +24,13 @@ proves it, or says "not verified".
   window, see "Visual rework"). Nothing else of lots 1 to 6 was run again:
   the real backends, Flathub and the updates test were not exercised by the
   second session.
+- Session of 8 Dec. (day), branch `claude/happy-ptolemy-ewxtln` from `Main`
+  (`9892839`): the repository was renamed, see "Identity". `tools/check.sh`,
+  run as an unprivileged user in a new `mageia:10` container, fails 2 of the
+  14 keyboard paths: RUN-07 and RUN-03 (the chip "dummy 2.1" of the category
+  page is not found). The same 2 fail on `Main` without this change (same
+  container, separate build, 2026-12-08). The second session of the night saw
+  14 of 14 on the same commit: the cause of the difference was not looked for.
 - To check a change: `tools/check.sh` (add `--screenshots` when the interface
   changed on purpose), inside the `mageia:10` container described under
   "Test bench".
@@ -409,7 +416,14 @@ The four reports are in `docs/internal/review/`. Status after lot 1:
 ## Identity
 
 The program is Emporium since lot 2 (it was Souk from 5 to 8 Dec. 2026, and
-Discover before). The GitHub repository keeps the name `souk` for now.
+Discover before). The GitHub repository is `VertOurs/emporium` since
+8 Dec. 2026 (it was `VertOurs/souk`; GitHub redirects the old address). Its
+default branch is `Main`, with a capital M. Proof:
+`git ls-remote --symref https://github.com/VertOurs/emporium HEAD` answers
+`ref: refs/heads/Main`, run on 2026-12-08; the date of the rename is the
+owner's word, not verified. README, About page (`discover/main.cpp`) and
+metainfo point to the new address. The reports under `docs/internal/review/`
+are archives and keep the old one.
 
 | | Emporium | Discover |
 |---|---|---|
