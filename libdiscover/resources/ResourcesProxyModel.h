@@ -1,12 +1,15 @@
 /*
  *   SPDX-FileCopyrightText: 2010 Jonathan Thomas <echidnaman@kubuntu.org>
  *   SPDX-FileCopyrightText: 2012 Aleix Pol Gonzalez <aleixpol@blue-systems.com>
+ *   SPDX-FileCopyrightText: 2026 Raphaël Perrin (changes for Emporium, see CHANGELOG.md)
  *
  *   SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
 
 #pragma once
 
+#include <QByteArray>
+#include <QHash>
 #include <QQmlParserStatus>
 #include <QSortFilterProxyModel>
 #include <QString>
@@ -65,6 +68,16 @@ class DISCOVERCOMMON_EXPORT ResourcesProxyModel : public QAbstractListModel, pub
     Q_PROPERTY(bool busy READ isBusy NOTIFY busyChanged)
     Q_PROPERTY(ResourcesCount count READ count NOTIFY countChanged FINAL)
 public:
+    // Emporium (2026): how two resources are recognised as the same application, see the .cpp
+    /// The identifier used to compare applications: lower case, without ".desktop", then through @p sameApplications
+    static QString duplicateKey(const QString &appstreamId, const QHash<QString, QString> &sameApplications);
+    /// The pairs of an emporium-same-applications.txt file: each identifier that another one stands for, normalised, to that other one
+    static QHash<QString, QString> parseSameApplications(const QByteArray &contents);
+    /// Every identifier under which the application @p appstreamId may be known, with and without ".desktop", in lower case
+    static QStringList sameApplicationIds(const QString &appstreamId, const QHash<QString, QString> &sameApplications);
+    /// Same, with the pairs of the installed emporium-same-applications.txt
+    static QStringList sameApplicationIds(const QString &appstreamId);
+
     explicit ResourcesProxyModel(QObject *parent = nullptr);
     // Make sure the role values don't change since some get stored in config files.
     enum Roles {

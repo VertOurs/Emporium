@@ -52,6 +52,13 @@ Base: KDE Discover `v6.5.6`.
   again when asked to force it. Emporium now forces the refresh at its start
   (at most once an hour) and when F5 or "Refresh" is used.
 - From Discover 6.5.6: a cancelled transaction is no longer reported as done.
+- An application available as a Mageia package and on Flathub was listed
+  twice when the two catalogs name it differently (`org.gnome.Shotwell.desktop`
+  and `org.gnome.Shotwell`, `pinta.desktop` and
+  `com.github.PintaProject.Pinta`). It is now one entry, and its page offers
+  both sources. The pairs that cannot be guessed are in
+  `emporium-same-applications.txt`, a list distributions can edit.
+- The preferred source is saved as soon as it is changed.
 - A search typed from the page of an application opened from a list lost
   its text and showed "Nothing found".
 - Emptying the search field after a global search goes back to Explore.
@@ -105,6 +112,17 @@ Base: KDE Discover `v6.5.6`.
 - The handlers of `snap:` and `apt:` links: Emporium has no backend for them.
 - The icons of Discover are no longer installed.
 
+- Flatpak is the preferred source of a new installation: when an application
+  exists as a Flatpak and as a Mageia package, the Flatpak is listed and
+  installed by default. "Preferred Source", at the top of the settings,
+  changes it.
+- New settings page: the preferred source, then one switch per source
+  (Flatpak remotes first, then the repositories of Mageia). Kept from the
+  page of Discover: the messages of the backends, adding and removing a
+  source, its priority, "Show contents", "Configure Updates…", the filter
+  by the search field, the confirmation dialogs. Replaced: "Make Default" and
+  "Default Source" by the preferred source. Dropped: the "Missing Backends"
+  list (it offers the backend packages of Discover).
 - The menu has no "Refresh" entry: it was the same action as the "Refresh"
   button of the Updates page. F5 still refreshes from any page.
 - The sidebar of Discover is gone: its search field is in the header, its

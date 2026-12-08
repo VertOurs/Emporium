@@ -1,6 +1,7 @@
 /*
  *   SPDX-FileCopyrightText: 2010 Jonathan Thomas <echidnaman@kubuntu.org>
  *   SPDX-FileCopyrightText: 2012 Aleix Pol Gonzalez <aleixpol@blue-systems.com>
+ *   SPDX-FileCopyrightText: 2026 Raphaël Perrin (changes for Emporium, see CHANGELOG.md)
  *
  *   SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
@@ -8,7 +9,9 @@
 #include "ResourcesProxyModel.h"
 
 #include "libdiscover_debug.h"
+#include <QFile>
 #include <QMetaProperty>
+#include <QStandardPaths>
 #include <cmath>
 #include <qnamespace.h>
 #include <utils.h>
@@ -157,13 +160,122 @@ void ResourcesProxyModel::setSearch(const QString &_searchText)
     }
 }
 
+// Emporium (2026): one entry per application.
+//
+// Upstream only merges two resources when their AppStream identifiers are equal or when one names
+// the other in its <provides><id> list. The catalog of Mageia and the one of Flathub often name the
+// same application differently: "org.gnome.Shotwell.desktop" and "org.gnome.Shotwell",
+// "io.mpv.mpv" and "io.mpv.Mpv", "pinta.desktop" and "com.github.PintaProject.Pinta". Such an
+// application was listed twice. Identifiers are therefore compared through duplicateKey(): lower
+// case, without the ".desktop" suffix, then through the pairs of emporium-same-applications.txt.
+
+/// Lower case and without the ".desktop" suffix
+static QString normalizedId(QStringView appstreamId)
+{
+    QString id = appstreamId.trimmed().toString().toLower();
+    if (id.endsWith(QLatin1String(".desktop"))) {
+        id.chop(8);
+    }
+    return id;
+}
+
+QHash<QString, QString> ResourcesProxyModel::parseSameApplications(const QByteArray &contents)
+{
+    // Who writes this data: the packager (file installed with the program) or the user (same file
+    // in ~/.local/share). It only changes which entries are shown as one. Bounded anyway: at most
+    // 5000 lines are read, and a line that is not "id = id" is skipped.
+    QHash<QString, QString> pairs;
+    const QList<QByteArray> lines = contents.split('\n');
+    int skipped = 0;
+    for (qsizetype i = 0; i < std::min<qsizetype>(lines.size(), 5000); ++i) {
+        const QString line = QString::fromUtf8(lines.at(i)).trimmed();
+        if (line.isEmpty() || line.startsWith(QLatin1Char('#'))) {
+            continue;
+        }
+        const QStringList ids = line.split(QLatin1Char('='));
+        const QString first = ids.size() == 2 ? normalizedId(ids.at(0)) : QString();
+        const QString second = ids.size() == 2 ? normalizedId(ids.at(1)) : QString();
+        if (first.isEmpty() || second.isEmpty() || first.contains(QLatin1Char(' ')) || second.contains(QLatin1Char(' '))) {
+            ++skipped;
+            continue;
+        }
+        // Every identifier of a group leads to the same one, also when a file chains pairs (a = b, b = c)
+        const QString target = pairs.value(second, second);
+        const QString previous = pairs.value(first, first);
+        for (auto it = pairs.begin(); it != pairs.end(); ++it) {
+            if (it.value() == previous) {
+                it.value() = target;
+            }
+        }
+        pairs[first] = target;
+        pairs[previous] = target;
+    }
+    if (skipped > 0) {
+        qCWarning(LIBDISCOVER_LOG) << "emporium-same-applications.txt:" << skipped << "lines are not of the form \"id = id\" and were ignored";
+    }
+    return pairs;
+}
+
+QString ResourcesProxyModel::duplicateKey(const QString &appstreamId, const QHash<QString, QString> &sameApplications)
+{
+    const QString id = normalizedId(appstreamId);
+    return sameApplications.value(id, id);
+}
+
+/// The pairs of the installed emporium-same-applications.txt, read once
+static const QHash<QString, QString> &installedSameApplications()
+{
+    static const QHash<QString, QString> pairs = [] {
+        const QString path = QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("libdiscover/emporium-same-applications.txt"));
+        QFile file(path);
+        if (path.isEmpty() || !file.open(QIODevice::ReadOnly)) {
+            qCInfo(LIBDISCOVER_LOG) << "No emporium-same-applications.txt: applications are merged by identifier only";
+            return QHash<QString, QString>();
+        }
+        // The file shipped is 2 kB; nobody needs more than 1 MB
+        const auto pairs = ResourcesProxyModel::parseSameApplications(file.read(1024 * 1024));
+        qCInfo(LIBDISCOVER_LOG) << "Read" << pairs.size() << "identifiers of applications known under two names from" << path;
+        return pairs;
+    }();
+    return pairs;
+}
+
+QStringList ResourcesProxyModel::sameApplicationIds(const QString &appstreamId, const QHash<QString, QString> &sameApplications)
+{
+    const QString key = duplicateKey(appstreamId, sameApplications);
+    QStringList normalized{key};
+    for (auto it = sameApplications.constBegin(); it != sameApplications.constEnd(); ++it) {
+        if (it.value() == key) {
+            normalized += it.key();
+        }
+    }
+    // Both spellings of each; AppStream compares identifiers without looking at the letter case
+    // (as_cache_get_components_by_id() in AppStream 1.1)
+    QStringList ids;
+    for (const QString &id : std::as_const(normalized)) {
+        ids += id;
+        ids += id + QLatin1String(".desktop");
+    }
+    return ids;
+}
+
+QStringList ResourcesProxyModel::sameApplicationIds(const QString &appstreamId)
+{
+    return sameApplicationIds(appstreamId, installedSameApplications());
+}
+
+static QString installedKey(const QString &appstreamId)
+{
+    return ResourcesProxyModel::duplicateKey(appstreamId, installedSameApplications());
+}
+
 void ResourcesProxyModel::removeDuplicates(QVector<StreamResult> &resources)
 {
     const auto currentApplicationBackend = ResourcesModel::global()->currentApplicationBackend();
     QHash<QString, QString> aliases;
     QHash<QString, QVector<StreamResult>::iterator> storedIds;
     for (auto it = m_displayedResources.begin(); it != m_displayedResources.end(); ++it) {
-        const auto appstreamid = it->resource->appstreamId();
+        const auto appstreamid = it->resource->appstreamId().isEmpty() ? QString() : installedKey(it->resource->appstreamId());
         if (appstreamid.isEmpty()) {
             continue;
         }
@@ -177,13 +289,13 @@ void ResourcesProxyModel::removeDuplicates(QVector<StreamResult> &resources)
 
         const auto alts = it->resource->alternativeAppstreamIds();
         for (const auto &alias : alts) {
-            aliases[alias] = appstreamid;
+            aliases[installedKey(alias)] = appstreamid;
         }
     }
 
     QHash<QString, QVector<StreamResult>::iterator> ids;
     for (auto it = resources.begin(); it != resources.end();) {
-        const auto appstreamid = it->resource->appstreamId();
+        const auto appstreamid = it->resource->appstreamId().isEmpty() ? QString() : installedKey(it->resource->appstreamId());
         if (appstreamid.isEmpty()) {
             ++it;
             continue;
@@ -199,12 +311,13 @@ void ResourcesProxyModel::removeDuplicates(QVector<StreamResult> &resources)
         if (at == storedIds.end()) {
             const auto alts = it->resource->alternativeAppstreamIds();
             for (const auto &alt : alts) {
-                at = storedIds.find(alt);
-                if (at == storedIds.end()) {
+                at = storedIds.find(installedKey(alt));
+                // Emporium (2026): upstream stopped at the first identifier that was NOT found
+                if (at != storedIds.end()) {
                     break;
                 }
 
-                auto aliased = aliases.constFind(alt);
+                auto aliased = aliases.constFind(installedKey(alt));
                 if (aliased != aliases.constEnd()) {
                     at = storedIds.find(aliased.value());
                     if (at != storedIds.end()) {
@@ -224,7 +337,7 @@ void ResourcesProxyModel::removeDuplicates(QVector<StreamResult> &resources)
             if (at == ids.end()) {
                 const auto alts = it->resource->alternativeAppstreamIds();
                 for (const auto &alt : alts) {
-                    at = ids.find(alt);
+                    at = ids.find(installedKey(alt));
                     if (at != ids.end()) {
                         break;
                     }
@@ -242,7 +355,7 @@ void ResourcesProxyModel::removeDuplicates(QVector<StreamResult> &resources)
                 ids[appstreamid] = it;
                 const auto alts = it->resource->alternativeAppstreamIds();
                 for (const auto &alias : alts) {
-                    aliases[alias] = appstreamid;
+                    aliases[installedKey(alias)] = appstreamid;
                 }
                 ++it;
             } else {

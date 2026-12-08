@@ -1,5 +1,6 @@
 /*
  *   SPDX-FileCopyrightText: 2012 Aleix Pol Gonzalez <aleixpol@blue-systems.com>
+ *   SPDX-FileCopyrightText: 2026 Raphaël Perrin (changes for Emporium, see CHANGELOG.md)
  *
  *   SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
@@ -335,6 +336,9 @@ void ResourcesModel::setCurrentApplicationBackend(AbstractResourcesBackend *back
             } else {
                 settings.deleteEntry("currentApplicationBackend");
             }
+            // Emporium (2026): written at once. Upstream leaves it to the end of the program, and the
+            // choice was lost when the program did not end normally.
+            settings.sync();
         }
 
         qCDebug(LIBDISCOVER_LOG) << "setting currentApplicationBackend to" << backend;
@@ -362,7 +366,10 @@ void ResourcesModel::initApplicationsBackend()
 QString ResourcesModel::applicationSourceName() const
 {
     KConfigGroup settings(KSharedConfig::openConfig(), u"ResourcesModel"_s);
-    return settings.readEntry<QString>("currentApplicationBackend", QStringLiteral("packagekit-backend"));
+    // Emporium (2026): Flatpak is the preferred source on a new configuration (upstream: the packages
+    // of the distribution). Without the Flatpak backend, initApplicationsBackend() falls back on the
+    // first backend that has applications.
+    return settings.readEntry<QString>("currentApplicationBackend", QStringLiteral("flatpak-backend"));
 }
 
 QString ResourcesModel::distroName() const

@@ -98,3 +98,5 @@ target_include_directories(DiscoverCommon PRIVATE ${PHONON_INCLUDES} PUBLIC ${CM
 
 install(TARGETS DiscoverCommon DESTINATION ${KDE_INSTALL_LIBDIR}/plasma-discover)
 install(FILES resources/discoverabstractnotifier.notifyrc DESTINATION ${KDE_INSTALL_KNOTIFYRCDIR})
+# Emporium (2026): the applications known under two identifiers, see ResourcesProxyModel.cpp
+install(FILES data/emporium-same-applications.txt DESTINATION ${KDE_INSTALL_DATADIR}/libdiscover)

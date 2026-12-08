@@ -1,9 +1,11 @@
 /*
  *   SPDX-FileCopyrightText: 2017 Aleix Pol Gonzalez <aleixpol@kde.org>
+ *   SPDX-FileCopyrightText: 2026 Raphaël Perrin (changes for Emporium, see CHANGELOG.md)
  *
  *   SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
 
+#include <resources/ResourcesProxyModel.h>
 #include "AppStreamUtils.h"
 
 #include "utils.h"
@@ -141,7 +143,20 @@ QStringList AppStreamUtils::appstreamIds(const QUrl &appstreamUrl)
     if (ret.removeDuplicates() != 0) {
         qDebug() << "AppStreamUtils: Received malformed url" << appstreamUrl;
     }
-    return ret;
+    // Emporium (2026): also the other identifiers the same application is known under in another
+    // source ("org.gnome.Shotwell" for "org.gnome.Shotwell.desktop", the pairs of
+    // emporium-same-applications.txt). Without them the page of an application merged by
+    // ResourcesProxyModel::duplicateKey() does not offer its other sources.
+    QStringList others;
+    for (const QString &id : std::as_const(ret)) {
+        const QStringList same = ResourcesProxyModel::sameApplicationIds(id);
+        for (const QString &other : same) {
+            if (!ret.contains(other, Qt::CaseInsensitive) && !others.contains(other)) {
+                others += other;
+            }
+        }
+    }
+    return ret + others;
 }
 
 QString AppStreamUtils::versionString(const QString &version, const AppStream::Component &appdata)

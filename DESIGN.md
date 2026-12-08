@@ -23,8 +23,8 @@ newer Discover").
 | Search | `ApplicationsListPage.qml` (upstream) | Reused as is. |
 | Installed | `InstalledPage.qml` (upstream) | Reused as is. |
 | Updates | `UpdatesPage.qml` (upstream) | Reused as is. Firmware (fwupd) updates show up here. |
-| Sources and settings | `SourcesPage.qml` (upstream) | Reused as is, opened from the menu. |
-| About | `AboutPage.qml` (upstream) | Reused as is, opened from the menu. |
+| Settings | `SoukSourcesPage.qml` (new) | Preferred source, then one switch per source. Same models as the upstream `SourcesPage.qml`. Opened from the menu. |
+| About | `SoukAboutPage.qml` (new) | The `KAboutData` of the application, without the list of libraries. Opened from the menu. |
 
 ## GNOME Software element to Kirigami equivalent
 

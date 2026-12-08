@@ -1,0 +1,59 @@
+# SPDX-FileCopyrightText: 2026 Raphaël Perrin
+# SPDX-License-Identifier: CC0-1.0
+#
+# The same application under two identifiers
+# ==========================================
+#
+# Emporium shows one entry per application, whatever the number of sources
+# that have it (Mageia's packages, Flathub…). It recognises the same
+# application by its AppStream identifier:
+#
+#   - identical identifiers, or identifiers that only differ by their letter
+#     case or by a ".desktop" suffix (org.gnome.Shotwell.desktop on Mageia,
+#     org.gnome.Shotwell on Flathub), are merged without any help;
+#   - so are the applications whose metadata names the other identifier in
+#     its <provides><id> list (most of Flathub does);
+#   - the remaining ones, where the two catalogs use unrelated identifiers,
+#     are listed in this file.
+#
+# One pair per line: two identifiers separated by "=". Blank lines and lines
+# starting with "#" are ignored. Letter case and a ".desktop" suffix do not
+# matter. A line that is not a pair is ignored with a warning in the log.
+#
+# Distributions and users can edit this list: the file is looked up as
+# libdiscover/emporium-same-applications.txt in the data directories
+# (~/.local/share first, then /usr/share), and the first one found is used.
+#
+# The pairs below were found on 2026-12-08 by comparing the catalog of
+# Mageia 10 (core and updates) with the one of Flathub: same name, different
+# identifiers, checked one by one. Pairs with the same name that are not the
+# same program (GNOME Photos and Koko are both "Photos") are left out.
+
+alizams.desktop = com.github.AlizaMedicalImaging.AlizaMS
+app.f3d.F3D = io.github.f3d_app.f3d
+armagetronad.desktop = org.armagetronad.ArmagetronAdvanced
+asc.desktop = org.asc_hq.ASC
+brasero.desktop = org.gnome.Brasero
+crqt.desktop = io.gitlab.coolreader_ng.crqt-ng
+deluge.desktop = org.deluge_torrent.deluge
+edb.desktop = io.github.eteran.edb-debugger
+enigma.desktop = org.nongnu.enigma
+fr.free.mdoyen.HomeBank = fr.free.Homebank
+gimagereader-qt6.desktop = io.github.manisandro.gImageReader
+hatari.desktop = org.tuxfamily.hatari
+jag.desktop = com.gitlab.coringao.JAG
+klavaro.desktop = net.sourceforge.Klavaro
+megaglest.desktop = org.megaglest.MegaGlest
+moserial.desktop = org.gnome.moserial
+net.wz2100.warzone2100 = net.wz2100.wz2100
+notepadqq.desktop = com.notepadqq.Notepadqq
+openclonk.desktop = org.openclonk.OpenClonk
+org.dosbox-staging.dosbox-staging = io.github.dosbox-staging
+org.openmw.launcher.desktop = org.openmw.OpenMW
+org.puredata.pd-gui = info.puredata.Pd
+org.visualboyadvance_m.visualboyadvance_m = com.vba_m.visualboyadvance-m
+org.xbmc.kodi = tv.kodi.Kodi
+pidgin.desktop = im.pidgin.Pidgin
+pinta.desktop = com.github.PintaProject.Pinta
+qdirstat.desktop = io.github.shundhammer.qdirstat
+remote-viewer = org.virt_manager.virt-viewer

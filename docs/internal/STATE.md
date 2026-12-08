@@ -10,13 +10,13 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- session de nuit du 8 déc., lot en cours : 5
+- session de nuit du 8 déc., lot en cours : 6
 - Branch of that session: `claude/dreamy-planck-nac82k`, started from
   `claude/elegant-faraday-nlmvyz` (`git merge-base` of the two is `3e32e2f86`).
   Never work on `master` or `Plasma/6.5`: they are KDE's branches.
 - Lots of the night session: 0 start, 1 clean-up, 2 name and identity,
   3 updates, 4 bugs confirmed by the reviews, 5 one entry per application,
-  6 visual rework. Done so far: 0, 1, 2, 3, 4.
+  6 visual rework. Done so far: 0, 1, 2, 3, 4, 5.
 - To check a change: `tools/check.sh` (add `--screenshots` when the interface
   changed on purpose), inside the `mageia:10` container described under
   "Test bench".
@@ -169,6 +169,65 @@ Passwords (polkit is not touched by Emporium):
   (`package-install` and `package-remove`: `auth_admin_keep`, same command).
   Not seen on screen: the container has no polkit agent.
 
+## One entry per application, Flatpak by default
+
+Owner's report: an application available as RPM and as Flatpak appears twice
+in a search.
+
+All of this in the container on 2026-12-08, with Mageia's catalog (core and
+updates, 806 applications) and the one of Flathub (3436 applications; Flathub
+is reachable from the container: `flatpak remote-add --system flathub
+https://dl.flathub.org/repo/flathub.flatpakrepo`).
+
+- How Discover merges (`ResourcesProxyModel::removeDuplicates`): two
+  resources are one entry when their AppStream identifiers are equal, or
+  when one names the other in `<provides><id>`. The entry kept is the one of
+  `ResourcesModel.currentApplicationBackend`.
+- The owner's lead (the identifiers of Mageia end in `.desktop`) is partly
+  right. Counted by comparing the two catalogs with a script: 390
+  applications have the same identifier in both; 22 differ by `.desktop` and
+  are merged anyway, because Flathub names the other identifier in
+  `<provides>` (Kate: one entry before any change); 11 differ by `.desktop`
+  or by letter case and are not merged (Shotwell, Clementine, mpv, MyPaint,
+  ScummVM…); and 34 have the same name under unrelated identifiers (Pinta,
+  Brasero, Kodi, Pidgin, Deluge…), 28 of which are the same program.
+- Fix: identifiers are compared in lower case and without `.desktop`, then
+  through a list of pairs, `libdiscover/data/emporium-same-applications.txt`
+  (28 pairs, commented, installed as
+  `share/libdiscover/emporium-same-applications.txt`; a copy in
+  `~/.local/share/libdiscover/` wins). Unit test: `DuplicateKeyTest`, run by
+  `tools/check.sh`.
+- Checked on screen: before the fix "pinta" gives 4 items with Pinta twice
+  and "shotwell" 3 items with Shotwell twice; after, 3 and 2 items, one
+  entry each.
+- The page of an application lists its other sources through
+  `AppStreamUtils::appstreamIds()`: it now also asks for the other
+  identifiers. Checked: `--application appstream://pinta.desktop` and
+  `appstream://org.gnome.Shotwell` both show "Install" and a "From Flathub"
+  source button; before that change they showed "Install from Mageia" and no
+  source button.
+- Flatpak is the preferred source on a new configuration
+  (`ResourcesModel::applicationSourceName()`; upstream: PackageKit). Checked
+  with no `emporiumrc`: the settings show Flatpak selected, "pinta" lists the
+  Flathub entry (361 ratings) and the applications that only exist as RPM
+  carry a "Mageia 10" badge.
+- The choice is stored in `~/.config/emporiumrc`, `[ResourcesModel]
+  currentApplicationBackend` (`flatpak-backend` or `packagekit-backend`).
+  Upstream only wrote it when the program ended normally; it is now written
+  at once. Checked with the keyboard (`xdotool key Tab` 6 times, then
+  `space`, on the settings page): the file holds `packagekit-backend`, and
+  the next start lists the Mageia entry of Pinta (167 ratings).
+- The setting: "Preferred Source" at the top of the new settings page
+  (`SoukSourcesPage.qml`), radio buttons that set
+  `Discover.ResourcesModel.currentApplicationBackend`, the property "Make
+  Default" set in Discover.
+- Limits. The list of pairs only knows the applications found by name on
+  2026-12-08; an application with different names in the two catalogs is
+  still listed twice, until someone adds a line. The Explore rows of
+  Discover only show applications of the preferred source: without any
+  Flatpak remote they are empty (lot 6 replaces them). Installing from
+  either source was not exercised in this lot.
+
 ## Review findings (7 Dec.)
 
 The four reports are in `docs/internal/review/`. Status after lot 1:
@@ -215,7 +274,7 @@ The four reports are in `docs/internal/review/`. Status after lot 1:
 | Window | `SoukWindow`, `SoukHeader`, `SoukFooter`, `SoukDrawerStub` |
 | Explore | `SoukBrowsingPage`, `SoukFeaturedBanner`, `SoukTileGrid`, `SoukCategoryTile`, `SoukAppRow`, `SoukAppCard`, `SoukCategoryPage` |
 | Application page | `SoukApplicationPage`, `SoukInfoTile` |
-| About | `SoukAboutPage` |
+| About, settings | `SoukAboutPage`, `SoukSourcesPage` |
 | Translations | `po/fr/emporium.po`, checked by `tools/check-po.py` |
 | Documents | `README.md`, `COPYING`, `docs/PRIVACY.md`, `DESIGN.md`, `CHANGELOG.md`, `docs/TESTING.md`, `docs/screenshots/` |
 
@@ -298,6 +357,10 @@ decisions; both were set to the most conservative choice.
 
 ## Known limits
 
+- `emporium --test` always loads the dummy backend alone
+  (`DiscoverBackendsFactory::processCommandLine`): anything that needs two
+  sources (preferred source, merged entries) is checked on the real backends
+  under Xvfb with `xdotool`, not by `tools/check.sh`.
 - The label "Updates (Fetching…)" never shows, in Discover either: the QML
   reads `Discover.ResourcesModel.isFetching`, a property that does not exist
   (`grep Q_PROPERTY libdiscover/resources/ResourcesModel.h`; it evaluates to
@@ -340,6 +403,11 @@ decisions; both were set to the most conservative choice.
   QtTest) placed inside the window (`parent: appRoot.contentItem`).
 - The dummy backend answers a refresh (F5) with a message that opens the
   "Update Issue" dialog: keep that test last.
+- A setting written with `KSharedConfig::openConfig()` and no `sync()` is
+  only on disk when the program ends normally: a test that kills the program
+  does not see it.
+- AppStream looks identifiers up without regard to letter case, and in
+  `<provides><id>` too (`as_cache_get_components_by_id` in AppStream 1.1.1).
 - An empty Explore or Installed page says nothing about the interface:
   run `appstreamcli status` and `rpm -q libdnf5-plugin-appstream` first.
 - The dnf5 plugin writes the catalog files again at every refresh, changed
@@ -351,6 +419,9 @@ decisions; both were set to the most conservative choice.
 - ECM writes a git hook at configure time
   (`kde_configure_git_pre_commit_hook`): the build user needs write access
   to `.git/hooks`.
+- After the container is restarted, the first run of the `listbackends` and
+  `listmodes` tests takes 11 s instead of 0.3 s and `listmodes` crashed once
+  at its end (2026-12-08); the next three runs passed. Run the check again.
 - Editing `tools/build-mageia.sh` while it runs breaks the run: bash reads
   scripts as it goes.
 - `tools/check.sh --screenshots` rewrites every PNG even when nothing changed
@@ -402,7 +473,13 @@ scratch tree; the other steps were never run as a whole.
 | `discover/resources.qrc` | the `Souk*.qml` files |
 | `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists |
 | `libdiscover/backends/PackageKitBackend/PackageKitBackend.h` | same |
+| `libdiscover/CMakeLists.txt` | installs `emporium-same-applications.txt` |
+| `libdiscover/appstream/AppStreamUtils.cpp` | `appstreamIds()` also returns the other identifiers of the same application |
+| `libdiscover/resources/ResourcesModel.cpp` | Flatpak preferred by default; the choice is written at once |
+| `libdiscover/resources/ResourcesProxyModel.cpp` | applications merged by normalised identifier and by the list of pairs; one upstream condition corrected in `removeDuplicates()` |
+| `libdiscover/resources/ResourcesProxyModel.h` | same |
 | `libdiscover/resources/ResourcesUpdatesModel.cpp` | `UseOfflineUpdates` read from `discoverrc` |
+| `libdiscover/tests/CMakeLists.txt` | `DuplicateKeyTest` |
 | `libdiscover/resources/discoverabstractnotifier.notifyrc` | icon and desktop entry of Emporium |
 
 `discover/org.kde.discover.desktop.cmake` and
@@ -423,4 +500,5 @@ untouched: upstream changes them at every translation sync.
 | `SoukCategoryPage.qml` | inherits `ApplicationsListPage.qml`, sets its page `header` | v6.5.6 |
 | `io.github.vertours.Emporium.desktop.cmake` | `org.kde.discover.desktop.cmake`, through `tools/sync-upstream-l10n.py` (`tools/check.sh` fails when it is out of date) | v6.5.6 |
 | `io.github.vertours.Emporium.metainfo.xml` | `org.kde.discover.appdata.xml`, same script | v6.5.6 |
+| `SoukSourcesPage.qml` | `SourcesPage.qml` (models, dialogs, per-source actions), replaces it | v6.5.6 |
 | `SoukAboutPage.qml` | `FormCard.AboutPage` of Kirigami Addons (layout and strings), replaces `AboutPage.qml` | Kirigami Addons of Mageia 10 |

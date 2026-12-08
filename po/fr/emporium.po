@@ -120,3 +120,41 @@ msgid "%1 was closed before certain tasks were done, waiting for it to finish."
 msgstr ""
 "%1 a été fermé avant que certaines tâches ne soient terminées. En attente "
 "que ces dernières se terminent."
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@title:group"
+msgid "Preferred Source"
+msgstr "Source préférée"
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@info"
+msgid "When an application exists in several sources"
+msgstr "Quand une application existe dans plusieurs sources"
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@info"
+msgid ""
+"Emporium lists it once and installs it from the preferred source. The other "
+"sources stay available on the page of the application."
+msgstr ""
+"Emporium ne l'affiche qu'une fois et l'installe depuis la source préférée. "
+"Les autres sources restent disponibles sur la fiche de l'application."
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@info description of a source of applications"
+msgid ""
+"Applications published by their developers, most of them on Flathub. Often "
+"more recent; they run in a sandbox."
+msgstr ""
+"Applications publiées par leurs développeurs, pour la plupart sur Flathub. "
+"Souvent plus récentes ; elles s'exécutent dans un bac à sable."
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt ""
+"@info description of a source of applications, %1 is the name of the "
+"distribution"
+msgid ""
+"Packages prepared and tested by %1. They integrate best with the system."
+msgstr ""
+"Paquets préparés et testés par %1. Ce sont eux qui s'intègrent le mieux au "
+"système."

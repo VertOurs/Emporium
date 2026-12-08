@@ -68,8 +68,13 @@ Install, remove (pick a small application, e.g. `kcalc`)
 - [ ] The application is listed in Installed, next to the RPM applications
       that were already there (the page must not be empty).
 - [ ] Remove: the button comes back to Install.
-- [ ] An application available as RPM and as Flatpak: the source button under
-      Install lists both, and switching changes the page.
+- [ ] An application available as RPM and as Flatpak (Pinta, Shotwell, with
+      Flathub added): one entry in the search results; on its page the source
+      button under Install lists both, and switching changes the page.
+- [ ] Menu, Settings, "Preferred Source": Flatpak is selected on a new
+      installation; select Mageia, search the same application again: the
+      entry is the Mageia one. `grep currentApplicationBackend
+      ~/.config/emporiumrc` shows the choice.
 - [ ] (s) License tile: a click lists the licenses with links to their texts,
       and explains the ones that are not free. Age rating tile: a click
       shows the details when there are some, and does nothing otherwise.
@@ -93,7 +98,7 @@ Sources
 
 - [ ] Menu, Settings: the dnf repositories of Mageia (not the urpmi media:
       they are configured separately) and the Flatpak remotes are listed.
-- [ ] Untick then tick a source again; add Flathub if it is missing.
+- [ ] (s) Switch a source off then on again; add Flathub if it is missing.
 
 Command line (same options as Discover)
 

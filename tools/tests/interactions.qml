@@ -306,6 +306,33 @@ Item {
             ],
         },
         {
+            name: "Settings: Tab reaches the switch of a source and Space toggles it",
+            steps: [
+                () => appRoot.currentTopLevel = appRoot.topSourcesComp,
+                () => {
+                    compare(typeName(page), "SoukSourcesPage", "page of the settings");
+                    key(Qt.Key_F, Qt.ControlModifier);
+                    let source = null;
+                    for (let presses = 0; presses < 20 && !source; presses++) {
+                        key(Qt.Key_Tab);
+                        const focused = appRoot.activeFocusItem;
+                        if (focused && focused.objectName.startsWith("source-")) {
+                            source = focused;
+                        }
+                    }
+                    verify(source !== null, "Tab reaches the switch of a source");
+                    root.sourceSwitch = source;
+                    root.sourceWasChecked = source.checked;
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    compare(root.sourceSwitch.checked, !root.sourceWasChecked, "state of the source after Space");
+                    key(Qt.Key_Space);
+                },
+                () => compare(root.sourceSwitch.checked, root.sourceWasChecked, "state of the source after a second Space"),
+            ],
+        },
+        {
             // Last: the dummy backend answers a refresh with a message, shown in a dialog
             name: "F5 refreshes from any page; the menu has Settings and About only",
             steps: [
@@ -325,6 +352,9 @@ Item {
             ],
         },
     ]
+
+    property Item sourceSwitch: null
+    property bool sourceWasChecked: false
 
     property int installedTriggers: 0
     Connections {
