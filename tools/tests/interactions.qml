@@ -25,6 +25,7 @@ Item {
     property QtObject appRoot
 
     readonly property int settle: 700
+    property real widthBefore: 0
 
     // --- helpers -------------------------------------------------------------
 
@@ -338,6 +339,45 @@ Item {
                     appRoot.width = appRoot.header.tabsMinimumWidth + appRoot.tabsHysteresis + 4;
                 },
                 () => verify(appRoot.tabsInHeader, "above the limit plus the margin: tabs in the header"),
+            ],
+        },
+        {
+            name: "A window between the two limits keeps its tabs; Ctrl+F shows the search field in their place, Escape brings them back",
+            steps: [
+                () => {
+                    root.widthBefore = appRoot.width;
+                    appRoot.width = appRoot.header.fullMinimumWidth - 20;
+                },
+                () => {
+                    verify(appRoot.tabsInHeader, "tabs still in the header");
+                    verify(appRoot.header.compact, "search folded into a button");
+                    verify(!searchField.visible, "search field hidden");
+                    key(Qt.Key_F, Qt.ControlModifier);
+                },
+                () => {
+                    verify(searchField.visible && searchField.activeFocus, "Ctrl+F shows the field and gives it the focus");
+                    verify(appRoot.header.searching, "the field is in place of the tabs");
+                    key(Qt.Key_Escape);
+                },
+                () => {
+                    verify(!appRoot.header.searching, "Escape brings the tabs back");
+                    verify(!searchField.visible, "and hides the field");
+                    search("dummy");
+                },
+                () => {
+                    compare(typeName(page), "ApplicationsListPage", "Ctrl+F, a word and Return search");
+                    verify(!appRoot.header.searching, "Return folds the field: the tabs are back");
+                    key(Qt.Key_E, Qt.AltModifier);
+                },
+                () => {
+                    compare(typeName(page), "SoukBrowsingPage", "Alt+E works after a search");
+                    appRoot.width = appRoot.header.fullMinimumWidth + appRoot.tabsHysteresis + 4;
+                },
+                () => {
+                    verify(!appRoot.header.compact, "wide enough again: the search field is back");
+                    verify(searchField.visible, "the field is shown");
+                    appRoot.width = root.widthBefore;
+                },
             ],
         },
         {

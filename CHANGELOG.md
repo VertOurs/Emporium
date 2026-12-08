@@ -43,6 +43,11 @@ Base: KDE Discover `v6.5.6`.
 
 ### Fixed
 
+- A maximised window shrank when a dialog opened (for instance the question
+  before a removal): `DiscoverObject::restore()` called `QWindow::show()`,
+  which calls `showNormal()` on a desktop (qtbase v6.10.0, `qwindow.cpp`).
+  Seen by the owner on Mageia 10 on 2026-12-08; the fix is not yet checked
+  on that machine.
 - Mageia 10: Explore said "Unable to load applications" and Installed stayed
   empty, in this program as in the Discover of Mageia. The cause is a missing
   package, `libdnf5-plugin-appstream`; `tools/build-mageia.sh deps` now
@@ -92,6 +97,17 @@ Base: KDE Discover `v6.5.6`.
 
 ### Changed
 
+- Compact header: when the window is too narrow for the search field and the
+  tabs (the default size is), the search field folds into a button and the
+  tabs stay at the top. Ctrl+F or the button shows the field in place of the
+  tabs; Return, Escape, leaving the field or changing tab folds it again. The
+  tabs move to the footer only under that. Keyboard path in
+  `tools/tests/interactions.qml`; not yet seen on the owner's machine.
+- Removing an RPM application no longer lists the libraries that go with it.
+  The question comes only when other applications are removed too, names
+  them (at most 10) and explains in plain words what happens to them. An
+  installation that removes packages still asks the question of Discover.
+  Unit test `RemovalConfirmationTest`; not yet seen on a real removal.
 - New look of the Explore page: tiles and cards without outline, category
   tiles tinted with the colours of the colour scheme and symbolic icons,
   tabs as pills in the header. On a wide window the category tiles are

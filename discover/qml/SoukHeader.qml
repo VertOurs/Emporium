@@ -19,8 +19,16 @@ import org.kde.kirigami as Kirigami
 /*
  * Window header: search field, top-level tabs and the application menu.
  *
- * When there is not enough room for the tabs, the window shows them in its
- * footer instead (see SoukFooter) and the search field takes the free space.
+ * Three widths (decided by SoukWindow.placeTabs()):
+ * - wide: search field, tabs in the middle, menu;
+ * - compact: the search field becomes a button, so that the tabs stay at the
+ *   top of a window that is not maximised (owner's report, 2026-12-08: the
+ *   tabs left the header as soon as the window was un-maximised). The button,
+ *   or Ctrl+F, shows the field in place of the tabs. Return (the search is
+ *   then in the title of the results), Escape, leaving the field or changing
+ *   tab folds it again, so that the tabs and their Alt shortcuts come back;
+ * - narrow: the tabs are in the window footer (see SoukFooter) and the
+ *   search field takes the free space.
  */
 QQC2.ToolBar {
     id: root
@@ -31,14 +39,48 @@ QQC2.ToolBar {
     property list<T.Action> menuActions
     // Whether the tabs are shown here (true) or in the window footer (false)
     property bool showTabs: true
+    // Whether the search field is folded into a button (see above)
+    property bool compact: false
+    // In compact mode, whether the search field is shown in place of the tabs
+    property bool searching: false
+    readonly property bool searchFieldShown: !compact || searching
+
+    onCompactChanged: searching = false
+    function foldSearch(): void {
+        if (compact && searching) {
+            searchField.text = searchField.currentSearchText;
+            searching = false;
+        }
+    }
+    Connections {
+        target: searchField
+        function onAccepted() {
+            root.foldSearch();
+        }
+    }
+    Connections {
+        target: applicationWindow()
+        function onCurrentTopLevelChanged() {
+            root.foldSearch();
+        }
+    }
+    onSearchFieldShownChanged: {
+        if (!searchFieldShown && searchField.activeFocus) {
+            applicationWindow().pageStack.currentItem?.forceActiveFocus();
+        }
+    }
 
     // Width under which the tabs no longer fit next to the search field. It
     // is computed from the widest the tab bar has been so far: the label of
     // the Updates tab changes ("Fetching…", the number of updates), and the
     // tabs must not jump between header and footer each time it does.
     property real widestTabBar: 0
-    readonly property real tabsMinimumWidth: widestTabBar + 2 * sideWidth + 2 * layout.spacing + leftPadding + rightPadding
+    // Narrowest width with the tabs in the header (compact mode)
+    readonly property real tabsMinimumWidth: widestTabBar + 2 * compactSideWidth + 2 * layout.spacing + leftPadding + rightPadding
+    // Narrowest width with the tabs and the search field (wide mode)
+    readonly property real fullMinimumWidth: widestTabBar + 2 * sideWidth + 2 * layout.spacing + leftPadding + rightPadding
     readonly property real sideWidth: Kirigami.Units.gridUnit * 12
+    readonly property real compactSideWidth: Math.max(searchButton.implicitWidth, menuButton.implicitWidth)
 
     // The list page the search field filters, if the current page is one
     readonly property Item searchTarget: {
@@ -62,14 +104,40 @@ QQC2.ToolBar {
         }
     }
 
+    // Typing on a page starts a search (DiscoverPage.qml)
     function suggestSearchText(text: string): void {
+        openSearch();
         searchField.text = text;
+    }
+
+    // Called by the window at every page change: the folded field of the
+    // compact header stays folded, the page keeps the focus
+    function forceSearchFieldFocus(): void {
+        if (!searchFieldShown) {
+            return;
+        }
+        if (!Kirigami.InputMethod.willShowOnActive) {
+            searchField.forceActiveFocus();
+        }
+    }
+
+    // The search button and Ctrl+F: unfold the field in compact mode
+    function openSearch(): void {
+        if (compact) {
+            searching = true;
+        }
         forceSearchFieldFocus();
     }
 
-    function forceSearchFieldFocus(): void {
-        if (!Kirigami.InputMethod.willShowOnActive) {
-            searchField.forceActiveFocus();
+    // In compact mode the shortcut of the hidden field is off (Kirigami
+    // enables it only while the field is visible, ActionTextField.qml), so
+    // Ctrl+F is handled here
+    Shortcut {
+        sequences: [StandardKey.Find]
+        enabled: root.compact && !root.searching
+        onActivated: {
+            root.openSearch();
+            searchField.selectAll();
         }
     }
 
@@ -80,16 +148,49 @@ QQC2.ToolBar {
 
         spacing: Kirigami.Units.smallSpacing
 
+        QQC2.ToolButton {
+            id: searchButton
+
+            visible: root.compact && !root.searching
+            text: i18n("Search")
+            icon.name: "search"
+            display: QQC2.AbstractButton.IconOnly
+            Layout.alignment: Qt.AlignVCenter
+
+            onClicked: root.openSearch()
+
+            QQC2.ToolTip.text: text
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+        }
+
         SearchField {
             id: searchField
 
-            Layout.fillWidth: !root.showTabs
+            visible: root.searchFieldShown
+            Layout.fillWidth: !root.showTabs || root.compact
             Layout.preferredWidth: root.sideWidth
             Layout.alignment: Qt.AlignVCenter
 
+            // Compact mode: Escape folds the field back and shows the tabs
+            Keys.onEscapePressed: event => {
+                if (root.compact) {
+                    root.foldSearch();
+                } else {
+                    event.accepted = false;
+                }
+            }
+            onActiveFocusChanged: {
+                if (!activeFocus) {
+                    root.foldSearch();
+                }
+            }
+
             // Give the search field keyboard focus by default, unless it would
-            // make the virtual keyboard appear, because we don't want that
-            focus: !Kirigami.InputMethod.willShowOnActive
+            // make the virtual keyboard appear, because we don't want that.
+            // Never while it is hidden: a hidden field with the focus ate the
+            // Alt shortcuts of the tabs (tools/tests/interactions.qml, 2026-12-08)
+            focus: !Kirigami.InputMethod.willShowOnActive && root.searchFieldShown
 
             page: root.searchTarget ?? window.leftPage
 
@@ -127,7 +228,7 @@ QQC2.ToolBar {
             Layout.fillHeight: true
             implicitHeight: tabBar.implicitHeight
 
-            visible: root.showTabs
+            visible: root.showTabs && !(root.compact && root.searching)
 
             Row {
                 id: tabBar
@@ -211,7 +312,7 @@ QQC2.ToolBar {
         // Same width as the search field so that the tabs stay centered
         RowLayout {
             Layout.fillWidth: false
-            Layout.preferredWidth: root.showTabs ? root.sideWidth : -1
+            Layout.preferredWidth: root.showTabs ? (root.compact ? root.compactSideWidth : root.sideWidth) : -1
             Layout.alignment: Qt.AlignVCenter
 
             spacing: 0

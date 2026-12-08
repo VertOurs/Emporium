@@ -251,7 +251,10 @@ Kirigami.ApplicationWindow {
     // The tabs sit in the header when they fit, in the footer otherwise.
     // They come back to the header only once there is some room to spare, so
     // that a window whose width is right at the limit does not flicker.
+    // Same rule for the search field, folded into a button (compact header)
+    // when it does not fit next to the tabs.
     property bool tabsInHeader: true
+    property bool headerCompact: false
     readonly property real tabsHysteresis: Kirigami.Units.gridUnit * 2
     function placeTabs(): void {
         if (width < soukHeader.tabsMinimumWidth) {
@@ -259,11 +262,19 @@ Kirigami.ApplicationWindow {
         } else if (width >= soukHeader.tabsMinimumWidth + (tabsInHeader ? 0 : tabsHysteresis)) {
             tabsInHeader = true;
         }
+        if (width < soukHeader.fullMinimumWidth) {
+            headerCompact = true;
+        } else if (width >= soukHeader.fullMinimumWidth + (headerCompact ? tabsHysteresis : 0)) {
+            headerCompact = false;
+        }
     }
     onWidthChanged: placeTabs()
     Connections {
         target: soukHeader
         function onTabsMinimumWidthChanged() {
+            window.placeTabs();
+        }
+        function onFullMinimumWidthChanged() {
             window.placeTabs();
         }
     }
@@ -300,6 +311,7 @@ Kirigami.ApplicationWindow {
         // (same action, Discover.ResourcesModel.updateAction), and F5 anywhere.
         menuActions: [showReviewsAction, sourcesAction, aboutAction]
         showTabs: window.tabsInHeader
+        compact: window.tabsInHeader && window.headerCompact
     }
 
     footer: SoukFooter {

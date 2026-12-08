@@ -376,10 +376,14 @@ discover/qml/SoukHeader.qml | Member "name" not found on type "QQuickItem" [miss
 discover/qml/SoukHeader.qml | Member "search" not found on type "QQuickItem" [missing-property] | const search = searchTarget?.search ?? "";
 discover/qml/SoukHeader.qml | Unqualified access [unqualified] | : i18n("Search…")
 discover/qml/SoukHeader.qml | Unqualified access [unqualified] | ? i18n("Search in '%1'…", root.searchTarget.name)
+discover/qml/SoukHeader.qml | Unqualified access [unqualified] | applicationWindow().pageStack.currentItem?.forceActiveFocus();
+discover/qml/SoukHeader.qml | Unqualified access [unqualified] | applicationWindow().pageStack.currentItem?.forceActiveFocus();
 discover/qml/SoukHeader.qml | Unqualified access [unqualified] | const page = applicationWindow().pageStack.currentItem;
 discover/qml/SoukHeader.qml | Unqualified access [unqualified] | if (currentSearchText === "" && window.currentTopLevel === "" && target === window.leftPage && !target.categoryObject) {
 discover/qml/SoukHeader.qml | Unqualified access [unqualified] | if (currentSearchText === "" && window.currentTopLevel === "" && target === window.leftPage && !target.categoryObject) {
 discover/qml/SoukHeader.qml | Unqualified access [unqualified] | page: root.searchTarget ?? window.leftPage
+discover/qml/SoukHeader.qml | Unqualified access [unqualified] | target: applicationWindow()
+discover/qml/SoukHeader.qml | Unqualified access [unqualified] | text: i18n("Search")
 discover/qml/SoukHeader.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@action:button", "Menu")
 discover/qml/SoukHeader.qml | Unqualified access [unqualified] | window.currentTopLevel = window.topBrowsingComp;
 discover/qml/SoukHeader.qml | Unqualified access [unqualified] | window.currentTopLevel = window.topBrowsingComp;

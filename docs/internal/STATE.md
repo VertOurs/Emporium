@@ -10,13 +10,12 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- session de nuit du 8 déc., lot en cours : aucun (lots 0 à 6 faits)
-- Branch: `claude/modest-noether-su2lmp`. It is the branch of the second
-  session of that night; it starts from `claude/dreamy-planck-nac82k` (first
-  session, lots 0 to 6, last commit `ac47919cf`) and adds one commit.
-  Never work on `master` or `Plasma/6.5`: they are KDE's branches.
-- Last lot finished: 6 (visual rework). Next: nothing planned; the owner's
-  tests on the real machine come first, see "To test on the real machine".
+- Branch: `claude/lot7-bugs-real-machine`, from `Main` at `725819349`
+  (which holds lots 0 to 6). Never work on `master` or `Plasma/6.5`: they
+  are KDE's branches.
+- Last lot finished: 7 (D4, D5, D6 of "Owner's tests on the real machine").
+  Next: lot 8, progress (D1, D2, D3), then lot 9 (R1 to R4, D7). The owner
+  has not yet tried lot 7 on the real machine.
 - What the second session did: built the branch again in a new `mageia:10`
   container and ran `tools/check.sh --screenshots` as an unprivileged user:
   "All checks passed", 5 unit tests, 9 headless starts, 14 keyboard paths.
@@ -28,20 +27,69 @@ proves it, or says "not verified".
   changed on purpose), inside the `mageia:10` container described under
   "Test bench".
 
-## To test on the real machine
+## Owner's tests on the real machine (8 Dec. 2026)
 
-Nothing below was seen on the owner's machine; all of it was checked in the
-container only.
+Owner's Mageia 10 Plasma session, build of `Main` at `725819349` with
+`tools/build-mageia.sh`, Flathub added as a system remote
+(`flatpak remotes`), `libdnf5-plugin-appstream` installed (`rpm -q`).
 
-1. Updates: when Mageia's applet shows updates, start Emporium (or press F5):
-   the Updates tab must list them. If not, the three commands of
-   `docs/TESTING.md`, "When Mageia's applet shows updates…".
-2. With Flathub added: search "pinta" or "shotwell": one entry each; its page
-   offers "From Flathub" and Mageia; Settings, "Preferred Source" switches
-   which one is listed.
-3. Explore shows "Mageia Selection", the Plasma tab lists the add-ons,
-   Installed shows RPM and Flatpak badges, and installing then removing one
-   small application works from both sources (never exercised this night).
+Works (owner's report unless said otherwise):
+
+1. Updates: the tab listed the updates Mageia's applet showed; "Update All"
+   installed them. Proof: `/var/lib/PackageKit/transactions.db` has an
+   `update-packages` transaction at 10:24:56 CET, cmdline
+   `build-mageia/prefix/bin/emporium`, succeeded, 34 s; `dnf5 history info 4`
+   lists 46 upgrades from `updates-x86_64` (its times are in UTC);
+   `pkgcli list-updates` is empty afterwards.
+2. Flathub: one entry for pinta, its page offers Flathub and Mageia,
+   "Preferred Source" switches the listed one.
+3. Explore shows "Mageia Selection"; the Plasma tab lists add-ons and a
+   wallpaper installed; Installed shows the RPM and Flatpak badges; pinta
+   installed and removed from Flathub; audacity installed (password prompt
+   shown) and removed from the RPM source, from the list and from its page.
+4. Alt+I and F1 work.
+5. The `PreparedUpgrade` warnings of packagekit-qt are not ours: Mageia's
+   own `DiscoverNotifier` writes the same ones (`journalctl --since 10:20`).
+
+Defects and requests (owner's report, none investigated yet):
+
+- D1 Progress on the Updates page: during the 34 s only the "Cancel" button
+  showed that something ran; no per-row progress seen. Cause not looked for
+  (perhaps the dnf5 backend reports no per-package progress, not verified).
+- D2 Flatpak install: the button says "pending" for a long time with no other
+  sign, then the bar appears already above 80 % and does not move until the
+  end. Flatpak removal: 2 s of "pending", no bar.
+- D3 No sign of life while a task runs (the bar does not move, nothing
+  animates); the owner wants a visible activity indicator.
+- D4 Removing audacity from Installed: the maximised window got un-maximised
+  by itself. Lot 7: `DiscoverObject::restore()` called `QWindow::show()`,
+  which calls `showNormal()` on a desktop (read in qtbase v6.10.0
+  `qwindow.cpp`); it now only clears the minimised state and sets the window
+  visible. Not checked on the real machine.
+- D5 Removal shows a dialog listing the dependencies to remove; the owner
+  finds it frightening for beginners and useless for experts. Lot 7, owner's
+  choice: the question comes only when other applications go too, with a
+  text for beginners (`RemovalConfirmation.h`, `RemovalConfirmationTest`).
+  Installs that remove packages keep Discover's question. Not checked on a
+  real removal.
+- D6 As soon as the window is un-maximised, the top tabs disappear and the
+  search field takes the whole header. Cause: the default width (52 grid
+  units, 936 px in the test run) is under the width needed by the search
+  field and the four tabs (1004 px, printed by a probe of
+  `appRoot.header.tabsMinimumWidth` with the dummy backend), so the tabs went
+  to the footer. The owner did not see them there (not investigated). Lot 7,
+  owner's idea: a compact header between 640 and 1004 px, search folded into
+  a button, tabs kept at the top; keyboard path in
+  `tools/tests/interactions.qml`. Not checked on the real machine.
+- D7 Installed mixes wallpapers, add-ons and system packages at one level;
+  the owner wants them separated.
+- R1 Window header: the icon is too small and sits at the left; wanted
+  bigger, centred, with the title "EMPORIUM" in bold capitals and nothing
+  else (the highlighted tab already says where one is).
+- R2 Hamburger menu: an entry listing the keyboard shortcuts.
+- R3 A Preferences page holding the reviews switch and the choice of tabs on
+  top or a sidebar.
+- R4 "Configuration" only configures the sources: rename it "Sources".
 
 ## Test bench
 
@@ -503,6 +551,22 @@ decisions; both were set to the most conservative choice.
 
 ## Things that cost time (do not rediscover)
 
+- On the owner's machine (French Plasma session, 2026-12-08), `tools/check.sh`
+  without `EMPORIUM_LOCALE` fails the two chip paths (RUN-07, RUN-03), with
+  or without the changes of lot 7; with `EMPORIUM_LOCALE=en_US.UTF-8` all 15
+  pass. Why French breaks them was not looked for.
+- Also there, the identity step of `tools/check.sh` hung: the private bus
+  started `xdg-desktop-portal` and the kwallet portal
+  (`check-logs/run-identity-dbus.log`), which outlived `timeout 30`, and
+  `names=$(...)` waited for its output to close (the inherited output is a
+  deduction, not traced). The names now go to a file. The same services kept
+  writing into `check-home/data` and made the next `rm -rf` fail; it is now
+  tried five times. One run then stopped silently with code 1 right after
+  the D-Bus names were listed; the only command there that set -e can stop
+  on is the `find` for telemetry files, which passed when run again by hand.
+  Guess, not verified: files removed by those services while find walked the
+  tree. That `find` now ends with `|| true`.
+
 - On Mageia, Qt logs to the journal when stderr is not a terminal:
   `QT_FORCE_STDERR_LOGGING=1` is required to see QML errors in a log.
 - `emporium --test file.qml` uses `~/.qttest/` instead of the XDG directories,
@@ -586,7 +650,8 @@ scratch tree; the other steps were never run as a whole.
 |---|---|
 | `CMakeLists.txt` (root) | `WITH_KCM` and `WITH_NOTIFIER` off by default |
 | `discover/CMakeLists.txt` | program name, desktop and metainfo files, icon, no `snap:` and `apt:` handlers |
-| `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews` saved when changed |
+| `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews` saved when changed; `restore()` keeps the maximised state |
+| `libdiscover/backends/PackageKitBackend/PKTransaction.cpp` | removal asks for confirmation only when other applications go too, with a text for beginners |
 | `discover/FeaturedModel.cpp`, `discover/FeaturedModel.h` | the featured applications are the local selection file; `selection` property; vendor file `emporium/featuredurlrc` |
 | `discover/autotests/CMakeLists.txt` | `SelectionParserTest` |
 | `discover/discoversettings.kcfg` | `showReviews` |
