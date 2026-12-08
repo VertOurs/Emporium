@@ -204,7 +204,12 @@ BasicAbstractCard {
                 InstallApplicationButton {
                     id: installButton
                     Layout.alignment: Qt.AlignBottom | Qt.AlignRight
-                    visible: !root.compact
+                    // Emporium: no Install button in the lists. It installed
+                    // from the preferred source without showing the choice of
+                    // sources of the application page (owner's report,
+                    // 2026-12-08). The row still shows the progress of a task
+                    // started from that page.
+                    visible: !root.compact && installButton.isActive
                     application: root.application
                     installOrRemoveButtonDisplayStyle: QQC2.AbstractButton.IconOnly
                 }

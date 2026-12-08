@@ -110,6 +110,23 @@ Defects and requests (owner's report, none investigated yet):
   top or a sidebar.
 - R4 "Configuration" only configures the sources: rename it "Sources".
 
+## urpmi and dnf do not use the same repositories (8 Dec. 2026)
+
+On the owner's machine urpmi has the Tainted and Nonfree media enabled
+(`urpmq --list-media active`) while dnf, hence PackageKit and Emporium, has
+them disabled (`enabled=0` in `/etc/yum.repos.d/mageia-tainted-x86_64.repo`
+and `mageia-nonfree-x86_64.repo`; `dnf5 repolist` lists only
+`mageia-x86_64` and `updates-x86_64`). The updates installed from Emporium on
+8 Dec. therefore replaced the `.tainted` builds of mesa by the Core ones
+(`dnf5 history info 4`: `Replaced lib64dri-drivers-0:26.1.5-1.mga10.tainted`
+and 9 more), and Mageia's applet keeps offering the `.tainted` builds back
+(`urpmq --auto-select -f`: `lib64dri-drivers-26.2.8-1.mga10.tainted`, mesa,
+mplayer, gstreamer1.0-plugins-ugly…). Mageia's own Discover goes through dnf
+too and would do the same (deduction, not tried). Not handled by Emporium
+yet; the owner was given the `dnf config-manager setopt` line to align dnf
+with urpmi (not verified that `dnf upgrade` then brings the `.tainted`
+builds back).
+
 ## Test bench
 
 Everything marked "container" below was run in a `mageia:10` Docker container
@@ -676,6 +693,7 @@ scratch tree; the other steps were never run as a whole.
 | `discover/qml/TransactionProgressIndicator.qml` | `busy`: frame at 0 %, sliding segment, light over the bar |
 | `discover/qml/InstallApplicationButton.qml` | the indicator is `busy` while the task runs |
 | `discover/qml/ProgressView.qml` | the bar is indeterminate while a task runs at 0 % |
+| `discover/qml/ApplicationDelegate.qml` | no Install button in list rows, only the progress of a running task |
 | `discover/FeaturedModel.cpp`, `discover/FeaturedModel.h` | the featured applications are the local selection file; `selection` property; vendor file `emporium/featuredurlrc` |
 | `discover/autotests/CMakeLists.txt` | `SelectionParserTest` |
 | `discover/discoversettings.kcfg` | `showReviews` |

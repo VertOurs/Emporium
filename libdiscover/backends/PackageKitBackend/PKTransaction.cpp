@@ -144,7 +144,10 @@ void PKTransaction::progressChanged()
     }
 
     const auto processedPercentage = percentageWithStatus(m_trans->status(), qBound<int>(0, percent, 100));
-    if (processedPercentage >= 0) {
+    // Emporium: never back. The dnf5 backend first reports 50 % of download,
+    // then 0, and 100, 60, 100 while installing (owner's machine, KMines,
+    // 2026-12-08, debug log): the bar jumped back once at the start.
+    if (processedPercentage >= 0 && processedPercentage >= progress()) {
         setProgress(processedPercentage);
     }
 }

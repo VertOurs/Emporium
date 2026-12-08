@@ -97,6 +97,9 @@ Base: KDE Discover `v6.5.6`.
 
 ### Changed
 
+- RPM progress never goes back within a transaction: the dnf5 backend
+  reports 50 % then 0 at the start of a download (debug log of an install of
+  KMines on the owner's machine).
 - Flatpak: the progress bar is weighted by download size instead of giving
   each operation (runtime, extension, application) the same share. With the
   sizes of a real install of Pinta (8 operations), the bar now goes from 29
@@ -141,6 +144,11 @@ Base: KDE Discover `v6.5.6`.
 
 ### Removed
 
+- The Install button of the rows of search results and category lists: it
+  installed from the preferred source without the choice of sources of the
+  application page (owner's request, 2026-12-08). Return or a click on the
+  row opens that page, as before; a running task still shows its progress
+  in the row.
 - From the home page of Discover: the featured banner, "Most Popular" (the
   most reviewed applications of the ODRS server), "Editor's Choice" (a list
   fetched from autoconfig.kde.org) and "Newly Published & Recently Updated".
