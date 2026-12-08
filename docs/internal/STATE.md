@@ -11,11 +11,19 @@ proves it, or says "not verified".
 ## Reprise (resume here)
 
 - session de nuit du 8 déc., lot en cours : aucun (lots 0 à 6 faits)
-- Branch of that session: `claude/dreamy-planck-nac82k`, started from
-  `claude/elegant-faraday-nlmvyz` (`git merge-base` of the two is `3e32e2f86`).
+- Branch: `claude/modest-noether-su2lmp`. It is the branch of the second
+  session of that night; it starts from `claude/dreamy-planck-nac82k` (first
+  session, lots 0 to 6, last commit `ac47919cf`) and adds one commit.
   Never work on `master` or `Plasma/6.5`: they are KDE's branches.
 - Last lot finished: 6 (visual rework). Next: nothing planned; the owner's
   tests on the real machine come first, see "To test on the real machine".
+- What the second session did: built the branch again in a new `mageia:10`
+  container and ran `tools/check.sh --screenshots` as an unprivileged user:
+  "All checks passed", 5 unit tests, 9 headless starts, 14 keyboard paths.
+  It fixed one defect seen on the screenshots (application page on a narrow
+  window, see "Visual rework"). Nothing else of lots 1 to 6 was run again:
+  the real backends, Flathub and the updates test were not exercised by the
+  second session.
 - To check a change: `tools/check.sh` (add `--screenshots` when the interface
   changed on purpose), inside the `mageia:10` container described under
   "Test bench".
@@ -53,6 +61,11 @@ Everything marked "container" below was run in a `mageia:10` Docker container
   sees that user as "any" and wants a password nobody can type: a rule in
   `/etc/polkit-1/rules.d/` answers yes for the test user. Password prompts
   are therefore never exercised in the container.
+- `tools/check.sh` must run as that unprivileged user, not as root: as root
+  7 of the 14 keyboard paths fail, all those that use a shortcut (Alt+I,
+  Alt+P, Ctrl+F, F5), and the same build passes all 14 as the test user
+  (second session of 2026-12-08, both runs with `--no-build` on one build).
+  Why root loses the shortcuts was not looked for.
 - The program under `Xvfb` with `QT_QPA_PLATFORM=xcb`, a screenshot with
   ImageMagick's `import -window root`, clicks and keys with `xdotool`.
 - Mageia has no `pkcon`: the command line of PackageKit 1.3 is `pkgcli`
@@ -279,6 +292,11 @@ one is named:
   verified with a network capture; verified by the log and the cache only.
 - Application page: more room around the header, larger name, larger Install
   button with the source selector under it.
+  On a narrow window the buttons were cut off at the right edge (first
+  version of `application-narrow-*.png`): the header now stacks as soon as
+  the icon, 10 grid units of name and the buttons do not fit side by side
+  (`stackedMode` in `SoukApplicationPage.qml`). Seen fixed on the new
+  screenshots at 480 px, dummy backend only.
 - Installed: one card per application with a "RPM" or "Flatpak" badge,
   version and size, and a Remove button with its text, 2.2 grid units high.
   Sorting, search and messages are those of Discover's list.

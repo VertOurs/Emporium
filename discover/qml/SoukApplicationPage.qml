@@ -323,7 +323,12 @@ DiscoverPage {
                 readonly property int effectiveMetadataWidth: hasMetadata ? appMetadataLayout.implicitWidth + columnSpacing : 0
                 readonly property int effectiveSpaceAvailable: pageLayout.width - anchors.leftMargin - anchors.rightMargin
 
-                readonly property bool stackedMode: hasMetadata && (effectiveBasicInfoWidth + effectiveMetadataWidth > effectiveSpaceAvailable)
+                // Emporium (2026): the width needed side by side is the icon, a
+                // name of at least 10 grid units and the buttons. The implicit
+                // width of the name cannot be used: it shrinks once the name
+                // wraps, and the buttons were then cut off on a narrow window.
+                readonly property int minimumBasicInfoWidth: Kirigami.Units.iconSizes.enormous + appInfo.padding + Kirigami.Units.gridUnit * 10
+                readonly property bool stackedMode: hasMetadata && (Math.max(effectiveBasicInfoWidth, minimumBasicInfoWidth) + effectiveMetadataWidth > effectiveSpaceAvailable)
 
                 columns: stackedMode || !hasMetadata ? 1 : 2
                 rows: stackedMode ? 2 : 1
@@ -434,8 +439,9 @@ DiscoverPage {
                     id: appMetadataLayout
 
                     Layout.alignment: headerLayout.stackedMode ? Qt.AlignHCenter : Qt.AlignRight | Qt.AlignVCenter
-                    // As wide as its largest button, not as the window
-                    Layout.fillWidth: false
+                    // As wide as its largest button, not as the window; under
+                    // the name, the buttons take the width of the page
+                    Layout.fillWidth: headerLayout.stackedMode
                     Layout.minimumWidth: Kirigami.Units.gridUnit * 14
 
                     spacing: Kirigami.Units.smallSpacing

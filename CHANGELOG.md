@@ -143,6 +143,9 @@ Base: KDE Discover `v6.5.6`.
   repositories of Mageia have a name and a description in plain words, the
   others are behind "Show all repositories".
 - Application page: larger header, name and Install button.
+- Application page on a narrow window: the Install, Launch and source
+  buttons go under the name and take the width of the page; they were cut
+  off at the right edge (seen on `docs/screenshots/application-narrow-*.png`).
 - The menu has no "Refresh" entry: it was the same action as the "Refresh"
   button of the Updates page. F5 still refreshes from any page.
 - The sidebar of Discover is gone: its search field is in the header, its
