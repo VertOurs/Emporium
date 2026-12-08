@@ -1,5 +1,5 @@
 /*
- *   SPDX-FileCopyrightText: 2026 Souk contributors
+ *   SPDX-FileCopyrightText: 2026 Raphaël Perrin
  *
  *   SPDX-License-Identifier: LGPL-2.0-or-later
  */
@@ -34,7 +34,7 @@ BasicAbstractCard {
     Layout.fillWidth: true
     Layout.fillHeight: true
 
-    Accessible.name: i18ndc("souk", "@info accessible name of a tile, %1 is a caption such as 'Size', %2 the value", "%1: %2", label, value)
+    Accessible.name: i18ndc("emporium", "@info accessible name of a tile, %1 is a caption such as 'Size', %2 the value", "%1: %2", label, value)
     Accessible.role: hasDetails ? Accessible.Button : Accessible.StaticText
 
     Keys.onReturnPressed: if (hasDetails) { clicked(); }

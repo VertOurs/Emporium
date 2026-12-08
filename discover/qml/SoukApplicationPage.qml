@@ -2,12 +2,12 @@
  *   SPDX-FileCopyrightText: 2012 Aleix Pol Gonzalez <aleixpol@blue-systems.com>
  *   SPDX-FileCopyrightText: 2022 Nate Graham <nate@kde.org>
  *   SPDX-FileCopyrightText: 2023 ivan tkachenko <me@ratijas.tk>
- *   SPDX-FileCopyrightText: 2026 Souk contributors
+ *   SPDX-FileCopyrightText: 2026 Raphaël Perrin
  *
  *   SPDX-License-Identifier: LGPL-2.0-or-later
  */
 
-// Souk application page. Derived from ApplicationPage.qml (Discover v6.5.5):
+// Souk application page. Derived from ApplicationPage.qml (Discover v6.5.6):
 // only the header changes (large header with the install button and the
 // source selector, then information tiles). Everything below the tiles and
 // all the dialogs are kept identical so that upstream changes to
@@ -460,22 +460,22 @@ DiscoverPage {
 
             SoukInfoTile {
                 iconName: "package-x-generic"
-                label: i18ndc("souk", "@label caption of an information tile", "Version")
+                label: i18ndc("emporium", "@label caption of an information tile", "Version")
                 value: appInfo.application.versionString
             }
 
             SoukInfoTile {
                 iconName: "download"
-                label: i18ndc("souk", "@label caption of an information tile", "Size")
+                label: i18ndc("emporium", "@label caption of an information tile", "Size")
                 value: appInfo.application.sizeDescription
             }
 
             SoukInfoTile {
                 iconName: "license"
-                label: i18ndcp("souk", "@label caption of an information tile", "License", "Licenses", Math.max(1, appInfo.application.licenses.length))
+                label: i18ndcp("emporium", "@label caption of an information tile", "License", "Licenses", Math.max(1, appInfo.application.licenses.length))
                 value: appInfo.application.licenses.length === 0
                     ? i18nc("The app does not provide any licenses", "Unknown")
-                    : appInfo.application.licenses.map(license => license.name).join(i18ndc("souk", "Separator between license names e.g. 'GPL-3.0, Proprietary'", ", "))
+                    : appInfo.application.licenses.map(license => license.name).join(i18ndc("emporium", "Separator between license names e.g. 'GPL-3.0, Proprietary'", ", "))
                 valueColor: appInfo.colorForLicenseType(appInfo.licenseType)
                 hasDetails: appInfo.licenseType !== "free" || appInfo.application.licenses.some(license => license.url !== "")
                 onClicked: {
@@ -490,7 +490,7 @@ DiscoverPage {
             SoukInfoTile {
                 visible: !appInfo.isTechnicalPackage
                 iconName: "user-identity"
-                label: i18ndc("souk", "@label caption of an information tile: minimum age to use the app", "Age Rating")
+                label: i18ndc("emporium", "@label caption of an information tile: minimum age to use the app", "Age Rating")
                 value: appInfo.application.contentRatingMinimumAge === 0
                     ? i18nc("@item As in, the app is suitable for everyone", "Everyone")
                     : i18nc("@item %1 is a person's age in number of years",

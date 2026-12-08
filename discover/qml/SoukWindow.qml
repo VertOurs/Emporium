@@ -1,11 +1,14 @@
 /*
- *   SPDX-FileCopyrightText: 2012 Aleix Pol Gonzalez <aleixpol@blue-systems.com>
- *   SPDX-FileCopyrightText: 2026 Souk contributors
+ *   SPDX-FileCopyrightText: 2015-2025 Aleix Pol Gonzalez, Nate Graham, ivan tkachenko, Devin Lin and the other authors of DiscoverWindow.qml (git log of KDE Discover)
+ *   SPDX-FileCopyrightText: 2026 Raphaël Perrin
  *
- *   SPDX-License-Identifier: LGPL-2.0-or-later
+ *   SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-// Souk main window. Derived from DiscoverWindow.qml (Discover v6.5.5): the
+// DiscoverWindow.qml has no licence header upstream: the licence above is the
+// project licence that org.kde.discover.appdata.xml declares (GPL-2.0+).
+//
+// Emporium main window. Derived from DiscoverWindow.qml (Discover v6.5.6): the
 // sidebar is replaced by a header with tabs, a search field and a menu.
 // Everything else (dialogs, connections to the C++ side) is kept identical so
 // that upstream changes to DiscoverWindow.qml can be ported with a plain diff.
@@ -31,7 +34,7 @@ Kirigami.ApplicationWindow {
     readonly property string topSearchComp: "SearchPage.qml"
     readonly property string topUpdateComp: "UpdatesPage.qml"
     readonly property string topSourcesComp: "SourcesPage.qml"
-    readonly property string topAboutComp: "AboutPage.qml"
+    readonly property string topAboutComp: "SoukAboutPage.qml"
 
     objectName: "DiscoverMainWindow"
     title: leftPage?.title ?? ""
@@ -62,9 +65,12 @@ Kirigami.ApplicationWindow {
 
     // This property is queried from C++, do not remove it
     readonly property string describeSources: feedbackLoader.item?.describeDataSources ?? ""
+    // Emporium sends no usage statistics: Feedback.qml (KUserFeedback, to
+    // telemetry.kde.org) is never loaded. The loader stays because upstream
+    // pages look at feedbackLoader.item.
     Loader {
         id: feedbackLoader
-        active: typeof DiscoverApp.UserFeedbackSettings !== "undefined"
+        active: false
         source: "Feedback.qml"
     }
 
@@ -75,7 +81,7 @@ Kirigami.ApplicationWindow {
     TopLevelPageData {
         id: featuredAction
         icon.name: "go-home"
-        text: i18ndc("souk", "@title:tab the top-level page to discover applications", "&Explore")
+        text: i18ndc("emporium", "@title:tab the top-level page to discover applications", "&Explore")
         component: topBrowsingComp
         objectName: "discover"
     }
@@ -94,7 +100,7 @@ Kirigami.ApplicationWindow {
     TopLevelPageData {
         id: installedAction
         icon.name: "view-list-details"
-        text: i18ndc("souk", "@title:tab the top-level page listing installed applications", "&Installed")
+        text: i18ndc("emporium", "@title:tab the top-level page listing installed applications", "&Installed")
         component: topInstalledComp
         objectName: "installed"
     }
@@ -108,8 +114,8 @@ Kirigami.ApplicationWindow {
         text: Discover.ResourcesModel.isFetching
             ? i18n("&Updates (Fetching…)")
             : (Discover.ResourcesModel.updatesCount > 0
-                ? i18ndc("souk", "@title:tab %1 is the number of available updates", "&Updates (%1)", Discover.ResourcesModel.updatesCount)
-                : i18ndc("souk", "@title:tab", "&Updates"))
+                ? i18ndc("emporium", "@title:tab %1 is the number of available updates", "&Updates (%1)", Discover.ResourcesModel.updatesCount)
+                : i18ndc("emporium", "@title:tab", "&Updates"))
 
         component: topUpdateComp
         objectName: "update"
@@ -515,7 +521,7 @@ Kirigami.ApplicationWindow {
     }
 
     DiscoverApp.UnityLauncher {
-        launcherId: "io.github.vertours.Souk.desktop"
+        launcherId: "io.github.vertours.Emporium.desktop"
         progressVisible: Discover.TransactionModel.count > 0
         progress: Discover.TransactionModel.progress
     }

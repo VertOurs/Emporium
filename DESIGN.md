@@ -1,11 +1,11 @@
 <!--
-SPDX-FileCopyrightText: 2026 Souk contributors
+SPDX-FileCopyrightText: 2026 Raphaël Perrin
 SPDX-License-Identifier: CC0-1.0
 -->
 
-# Souk: design
+# Emporium: design
 
-Souk is a fork of KDE Discover (base: tag `v6.5.5`) that only replaces the QML
+Emporium is a fork of KDE Discover (base: tag `v6.5.5`) that only replaces the QML
 interface. The layout follows GNOME Software; the look stays 100 % KDE
 (Kirigami, Breeze, `Kirigami.Theme` and `Kirigami.Units` only, no hard-coded
 colour or size). `libdiscover/`, the backends and the C++ are left alone,
@@ -34,7 +34,7 @@ a navigation tab bar for five destinations or fewer, above the content on a
 wide window and below it on a narrow one, and for a hamburger menu
 (`application-menu` icon) for global actions: this is what the window does.
 
-| GNOME Software | Souk | Data source |
+| GNOME Software | Emporium | Data source |
 |---|---|---|
 | View switcher in the header bar | pill buttons in `SoukHeader.qml` on a wide window, `Kirigami.NavigationTabBar` in the footer on a narrow one | `ResourcesModel.updatesCount` |
 | Search button | `Kirigami.SearchField` (upstream `SearchField.qml`), Ctrl+F and type-to-search kept | `Navigation.openApplicationList()` |
@@ -96,5 +96,5 @@ Every colour comes from `Kirigami.Theme`, mixed with
   `DiscoverWindow.qml` and `ApplicationPage.qml`. When moving to a newer
   Discover, diff those two upstream files between the tags and port the changes.
 - Strings: upstream strings are reused verbatim with `i18n()` so they stay
-  translated. New strings use `i18nd("souk", …)`; the French catalogue is
-  `po/fr/souk.po`.
+  translated. New strings use `i18nd("emporium", …)`; the French catalogue is
+  `po/fr/emporium.po`.

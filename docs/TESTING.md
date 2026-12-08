@@ -1,5 +1,5 @@
 <!--
-SPDX-FileCopyrightText: 2026 Souk contributors
+SPDX-FileCopyrightText: 2026 Raphaël Perrin
 SPDX-License-Identifier: CC0-1.0
 -->
 
@@ -13,10 +13,10 @@ session and real backends, and has to be done by hand.
 
 ```sh
 tools/build-mageia.sh deps    # once, asks for the root password
-tools/build-mageia.sh         # build, then start Souk
+tools/build-mageia.sh         # build, then start Emporium
 ```
 
-Souk is installed in `build-mageia/prefix`; the Discover of Mageia is left
+Emporium is installed in `build-mageia/prefix`; the Discover of Mageia is left
 untouched, and both can run at the same time. To see QML
 warnings, start it from a terminal with `QT_FORCE_STDERR_LOGGING=1
 tools/build-mageia.sh run`.
@@ -27,7 +27,7 @@ Do it once in Breeze and once in Breeze Dark (System Settings, Colors).
 
 Window
 
-- [ ] The title bar and the About page say Souk; starting Souk while Discover
+- [ ] The title bar and the About page say Emporium; starting Emporium while Discover
       is open gives a second window, not the one of Discover.
 - [ ] Three tabs at the top: Explore, Installed, Updates. No sidebar.
 - [ ] Narrow the window: the tabs move to the bottom, the search field stays.
@@ -75,7 +75,7 @@ Plasma add-ons (KNewStuff)
 
 - [ ] Explore, "Customize Plasma": open "Plasma Widgets" (or another kind).
 - [ ] Install one widget, check that it shows up in "Add Widgets…" on the
-      desktop, then remove it from Souk.
+      desktop, then remove it from Emporium.
 
 Sources
 

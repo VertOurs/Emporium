@@ -1,41 +1,75 @@
-# Discover
+<!--
+SPDX-FileCopyrightText: 2026 Raphaël Perrin
+SPDX-License-Identifier: CC0-1.0
+-->
 
-Discover helps you find and install applications, games, and tools. You can search or browse by category, and look at screenshots and read reviews to help you pick the perfect app.
+# Emporium
 
-![Discover window](https://cdn.kde.org/screenshots/plasma-discover/plasma-discover.png)
+Emporium is a software center for **Mageia 10** with the Plasma desktop. It
+finds, installs, updates and removes RPM packages (through PackageKit and
+dnf5) and Flatpak applications, as well as Plasma add-ons and firmware.
 
-## Features
+It is based on [KDE Discover](https://apps.kde.org/discover/) 6.5.x: the
+engine (backends, transactions, updates) is the one of Discover, and only the
+interface is different. The interface is organised like GNOME Software, with
+Explore, Installed and Updates tabs, and keeps the Breeze look of Plasma.
 
-* Install and download software.
-* Manage software sources, e.g. Flatpak repositories.
-* Upgrade operating system software through PackageKit.
-* Find and install add-ons for Plasma.
+Emporium is not a KDE project and is not supported by KDE or by Mageia.
+The repository is still named `souk`, the first name of the project.
 
-## Support
+![The Explore page](docs/screenshots/explore-light.png)
 
-If you have an issue with Discover, please [open a support thread on KDE Discuss](https://discuss.kde.org/c/help/6).
+## Requirements
 
-## Building
+Mageia 10 (Plasma 6.5, Qt 6.10, KDE Frameworks 6.22). Other distributions
+are not tested.
 
-The easiest way to make changes and test Discover during development is to [build it with kde-builder](https://community.kde.org/Get_Involved/development).
+One package matters more than the others: `libdnf5-plugin-appstream`. It is
+what gives PackageKit the catalog of applications of Mageia's repositories.
+A Plasma installation of Mageia 10 does not have it, and without it neither
+Emporium nor Discover can list any RPM application. `tools/build-mageia.sh
+deps` installs it.
 
-## Vendor Customization
+## Build and run
 
-Want to change the apps featured in the Editor's Choice section? Add a configuration file named `/usr/share/discover/featuredurlrc` that points to a JSON file patterned off the default one present at https://autoconfig.kde.org/discover/featured-5.9.json:
-```toml
-[Software]
-FeaturedListingURL="https://your-url-here/file.json"
+```sh
+git clone https://github.com/VertOurs/souk.git
+cd souk
+tools/build-mageia.sh deps    # once, asks for the root password
+systemctl restart packagekit  # once, as root, after the line above
+tools/build-mageia.sh         # build, then start Emporium
 ```
 
-## Contributing
+Everything is installed into `build-mageia/prefix`; nothing goes into `/usr`
+and the Discover of Mageia is left untouched. Both can run at the same time:
+Emporium has its own name on the session bus, its own configuration
+(`~/.config/emporiumrc`) and its own cache (`~/.cache/emporium`).
 
-Like other projects in the KDE ecosystem, contributions are welcome from all. This repository is managed in [KDE Invent](https://invent.kde.org/plasma/discover), our GitLab instance.
+To start it again later: `tools/build-mageia.sh run`.
 
-* Want to contribute code? See the [GitLab wiki page](https://community.kde.org/Infrastructure/GitLab) for a tutorial on how to send a merge request.
-* Reporting a bug? Please submit it on the [KDE Bugtracking System](https://bugs.kde.org/enter_bug.cgi?format=guided&product=Discover). Please do not use the Issues
-  tab to report bugs.
-* Is there a part of Discover that's not translated? See the [Getting Involved in Translation wiki page](https://community.kde.org/Get_Involved/translation) to see how
-  you can help translate!
+There is no RPM package of Emporium yet.
 
-If you get stuck or need help with anything at all, head over to the [KDE New Contributors room](https://go.kde.org/matrix/#/#kde-welcome:kde.org) on Matrix. For questions about Discover, please ask in the [Plasma Discover room](https://go.kde.org/matrix/#/#plasma-discover:kde.org). See [Matrix](https://community.kde.org/Matrix) for more details.
+## Reporting a bug
 
+Please report problems at <https://github.com/VertOurs/souk/issues>, not to
+KDE: say what you did, what happened, and add the output of
+`QT_FORCE_STDERR_LOGGING=1 tools/build-mageia.sh run` if you can.
+
+## Documents
+
+- [`CHANGELOG.md`](CHANGELOG.md): what differs from KDE Discover.
+- [`DESIGN.md`](DESIGN.md): how the interface is built.
+- [`docs/PRIVACY.md`](docs/PRIVACY.md): which servers Emporium contacts.
+- [`docs/TESTING.md`](docs/TESTING.md): the manual test checklist.
+- [`CLAUDE.md`](CLAUDE.md) and `docs/internal/`: working rules and state of
+  the project.
+
+## Licence
+
+Emporium is free software. Like KDE Discover, it is made of files under the
+GNU General Public License (version 2 or 3) and the GNU Lesser General Public
+License; each file says which one, and the texts are in
+[`LICENSES/`](LICENSES/). See [`COPYING`](COPYING).
+
+© 2026 Raphaël Perrin for Emporium; © 2010-2025 the authors of KDE Discover
+for the code it is based on.

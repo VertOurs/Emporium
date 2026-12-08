@@ -3,6 +3,7 @@
 # even possible to load without a module definition simply by file path.
 module org.kde.discover.qml
 
+# Emporium (2026): SoukWindow is the main window
 singleton Navigation Navigation.qml
 DiscoverWindow DiscoverWindow.qml
 SoukWindow SoukWindow.qml

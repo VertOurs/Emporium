@@ -1,5 +1,5 @@
 /*
- *   SPDX-FileCopyrightText: 2026 Souk contributors
+ *   SPDX-FileCopyrightText: 2026 Emporium contributors
  *
  *   SPDX-License-Identifier: LGPL-2.0-or-later
  */
@@ -10,7 +10,7 @@ import org.kde.kirigami as Kirigami
 
 /*
  * Takes one screenshot per page. Run by tools/check.sh --screenshots through
- * "souk --test", which loads the dummy backend and sets appRoot to
+ * "emporium --test", which loads the dummy backend and sets appRoot to
  * the main window.
  *
  * The files go to docs/screenshots/<page>-<light|dark>.png; light or dark is

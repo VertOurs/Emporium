@@ -1,18 +1,18 @@
-# French translation of the strings added by the Souk interface.
-# SPDX-FileCopyrightText: 2026 Souk contributors
+# French translation of the strings of Emporium.
+# SPDX-FileCopyrightText: 2026 Raphaël Perrin
 # SPDX-License-Identifier: LGPL-2.0-or-later
 #
 # Strings shared with Discover stay in plasma-discover.po and libdiscover.po.
-# This catalogue only holds the strings that Souk*.qml request with
-# i18nd("souk", …). It is maintained by hand: when such a string is added or
-# changed in the QML, update this file.
+# This catalogue only holds the strings requested with i18nd("emporium", …)
+# in discover/. It is kept by hand; tools/check-po.py (run by tools/check.sh)
+# fails when it no longer matches the code.
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: souk\n"
+"Project-Id-Version: emporium\n"
 "Report-Msgid-Bugs-To: \n"
 "PO-Revision-Date: 2026-12-05 20:00+0100\n"
-"Last-Translator: Souk contributors\n"
+"Last-Translator: Raphaël Perrin\n"
 "Language-Team: French\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
@@ -110,5 +110,18 @@ msgid "Age Rating"
 msgstr "Classification par âge"
 
 #: discover/main.cpp
-msgid "Souk, based on KDE Discover"
-msgstr "Souk, fondé sur KDE Discover"
+msgctxt "@info:credit"
+msgid "Author and maintainer"
+msgstr "Auteur et mainteneur"
+
+#: discover/main.cpp
+msgctxt "@info:credit"
+msgid "Based on KDE Discover"
+msgstr "Basé sur KDE Discover"
+
+#: discover/DiscoverObject.cpp
+msgctxt "@info:tooltip %1 is the name of this application"
+msgid "%1 was closed before certain tasks were done, waiting for it to finish."
+msgstr ""
+"%1 a été fermé avant que certaines tâches ne soient terminées. En attente "
+"que ces dernières se terminent."

@@ -1,6 +1,7 @@
 /*
  *  SPDX-FileCopyrightText: 2012 Aleix Pol Gonzalez <aleixpol@blue-systems.com>
  *  SPDX-FileCopyrightText: 2023 ivan tkachenko <me@ratijas.tk>
+ *  SPDX-FileCopyrightText: 2026 Raphaël Perrin (changes for Emporium, see CHANGELOG.md)
  *
  *  SPDX-License-Identifier: LGPL-2.0-or-later
  */

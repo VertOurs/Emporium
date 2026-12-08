@@ -1,0 +1,35 @@
+Emporium
+========
+
+Copyright 2026 Raphaël Perrin
+Copyright 2010-2025 the authors of KDE Discover, on which Emporium is based
+
+Emporium as a whole is distributed under the terms of the GNU General Public
+License, version 2 or version 3:
+
+    SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only
+
+Each source file carries its own licence in an SPDX-License-Identifier line
+(some are under the GNU Lesser General Public License or under BSD or CC0
+terms, all compatible with the above). The texts of all the licences used
+are in the LICENSES/ directory:
+
+    LICENSES/GPL-2.0-only.txt
+    LICENSES/GPL-3.0-only.txt
+    LICENSES/GPL-2.0-or-later.txt
+    LICENSES/LGPL-2.0-or-later.txt
+    LICENSES/LGPL-2.1-only.txt
+    LICENSES/LGPL-3.0-only.txt
+    LICENSES/LicenseRef-KDE-Accepted-GPL.txt
+    LICENSES/LicenseRef-KDE-Accepted-LGPL.txt
+    LICENSES/BSD-3-Clause.txt
+    LICENSES/CC0-1.0.txt
+
+Files that have no licence line of their own are covered by REUSE.toml or,
+for the files inherited from KDE Discover without a header, by the licence
+of that project (GPL-2.0-or-later, as its metainfo file declares).
+
+This program is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
+details.

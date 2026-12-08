@@ -1,9 +1,12 @@
 /*
  *   SPDX-FileCopyrightText: 2015 Aleix Pol Gonzalez <aleixpol@blue-systems.com>
- *   SPDX-FileCopyrightText: 2026 Souk contributors
+ *   SPDX-FileCopyrightText: 2026 Raphaël Perrin
  *
- *   SPDX-License-Identifier: LGPL-2.0-or-later
+ *   SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
+
+// The search field and its behaviour come from DiscoverDrawer.qml (Discover
+// v6.5.6), hence its licence.
 
 pragma ComponentBehavior: Bound
 
@@ -190,7 +193,7 @@ QQC2.ToolBar {
             QQC2.ToolButton {
                 id: menuButton
 
-                text: i18ndc("souk", "@action:button", "Menu")
+                text: i18ndc("emporium", "@action:button", "Menu")
                 icon.name: "application-menu"
                 display: QQC2.AbstractButton.IconOnly
                 checkable: true

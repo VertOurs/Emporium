@@ -1,5 +1,5 @@
 <!--
-SPDX-FileCopyrightText: 2026 Souk contributors
+SPDX-FileCopyrightText: 2026 Raphaël Perrin
 SPDX-License-Identifier: CC0-1.0
 -->
 

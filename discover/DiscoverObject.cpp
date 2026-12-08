@@ -1,5 +1,6 @@
 /*
  *   SPDX-FileCopyrightText: 2012 Aleix Pol Gonzalez <aleixpol@blue-systems.com>
+ *   SPDX-FileCopyrightText: 2026 Raphaël Perrin (changes for Emporium, see CHANGELOG.md)
  *
  *   SPDX-License-Identifier: LGPL-2.0-or-later
  */
@@ -469,11 +470,12 @@ bool DiscoverObject::quitWhenIdle()
     if (!m_sni) {
         m_sni.reset(new KStatusNotifierItem);
         m_sni->setStatus(KStatusNotifierItem::Active);
-        m_sni->setIconByName(QStringLiteral("plasmadiscover"));
-        m_sni->setTitle(i18n("Discover"));
+        // Emporium (2026): its own name and icon
+        m_sni->setIconByName(QStringLiteral("io.github.vertours.Emporium"));
+        m_sni->setTitle(QStringLiteral("Emporium"));
         m_sni->setToolTip(QStringLiteral("process-working-symbolic"),
-                          i18n("Discover"),
-                          i18n("Discover was closed before certain tasks were done, waiting for it to finish."));
+                          QStringLiteral("Emporium"),
+                          i18ndc("emporium", "@info:tooltip %1 is the name of this application", "%1 was closed before certain tasks were done, waiting for it to finish.", QStringLiteral("Emporium")));
         m_sni->setStandardActionsEnabled(false);
 
         connect(TransactionModel::global(), &TransactionModel::countChanged, this, &DiscoverObject::reconsiderQuit);

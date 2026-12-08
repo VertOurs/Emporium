@@ -1,6 +1,6 @@
 [Global]
-IconName=plasmadiscover
-DesktopEntry=org.kde.discover
+IconName=io.github.vertours.Emporium
+DesktopEntry=io.github.vertours.Emporium
 Comment=Discover
 Comment[ar]=استكشف
 Comment[az]=Discover - Proqram Təminatı Mərkəzi

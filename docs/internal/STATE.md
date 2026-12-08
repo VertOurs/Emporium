@@ -10,13 +10,13 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- session de nuit du 8 déc., lot en cours : 2
+- session de nuit du 8 déc., lot en cours : 3
 - Branch of that session: `claude/dreamy-planck-nac82k`, started from
   `claude/elegant-faraday-nlmvyz` (`git merge-base` of the two is `3e32e2f86`).
   Never work on `master` or `Plasma/6.5`: they are KDE's branches.
 - Lots of the night session: 0 start, 1 clean-up, 2 name and identity,
   3 updates, 4 bugs confirmed by the reviews, 5 one entry per application,
-  6 visual rework. Done so far: 0, 1.
+  6 visual rework. Done so far: 0, 1, 2.
 - To check a change: `tools/check.sh` (add `--screenshots` when the interface
   changed on purpose), inside the `mageia:10` container described under
   "Test bench".
@@ -87,7 +87,8 @@ Consequences:
 Checked again without the fallback, container, 2026-12-08, starting state:
 `pkill -x packagekitd; rm -rf /var/cache/PackageKit /var/cache/swcatalog/xml/*
 /var/cache/swcatalog/icons/* ~/.cache ~/.config ~/.local`, then
-`souk --backends packagekit-backend`, screenshot after 90 to 110 s.
+`souk --backends packagekit-backend` (the program was still called souk
+that day), screenshot after 90 to 110 s.
 
 - Before the fix: the catalog arrives during the session, Explore keeps
   "Unable to load applications" (upstream loads the AppStream pool once, at
@@ -127,18 +128,33 @@ The four reports are in `docs/internal/review/`. Status after lot 1:
 | REPO-17 | done: `breeze` is in `TOOLS` of `tools/build-mageia.sh` |
 | REPO-20 | partly: `tools/check.sh` runs `CategoriesTest`, `listbackends`, `listmodes` |
 | CODE-35 | comment reworded; not sent upstream |
+| SEC-02 | done: telemetry never loaded, checked by `tools/check.sh` |
+| SEC-08, CODE-37 | done: no `snap:`/`apt:` handler, `WITH_KCM` and `WITH_NOTIFIER` off by default, checked by `tools/check.sh` |
+| SEC-10 | done: `docs/PRIVACY.md` |
+| SEC-11 | open until lot 6 (the check still contacts autoconfig.kde.org and odrs.gnome.org); written in `docs/PRIVACY.md` |
+| SEC-09 | partly: notifyrc changed, fwupd user agent kept |
+| SEC-05, SEC-12 | open: documented under "Known limits"; the trailers of the commits are the owner's decision |
+| REPO-01 | partly: README of Emporium; the default branch and the description of the GitHub repository are settings the owner has to change |
+| REPO-09 | done: `tools/sync-upstream-l10n.py` |
+| REPO-10, REPO-15, REPO-16 | done, see "Identity" |
+| REPO-11 | done: own icon, no `plasmadiscover` icon installed |
+| REPO-13 | done: `emporium/featuredurlrc` |
+| CODE-33 | done differently: no extraction step, but `tools/check-po.py` fails when the catalogue and the code differ |
+| CODE-38 | done: the tray entry says Emporium |
+| REPO-06, REPO-12 | open: no CI, no RPM |
 | everything else | open, see the lots above |
 
 ## What exists
 
 | Part | Files |
 |---|---|
-| Tools | `tools/check.sh`, `tools/screenshots.qml`, `tools/build-mageia.sh` |
+| Tools | `tools/check.sh`, `tools/screenshots.qml`, `tools/build-mageia.sh`, `tools/sync-upstream-l10n.py`, `tools/check-po.py` |
 | Window | `SoukWindow`, `SoukHeader`, `SoukFooter`, `SoukDrawerStub` |
 | Explore | `SoukBrowsingPage`, `SoukFeaturedBanner`, `SoukTileGrid`, `SoukCategoryTile`, `SoukAppRow`, `SoukAppCard`, `SoukCategoryPage` |
 | Application page | `SoukApplicationPage`, `SoukInfoTile` |
-| Translations | `po/fr/souk.po` |
-| Documents | `README.md` (still Discover's until lot 2), `DESIGN.md`, `CHANGELOG.md`, `docs/TESTING.md`, `docs/screenshots/` |
+| About | `SoukAboutPage` |
+| Translations | `po/fr/emporium.po`, checked by `tools/check-po.py` |
+| Documents | `README.md`, `COPYING`, `docs/PRIVACY.md`, `DESIGN.md`, `CHANGELOG.md`, `docs/TESTING.md`, `docs/screenshots/` |
 
 ## Not tested
 
@@ -152,26 +168,70 @@ The four reports are in `docs/internal/review/`. Status after lot 1:
 
 ## Identity
 
-| | This program | Discover |
+The program is Emporium since lot 2 (it was Souk from 5 to 8 Dec. 2026, and
+Discover before). The GitHub repository keeps the name `souk` for now.
+
+| | Emporium | Discover |
 |---|---|---|
-| Program | `souk` | `plasma-discover` |
-| Displayed name | Souk | Discover |
-| Desktop file, Wayland application id, metainfo | `io.github.vertours.Souk` | `org.kde.discover` |
-| Unique D-Bus name | `io.github.vertours.souk` | `org.kde.discover` |
-| Configuration | `~/.config/soukrc`, `~/.local/state/soukstaterc` | `discoverrc`, `discoverstaterc` |
-| Cache and data | `~/.cache/souk`, `~/.local/share/souk` | `~/.cache/discover`… |
+| Program | `emporium` | `plasma-discover` |
+| Displayed name | Emporium | Discover |
+| Desktop file, Wayland application id, metainfo, icon | `io.github.vertours.Emporium` | `org.kde.discover`, icon `plasmadiscover` |
+| Unique D-Bus name | `io.github.vertours.emporium` | `org.kde.discover` |
+| Configuration | `~/.config/emporiumrc`, `~/.local/state/emporiumstaterc` | `discoverrc`, `discoverstaterc` |
+| Cache and data | `~/.cache/emporium`, `~/.local/share/emporium` | `~/.cache/discover`… |
+| Vendor list of featured applications | `<data dir>/emporium/featuredurlrc` | `/usr/share/discover/featuredurlrc` |
+| Translations of its own strings | domain `emporium` (`po/fr/emporium.po`) | `plasma-discover`, `libdiscover` |
+| Notifications of the backends | `discoverabstractnotifier.notifyrc`, with the icon and desktop entry of Emporium | same file name, with those of Discover |
 
 Proof: step "Identity" of `tools/check.sh` (files installed, D-Bus names
-listed on a live session, no `discoverrc` created).
+listed on a live session, no `discoverrc`, `soukrc` or telemetry file
+created, no Discover icon and no `snap:`/`apt:` handler installed), run in
+the container on 2026-12-08.
 
-Kept on purpose: the names of the CMake targets, plugins, libraries, QML
-modules (`org.kde.discover*`), the translation domain `plasma-discover` and
-the D-Bus signal `org.kde.discover.NotifyNotifier`.
+Files a user or packager sees, and where they come from:
+
+| File | Source |
+|---|---|
+| `README.md`, `COPYING`, `docs/PRIVACY.md` | written for Emporium |
+| `share/applications/io.github.vertours.Emporium*.desktop` (3 files: launcher, `appstream:` links, `flatpak+https:` links) | `discover/io.github.vertours.Emporium.desktop.cmake`, generated by `tools/sync-upstream-l10n.py` from the file of Discover (translations kept) |
+| `share/metainfo/io.github.vertours.Emporium.metainfo.xml` | same script; summary translated as in Discover, description in English and French only |
+| `share/icons/hicolor/scalable/apps/io.github.vertours.Emporium.svg` | `branding/emporium.svg` (made by the owner's session of 7 Dec., commit `3e32e2f86`). Only the scalable size is installed; how it reads at 16 px was not looked at |
+| About page | `discover/qml/SoukAboutPage.qml` and the `KAboutData` of `discover/main.cpp`: author "Raphaël Perrin (Raf)", credits to the three authors Discover names, "© 2026 Raphaël Perrin" and "© 2010-2025 KDE Discover", homepage and bugs on GitHub. Seen on a screenshot in the container |
+
+Outward effects of the names, with the decision taken (rule 6 of
+`CLAUDE.md`; found with `git grep -n -i -E "souk|plasmadiscover|org.kde.discover"`):
+
+| Consumer | Effect | Decision |
+|---|---|---|
+| KDBusService | owns `io.github.vertours.emporium` on the session bus | wanted |
+| KConfig, QStandardPaths | `emporiumrc`, `~/.cache/emporium`; settings made under the name Souk (`soukrc`) are not migrated | accepted: Souk was never released |
+| KUserFeedback | would have reported to telemetry.kde.org as a product named after the component | never loaded (SEC-02) |
+| System tray entry left when the window is closed during a task | says Emporium, with its icon (`discover/DiscoverObject.cpp`) | changed |
+| `discoverabstractnotifier.notifyrc` | notifications of the backends are filed under Emporium's desktop entry; in `/usr` the file would collide with the one of Discover | changed; private prefix only (REPO-12) |
+| fwupd backend | asks LVFS with the user agent `plasma-discover/<version>` (`libdiscover/backends/FwupdBackend/FwupdBackend.cpp`) | kept (SEC-09 open): changing it is one more modified upstream file |
+| Mageia's notifier | looks for `org.kde.discover` on the bus, not for Emporium (SEC-05) | kept, documented under "Known limits" |
+| Version | the About page says "Emporium 6.5.6": the version is the one of Discover | owner's decision (REPO-12, question 5) |
+
+Kept on purpose (internal names): the CMake targets, plugins, libraries, QML
+modules (`org.kde.discover*`), the `Souk*.qml` file names, the translation
+domain `plasma-discover` for the strings of Discover, the directory
+`kxmlgui5/plasmadiscover`, and the D-Bus signal
+`org.kde.discover.NotifyNotifier`.
 
 `discoverrc` is read, never written, in two places: `UseOfflineUpdates`
 (`libdiscover/resources/ResourcesUpdatesModel.cpp`, the setting of System
 Settings) and the `[DistroUpgrade]` group
 (`libdiscover/appstream/AppStreamIntegration.cpp`, upstream code).
+
+Licences (REPO-10, REPO-15, REPO-16): `SoukHeader.qml` and `SoukFooter.qml`
+carry the licence of `DiscoverDrawer.qml`, which they copy from;
+`SoukWindow.qml` names the authors of `DiscoverWindow.qml` and the project
+licence of Discover, because that file has no header upstream; modified
+upstream files carry a 2026 copyright line or an "Emporium (2026)" comment at
+each change; `COPYING` and `REUSE.toml` exist. `reuse lint` was not run
+(not installed in the container). The licence of the logo and whether
+"Raphaël Perrin" is the wanted copyright holder everywhere are the owner's
+decisions; both were set to the most conservative choice.
 
 ## Known limits
 
@@ -179,7 +239,7 @@ Settings) and the `[DistroUpgrade]` group
   tests; they look for the sidebar and were not adapted.
 - `DiscoverWindow.qml`, `DiscoverDrawer.qml`, `BrowsingPage.qml` and
   `ApplicationPage.qml` are still shipped but no longer used.
-- The program cannot be installed into `/usr` next to Discover: the internal
+- Emporium cannot be installed into `/usr` next to Discover: the internal
   files keep their upstream names and paths. A private prefix is required
   (REPO-12).
 - Strings of Discover that name it ("Open Discover in a said mode…") are
@@ -194,7 +254,7 @@ Settings) and the `[DistroUpgrade]` group
 
 - On Mageia, Qt logs to the journal when stderr is not a terminal:
   `QT_FORCE_STDERR_LOGGING=1` is required to see QML errors in a log.
-- `souk --test file.qml` uses `~/.qttest/` instead of the XDG directories,
+- `emporium --test file.qml` uses `~/.qttest/` instead of the XDG directories,
   and its exit code is the number of QML warnings.
 - The desktop style sets a padding on each side of a `QQC2.Control`:
   `padding: 0` alone does not remove it.
@@ -254,8 +314,10 @@ scratch tree; the other steps were never run as a whole.
 
 | File | What changed |
 |---|---|
-| `discover/CMakeLists.txt` | program name, desktop and metainfo files |
-| `discover/DiscoverObject.cpp` | type of the main window |
+| `CMakeLists.txt` (root) | `WITH_KCM` and `WITH_NOTIFIER` off by default |
+| `discover/CMakeLists.txt` | program name, desktop and metainfo files, icon, no `snap:` and `apt:` handlers |
+| `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry |
+| `discover/FeaturedModel.cpp` | vendor file looked up as `emporium/featuredurlrc` |
 | `discover/main.cpp` | `KAboutData`: identity |
 | `discover/qml/Navigation.qml` | window type, application page |
 | `discover/qml/qmldir` | `SoukWindow` |
@@ -263,6 +325,7 @@ scratch tree; the other steps were never run as a whole.
 | `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes |
 | `libdiscover/backends/PackageKitBackend/PackageKitBackend.h` | same |
 | `libdiscover/resources/ResourcesUpdatesModel.cpp` | `UseOfflineUpdates` read from `discoverrc` |
+| `libdiscover/resources/discoverabstractnotifier.notifyrc` | icon and desktop entry of Emporium |
 
 `discover/org.kde.discover.desktop.cmake` and
 `discover/org.kde.discover.appdata.xml` are no longer installed but kept
@@ -280,5 +343,6 @@ untouched: upstream changes them at every translation sync.
 | `SoukFooter.qml` | `DiscoverDrawer.qml` (progress view, tab bar) | v6.5.6 |
 | `SoukDrawerStub.qml` | `DiscoverDrawer.qml` (the functions other files call) | v6.5.6 |
 | `SoukCategoryPage.qml` | inherits `ApplicationsListPage.qml`, sets `listHeader` | v6.5.6 |
-| `io.github.vertours.Souk.desktop.cmake` | `org.kde.discover.desktop.cmake` | v6.5.6 |
-| `io.github.vertours.Souk.metainfo.xml` | `org.kde.discover.appdata.xml` | v6.5.6 |
+| `io.github.vertours.Emporium.desktop.cmake` | `org.kde.discover.desktop.cmake`, through `tools/sync-upstream-l10n.py` (`tools/check.sh` fails when it is out of date) | v6.5.6 |
+| `io.github.vertours.Emporium.metainfo.xml` | `org.kde.discover.appdata.xml`, same script | v6.5.6 |
+| `SoukAboutPage.qml` | `FormCard.AboutPage` of Kirigami Addons (layout and strings), replaces `AboutPage.qml` | Kirigami Addons of Mageia 10 |

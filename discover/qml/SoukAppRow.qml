@@ -1,5 +1,5 @@
 /*
- *   SPDX-FileCopyrightText: 2026 Souk contributors
+ *   SPDX-FileCopyrightText: 2026 Raphaël Perrin
  *
  *   SPDX-License-Identifier: LGPL-2.0-or-later
  */

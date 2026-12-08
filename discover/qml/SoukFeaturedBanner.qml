@@ -1,5 +1,5 @@
 /*
- *   SPDX-FileCopyrightText: 2026 Souk contributors
+ *   SPDX-FileCopyrightText: 2026 Raphaël Perrin
  *
  *   SPDX-License-Identifier: LGPL-2.0-or-later
  */
@@ -33,7 +33,7 @@ QQC2.Control {
     bottomPadding: 0
 
     Accessible.role: Accessible.PageTabList
-    Accessible.name: i18ndc("souk", "@title:group", "Featured Applications")
+    Accessible.name: i18ndc("emporium", "@title:group", "Featured Applications")
 
     Timer {
         // Pause while the user is looking at or handling the banner
@@ -158,7 +158,7 @@ QQC2.Control {
             visible: repeater.count > 1 && (hoverHandler.hovered || activeFocus)
             enabled: view.currentIndex > 0
             icon.name: mirrored ? "go-next" : "go-previous"
-            text: i18ndc("souk", "@action:button", "Previous featured application")
+            text: i18ndc("emporium", "@action:button", "Previous featured application")
             display: QQC2.AbstractButton.IconOnly
             onClicked: view.decrementCurrentIndex()
 
@@ -176,7 +176,7 @@ QQC2.Control {
             visible: repeater.count > 1 && (hoverHandler.hovered || activeFocus)
             enabled: view.currentIndex < view.count - 1
             icon.name: mirrored ? "go-previous" : "go-next"
-            text: i18ndc("souk", "@action:button", "Next featured application")
+            text: i18ndc("emporium", "@action:button", "Next featured application")
             display: QQC2.AbstractButton.IconOnly
             onClicked: view.incrementCurrentIndex()
 

@@ -1,5 +1,6 @@
 /*
  *   SPDX-FileCopyrightText: 2016 Aleix Pol Gonzalez <aleixpol@blue-systems.com>
+ *   SPDX-FileCopyrightText: 2026 Raphaël Perrin (changes for Emporium, see CHANGELOG.md)
  *
  *   SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
@@ -27,8 +28,10 @@ Q_GLOBAL_STATIC(QString, featuredCache)
 
 static QUrl featuredURL()
 {
-    QString config = QStringLiteral("/usr/share/discover/featuredurlrc");
-    KConfigGroup grp(KSharedConfig::openConfig(config), u"Software"_s);
+    // Emporium (2026): its own file, <data dir>/emporium/featuredurlrc, so that a distribution can set
+    // the list of Emporium without changing the one of Discover (/usr/share/discover/featuredurlrc)
+    const QString config = QStandardPaths::locate(QStandardPaths::AppDataLocation, QStringLiteral("featuredurlrc"));
+    KConfigGroup grp(KSharedConfig::openConfig(config.isEmpty() ? QStringLiteral("/nonexistent/featuredurlrc") : config, KConfig::SimpleConfig), u"Software"_s);
     if (grp.hasKey("FeaturedListingURL")) {
         return grp.readEntry("FeaturedListingURL", QUrl());
     }

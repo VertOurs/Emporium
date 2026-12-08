@@ -1,5 +1,6 @@
 /*
  *   SPDX-FileCopyrightText: 2012 Aleix Pol Gonzalez <aleixpol@blue-systems.com>
+ *   SPDX-FileCopyrightText: 2026 Raphaël Perrin (changes for Emporium, see CHANGELOG.md)
  *
  *   SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
@@ -155,8 +156,8 @@ void ResourcesUpdatesModel::init()
 
     // To enable from command line use:
     // kwriteconfig6 --file discoverrc --group Software --key UseOfflineUpdates true
-    // Souk: named explicitly. This is the setting of System Settings (Software Update), which writes it
-    // to discoverrc, while the configuration file of the application is soukrc.
+    // Emporium (2026): named explicitly. This is the setting of System Settings (Software Update), which writes it
+    // to discoverrc, while the configuration file of the application is emporiumrc.
     auto sharedConfig = KSharedConfig::openConfig(QStringLiteral("discoverrc"));
     KConfigGroup group(sharedConfig, u"Software"_s);
     m_offlineUpdates = group.readEntry<bool>("UseOfflineUpdates", false);

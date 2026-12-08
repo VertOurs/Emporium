@@ -95,12 +95,13 @@ add_subdirectory(libdiscover)
 add_subdirectory(discover)
 add_subdirectory(exporter)
 
-option(WITH_KCM "Build and install the updates KCM" ON)
+# Emporium (2026): off by default, the settings module and the notifier of the distribution stay in charge
+option(WITH_KCM "Build and install the updates KCM" OFF)
 if(WITH_KCM)
     add_subdirectory(kcm)
 endif()
 
-option(WITH_NOTIFIER "Build and install the notifier plasmoid" ON)
+option(WITH_NOTIFIER "Build and install the notifier plasmoid" OFF)
 if(WITH_NOTIFIER)
     add_subdirectory(notifier)
 endif()

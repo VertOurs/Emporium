@@ -1,5 +1,6 @@
 /*
  *   SPDX-FileCopyrightText: 2012 Aleix Pol Gonzalez <aleixpol@blue-systems.com>
+ *   SPDX-FileCopyrightText: 2026 Raphaël Perrin (changes for Emporium, see CHANGELOG.md)
  *
  *   SPDX-License-Identifier: LGPL-2.0-or-later
  */
@@ -120,37 +121,40 @@ int main(int argc, char **argv)
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
     }
     QApplication app(argc, argv);
-    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("plasmadiscover")));
+    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("io.github.vertours.Emporium")));
     app.setAttribute(Qt::AA_DontCreateNativeWidgetSiblings);
     app.setQuitLockEnabled(false);
     KCrash::initialize();
     KLocalizedString::setApplicationDomain("plasma-discover");
-    // Souk: an identity of its own (name, configuration, cache, D-Bus name, desktop file), see below.
-    // The translation domain stays the one of Discover so that the upstream strings stay translated.
-    KAboutData about(QStringLiteral("souk"),
-                     QStringLiteral("Souk"),
+    // Emporium (2026): an identity of its own. The component name gives emporiumrc, ~/.cache/emporium
+    // and so on; with the organisation domain it gives the unique D-Bus name
+    // io.github.vertours.emporium; the desktop file name is also the Wayland application id.
+    // The translation domain stays the one of Discover so that the upstream strings stay translated;
+    // the strings of Emporium itself are in the "emporium" domain.
+    KAboutData about(QStringLiteral("emporium"),
+                     QStringLiteral("Emporium"),
                      version,
                      i18n("An application explorer"),
                      KAboutLicense::GPL,
-                     i18n("© 2010-2025 Plasma Development Team"));
-    about.addAuthor(i18n("Aleix Pol Gonzalez"), QString(), QStringLiteral("aleixpol@kde.org"), QStringLiteral("https://proli.net"), QStringLiteral("apol"));
-    about.addAuthor(i18n("Nate Graham"),
-                    i18n("Quality Assurance, Design and Usability"),
-                    QStringLiteral("nate@kde.org"),
-                    QStringLiteral("https://pointieststick.com/"),
-                    QStringLiteral("ngraham"));
-    about.addAuthor(i18n("Dan Leinir Turthra Jensen"),
-                    i18n("KNewStuff"),
-                    QStringLiteral("admin@leinir.dk"),
-                    QStringLiteral("https://leinir.dk/"),
-                    QStringLiteral("leinir"));
-    // "souk" above gives soukrc, ~/.cache/souk and so on; the domain gives the unique D-Bus name
-    // io.github.vertours.souk; the desktop file name is also the Wayland application id.
+                     QStringLiteral("© 2026 Raphaël Perrin\n© 2010-2025 KDE Discover"));
     about.setOrganizationDomain("vertours.github.io");
-    about.setDesktopFileName(QStringLiteral("io.github.vertours.Souk"));
+    about.setDesktopFileName(QStringLiteral("io.github.vertours.Emporium"));
     about.setHomepage(QStringLiteral("https://github.com/VertOurs/souk"));
     about.setBugAddress("https://github.com/VertOurs/souk/issues");
-    about.addCredit(QStringLiteral("Souk contributors"), i18nd("souk", "Souk, based on KDE Discover"));
+    about.addAuthor(QStringLiteral("Raphaël Perrin (Raf)"), i18ndc("emporium", "@info:credit", "Author and maintainer"));
+    // Emporium is KDE Discover with another interface: its authors, as Discover names them
+    about.addCredit(i18n("Aleix Pol Gonzalez"),
+                    i18ndc("emporium", "@info:credit", "Based on KDE Discover"),
+                    QStringLiteral("aleixpol@kde.org"),
+                    QStringLiteral("https://proli.net"));
+    about.addCredit(i18n("Nate Graham"),
+                    i18ndc("emporium", "@info:credit", "Based on KDE Discover"),
+                    QStringLiteral("nate@kde.org"),
+                    QStringLiteral("https://pointieststick.com/"));
+    about.addCredit(i18n("Dan Leinir Turthra Jensen"),
+                    i18ndc("emporium", "@info:credit", "Based on KDE Discover"),
+                    QStringLiteral("admin@leinir.dk"),
+                    QStringLiteral("https://leinir.dk/"));
     about.setProgramLogo(app.windowIcon());
 
     about.setTranslator(i18nc("NAME OF TRANSLATORS", "Your names"), i18nc("EMAIL OF TRANSLATORS", "Your emails"));
