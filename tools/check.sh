@@ -192,7 +192,7 @@ export QT_FORCE_STDERR_LOGGING=1
 # The upstream tests that pass without services (PackageKit, Flatpak, a
 # network connection); the other ones fail or time out on a pristine Discover
 # too in a mageia:10 container.
-EMPORIUM_TESTS='^(CategoriesTest|DuplicateKeyTest|listbackends|listmodes)$'
+EMPORIUM_TESTS='^(CategoriesTest|DuplicateKeyTest|SelectionParserTest|listbackends|listmodes)$'
 
 step "Unit tests of Emporium"
 TEST_LOG=$LOG_DIR/tests.log
@@ -259,12 +259,12 @@ color_scheme() {
 
 color_scheme BreezeLight
 
-# The featured applications normally come from autoconfig.kde.org. For the
-# check they come from a local file, through the vendor file of Emporium
-# (emporium/featuredurlrc in the data directory): applications of the dummy
-# backend, the same at every run, and no request to that server.
-FEATURED_LIST=$RUN_HOME/featured.json
-echo '["dummy://dummy.1","dummy://dummy.2","dummy://dummy.3","dummy://dummy.4","dummy://dummy.5","dummy://dummy.6","dummy://dummy.7","dummy://dummy.8"]' > "$FEATURED_LIST"
+# The selection of the Explore page normally is the file shipped with
+# Emporium, which names real applications. For the check it is a list of
+# applications of the dummy backend, set through the vendor file of Emporium
+# (emporium/featuredurlrc in the data directory).
+FEATURED_LIST=$RUN_HOME/selection.txt
+printf 'dummy://dummy.%s\n' 1 2 3 4 5 6 7 8 > "$FEATURED_LIST"
 for data in "$XDG_DATA_HOME/emporium" "$HOME/.qttest/share/emporium"; do
     mkdir -p "$data"
     printf '[Software]\nFeaturedListingURL=file://%s\n' "$FEATURED_LIST" > "$data/featuredurlrc"
@@ -279,6 +279,7 @@ RUNS=(
     "update|--mode update"
     "sources|--mode sources"
     "about|--mode about"
+    "plasma|--mode plasma"
     "search|--mode search"
     "application|--application dummy://dummy.1"
     "category|--category dummy with stuff"

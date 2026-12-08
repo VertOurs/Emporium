@@ -10,16 +10,30 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- session de nuit du 8 déc., lot en cours : 6
+- session de nuit du 8 déc., lot en cours : aucun (lots 0 à 6 faits)
 - Branch of that session: `claude/dreamy-planck-nac82k`, started from
   `claude/elegant-faraday-nlmvyz` (`git merge-base` of the two is `3e32e2f86`).
   Never work on `master` or `Plasma/6.5`: they are KDE's branches.
-- Lots of the night session: 0 start, 1 clean-up, 2 name and identity,
-  3 updates, 4 bugs confirmed by the reviews, 5 one entry per application,
-  6 visual rework. Done so far: 0, 1, 2, 3, 4, 5.
+- Last lot finished: 6 (visual rework). Next: nothing planned; the owner's
+  tests on the real machine come first, see "To test on the real machine".
 - To check a change: `tools/check.sh` (add `--screenshots` when the interface
   changed on purpose), inside the `mageia:10` container described under
   "Test bench".
+
+## To test on the real machine
+
+Nothing below was seen on the owner's machine; all of it was checked in the
+container only.
+
+1. Updates: when Mageia's applet shows updates, start Emporium (or press F5):
+   the Updates tab must list them. If not, the three commands of
+   `docs/TESTING.md`, "When Mageia's applet shows updates…".
+2. With Flathub added: search "pinta" or "shotwell": one entry each; its page
+   offers "From Flathub" and Mageia; Settings, "Preferred Source" switches
+   which one is listed.
+3. Explore shows "Mageia Selection", the Plasma tab lists the add-ons,
+   Installed shows RPM and Flatpak badges, and installing then removing one
+   small application works from both sources (never exercised this night).
 
 ## Test bench
 
@@ -228,6 +242,90 @@ https://dl.flathub.org/repo/flathub.flatpakrepo`).
   Flatpak remote they are empty (lot 6 replaces them). Installing from
   either source was not exercised in this lot.
 
+## Visual rework (lot 6)
+
+Reference asked for: Bazaar. Its screenshots could not be looked at: the
+GitHub repository only says it moved to gitlab.gnome.org/World/bazaar
+(`curl` of its README, 2026-12-08), and the images of its metainfo file are
+on a host the session cannot reach. The rework follows the brief, not
+pictures.
+
+What was done, each seen on a screenshot of the real backends in the
+container (French session for most), and covered by the keyboard tests where
+one is named:
+
+- Explore: "Mageia Selection" (20 applications of
+  `discover/data/selection-mageia.txt`, all 20 found with Flathub and the
+  Mageia repositories enabled), then the category tiles. Section titles are
+  1.6 times the base size, cards show 64 px icons. The banner, "Most
+  Popular", "Editor's Choice" and "Newly Published & Recently Updated" are
+  gone. Test: "A card of the selection opens its application".
+- The candidates of the selection were checked against both catalogs with a
+  script: Firefox, Thunderbird, LibreOffice, GIMP, Krita, Steam and HandBrake
+  are only on Flathub (Mageia's catalog of core and updates does not list
+  them as applications); the 13 others are in both.
+- Plasma tab (fourth tab, also in the footer of a narrow window; `--mode
+  plasma`; Alt+P): the add-on tiles that were at the bottom of Explore. In
+  the container the KDE Store only gave "Plasma Widgets".
+- Reviews: off by default. Setting: "Show Reviews" in the menu and in
+  Settings, stored in `emporiumrc`, `[Emporium] showReviews`. While off: the
+  log says "OdrsReviewsBackend: reviews are off, the ratings are not
+  fetched", `~/.cache/emporium` holds no `ratings` directory after a start,
+  the application page does not create the reviews model (which is what
+  asks for the reviews of an application), lists show no stars and Explore
+  no "Highest-Rated" row. That needed 6 lines of C++
+  (`OdrsReviewsBackend::fetchRatings`). Limit: after turning reviews on, the
+  ratings are only fetched at the next start (a message says so). Not
+  verified with a network capture; verified by the log and the cache only.
+- Application page: more room around the header, larger name, larger Install
+  button with the source selector under it.
+- Installed: one card per application with a "RPM" or "Flatpak" badge,
+  version and size, and a Remove button with its text, 2.2 grid units high.
+  Sorting, search and messages are those of Discover's list.
+- Settings: two tabs. "General": preferred source, reviews, "Configure
+  Updates…". "Repositories": Flatpak remotes, then the repositories of
+  Mageia with a name and a description in plain words for the six main ones
+  (core, non-free, tainted and their updates); the others are behind "Show
+  all repositories". Keyboard: Tab to the tab bar, Right (run with
+  `xdotool`).
+- Not done from the brief: nothing was left as a mock-up. Left as they are:
+  the Updates page and the search results list (Discover's).
+
+Can the Installed page tell what the user installed from what the system
+installed? (study only, no code)
+
+- dnf5 knows a reason per package: `dnf5 repoquery --installed --qf "%{name}
+  %{reason}\n" bash emporium-testpkg` prints "bash Dependency" and
+  "emporium-testpkg User".
+- PackageKit does not expose it: the source of its dnf5 backend (1.3.5,
+  `backends/dnf5/`) never reads the reason, the filters of the PackageKit API
+  have nothing like "installed by the user" (`PK_FILTER_ENUM_*` in the same
+  source), and `pkgcli organization` lists no filter.
+- On Mageia the reason is of little use anyway: packages installed by the
+  installer or by urpmi have no dnf history, and dnf5 counts them as "User"
+  (in the container, 1806 of 2045 installed packages: `dnf5 repoquery
+  --userinstalled | wc -l`).
+- Conclusion: not through PackageKit. It would take a call to dnf5 itself
+  (a helper or libdnf5 in C++), and would still be wrong for everything
+  urpmi installed. The Installed page already narrows the list another way:
+  it only shows what has AppStream metadata (applications, plus the add-ons
+  and fonts that have some).
+
+French session: what stays in English (screenshots of Explore, an
+application page, Plasma, Updates, Installed and Settings with
+`LANG=fr_FR.UTF-8`, real backends):
+
+- From Emporium: nothing seen. Its strings are in `po/fr/emporium.po` (49
+  strings, `tools/check-po.py`).
+- From Discover's catalogue: nothing seen on those pages.
+- From the catalogs (AppStream data): the summaries and descriptions of the
+  applications that have no French translation there, for example Firefox,
+  Thunderbird, LibreOffice, KeePassXC, GIMP (summary), VLC, Audacity and OBS
+  Studio on Flathub; the names of packages and repositories without a
+  description. Emporium cannot translate those.
+- Mixed labels: the title of the Installed page is Discover's "Installé(s)"
+  while the tab says "Installées".
+
 ## Review findings (7 Dec.)
 
 The four reports are in `docs/internal/review/`. Status after lot 1:
@@ -261,8 +359,9 @@ The four reports are in `docs/internal/review/`. Status after lot 1:
 | CODE-05 | done differently: the threshold uses the widest tab bar seen so far and a margin of 2 grid units; the "Fetching…" label of the review cannot appear at all, see "Known limits" |
 | CODE-19, REPO-04, REPO-05 (CODE-20), CODE-36 | done in `tools/check.sh`: application and category runs, keyboard paths, warning filters anchored to files, `tools/qmllint-baseline.txt` (421 notes; a new note fails), Qt 6 qmllint first |
 | CODE-22, REPO-08, REPO-18, RUN-13 | done: CHANGELOG, DESIGN and TESTING corrected |
-| SEC-11 | half done: the check takes its featured list from a local file; it still asks odrs.gnome.org for ratings (lot 6) |
-| RUN-09 to RUN-12, RUN-14, RUN-15, CODE-23 to CODE-32 | open (not in the lots of the night) |
+| SEC-11 | done: the check takes its selection from a local file and, reviews being off by default, asks nothing to odrs.gnome.org (the dummy applications still name screenshots on the web) |
+| RUN-12 | half done: the "Only binding to one of multiple key bindings" warning is gone (single key sequences for Settings and About; `tools/check.sh` opens the menu and would fail on it); the tooltip that stays was not looked at |
+| RUN-09 to RUN-11, RUN-14, RUN-15, CODE-23 to CODE-25, CODE-27 to CODE-32 | open (not in the lots of the night) |
 | REPO-06, REPO-12 | open: no CI, no RPM |
 | everything else | open, see the lots above |
 
@@ -272,7 +371,8 @@ The four reports are in `docs/internal/review/`. Status after lot 1:
 |---|---|
 | Tools | `tools/check.sh`, `tools/screenshots.qml`, `tools/build-mageia.sh`, `tools/sync-upstream-l10n.py`, `tools/check-po.py`, `tools/tests/interactions.qml`, `tools/qmllint-baseline.txt` |
 | Window | `SoukWindow`, `SoukHeader`, `SoukFooter`, `SoukDrawerStub` |
-| Explore | `SoukBrowsingPage`, `SoukFeaturedBanner`, `SoukTileGrid`, `SoukCategoryTile`, `SoukAppRow`, `SoukAppCard`, `SoukCategoryPage` |
+| Explore | `SoukBrowsingPage`, `SoukSelection`, `SoukSectionHeading`, `SoukTileGrid`, `SoukCategoryTile`, `SoukAppRow`, `SoukAppCard`, `SoukCategoryPage`, `SoukCategories`; data: `discover/data/selection-mageia.txt` |
+| Plasma, Installed | `SoukPlasmaPage`, `SoukInstalledPage`, `SoukInstalledDelegate`, `SoukSourceBadge` |
 | Application page | `SoukApplicationPage`, `SoukInfoTile` |
 | About, settings | `SoukAboutPage`, `SoukSourcesPage` |
 | Translations | `po/fr/emporium.po`, checked by `tools/check-po.py` |
@@ -395,9 +495,12 @@ decisions; both were set to the most conservative choice.
   `GridLayout` is unreliable; `SoukTileGrid` uses a `Grid` positioner.
 - QML files are compiled into the binary (`resources.qrc`): rebuild after
   every QML change, and list every new file there.
-- The container reaches `autoconfig.kde.org` directly: without the local
-  featured list of `tools/check.sh`, KDE's list replaces the dummy
-  applications and the banner of the tests is empty.
+- The container reaches the web through the proxy of the session, whose
+  port is in `HTTPS_PROXY` of the host and changes when the session
+  restarts: pass it again to `docker exec` (lower-case `https_proxy` wins
+  in curl).
+- `ResourcesProxyModel.filterMinimumState: false` means "exactly this
+  state", not "any state": leave the default to list everything.
 - `emporium --test`: `console.log` only shows with
   `QT_LOGGING_RULES="qml.debug=true"`. Key events need a `TestEvent` (module
   QtTest) placed inside the window (`parent: appRoot.contentItem`).
@@ -465,15 +568,19 @@ scratch tree; the other steps were never run as a whole.
 |---|---|
 | `CMakeLists.txt` (root) | `WITH_KCM` and `WITH_NOTIFIER` off by default |
 | `discover/CMakeLists.txt` | program name, desktop and metainfo files, icon, no `snap:` and `apt:` handlers |
-| `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry |
-| `discover/FeaturedModel.cpp` | vendor file looked up as `emporium/featuredurlrc` |
+| `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews` saved when changed |
+| `discover/FeaturedModel.cpp`, `discover/FeaturedModel.h` | the featured applications are the local selection file; `selection` property; vendor file `emporium/featuredurlrc` |
+| `discover/autotests/CMakeLists.txt` | `SelectionParserTest` |
+| `discover/discoversettings.kcfg` | `showReviews` |
+| `discover/qml/ApplicationsListPage.qml` | `listDelegate` alias |
 | `discover/main.cpp` | `KAboutData`: identity |
-| `discover/qml/Navigation.qml` | window type, application page, category page |
-| `discover/qml/qmldir` | `SoukWindow` |
+| `discover/qml/Navigation.qml` | window type, application page, category page, no stars in lists while reviews are off |
+| `discover/qml/qmldir` | `SoukWindow`, `SoukCategories` |
 | `discover/resources.qrc` | the `Souk*.qml` files |
 | `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists |
 | `libdiscover/backends/PackageKitBackend/PackageKitBackend.h` | same |
 | `libdiscover/CMakeLists.txt` | installs `emporium-same-applications.txt` |
+| `libdiscover/appstream/OdrsReviewsBackend.cpp` | no ratings fetched while reviews are off |
 | `libdiscover/appstream/AppStreamUtils.cpp` | `appstreamIds()` also returns the other identifiers of the same application |
 | `libdiscover/resources/ResourcesModel.cpp` | Flatpak preferred by default; the choice is written at once |
 | `libdiscover/resources/ResourcesProxyModel.cpp` | applications merged by normalised identifier and by the list of pairs; one upstream condition corrected in `removeDuplicates()` |
@@ -492,7 +599,9 @@ untouched: upstream changes them at every translation sync.
 |---|---|---|
 | `SoukWindow.qml` | `DiscoverWindow.qml` | v6.5.6 (no upstream change since v6.5.5: `git diff v6.5.5 v6.5.6 -- discover/qml` is empty) |
 | `SoukApplicationPage.qml` | `ApplicationPage.qml` | v6.5.6 |
-| `SoukBrowsingPage.qml` | `BrowsingPage.qml` | v6.5.6 |
+| `SoukBrowsingPage.qml` | `BrowsingPage.qml` (placeholder, the two rated rows) | v6.5.6 |
+| `SoukInstalledPage.qml`, `SoukInstalledDelegate.qml` | `InstalledPage.qml`, `ApplicationDelegate.qml` | v6.5.6 |
+| `SoukPlasmaPage.qml`, `SoukCategories.qml` | the add-on categories of `DiscoverDrawer.qml` | v6.5.6 |
 | `SoukAppCard.qml` | `GridApplicationDelegate.qml` (keyboard navigation) | v6.5.6 |
 | `SoukHeader.qml` | `DiscoverDrawer.qml` (search field, top-level actions) | v6.5.6 |
 | `SoukFooter.qml` | `DiscoverDrawer.qml` (progress view, tab bar) | v6.5.6 |

@@ -21,7 +21,7 @@ import org.kde.kirigami as Kirigami
 ColumnLayout {
     id: root
 
-    property alias title: heading.text
+    property alias title: heading.title
     // A model with an "application" role
     property alias model: repeater.model
     readonly property alias count: repeater.count
@@ -29,7 +29,7 @@ ColumnLayout {
     // Shows the "See More" button when set
     property bool showMore: false
 
-    readonly property real minimumCellWidth: Kirigami.Units.gridUnit * 14
+    readonly property real minimumCellWidth: Kirigami.Units.gridUnit * 16
     readonly property int columns: Math.max(1, Math.min(maximumColumns, Math.floor((grid.width + grid.spacing) / (minimumCellWidth + grid.spacing))))
     readonly property real cellWidth: Math.floor((grid.width - (columns - 1) * grid.spacing) / columns)
     readonly property int shownCount: count > columns ? count - count % columns : count
@@ -39,24 +39,11 @@ ColumnLayout {
     visible: count > 0
     spacing: Kirigami.Units.largeSpacing
 
-    RowLayout {
+    SoukSectionHeading {
+        id: heading
         Layout.fillWidth: true
-        spacing: Kirigami.Units.smallSpacing
-
-        Kirigami.Heading {
-            id: heading
-            Layout.fillWidth: true
-            level: 2
-            wrapMode: Text.Wrap
-        }
-
-        QQC2.Button {
-            visible: root.showMore
-            flat: true
-            text: i18nc("@action:button", "See More")
-            icon.name: "go-next-view"
-            onClicked: root.moreClicked()
-        }
+        showMore: root.showMore
+        onMoreClicked: root.moreClicked()
     }
 
     Grid {

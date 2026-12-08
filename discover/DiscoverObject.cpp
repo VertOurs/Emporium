@@ -122,6 +122,7 @@ DiscoverObject::DiscoverObject(const QVariantMap &initialProperties)
         r->setParent(engine);
         connect(r, &DiscoverSettings::installedPageSortingChanged, r, &DiscoverSettings::save);
         connect(r, &DiscoverSettings::appsListPageSortingChanged, r, &DiscoverSettings::save);
+        connect(r, &DiscoverSettings::showReviewsChanged, r, &DiscoverSettings::save); // Emporium (2026)
         return r;
     });
     qmlRegisterAnonymousType<QQuickView>(uriApp, 1);

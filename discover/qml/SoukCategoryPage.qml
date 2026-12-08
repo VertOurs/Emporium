@@ -10,6 +10,7 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.discover as Discover
+import org.kde.discover.app as DiscoverApp
 import org.kde.kirigami as Kirigami
 
 /*
@@ -21,6 +22,9 @@ import org.kde.kirigami as Kirigami
  */
 ApplicationsListPage {
     id: page
+
+    // No stars in the list while reviews are off
+    showRating: DiscoverApp.DiscoverSettings.showReviews
 
     header: QQC2.Control {
         id: chipsBar

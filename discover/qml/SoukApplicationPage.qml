@@ -31,6 +31,10 @@ DiscoverPage {
 
     required property Discover.AbstractResource application
 
+    // Reviews and ratings come from odrs.gnome.org: nothing is asked for,
+    // and nothing is shown, unless "Show Reviews" is on (menu of the window)
+    readonly property bool showReviews: DiscoverApp.DiscoverSettings.showReviews
+
     readonly property int visibleReviews: 3
     readonly property int internalSpacings: padding * 2
     readonly property bool availableFromOnlySingleSource: !originsMenuAction.visible
@@ -119,15 +123,23 @@ DiscoverPage {
         resource: appInfo.application
     }
 
-    ReviewsPage {
-        id: reviewsSheet
-        parent: appInfo.QQC2.Overlay.overlay
-        model: Discover.ReviewsModel {
-            id: reviewsModel
-            resource: appInfo.application
-            preferredSortRole: reviewsSheet.sortRole
+    // The sheet with all the reviews, and their model. Loaded only while
+    // reviews are shown: giving the model its application is what asks
+    // odrs.gnome.org for the reviews (ReviewsModel::setResource).
+    Loader {
+        id: reviewsLoader
+
+        active: appInfo.showReviews
+        sourceComponent: ReviewsPage {
+            id: reviewsSheet
+            parent: appInfo.QQC2.Overlay.overlay
+            model: Discover.ReviewsModel {
+                id: reviewsModel
+                resource: appInfo.application
+                preferredSortRole: reviewsSheet.sortRole
+            }
+            Component.onCompleted: reviewsSheet.sortRole = reviewsModel.preferredSortRole
         }
-        Component.onCompleted: reviewsSheet.sortRole = reviewsModel.preferredSortRole
     }
 
     // Install, launch and source selection are in the page header
@@ -320,11 +332,11 @@ DiscoverPage {
 
                 anchors {
                     top: parent.top
-                    topMargin: appInfo.padding
+                    topMargin: appInfo.padding * 2
                     left: parent.left
-                    leftMargin: appInfo.padding
+                    leftMargin: appInfo.padding * 2
                     right: parent.right
-                    rightMargin: appInfo.padding
+                    rightMargin: appInfo.padding * 2
                 }
 
 
@@ -346,12 +358,14 @@ DiscoverPage {
                     // App name, author, and rating
                     ColumnLayout {
 
-                        spacing: 0
+                        spacing: Kirigami.Units.smallSpacing
 
                         // App name
                         Kirigami.Heading {
                             Layout.fillWidth: true
                             text: appInfo.application.name
+                            level: 1
+                            font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.8
                             type: Kirigami.Heading.Type.Primary
                             wrapMode: Text.Wrap
                             maximumLineCount: 5
@@ -400,7 +414,7 @@ DiscoverPage {
 
                         // Rating
                         RowLayout {
-                            visible: !appInfo.isTechnicalPackage
+                            visible: !appInfo.isTechnicalPackage && appInfo.showReviews
 
                             Rating {
                                 value: appInfo.application.rating.sortableRating
@@ -422,12 +436,14 @@ DiscoverPage {
                     Layout.alignment: headerLayout.stackedMode ? Qt.AlignHCenter : Qt.AlignRight | Qt.AlignVCenter
                     // As wide as its largest button, not as the window
                     Layout.fillWidth: false
-                    Layout.minimumWidth: Kirigami.Units.gridUnit * 12
+                    Layout.minimumWidth: Kirigami.Units.gridUnit * 14
 
                     spacing: Kirigami.Units.smallSpacing
 
                     InstallApplicationButton {
                         Layout.fillWidth: true
+                        // The main action of the page: larger than the other buttons
+                        Layout.preferredHeight: Kirigami.Units.gridUnit * 2.2
 
                         application: appInfo.application
                         buttonActiveFocusOnTab: true
@@ -705,94 +721,100 @@ DiscoverPage {
             }
         }
 
-        // Reviews section
-        ColumnLayout {
-            spacing: Kirigami.Units.smallSpacing
-            visible: !appInfo.isTechnicalPackage
+        // Reviews section, only while reviews are shown
+        Loader {
+            Layout.fillWidth: true
 
-            Kirigami.Heading {
-                Layout.fillWidth: true
-                text: i18n("Reviews")
-                level: 2
-                type: Kirigami.Heading.Type.Primary
-                wrapMode: Text.Wrap
-            }
+            active: appInfo.showReviews && !appInfo.isTechnicalPackage && reviewsLoader.item !== null
+            visible: active
 
-            Kirigami.LoadingPlaceholder {
-                id: reviewsLoadingPlaceholder
-                Layout.alignment: Qt.AlignHCenter
-                Layout.maximumWidth: Kirigami.Units.gridUnit * 15
-                visible: reviewsModel.fetching
-                text: i18n("Loading reviews for %1", appInfo.application.name)
-            }
-
-            Kirigami.PlaceholderMessage {
-                id: reviewsError
-                Layout.fillWidth: true
-                readonly property bool hasError: reviewsModel.backend && reviewsModel.backend.errorMessage.length > 0 && text.length > 0 && reviewsModel.count === 0 && !reviewsLoadingPlaceholder.visible
-                visible: hasError
-                icon.name: "text-unflow"
-                text: i18nc("@info placeholder message", "Reviews for %1 are temporarily unavailable", appInfo.application.name)
-                explanation: reviewsModel.backend ? reviewsModel.backend.errorMessage : ""
-            }
-
-            Kirigami.PlaceholderMessage {
-                Layout.fillWidth: true
-                visible: !reviewsStats.visible && !reviewsLoadingPlaceholder.visible
-                text: i18nc("@Info placeholder message", "No reviews posted yet")
-                explanation: appInfo.application.isInstalled ? "" : i18nc("@info placeholder explanation", "Install to write a review")
-                helpfulAction: Kirigami.Action {
-                    enabled: appInfo.application.isInstalled
-
-                    text: appInfo.application.isInstalled ? i18n("Write a Review") : i18n("Install to Write a Review")
-                    icon.name: "document-edit"
-
-                    onTriggered: {
-                        reviewsSheet.openReviewDialog()
-                    }
-                }
-            }
-
-            ReviewsStats {
-                id: reviewsStats
-                visible: reviewsModel.count > 0
-                Layout.fillWidth: true
-                application: appInfo.application
-                reviewsModel: reviewsModel
-                model: reviewsSheet.model
-                visibleReviews: Math.min(reviewsModel.count, appInfo.visibleReviews)
-                compact: appInfo.compact
-            }
-
-            // Review-related buttons
-            Flow {
-                Layout.fillWidth: true
+            sourceComponent: ColumnLayout {
                 spacing: Kirigami.Units.smallSpacing
 
-                QQC2.Button {
-                    visible: reviewsModel.count > visibleReviews
+                Kirigami.Heading {
+                    Layout.fillWidth: true
+                    text: i18n("Reviews")
+                    level: 2
+                    type: Kirigami.Heading.Type.Primary
+                    wrapMode: Text.Wrap
+                }
 
-                    text: i18nc("@action:button", "Show All Reviews")
-                    icon.name: "view-visible"
+                Kirigami.LoadingPlaceholder {
+                    id: reviewsLoadingPlaceholder
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.maximumWidth: Kirigami.Units.gridUnit * 15
+                    visible: reviewsLoader.item.model.fetching
+                    text: i18n("Loading reviews for %1", appInfo.application.name)
+                }
 
-                    onClicked: {
-                        reviewsSheet.open()
+                Kirigami.PlaceholderMessage {
+                    id: reviewsError
+                    Layout.fillWidth: true
+                    readonly property bool hasError: reviewsLoader.item.model.backend && reviewsLoader.item.model.backend.errorMessage.length > 0 && text.length > 0 && reviewsLoader.item.model.count === 0 && !reviewsLoadingPlaceholder.visible
+                    visible: hasError
+                    icon.name: "text-unflow"
+                    text: i18nc("@info placeholder message", "Reviews for %1 are temporarily unavailable", appInfo.application.name)
+                    explanation: reviewsLoader.item.model.backend ? reviewsLoader.item.model.backend.errorMessage : ""
+                }
+
+                Kirigami.PlaceholderMessage {
+                    Layout.fillWidth: true
+                    visible: !reviewsStats.visible && !reviewsLoadingPlaceholder.visible
+                    text: i18nc("@Info placeholder message", "No reviews posted yet")
+                    explanation: appInfo.application.isInstalled ? "" : i18nc("@info placeholder explanation", "Install to write a review")
+                    helpfulAction: Kirigami.Action {
+                        enabled: appInfo.application.isInstalled
+
+                        text: appInfo.application.isInstalled ? i18n("Write a Review") : i18n("Install to Write a Review")
+                        icon.name: "document-edit"
+
+                        onTriggered: {
+                            reviewsLoader.item.openReviewDialog()
+                        }
                     }
                 }
 
-                QQC2.Button {
-                    visible: transactionListener.resource.state !== Discover.AbstractResource.Broken
-                          && reviewsModel.backend
-                          && !reviewsError.visible
-                          && reviewsStats.visible
-                          && reviewsModel.backend.isResourceSupported(appInfo.application)
-                    enabled: appInfo.application.isInstalled
+                ReviewsStats {
+                    id: reviewsStats
+                    visible: reviewsLoader.item.model.count > 0
+                    Layout.fillWidth: true
+                    application: appInfo.application
+                    reviewsModel: reviewsLoader.item.model
+                    model: reviewsLoader.item.model
+                    visibleReviews: Math.min(reviewsLoader.item.model.count, appInfo.visibleReviews)
+                    compact: appInfo.compact
+                }
 
-                    text: appInfo.application.isInstalled ? i18n("Write a Review") : i18n("Install to Write a Review")
-                    icon.name: "document-edit"
+                // Review-related buttons
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
 
-                    onClicked: {
-                        reviewsSheet.openReviewDialog()
+                    QQC2.Button {
+                        visible: reviewsLoader.item.model.count > visibleReviews
+
+                        text: i18nc("@action:button", "Show All Reviews")
+                        icon.name: "view-visible"
+
+                        onClicked: {
+                            reviewsLoader.item.open()
+                        }
+                    }
+
+                    QQC2.Button {
+                        visible: transactionListener.resource.state !== Discover.AbstractResource.Broken
+                              && reviewsLoader.item.model.backend
+                              && !reviewsError.visible
+                              && reviewsStats.visible
+                              && reviewsLoader.item.model.backend.isResourceSupported(appInfo.application)
+                        enabled: appInfo.application.isInstalled
+
+                        text: appInfo.application.isInstalled ? i18n("Write a Review") : i18n("Install to Write a Review")
+                        icon.name: "document-edit"
+
+                        onClicked: {
+                            reviewsLoader.item.openReviewDialog()
+                        }
                     }
                 }
             }

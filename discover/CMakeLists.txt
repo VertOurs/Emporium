@@ -118,4 +118,6 @@ endif()
 # Emporium (2026): no handler for snap: and apt: links, it has no backend for them.
 
 install(FILES plasmadiscoverui.rc DESTINATION ${KDE_INSTALL_KXMLGUIDIR}/plasmadiscover)
+# Emporium (2026): the applications the Explore page shows first, see FeaturedModel.cpp
+install(FILES data/selection-mageia.txt DESTINATION ${KDE_INSTALL_DATADIR}/emporium RENAME selection.txt)
 install(FILES io.github.vertours.Emporium.metainfo.xml DESTINATION ${KDE_INSTALL_METAINFODIR} )

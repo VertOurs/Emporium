@@ -10,6 +10,7 @@ pragma Singleton
 
 import QtQml
 import org.kde.discover as Discover
+import org.kde.discover.app as DiscoverApp
 
 QtObject {
     // Initialized from C++
@@ -46,6 +47,10 @@ QtObject {
     }
 
     function openApplicationList(props) {
+        // Emporium (2026): no stars in the lists while reviews are off
+        if (props.showRating === undefined) {
+            props.showRating = DiscoverApp.DiscoverSettings.showReviews;
+        }
         const page = window.pageStack.push(Qt.resolvedUrl("ApplicationsListPage.qml"), props);
         if (props.search === "") {
             page.clearSearch();

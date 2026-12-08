@@ -19,8 +19,15 @@ Base: KDE Discover `v6.5.6`.
   buttons in the header), search field in the header, application menu
   with Settings and About. On a narrow window the tabs move to the
   bottom (`Kirigami.NavigationTabBar`).
-- New Explore page: banner of featured applications, grid of category tiles,
-  rows of applications, "Customize Plasma" tiles for the Plasma add-ons.
+- New Explore page: the selection of the distribution ("Mageia Selection"),
+  then a grid of category tiles. The selection is a commented text file,
+  `discover/data/selection-mageia.txt`, that a distribution can edit; each
+  application is looked up in every enabled source.
+- New Plasma tab: the add-ons for Plasma and for the applications
+  (`--mode plasma`).
+- New Installed page: one card per application with an "RPM" or "Flatpak"
+  badge and a larger Remove button.
+- "Show Reviews", in the menu and in the settings.
 - Category page with sub-category chips.
 - New application page layout: large header with the Install, Launch and
   source buttons, then tiles for version, size, license and age rating.
@@ -107,6 +114,12 @@ Base: KDE Discover `v6.5.6`.
 
 ### Removed
 
+- From the home page of Discover: the featured banner, "Most Popular" (the
+  most reviewed applications of the ODRS server), "Editor's Choice" (a list
+  fetched from autoconfig.kde.org) and "Newly Published & Recently Updated".
+  The selection replaces them. The two "Highest-Rated" rows are only shown
+  while reviews are.
+- Requests to autoconfig.kde.org: none any more.
 - Usage statistics: the telemetry of Discover (KUserFeedback, sent to
   telemetry.kde.org) is never loaded.
 - The handlers of `snap:` and `apt:` links: Emporium has no backend for them.
@@ -123,6 +136,13 @@ Base: KDE Discover `v6.5.6`.
   by the search field, the confirmation dialogs. Replaced: "Make Default" and
   "Default Source" by the preferred source. Dropped: the "Missing Backends"
   list (it offers the backend packages of Discover).
+- Reviews and ratings are off by default: no stars, no reviews section, and
+  no request to odrs.gnome.org until "Show Reviews" is turned on. The
+  ratings then load at the next start.
+- The settings have two tabs, "General" and "Repositories"; the main
+  repositories of Mageia have a name and a description in plain words, the
+  others are behind "Show all repositories".
+- Application page: larger header, name and Install button.
 - The menu has no "Refresh" entry: it was the same action as the "Refresh"
   button of the Updates page. F5 still refreshes from any page.
 - The sidebar of Discover is gone: its search field is in the header, its

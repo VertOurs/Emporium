@@ -50,12 +50,18 @@
     <!-- Emporium interface (the files keep their Souk prefix) -->
     <file>qml/SoukAboutPage.qml</file>
     <file>qml/SoukSourcesPage.qml</file>
+    <file>qml/SoukCategories.qml</file>
+    <file>qml/SoukInstalledDelegate.qml</file>
+    <file>qml/SoukInstalledPage.qml</file>
+    <file>qml/SoukPlasmaPage.qml</file>
+    <file>qml/SoukSourceBadge.qml</file>
+    <file>qml/SoukSectionHeading.qml</file>
+    <file>qml/SoukSelection.qml</file>
     <file>qml/SoukWindow.qml</file>
     <file>qml/SoukHeader.qml</file>
     <file>qml/SoukFooter.qml</file>
     <file>qml/SoukDrawerStub.qml</file>
     <file>qml/SoukBrowsingPage.qml</file>
-    <file>qml/SoukFeaturedBanner.qml</file>
     <file>qml/SoukCategoryTile.qml</file>
     <file>qml/SoukTileGrid.qml</file>
     <file>qml/SoukCategoryPage.qml</file>

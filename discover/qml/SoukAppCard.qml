@@ -34,8 +34,8 @@ T.AbstractButton {
     // The row sets the width
     implicitWidth: 0
     // Room for the name and two lines of summary: all the cards have the same height
-    implicitHeight: Math.max(Kirigami.Units.iconSizes.large, Kirigami.Units.gridUnit * 3 + Kirigami.Units.smallSpacing) + topPadding + bottomPadding
-    padding: Kirigami.Units.largeSpacing * 1.5
+    implicitHeight: Math.max(Kirigami.Units.iconSizes.huge, Kirigami.Units.gridUnit * 3.5 + Kirigami.Units.smallSpacing) + topPadding + bottomPadding
+    padding: Kirigami.Units.largeSpacing * 2
 
     Accessible.name: application.name
     Accessible.description: application.comment
@@ -74,8 +74,8 @@ T.AbstractButton {
     onClicked: Navigation.openApplication(root.application)
     onActiveFocusChanged: {
         if (activeFocus) {
-            // The enclosing page, as in GridApplicationDelegate
-            page.ensureVisible(root);
+            // Scroll the enclosing page so that the card is on screen, as GridApplicationDelegate does
+            applicationWindow().pageStack.currentItem?.ensureVisible?.(root);
         }
     }
 
@@ -97,8 +97,8 @@ T.AbstractButton {
 
         Kirigami.Icon {
             Layout.alignment: Qt.AlignVCenter
-            implicitWidth: Kirigami.Units.iconSizes.large
-            implicitHeight: Kirigami.Units.iconSizes.large
+            implicitWidth: Kirigami.Units.iconSizes.huge
+            implicitHeight: Kirigami.Units.iconSizes.huge
             source: root.application.icon
             animated: false
         }
@@ -110,7 +110,7 @@ T.AbstractButton {
 
             Kirigami.Heading {
                 Layout.fillWidth: true
-                level: 4
+                level: 3
                 type: Kirigami.Heading.Type.Primary
                 text: root.application.name
                 elide: Text.ElideRight
@@ -120,7 +120,7 @@ T.AbstractButton {
             QQC2.Label {
                 Layout.fillWidth: true
                 text: root.application.comment
-                opacity: 0.7
+                color: Kirigami.Theme.disabledTextColor
                 elide: Text.ElideRight
                 wrapMode: Text.Wrap
                 maximumLineCount: 2

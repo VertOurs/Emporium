@@ -16,12 +16,13 @@ newer Discover").
 
 | Page | File | Notes |
 |---|---|---|
-| Window | `SoukWindow.qml` (new) | Header: search, tabs Explore / Installed / Updates, menu. Tabs move to the footer when the window is narrow. Tasks progress in the footer. |
-| Explore | `SoukBrowsingPage.qml` (new) | Featured banner, category tiles, app rows, "Customize Plasma" tiles. |
+| Window | `SoukWindow.qml` (new) | Header: search, tabs Explore / Installed / Updates / Plasma, menu. Tabs move to the footer when the window is narrow. Tasks progress in the footer. |
+| Explore | `SoukBrowsingPage.qml` (new) | The selection of the distribution (`SoukSelection.qml`, data in `discover/data/selection-mageia.txt`), category tiles, and two rated rows while reviews are shown. |
+| Plasma | `SoukPlasmaPage.qml` (new) | Tiles of the add-on categories (KNewStuff). |
 | Application | `SoukApplicationPage.qml` (new) | Large header with Install, Launch and the source, info tiles, screenshots, description, what's new, reviews, links. |
 | Category | `SoukCategoryPage.qml` (new) | Upstream `ApplicationsListPage.qml` plus sub-category chips. |
 | Search | `ApplicationsListPage.qml` (upstream) | Reused as is. |
-| Installed | `InstalledPage.qml` (upstream) | Reused as is. |
+| Installed | `SoukInstalledPage.qml` (new) | Upstream `ApplicationsListPage.qml` with `SoukInstalledDelegate.qml`: badge RPM or Flatpak, large Remove button. |
 | Updates | `UpdatesPage.qml` (upstream) | Reused as is. Firmware (fwupd) updates show up here. |
 | Settings | `SoukSourcesPage.qml` (new) | Preferred source, then one switch per source. Same models as the upstream `SourcesPage.qml`. Opened from the menu. |
 | About | `SoukAboutPage.qml` (new) | The `KAboutData` of the application, without the list of libraries. Opened from the menu. |
@@ -39,7 +40,7 @@ wide window and below it on a narrow one, and for a hamburger menu
 | View switcher in the header bar | pill buttons in `SoukHeader.qml` on a wide window, `Kirigami.NavigationTabBar` in the footer on a narrow one | `ResourcesModel.updatesCount` |
 | Search button | `Kirigami.SearchField` (upstream `SearchField.qml`), Ctrl+F and type-to-search kept | `Navigation.openApplicationList()` |
 | Primary menu | `QQC2.ToolButton` + `QQC2.Menu` | upstream top-level actions |
-| Featured carousel | `QQC2.SwipeView` + `QQC2.PageIndicator` in a `Kirigami.AbstractCard` | `FeaturedModel` |
+| Featured carousel | none: a grid of cards, `SoukSelection.qml` | `FeaturedModel.selection`, one `ResourcesProxyModel` per application |
 | Category tiles | `SoukCategoryTile.qml` in a `Grid` with balanced rows (`SoukTileGrid.qml`) | `CategoryModel.rootCategories` |
 | (sub-categories: sidebar in Discover) | `Kirigami.Chip` above the list | `Category.subcategories` |
 | App rows | `Kirigami.Heading` + a `Grid` of `SoukAppCard.qml` (`SoukAppRow.qml`) | `OdrsAppsModel`, `ResourcesProxyModel` |

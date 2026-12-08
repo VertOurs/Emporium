@@ -11,6 +11,9 @@
 class FeaturedModel : public AbstractAppsModel
 {
     Q_OBJECT
+    // Emporium (2026): the applications of the selection, as appstream: URLs, in the order of the
+    // file. The Explore page looks each one up in every source (see SelectionParser.h).
+    Q_PROPERTY(QStringList selection READ selection NOTIFY selectionChanged)
 public:
     FeaturedModel();
     ~FeaturedModel() override
@@ -18,4 +21,15 @@ public:
     }
 
     void refresh() override;
+
+    QStringList selection() const
+    {
+        return m_selection;
+    }
+
+Q_SIGNALS:
+    void selectionChanged();
+
+private:
+    QStringList m_selection;
 };

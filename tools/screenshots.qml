@@ -37,7 +37,11 @@ Item {
         { name: "updates", width: 1280, run: () => app.openMode("Update") },
         { name: "sources", width: 1280, run: () => app.openMode("Sources") },
         { name: "about", width: 1280, run: () => app.openMode("About") },
+        { name: "plasma", width: 1280, run: () => app.openMode("Plasma") },
         { name: "explore-narrow", width: 480, run: () => app.openMode("Browsing") },
+        { name: "application-narrow", width: 480, run: () => app.openApplication("dummy://dummy.1") },
+        { name: "installed-narrow", width: 480, run: () => app.openMode("Installed") },
+        { name: "sources-narrow", width: 480, run: () => app.openMode("Sources") },
     ]
     property int currentStep: -1
 

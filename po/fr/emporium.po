@@ -60,21 +60,6 @@ msgctxt "@title:group"
 msgid "Customize Plasma"
 msgstr "Personnaliser Plasma"
 
-#: discover/qml/SoukFeaturedBanner.qml
-msgctxt "@title:group"
-msgid "Featured Applications"
-msgstr "Applications mises en avant"
-
-#: discover/qml/SoukFeaturedBanner.qml
-msgctxt "@action:button"
-msgid "Previous featured application"
-msgstr "Application mise en avant précédente"
-
-#: discover/qml/SoukFeaturedBanner.qml
-msgctxt "@action:button"
-msgid "Next featured application"
-msgstr "Application mise en avant suivante"
-
 #: discover/qml/SoukInfoTile.qml
 #, kde-format
 msgctxt ""
@@ -158,3 +143,168 @@ msgid ""
 msgstr ""
 "Paquets préparés et testés par %1. Ce sont eux qui s'intègrent le mieux au "
 "système."
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@title:tab the top-level page with the add-ons for the Plasma desktop"
+msgid "&Plasma"
+msgstr "&Plasma"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@action:inmenu a checkable menu entry"
+msgid "Show &Reviews"
+msgstr "Afficher les a&vis"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@info:status"
+msgid "The ratings will be loaded the next time Emporium starts."
+msgstr "Les notes seront chargées au prochain démarrage d'Emporium."
+
+#: discover/qml/SoukPlasmaPage.qml
+msgctxt ""
+"@title:window the top-level page with the add-ons for the Plasma desktop"
+msgid "Plasma"
+msgstr "Plasma"
+
+#: discover/qml/SoukPlasmaPage.qml
+msgctxt "@info"
+msgid ""
+"Widgets, themes, wallpapers and other add-ons shared by the community on the "
+"KDE Store."
+msgstr ""
+"Composants graphiques, thèmes, fonds d'écran et autres modules partagés par "
+"la communauté sur la boutique de KDE."
+
+#: discover/qml/SoukPlasmaPage.qml
+msgctxt "@info placeholder message"
+msgid "No add-ons to show"
+msgstr "Aucun module à afficher"
+
+#: discover/qml/SoukPlasmaPage.qml
+msgctxt "@info placeholder explanation"
+msgid ""
+"The add-ons for Plasma come from the KDE Store. They are listed here once it "
+"has answered."
+msgstr ""
+"Les modules pour Plasma viennent de la boutique de KDE. Ils apparaissent ici "
+"dès qu'elle a répondu."
+
+#: discover/qml/SoukBrowsingPage.qml
+msgctxt ""
+"@title:group the applications chosen by the distribution, %1 is its name"
+msgid "%1 Selection"
+msgstr "Sélection %1"
+
+#: discover/qml/SoukBrowsingPage.qml
+msgctxt "@info"
+msgid "Well-known applications to start with."
+msgstr "Des applications connues pour bien démarrer."
+
+#: discover/qml/SoukSourceBadge.qml
+msgctxt ""
+"@info accessible name of the badge of an application, %1 is a package format "
+"such as 'Flatpak' or 'RPM'"
+msgid "Source: %1"
+msgstr "Source : %1"
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@title:tab"
+msgid "General"
+msgstr "Général"
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@title:tab"
+msgid "Repositories"
+msgstr "Dépôts"
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@item a Mageia repository"
+msgid "Mageia"
+msgstr "Mageia"
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@info"
+msgid "The main repository: the free software Mageia maintains."
+msgstr "Le dépôt principal : les logiciels libres maintenus par Mageia."
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@item a Mageia repository"
+msgid "Updates of Mageia"
+msgstr "Mises à jour de Mageia"
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@info"
+msgid "Security and bug fixes. Keep it on."
+msgstr "Correctifs de sécurité et de bogues. À laisser activé."
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@item a Mageia repository"
+msgid "Non-free software"
+msgstr "Logiciels non libres"
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@info"
+msgid "Software that is not free: NVIDIA drivers, firmware, Steam."
+msgstr "Logiciels non libres : pilotes NVIDIA, micrologiciels, Steam."
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@item a Mageia repository"
+msgid "Updates of the non-free software"
+msgstr "Mises à jour des logiciels non libres"
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@info"
+msgid "Security and bug fixes for the non-free software."
+msgstr "Correctifs de sécurité et de bogues des logiciels non libres."
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@info"
+msgid "Security and bug fixes for the patent-restricted software."
+msgstr ""
+"Correctifs de sécurité et de bogues des logiciels soumis à des brevets."
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@item a Mageia repository"
+msgid "Patent-restricted software"
+msgstr "Logiciels soumis à des brevets"
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@info"
+msgid ""
+"Free software that patents restrict in some countries: some audio and video "
+"codecs, DVD playback."
+msgstr ""
+"Logiciels libres que des brevets restreignent dans certains pays : certains "
+"codecs audio et vidéo, lecture des DVD."
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@item a Mageia repository"
+msgid "Updates of the patent-restricted software"
+msgstr "Mises à jour des logiciels soumis à des brevets"
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@option:check"
+msgid "Show reviews and ratings"
+msgstr "Afficher les avis et les notes"
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@info"
+msgid ""
+"They come from the Open Desktop Ratings Service (odrs.gnome.org). While this "
+"is off, Emporium does not contact it."
+msgstr ""
+"Ils viennent du service Open Desktop Ratings (odrs.gnome.org). Tant que "
+"cette option est désactivée, Emporium ne le contacte pas."
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@option:check"
+msgid "Show all repositories"
+msgstr "Afficher tous les dépôts"
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@info"
+msgid ""
+"32-bit, source, debug, testing and backports repositories. Most people never "
+"need them."
+msgstr ""
+"Dépôts 32 bits, sources, débogage, tests et rétroportages. La plupart des "
+"gens n'en ont jamais besoin."

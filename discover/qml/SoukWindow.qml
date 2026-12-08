@@ -30,11 +30,13 @@ Kirigami.ApplicationWindow {
     property string currentTopLevel
 
     readonly property string topBrowsingComp: "SoukBrowsingPage.qml"
-    readonly property string topInstalledComp: "InstalledPage.qml"
+    readonly property string topInstalledComp: "SoukInstalledPage.qml"
     readonly property string topSearchComp: "SearchPage.qml"
     readonly property string topUpdateComp: "UpdatesPage.qml"
     readonly property string topSourcesComp: "SoukSourcesPage.qml"
     readonly property string topAboutComp: "SoukAboutPage.qml"
+    // The add-ons for Plasma (emporium --mode plasma)
+    readonly property string topPlasmaComp: "SoukPlasmaPage.qml"
 
     objectName: "DiscoverMainWindow"
     title: leftPage?.title ?? ""
@@ -127,12 +129,40 @@ Kirigami.ApplicationWindow {
         onTriggered: window.returnToTabRoot(component)
     }
     TopLevelPageData {
+        id: plasmaAction
+        icon.name: "plasma"
+        text: i18ndc("emporium", "@title:tab the top-level page with the add-ons for the Plasma desktop", "&Plasma")
+        component: topPlasmaComp
+        objectName: "plasma"
+        onTriggered: window.returnToTabRoot(component)
+    }
+    // Reviews and ratings come from odrs.gnome.org: off until asked for.
+    // Stored in emporiumrc, [Emporium] showReviews (discoversettings.kcfg).
+    Kirigami.Action {
+        id: showReviewsAction
+        objectName: "showReviews"
+        icon.name: "rating"
+        text: i18ndc("emporium", "@action:inmenu a checkable menu entry", "Show &Reviews")
+        checkable: true
+        checked: DiscoverApp.DiscoverSettings.showReviews
+        onTriggered: {
+            DiscoverApp.DiscoverSettings.showReviews = !DiscoverApp.DiscoverSettings.showReviews;
+            checked = Qt.binding(() => DiscoverApp.DiscoverSettings.showReviews);
+            if (DiscoverApp.DiscoverSettings.showReviews) {
+                // The ratings are fetched when the program starts (OdrsReviewsBackend)
+                window.showPassiveNotification(i18ndc("emporium", "@info:status", "The ratings will be loaded the next time Emporium starts."));
+            }
+        }
+    }
+    TopLevelPageData {
         id: aboutAction
         icon.name: "help-feedback"
         text: i18n("&About")
         component: topAboutComp
         objectName: "about"
-        shortcut: StandardKey.HelpContents
+        // One key sequence, not StandardKey.HelpContents: a menu item only binds
+        // one, and says so in the log at each opening of the menu (RUN-12)
+        shortcut: "F1"
     }
     TopLevelPageData {
         id: sourcesAction
@@ -140,7 +170,8 @@ Kirigami.ApplicationWindow {
         text: i18n("S&ettings")
         component: topSourcesComp
         objectName: "sources"
-        shortcut: StandardKey.Preferences
+        // The key sequence of StandardKey.Preferences on Plasma, for the same reason
+        shortcut: "Ctrl+Shift+,"
     }
 
     Kirigami.Action {
@@ -237,6 +268,9 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    // For tools/tests/interactions.qml
+    readonly property alias showReviewsAction: showReviewsAction
+
     // A click on the tab of the page that is already shown goes back to the
     // top of that page (it used to do nothing when a category or an
     // application was open on it)
@@ -256,6 +290,7 @@ Kirigami.ApplicationWindow {
         featuredAction,
         installedAction,
         updateAction,
+        plasmaAction,
     ]
 
     header: SoukHeader {
@@ -263,7 +298,7 @@ Kirigami.ApplicationWindow {
         tabActions: window.tabActions
         // No "Refresh" entry: it is the refresh button of the Updates page
         // (same action, Discover.ResourcesModel.updateAction), and F5 anywhere.
-        menuActions: [sourcesAction, aboutAction]
+        menuActions: [showReviewsAction, sourcesAction, aboutAction]
         showTabs: window.tabsInHeader
     }
 

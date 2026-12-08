@@ -32,21 +32,25 @@ Window
 
 - [ ] The title bar and the About page say Emporium; starting Emporium while Discover
       is open gives a second window, not the one of Discover.
-- [ ] Three tabs at the top: Explore, Installed, Updates. No sidebar.
+- [ ] Four tabs at the top: Explore, Installed, Updates, Plasma. No sidebar.
 - [ ] (s) Narrow the window: the tabs move to the bottom, the search field stays.
 - [ ] Menu button (top right): Settings and About both work.
 - [ ] (s) Ctrl+F focuses the search field; typing on a page starts a search.
 
 Explore
 
-- [ ] "Categories" tiles and rows of applications appear. If the page
+- [ ] (s) "Mageia Selection" shows well-known applications (20 with Flathub
+      added) and a card opens its application.
+- [ ] "Categories" tiles appear. If the page
       says "Unable to load applications", run `rpm -q libdnf5-plugin-appstream`
       (it must be installed, `tools/build-mageia.sh deps` does it) and
       `appstreamcli status`: `Catalog XML: 0` means the catalog is not there
       yet; `systemctl restart packagekit`, then press F5 and wait a minute.
-- [ ] A click on a banner slide or a card opens the application page.
 - [ ] A category tile opens the category; sub-category chips filter further.
-- [ ] "Customize Plasma" shows the kinds of Plasma add-ons (see below).
+- [ ] (s) The Plasma tab shows the kinds of Plasma add-ons (see below).
+- [ ] (s) Menu, "Show Reviews": off at first (no stars, no reviews on an
+      application page); on, the reviews of an application appear, and the
+      stars after the next start.
 
 Search
 
@@ -90,7 +94,7 @@ Updates
 
 Plasma add-ons (KNewStuff)
 
-- [ ] Explore, "Customize Plasma": open "Plasma Widgets" (or another kind).
+- [ ] Plasma tab: open "Plasma Widgets" (or another kind).
 - [ ] Install one widget, check that it shows up in "Add Widgets…" on the
       desktop, then remove it from Emporium.
 

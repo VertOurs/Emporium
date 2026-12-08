@@ -1,10 +1,13 @@
 /*
  *   SPDX-FileCopyrightText: 2013 Aleix Pol Gonzalez <aleixpol@blue-systems.com>
  *   SPDX-FileCopyrightText: 2017 Jan Grulich <jgrulich@redhat.com>
+ *   SPDX-FileCopyrightText: 2026 Raphaël Perrin (changes for Emporium, see CHANGELOG.md)
  *
  *   SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
 
+#include <KConfigGroup>
+#include <KSharedConfig>
 #include "OdrsReviewsBackend.h"
 #include "AppStreamIntegration.h"
 #include "CachedNetworkAccessManager.h"
@@ -60,6 +63,14 @@ OdrsReviewsBackend::~OdrsReviewsBackend()
 
 void OdrsReviewsBackend::fetchRatings()
 {
+    // Emporium (2026): reviews are off unless the user turns them on ("Show Reviews" in the menu,
+    // emporiumrc, [Emporium] showReviews). While they are off nothing is asked to odrs.gnome.org:
+    // not the ratings here, and the interface does not ask for the reviews of an application.
+    if (!KConfigGroup(KSharedConfig::openConfig(), QStringLiteral("Emporium")).readEntry("showReviews", false)) {
+        qCInfo(LIBDISCOVER_LOG) << "OdrsReviewsBackend: reviews are off, the ratings are not fetched";
+        return;
+    }
+
     bool fetchRatings = false;
     const QUrl ratingsUrl(QLatin1StringView(APIURL "/ratings"));
     const QUrl fileUrl = QUrl::fromLocalFile(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QLatin1StringView("/ratings/ratings"));

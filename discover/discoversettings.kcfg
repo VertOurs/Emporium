@@ -5,4 +5,8 @@
     <entry name="appsListPageSorting" type="Int"><default>ResourcesProxyModel::SortableRatingRole</default></entry>
     <entry name="installedPageSorting" type="Int"><default>ResourcesProxyModel::NameRole</default></entry>
   </group>
+  <!-- Emporium (2026). Also read by libdiscover/appstream/OdrsReviewsBackend.cpp -->
+  <group name="Emporium">
+    <entry name="showReviews" type="Bool"><default>false</default></entry>
+  </group>
 </kcfg>

@@ -18,3 +18,7 @@ if(BUILD_DummyBackend)
     add_test(NAME listbackends COMMAND Plasma::Discover --listbackends)
     add_test(NAME listmodes COMMAND Plasma::Discover --listmodes)
 endif()
+
+# Emporium (2026): the parser of the selection file
+ecm_add_test(SelectionParserTest.cpp TEST_NAME SelectionParserTest LINK_LIBRARIES Qt::Test)
+target_compile_definitions(SelectionParserTest PRIVATE SELECTION_FILE="${CMAKE_SOURCE_DIR}/discover/data/selection-mageia.txt")

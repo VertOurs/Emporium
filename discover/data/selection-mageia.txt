@@ -1,0 +1,54 @@
+# SPDX-FileCopyrightText: 2026 Raphaël Perrin
+# SPDX-License-Identifier: CC0-1.0
+#
+# Sélection Mageia: the applications the Explore page of Emporium shows first
+# ============================================================================
+#
+# One application per line, by its AppStream identifier (the one shown in
+# the address of its page, or by "appstreamcli search <name>"). Letter case
+# and a ".desktop" suffix do not matter. "#" starts a comment.
+#
+# Each application is looked up in every source that is enabled (Flathub,
+# the repositories of Mageia). One that is found nowhere is simply not
+# shown, so the list can name applications that need Flathub or the Nonfree
+# repository. The order of the file is the order on the page. At most 100
+# applications are read.
+#
+# This file is installed as <prefix>/share/emporium/selection.txt. A copy in
+# ~/.local/share/emporium/selection.txt replaces it for one user. To use a
+# list kept elsewhere, see FeaturedListingURL in discover/FeaturedModel.cpp.
+#
+# Checked on 2026-12-08 against the catalog of Mageia 10 (core and updates)
+# and the one of Flathub: every application below is in at least one of them.
+
+# Internet
+org.mozilla.firefox             # Flathub
+org.mozilla.Thunderbird         # Flathub
+
+# Office
+org.libreoffice.LibreOffice     # Flathub
+org.kde.okular                  # Mageia and Flathub
+org.kde.kate                    # Mageia and Flathub
+org.keepassxc.KeePassXC         # Mageia and Flathub
+
+# Images
+org.gimp.GIMP                   # Flathub
+org.inkscape.Inkscape           # Mageia and Flathub
+org.kde.krita                   # Flathub
+org.kde.digikam                 # Mageia and Flathub
+
+# Sound and video
+org.videolan.VLC                # Mageia and Flathub
+org.kde.elisa                   # Mageia and Flathub
+org.audacityteam.Audacity       # Mageia and Flathub
+org.kde.kdenlive                # Mageia and Flathub
+com.obsproject.Studio           # Mageia and Flathub
+fr.handbrake.ghb                # Flathub
+
+# 3D
+org.blender.Blender             # Mageia and Flathub
+
+# Games and learning
+com.valvesoftware.Steam         # Flathub (Mageia: Nonfree repository)
+net.supertuxkart.SuperTuxKart   # Mageia and Flathub
+org.kde.gcompris                # Mageia and Flathub

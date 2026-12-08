@@ -16,12 +16,18 @@ import org.kde.discover as Discover
 import org.kde.discover.app as DiscoverApp
 
 /*
- * The "Explore" page: featured banner, category tiles, rows of applications
- * and the Plasma add-ons. It replaces BrowsingPage.qml and uses the same
- * models, so it shows the same applications as Discover.
+ * The "Explore" page: the selection of the distribution, the category tiles
+ * and, when reviews are shown, the best-rated applications of two
+ * categories. It replaces BrowsingPage.qml.
+ *
+ * Compared to BrowsingPage.qml (Discover v6.5.6): "Most Popular" (the 25 most
+ * reviewed applications of the ODRS server, 3 of which exist on Mageia), the
+ * "Editor's Choice" list of autoconfig.kde.org and "Newly Published &
+ * Recently Updated" are replaced by the selection, a list shipped with
+ * Emporium and resolved in every source; the two "Highest-Rated" rows are
+ * kept, only while reviews are shown; the add-ons have their own page.
  */
 DiscoverPage {
-    // GridApplicationDelegate looks this id up to scroll the focused card into view
     id: page
 
     title: i18ndc("emporium", "@title:window the top-level page to discover applications", "Explore")
@@ -43,64 +49,25 @@ DiscoverPage {
 
     readonly property int rowSize: 4
     readonly property real maximumContentWidth: Kirigami.Units.gridUnit * 64
-    readonly property bool hasApplications: [featuredModel, popularRow, recentRow, featuredRow, gamesRow, developmentRow].some(model => model.count > 0)
+    readonly property bool showReviews: DiscoverApp.DiscoverSettings.showReviews
+    readonly property bool hasApplications: selectionGrid.found > 0 || SoukCategories.applications.length > 0
 
-    // Root categories, split between applications and add-ons. The add-ons
-    // root categories are created by the KNS backend with these exact names.
-    readonly property string plasmaAddonsName: i18nd("libdiscover", "Plasma Addons")
-    readonly property string applicationAddonsName: i18nd("libdiscover", "Application Addons")
-    readonly property var categories: {
-        const applications = [];
-        const customization = [];
-        for (const ptr of Discover.CategoryModel.rootCategories) {
-            const category = Discover.CategoryModel.get(ptr);
-            if (!category) {
-                continue;
-            }
-            if (category.name === page.plasmaAddonsName) {
-                // One tile per kind of Plasma add-on (widgets, wallpapers…)
-                const kinds = category.subcategories;
-                if (kinds.length > 0) {
-                    customization.push(...kinds);
-                } else {
-                    customization.push(ptr);
-                }
-            } else if (category.name === page.applicationAddonsName) {
-                customization.push(ptr);
-            } else {
-                applications.push(ptr);
-            }
-        }
-        return { applications, customization };
-    }
-
+    // The list of the selection comes from this model (see FeaturedModel.cpp)
     DiscoverApp.FeaturedModel {
         id: featuredModel
     }
 
+    // The sources answer one after the other: do not say "nothing" too early
+    Timer {
+        id: settled
+        property bool done: false
+        interval: Kirigami.Units.humanMoment * 2
+        running: true
+        onTriggered: done = true
+    }
+
     ColumnLayout {
         spacing: Kirigami.Units.gridUnit
-
-        // Featured applications
-        SoukFeaturedBanner {
-            Layout.fillWidth: true
-            Layout.maximumWidth: page.maximumContentWidth
-            Layout.alignment: Qt.AlignHCenter
-
-            visible: count > 0 && !featuredModel.isFetching
-            model: DiscoverApp.LimitedRowCountProxyModel {
-                pageSize: 5
-                sourceModel: featuredModel
-            }
-        }
-
-        Kirigami.LoadingPlaceholder {
-            Layout.fillWidth: true
-            Layout.maximumWidth: Kirigami.Units.gridUnit * 20
-            Layout.alignment: Qt.AlignHCenter
-            Layout.margins: Kirigami.Units.gridUnit
-            visible: featuredModel.isFetching
-        }
 
         // Same message as Discover when no application can be listed
         Loader {
@@ -108,7 +75,7 @@ DiscoverPage {
             Layout.maximumWidth: page.maximumContentWidth
             Layout.alignment: Qt.AlignHCenter
 
-            active: !featuredModel.isFetching && !page.hasApplications
+            active: settled.done && !page.hasApplications
             visible: active
 
             sourceComponent: Kirigami.PlaceholderMessage {
@@ -135,163 +102,98 @@ DiscoverPage {
             }
         }
 
+        // The selection of the distribution
+        SoukSectionHeading {
+            Layout.fillWidth: true
+            Layout.maximumWidth: page.maximumContentWidth
+            Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: 0
+
+            visible: selectionGrid.found > 0
+            title: i18ndc("emporium", "@title:group the applications chosen by the distribution, %1 is its name", "%1 Selection", Discover.ResourcesModel.distroName)
+            subtitle: i18ndc("emporium", "@info", "Well-known applications to start with.")
+        }
+
+        SoukSelection {
+            id: selectionGrid
+
+            Layout.fillWidth: true
+            Layout.maximumWidth: page.maximumContentWidth
+            Layout.alignment: Qt.AlignHCenter
+
+            visible: found > 0
+            selection: featuredModel.selection
+            maximumColumns: page.rowSize
+        }
+
         // Categories of applications
-        ColumnLayout {
+        SoukSectionHeading {
             Layout.fillWidth: true
             Layout.maximumWidth: page.maximumContentWidth
             Layout.alignment: Qt.AlignHCenter
 
-            visible: page.categories.applications.length > 0
-            spacing: Kirigami.Units.largeSpacing
-
-            Kirigami.Heading {
-                Layout.fillWidth: true
-                level: 2
-                text: i18ndc("emporium", "@title:group", "Categories")
-                wrapMode: Text.Wrap
-            }
-
-            SoukTileGrid {
-                Layout.fillWidth: true
-                model: page.categories.applications
-            }
+            visible: SoukCategories.applications.length > 0
+            title: i18ndc("emporium", "@title:group", "Categories")
         }
 
-        // Rows of applications: same content as the home page of Discover
-        SoukAppRow {
-            id: popularRow
-
+        SoukTileGrid {
             Layout.fillWidth: true
             Layout.maximumWidth: page.maximumContentWidth
             Layout.alignment: Qt.AlignHCenter
 
-            visible: count > 0 && !featuredModel.isFetching
-            title: i18nc("@title:group", "Most Popular")
-            maximumColumns: page.rowSize
-            model: DiscoverApp.LimitedRowCountProxyModel {
-                pageSize: page.rowSize * 2
-                sourceModel: DiscoverApp.OdrsAppsModel {
+            visible: SoukCategories.applications.length > 0
+            model: SoukCategories.applications
+        }
+
+        // Best-rated applications, as on the home page of Discover: only
+        // while reviews are shown (the ratings come from odrs.gnome.org)
+        Loader {
+            Layout.fillWidth: true
+            Layout.maximumWidth: page.maximumContentWidth
+            Layout.alignment: Qt.AlignHCenter
+
+            active: page.showReviews
+            visible: active && item.count > 0
+
+            sourceComponent: SoukAppRow {
+                title: i18nc("@title:group", "Highest-Rated Games")
+                maximumColumns: page.rowSize
+                showMore: true
+                onMoreClicked: page.openCategoryByName("Games")
+                model: DiscoverApp.LimitedRowCountProxyModel {
+                    pageSize: page.rowSize
+                    sourceModel: Discover.ResourcesProxyModel {
+                        filteredCategoryName: "Games"
+                        backendFilter: Discover.ResourcesModel.currentApplicationBackend
+                        sortRole: Discover.ResourcesProxyModel.SortableRatingRole
+                        sortOrder: Qt.DescendingOrder
+                    }
                 }
             }
         }
 
-        SoukAppRow {
-            id: recentRow
-
+        Loader {
             Layout.fillWidth: true
             Layout.maximumWidth: page.maximumContentWidth
             Layout.alignment: Qt.AlignHCenter
 
-            visible: count > 0 && !featuredModel.isFetching
-            title: i18nc("@title:group", "Newly Published & Recently Updated")
-            maximumColumns: page.rowSize
-            model: recentlyUpdatedModelInstantiator.object
-        }
+            active: page.showReviews
+            visible: active && item.count > 0
 
-        Instantiator {
-            id: recentlyUpdatedModelInstantiator
-
-            active: {
-                const backend = Discover.ResourcesModel.currentApplicationBackend;
-                if (!backend) {
-                    return false;
+            sourceComponent: SoukAppRow {
+                title: i18nc("@title:group", "Highest-Rated Developer Tools")
+                maximumColumns: page.rowSize
+                showMore: true
+                onMoreClicked: page.openCategoryByName("Development")
+                model: DiscoverApp.LimitedRowCountProxyModel {
+                    pageSize: page.rowSize
+                    sourceModel: Discover.ResourcesProxyModel {
+                        filteredCategoryName: "Development"
+                        backendFilter: Discover.ResourcesModel.currentApplicationBackend
+                        sortRole: Discover.ResourcesProxyModel.SortableRatingRole
+                        sortOrder: Qt.DescendingOrder
+                    }
                 }
-                // TODO: Add packagekit-backend of rolling distros
-                return [
-                    "flatpak-backend",
-                    "snap-backend",
-                ].includes(backend.name);
-            }
-
-            DiscoverApp.LimitedRowCountProxyModel {
-                pageSize: page.rowSize * 2
-                sourceModel: Discover.ResourcesProxyModel {
-                    filteredCategoryName: "All Applications"
-                    backendFilter: Discover.ResourcesModel.currentApplicationBackend
-                    sortRole: Discover.ResourcesProxyModel.ReleaseDateRole
-                    sortOrder: Qt.DescendingOrder
-                }
-            }
-        }
-
-        SoukAppRow {
-            id: featuredRow
-
-            Layout.fillWidth: true
-            Layout.maximumWidth: page.maximumContentWidth
-            Layout.alignment: Qt.AlignHCenter
-
-            visible: count > 0 && !featuredModel.isFetching
-            title: i18nc("@title:group", "Editor's Choice")
-            maximumColumns: page.rowSize
-            model: featuredModel
-        }
-
-        SoukAppRow {
-            id: gamesRow
-
-            Layout.fillWidth: true
-            Layout.maximumWidth: page.maximumContentWidth
-            Layout.alignment: Qt.AlignHCenter
-
-            visible: count > 0 && !featuredModel.isFetching
-            title: i18nc("@title:group", "Highest-Rated Games")
-            maximumColumns: page.rowSize
-            showMore: true
-            onMoreClicked: page.openCategoryByName("Games")
-            model: DiscoverApp.LimitedRowCountProxyModel {
-                pageSize: page.rowSize
-                sourceModel: Discover.ResourcesProxyModel {
-                    filteredCategoryName: "Games"
-                    backendFilter: Discover.ResourcesModel.currentApplicationBackend
-                    sortRole: Discover.ResourcesProxyModel.SortableRatingRole
-                    sortOrder: Qt.DescendingOrder
-                }
-            }
-        }
-
-        SoukAppRow {
-            id: developmentRow
-
-            Layout.fillWidth: true
-            Layout.maximumWidth: page.maximumContentWidth
-            Layout.alignment: Qt.AlignHCenter
-
-            visible: count > 0 && !featuredModel.isFetching
-            title: i18nc("@title:group", "Highest-Rated Developer Tools")
-            maximumColumns: page.rowSize
-            showMore: true
-            onMoreClicked: page.openCategoryByName("Development")
-            model: DiscoverApp.LimitedRowCountProxyModel {
-                pageSize: page.rowSize
-                sourceModel: Discover.ResourcesProxyModel {
-                    filteredCategoryName: "Development"
-                    backendFilter: Discover.ResourcesModel.currentApplicationBackend
-                    sortRole: Discover.ResourcesProxyModel.SortableRatingRole
-                    sortOrder: Qt.DescendingOrder
-                }
-            }
-        }
-
-        // KDE specific: Plasma and application add-ons (KNewStuff)
-        ColumnLayout {
-            Layout.fillWidth: true
-            Layout.maximumWidth: page.maximumContentWidth
-            Layout.alignment: Qt.AlignHCenter
-
-            visible: page.categories.customization.length > 0
-            spacing: Kirigami.Units.largeSpacing
-
-            Kirigami.Heading {
-                Layout.fillWidth: true
-                level: 2
-                text: i18ndc("emporium", "@title:group", "Customize Plasma")
-                wrapMode: Text.Wrap
-            }
-
-            SoukTileGrid {
-                Layout.fillWidth: true
-                model: page.categories.customization
             }
         }
     }

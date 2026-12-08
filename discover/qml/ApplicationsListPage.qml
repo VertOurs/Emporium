@@ -1,5 +1,6 @@
 /*
  *   SPDX-FileCopyrightText: 2012 Aleix Pol Gonzalez <aleixpol@blue-systems.com>
+ *   SPDX-FileCopyrightText: 2026 Raphaël Perrin (changes for Emporium, see CHANGELOG.md)
  *
  *   SPDX-License-Identifier: LGPL-2.0-or-later
  */
@@ -31,6 +32,8 @@ DiscoverPage {
     property alias count: appsView.count
     property alias listHeader: appsView.header
     property alias listHeaderPositioning: appsView.headerPositioning
+    // Emporium (2026): lets SoukInstalledPage.qml show its own delegate
+    property alias listDelegate: appsView.delegate
     property string sortProperty: "appsListPageSorting"
     property bool showRating: true
     property bool showSize: false
