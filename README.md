@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC0-1.0
 
 # Emporium
 
-Emporium is a software center for **Mageia 10** with the Plasma desktop. It
+Emporium is a software center with the Plasma desktop. It
 finds, installs, updates and removes RPM packages (through PackageKit and
 dnf5) and Flatpak applications, as well as Plasma add-ons and firmware.
 
