@@ -15,10 +15,10 @@ Base: KDE Discover `v6.5.6`.
 
 ### Added
 
-- New main window: Explore, Installed and Updates tabs at the top
-  (`Kirigami.NavigationTabBar`), search field in the header, application menu
+- New main window: Explore, Installed and Updates tabs at the top (pill
+  buttons in the header), search field in the header, application menu
   with Settings and About. On a narrow window the tabs move to the
-  bottom.
+  bottom (`Kirigami.NavigationTabBar`).
 - New Explore page: banner of featured applications, grid of category tiles,
   rows of applications, "Customize Plasma" tiles for the Plasma add-ons.
 - Category page with sub-category chips.
@@ -52,6 +52,29 @@ Base: KDE Discover `v6.5.6`.
   again when asked to force it. Emporium now forces the refresh at its start
   (at most once an hour) and when F5 or "Refresh" is used.
 - From Discover 6.5.6: a cancelled transaction is no longer reported as done.
+- A search typed from the page of an application opened from a list lost
+  its text and showed "Nothing found".
+- Emptying the search field after a global search goes back to Explore.
+- A click on the tab of the current page (or its Alt shortcut) goes back to
+  the top of that page; it did nothing while a category or an application
+  was open.
+- The Alt shortcuts of the tabs worked every other time.
+- `--category` opens the same category page as the tiles, with its
+  sub-category chips. The chips can be reached with the Tab key (they are
+  after the list in the Tab order) and keep the current search.
+- License tile: the licenses and the links to their texts are always
+  reachable, with an explanation for the ones that are not free; a license
+  whose kind the backend does not give is no longer shown as free.
+- Tiles without details (age rating without OARS data) no longer open an
+  empty dialog.
+- The progress and the Cancel button of an installation are shown in the
+  window footer once the header of the application page is scrolled away.
+- The tabs no longer jump between header and footer when the label of the
+  Updates tab changes.
+- The featured banner can be opened from the keyboard.
+- In every language Discover is translated into, the Installed and Updates
+  tabs and the captions of the Version, Size and License tiles use the
+  translations of Discover again; French keeps the wording of Emporium.
 
 ### Changed
 
@@ -87,6 +110,11 @@ Base: KDE Discover `v6.5.6`.
 - The sidebar of Discover is gone: its search field is in the header, its
   categories are tiles on the Explore page, its other entries are tabs or
   menu items.
+- Dropped with the sidebar: narrowing the results of a global search by
+  category (Discover greyed the categories without results and filtered on a
+  click). In Emporium, open the category first, then search in it; inside a
+  category the sub-category chips keep the search. A category filter on the
+  global results page may come later.
 - The search field shows the search of the current page (for example after
   `--search`).
 

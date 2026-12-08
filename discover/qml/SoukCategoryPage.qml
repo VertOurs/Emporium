@@ -15,21 +15,23 @@ import org.kde.kirigami as Kirigami
 /*
  * The upstream list of applications of a category, plus a row of chips to
  * reach its sub-categories (they were sub-menus of the sidebar in Discover).
+ *
+ * The chips are the header of the page, above the list, and not the header
+ * of the list itself: inside the list the Tab key skipped them.
  */
 ApplicationsListPage {
     id: page
 
-    listHeader: QQC2.Control {
+    header: QQC2.Control {
         id: chipsBar
 
         readonly property var subcategories: page.categoryObject?.subcategories ?? []
 
-        width: ListView.view?.width ?? 0
         visible: subcategories.length > 0
         height: visible ? implicitHeight : 0
 
         padding: Kirigami.Units.largeSpacing
-        bottomPadding: 0
+        bottomPadding: Kirigami.Units.smallSpacing
 
         contentItem: Flow {
             spacing: Kirigami.Units.smallSpacing
@@ -49,7 +51,12 @@ ApplicationsListPage {
                     closable: false
                     checkable: false
 
-                    onClicked: applicationWindow().pageStack.push(Qt.resolvedUrl("SoukCategoryPage.qml"), { category: chip.modelData })
+                    // A chip is a button: Space works by itself, Return and Enter do not
+                    Keys.onReturnPressed: clicked()
+                    Keys.onEnterPressed: clicked()
+
+                    // The search of this page goes with it into the sub-category
+                    onClicked: applicationWindow().pageStack.push(Qt.resolvedUrl("SoukCategoryPage.qml"), { category: chip.modelData, search: page.search })
                 }
             }
         }

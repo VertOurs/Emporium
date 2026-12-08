@@ -1,0 +1,400 @@
+/*
+ *   SPDX-FileCopyrightText: 2026 Raphaël Perrin
+ *
+ *   SPDX-License-Identifier: LGPL-2.0-or-later
+ */
+
+import QtQuick
+import QtTest
+import org.kde.discover as Discover
+import org.kde.kirigami as Kirigami
+
+/*
+ * Keyboard paths of the interface of Emporium, on the dummy backend.
+ * Run by tools/check.sh through "emporium --test", which sets appRoot to
+ * the main window. Every key is a real key event sent to the window.
+ *
+ * Each step runs, then the next one runs "wait" milliseconds later (the
+ * interface works with queued signals and animations). A step that throws
+ * fails its test. The log ends with "interactions: N passed, M failed".
+ */
+Item {
+    id: root
+
+    // Set from C++ (DiscoverTestExecutor)
+    property QtObject appRoot
+
+    readonly property int settle: 700
+
+    // --- helpers -------------------------------------------------------------
+
+    Item {
+        // Inside the window, so that the key events go to it
+        parent: root.appRoot?.contentItem ?? null
+
+        TestEvent {
+            id: events
+        }
+    }
+
+    function key(code: int, modifiers = Qt.NoModifier): void {
+        if (!events.keyClick(code, modifiers, -1)) {
+            throw new Error("the key event was not sent");
+        }
+    }
+
+    function type(text: string): void {
+        for (const character of text) {
+            if (!events.keyClickChar(character, Qt.NoModifier, -1)) {
+                throw new Error("the character was not sent");
+            }
+        }
+    }
+
+    function verify(condition: bool, what: string): void {
+        if (!condition) {
+            throw new Error(what);
+        }
+    }
+
+    function compare(actual: var, expected: var, what: string): void {
+        if (actual !== expected) {
+            throw new Error(`${what}: got "${actual}", expected "${expected}"`);
+        }
+    }
+
+    function typeName(object: QtObject): string {
+        return object ? object.toString().replace(/_QMLTYPE_.*|\(.*/, "") : "null";
+    }
+
+    readonly property Item page: appRoot?.pageStack.currentItem ?? null
+    readonly property Item searchField: appRoot ? findItem(appRoot.header, item => item.objectName === "searchField") : null
+
+    // Depth-first search among the visual children of an item
+    function findItem(item: Item, accept: var): Item {
+        if (!item) {
+            return null;
+        }
+        if (accept(item)) {
+            return item;
+        }
+        for (const child of item.children) {
+            const found = findItem(child, accept);
+            if (found) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    function findItems(item: Item, accept: var, found = []): var {
+        if (item) {
+            if (accept(item)) {
+                found.push(item);
+            }
+            for (const child of item.children) {
+                findItems(child, accept, found);
+            }
+        }
+        return found;
+    }
+
+    function search(text: string): void {
+        key(Qt.Key_F, Qt.ControlModifier);
+        verify(searchField.activeFocus, "Ctrl+F gives the focus to the search field");
+        key(Qt.Key_A, Qt.ControlModifier);
+        key(Qt.Key_Delete);
+        type(text);
+        key(Qt.Key_Return);
+    }
+
+    // --- tests ---------------------------------------------------------------
+
+    readonly property var tests: [
+        {
+            name: "Alt+I and Alt+E switch tabs at every press (CODE-04)",
+            steps: [
+                () => appRoot.currentTopLevel = appRoot.topBrowsingComp,
+                () => key(Qt.Key_I, Qt.AltModifier),
+                () => compare(appRoot.currentTopLevel, appRoot.topInstalledComp, "after the 1st Alt+I"),
+                () => key(Qt.Key_E, Qt.AltModifier),
+                () => compare(appRoot.currentTopLevel, appRoot.topBrowsingComp, "after the 1st Alt+E"),
+                () => key(Qt.Key_I, Qt.AltModifier),
+                () => compare(appRoot.currentTopLevel, appRoot.topInstalledComp, "after the 2nd Alt+I"),
+                () => key(Qt.Key_E, Qt.AltModifier),
+                () => compare(appRoot.currentTopLevel, appRoot.topBrowsingComp, "after the 2nd Alt+E"),
+                () => key(Qt.Key_U, Qt.AltModifier),
+                () => compare(appRoot.currentTopLevel, appRoot.topUpdateComp, "after Alt+U"),
+                () => {
+                    // Four presses in a row: with two shortcuts registered for the
+                    // same keys, Qt serves them in turn and every other press is lost
+                    root.installedTriggers = 0;
+                    for (let presses = 0; presses < 4; presses++) {
+                        key(Qt.Key_I, Qt.AltModifier);
+                    }
+                },
+                () => compare(root.installedTriggers, 4, "times the Installed tab was triggered by 4 presses of Alt+I"),
+            ],
+        },
+        {
+            name: "The featured banner opens its application with Tab and Return (CODE-02)",
+            steps: [
+                () => appRoot.currentTopLevel = appRoot.topBrowsingComp,
+                () => {
+                    const banner = findItem(page, item => typeName(item) === "SoukFeaturedBanner");
+                    verify(banner !== null && banner.visible, "the banner is shown");
+                    key(Qt.Key_F, Qt.ControlModifier);
+                    let card = null;
+                    for (let presses = 0; presses < 12 && !card; presses++) {
+                        key(Qt.Key_Tab);
+                        const focused = appRoot.activeFocusItem;
+                        if (typeName(focused) === "AbstractCard" && banner.isInside(focused)) {
+                            card = focused;
+                        }
+                    }
+                    verify(card !== null, "Tab reaches the card of the banner");
+                    key(Qt.Key_Return);
+                },
+                () => compare(typeName(page), "SoukApplicationPage", "page opened by Return on the banner"),
+                () => appRoot.currentTopLevel = appRoot.topInstalledComp,
+            ],
+        },
+        {
+            name: "--category opens the category page with its chips (RUN-07)",
+            steps: [
+                () => app.openCategory("dummy with stuff"),
+                () => {
+                    compare(typeName(page), "SoukCategoryPage", "page opened by app.openCategory");
+                    compare(appRoot.pageStack.depth, 2, "the category is on top of Explore");
+                    compare(appRoot.currentTopLevel, appRoot.topBrowsingComp, "the Explore tab is the current one");
+                    verify(findItem(page, item => typeName(item) === "Chip" && item.text === "dummy 2.1") !== null, "the chip of the sub-category is there");
+                },
+            ],
+        },
+        {
+            name: "A chip keeps the search of the category (RUN-03)",
+            steps: [
+                () => search("dummy"),
+                () => compare(page.search, "dummy", "search of the category page"),
+                () => {
+                    // Tab order of the page: header, toolbar, list, chips. From the search
+                    // field the chips are therefore one Shift+Tab away, or a few Tab presses.
+                    key(Qt.Key_F, Qt.ControlModifier);
+                    let reached = false;
+                    for (let presses = 0; presses < 12 && !reached; presses++) {
+                        key(Qt.Key_Tab);
+                        const focused = appRoot.activeFocusItem;
+                        reached = typeName(focused) === "Chip" && focused.text === "dummy 2.1";
+                    }
+                    verify(reached, "Tab reaches the chip of the sub-category");
+                    key(Qt.Key_F, Qt.ControlModifier);
+                    key(Qt.Key_Backtab, Qt.ShiftModifier);
+                    verify(typeName(appRoot.activeFocusItem) === "Chip", "Shift+Tab from the search field reaches a chip");
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    compare(typeName(page), "SoukCategoryPage", "page opened by the chip");
+                    compare(page.name, "dummy 2.1", "category opened by the chip");
+                    compare(page.search, "dummy", "search kept by the chip");
+                    compare(searchField.text, "dummy", "text of the search field");
+                },
+            ],
+        },
+        {
+            name: "The current tab goes back to the top of its page (RUN-04)",
+            steps: [
+                () => verify(appRoot.pageStack.depth > 1, "pages are stacked on Explore"),
+                () => key(Qt.Key_E, Qt.AltModifier),
+                () => {
+                    compare(appRoot.pageStack.depth, 1, "depth of the stack after Alt+E");
+                    compare(typeName(page), "SoukBrowsingPage", "page after Alt+E");
+                },
+            ],
+        },
+        {
+            name: "A search typed from an application page opened from a list is kept (RUN-02)",
+            steps: [
+                () => search("dummy"),
+                () => {
+                    compare(typeName(page), "ApplicationsListPage", "page of the results");
+                    verify(page.count > 0, "the search has results");
+                    const first = findItem(page, item => typeName(item) === "ApplicationDelegate");
+                    verify(first !== null, "a result is shown");
+                    first.forceActiveFocus(Qt.TabFocusReason);
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    compare(typeName(page), "SoukApplicationPage", "page opened by Return on a result");
+                    compare(appRoot.pageStack.depth, 2, "the application is on top of the list");
+                    search("dummy 4");
+                },
+                () => {
+                    compare(typeName(page), "ApplicationsListPage", "page after the second search");
+                    compare(page.search, "dummy 4", "search of the list");
+                    compare(searchField.text, "dummy 4", "text of the search field");
+                    verify(page.count > 0, "the second search has results");
+                },
+            ],
+        },
+        {
+            name: "Emptying the search field of a global search goes back to Explore (RUN-06)",
+            steps: [
+                () => search(""),
+                () => {
+                    compare(appRoot.currentTopLevel, appRoot.topBrowsingComp, "top-level page after an empty search");
+                    compare(typeName(page), "SoukBrowsingPage", "page after an empty search");
+                },
+            ],
+        },
+        {
+            name: "Tiles of the application page: Return opens details only when there are some (RUN-05, RUN-08)",
+            steps: [
+                () => app.openApplication("dummy://dummy.1"),
+                () => {
+                    compare(typeName(page), "SoukApplicationPage", "page opened by app.openApplication");
+                    const tiles = findItems(page, item => typeName(item) === "SoukInfoTile");
+                    verify(tiles.length >= 4, "the four tiles are there");
+                    const version = tiles[0];
+                    verify(!version.hasDetails, "the version tile has no details");
+                    verify(!version.activeFocusOnTab, "a tile without details is not a Tab stop");
+                    const age = tiles[3];
+                    verify(!age.hasDetails, "the age rating of the dummy application has no details");
+                    age.forceActiveFocus(Qt.TabFocusReason);
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    verify(!page.contentRatingDialog.visible, "no empty Content Rating dialog");
+                    const license = findItems(page, item => typeName(item) === "SoukInfoTile")[2];
+                    verify(license.hasDetails, "the license tile has details (a link)");
+                    verify(license.activeFocusOnTab, "a tile with details is a Tab stop");
+                    license.forceActiveFocus(Qt.TabFocusReason);
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    verify(page.licensesDialog.visible, "Return on the license tile opens the licenses");
+                    key(Qt.Key_Escape);
+                },
+                () => verify(!page.licensesDialog.visible, "Escape closes the licenses"),
+            ],
+        },
+        {
+            name: "The footer shows the progress once the header of the application page is scrolled away (CODE-08)",
+            steps: [
+                () => {
+                    verify(page.showsProgressInline, "at the top, the header shows the progress");
+                    page.flickable.contentY = page.flickable.contentHeight;
+                },
+                () => {
+                    verify(!page.showsProgressInline, "scrolled down, the footer takes over");
+                    page.flickable.contentY = 0;
+                },
+            ],
+        },
+        {
+            name: "Tabs move to the footer on a narrow window and come back with some margin (CODE-05)",
+            steps: [
+                () => appRoot.width = appRoot.header.tabsMinimumWidth - 20,
+                () => {
+                    verify(!appRoot.tabsInHeader, "narrower than the limit: tabs in the footer");
+                    appRoot.width = appRoot.header.tabsMinimumWidth + 4;
+                },
+                () => {
+                    verify(!appRoot.tabsInHeader, "just above the limit: tabs stay in the footer");
+                    appRoot.width = appRoot.header.tabsMinimumWidth + appRoot.tabsHysteresis + 4;
+                },
+                () => verify(appRoot.tabsInHeader, "above the limit plus the margin: tabs in the header"),
+            ],
+        },
+        {
+            // Last: the dummy backend answers a refresh with a message, shown in a dialog
+            name: "F5 refreshes from any page; the menu has Settings and About only",
+            steps: [
+                () => {
+                    appRoot.currentTopLevel = appRoot.topInstalledComp;
+                    const entries = appRoot.header.menuActions.map(action => action.objectName);
+                    compare(entries.join(","), "sources,about", "entries of the menu");
+                },
+                () => {
+                    root.messages = [];
+                    key(Qt.Key_F5);
+                },
+                () => {
+                    verify(root.messages.some(message => message.includes("Checking for updates")), "F5 starts a refresh (the dummy backend says so)");
+                    key(Qt.Key_Escape);
+                },
+            ],
+        },
+    ]
+
+    property int installedTriggers: 0
+    Connections {
+        target: root.appRoot?.tabActions[1] ?? null
+        function onTriggered() {
+            root.installedTriggers++;
+        }
+    }
+
+    // Messages of the backends: the dummy backend sends one when it refreshes
+    property var messages: []
+    Connections {
+        target: Discover.ResourcesModel
+        function onPassiveMessage(message) {
+            root.messages.push(message);
+        }
+    }
+
+    // --- runner --------------------------------------------------------------
+
+    property int testIndex: 0
+    property int stepIndex: 0
+    property int passed: 0
+    property int failed: 0
+
+    function finishTest(error: string): void {
+        const test = tests[testIndex];
+        if (error) {
+            failed++;
+            console.log(`interactions: FAIL: ${test.name}: ${error}`);
+        } else {
+            passed++;
+            console.log(`interactions: PASS: ${test.name}`);
+        }
+        testIndex++;
+        stepIndex = 0;
+    }
+
+    function advance(): void {
+        if (testIndex >= tests.length) {
+            console.log(`interactions: ${passed} passed, ${failed} failed`);
+            Qt.quit();
+            return;
+        }
+        const test = tests[testIndex];
+        try {
+            test.steps[stepIndex]();
+            stepIndex++;
+            if (stepIndex >= test.steps.length) {
+                finishTest("");
+            }
+        } catch (error) {
+            finishTest(`step ${stepIndex + 1}: ${error.message}`);
+        }
+        stepTimer.restart();
+    }
+
+    Timer {
+        id: stepTimer
+        interval: root.settle
+        onTriggered: root.advance()
+    }
+
+    // Give the dummy backend time to load its applications, then start.
+    Timer {
+        interval: 5000
+        running: true
+        onTriggered: {
+            root.appRoot.requestActivate();
+            root.advance();
+        }
+    }
+}

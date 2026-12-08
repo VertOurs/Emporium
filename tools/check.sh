@@ -6,14 +6,15 @@
 #   1. builds and installs into a private prefix inside the build directory,
 #   2. runs qmllint on every QML file added or changed since the upstream base,
 #   3. runs the unit tests that need no service,
-#   4. starts the application without a display, once per top-level page, and
-#      fails if the log contains a QML error,
+#   4. starts the application without a display, once per page, and fails if
+#      the log contains a QML error; then runs the keyboard paths of
+#      tools/tests/interactions.qml,
 #   5. checks that the application has its own identity (program, desktop file,
 #      D-Bus name, configuration and cache), separate from Discover,
 #   6. with --screenshots, also renders every page in Breeze light and dark
 #      into docs/screenshots/.
 #
-# Usage: tools/check.sh [--screenshots] [--no-build]
+# Usage: tools/check.sh [--screenshots] [--no-build] [--update-qmllint-baseline]
 #
 # Environment:
 #   EMPORIUM_BUILD_DIR      build directory (default: <repo>/build-check)
@@ -32,9 +33,11 @@ LOG_DIR=$BUILD_DIR/check-logs
 
 DO_BUILD=1
 DO_SCREENSHOTS=0
+UPDATE_LINT_BASELINE=0
 for arg in "$@"; do
     case $arg in
         --screenshots) DO_SCREENSHOTS=1 ;;
+        --update-qmllint-baseline) UPDATE_LINT_BASELINE=1 ;;
         --no-build) DO_BUILD=0 ;;
         -h|--help) sed -n '4,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "Unknown option: $arg" >&2; exit 2 ;;
@@ -87,7 +90,8 @@ echo "OK"
 step "qmllint on the QML files added or changed since $UPSTREAM_BASE"
 
 QMLLINT=
-for candidate in qmllint-qt6 qmllint6 qmllint /usr/lib64/qt6/bin/qmllint /usr/lib/qt6/bin/qmllint; do
+# The Qt 6 one first: a plain "qmllint" may be the one of Qt 5
+for candidate in /usr/lib64/qt6/bin/qmllint /usr/lib/qt6/bin/qmllint qmllint-qt6 qmllint6 qmllint; do
     if command -v "$candidate" > /dev/null 2>&1; then
         QMLLINT=$(command -v "$candidate")
         break
@@ -106,18 +110,45 @@ mapfile -t QML_FILES < <(
 
 # Discover registers its C++ types at run time (no .qmltypes file) and its QML
 # relies on context properties (i18n(), app, window…), so qmllint cannot
-# resolve them. These categories are reported for information only; every
-# other category, and any syntax error, fails the check.
+# resolve them: these categories cannot be errors. They are demoted to notes,
+# and the notes are compared with a reference file: a note that is not in
+# tools/qmllint-baseline.txt fails the check. A note is identified by its
+# file, its message and the line of code it points at, not by line numbers.
+# After a change that adds notes on purpose (qmllint cannot know better),
+# read them, then run tools/check.sh --no-build --update-qmllint-baseline.
 LINT_LOG=$LOG_DIR/qmllint.log
-if "$QMLLINT" --max-warnings 0 \
+LINT_BASELINE=$ROOT/tools/qmllint-baseline.txt
+LINT_NOTES=$LOG_DIR/qmllint-notes.txt
+if ! "$QMLLINT" --max-warnings 0 \
         --import info --unqualified info --unresolved-type info \
         --missing-property info --missing-type info --unresolved-alias info \
         "${QML_FILES[@]}" > "$LINT_LOG" 2>&1; then
-    echo "qmllint OK: ${#QML_FILES[@]} files, $(grep -c '^Info:' "$LINT_LOG" || true) informational notes in $LINT_LOG"
-else
     grep -v '^Info:' "$LINT_LOG" | grep -B1 -A3 -E '^(Warning|Error):' | head -n 80 || true
     fail "qmllint (see $LINT_LOG)"
 fi
+# "Info: file:line:col: message [category]", then the line of code
+awk '
+    /^Info: [^ ]+\.qml:[0-9]+:[0-9]+: / {
+        file = $2; sub(/:[0-9]+:[0-9]+:$/, "", file)
+        message = $0; sub(/^Info: [^ ]+ /, "", message)
+        if ((getline code) > 0 && code !~ /^(Info|Warning|Error):|^---/) {
+            gsub(/^[ \t]+|[ \t]+$/, "", code)
+        } else {
+            code = ""
+        }
+        print file " | " message " | " code
+    }' "$LINT_LOG" | LC_ALL=C sort > "$LINT_NOTES"
+if [ "$UPDATE_LINT_BASELINE" = 1 ]; then
+    cp "$LINT_NOTES" "$LINT_BASELINE"
+    echo "tools/qmllint-baseline.txt rewritten: $(wc -l < "$LINT_BASELINE") notes"
+fi
+[ -f "$LINT_BASELINE" ] || fail "tools/qmllint-baseline.txt is missing (run with --update-qmllint-baseline)"
+NEW_NOTES=$(LC_ALL=C comm -23 "$LINT_NOTES" <(LC_ALL=C sort "$LINT_BASELINE"))
+if [ -n "$NEW_NOTES" ]; then
+    echo "$NEW_NOTES"
+    fail "qmllint has notes that are not in tools/qmllint-baseline.txt: fix them, or accept them with --update-qmllint-baseline"
+fi
+echo "qmllint OK: ${#QML_FILES[@]} files, $(wc -l < "$LINT_NOTES") notes, none new"
 
 # --- 3. Unit tests and headless runs --------------------------------------------------------
 
@@ -176,24 +207,35 @@ fi
 # Anything Qt reports about a QML file, or a failure to create the window.
 QML_ERROR_PATTERN='\.qml:[0-9]+|is not a type|is not installed|Failed to create main window|Failed to import|QQmlComponent|Component is not ready'
 
-# Warnings that unmodified Discover 6.5.5 also prints on Plasma 6.5 / KF 6.22
-# (checked by running the pristine v6.5.5 build the same way). They come from
-# Kirigami itself or from the sandbox, not from the Emporium QML.
+# Accepted warnings. Each pattern names the file the message is located in, so
+# that the same message somewhere else is still an error.
+#
+# The ones located in upstream or Kirigami files are also printed by an
+# unmodified Discover 6.5.5 on Plasma 6.5 / KF 6.22 (checked by running a
+# pristine v6.5.5 build the same way). The ones located in Souk*.qml files
+# are the same Kirigami defects, raised by the same components where the
+# pages of Emporium use them; each line says which upstream location it
+# mirrors.
 KNOWN_WARNINGS=(
-    # Kirigami.Dialog and Kirigami.OverlaySheet (ReviewsPage and AddonsView
-    # are overlay sheets) position and size themselves with bindings that Qt
-    # reports as loops; the second line of the message is the location
-    # inside Kirigami.
-    'QML (Dialog|OverlaySheet|ReviewsPage|AddonsView): Binding loop detected for property "(y|implicitHeight)"'
+    # Kirigami.Dialog and Kirigami.OverlaySheet position and size themselves
+    # with bindings that Qt reports as loops. The first line of the message is
+    # the place where the component is used, the second one a line of Kirigami.
+    #   upstream pages
+    'qml/(DiscoverWindow|UpdatesPage|ApplicationPage)\.qml:[0-9]+:[0-9]+: QML (Dialog|OverlaySheet|ReviewsPage|AddonsView): Binding loop detected for property "(y|implicitHeight)"'
+    #   SoukWindow.qml: the messages dialog, as in DiscoverWindow.qml
+    'qml/SoukWindow\.qml:[0-9]+:[0-9]+: QML Dialog: Binding loop detected for property "(y|implicitHeight)"'
+    #   SoukApplicationPage.qml: the reviews and add-ons sheets, as in
+    #   ApplicationPage.qml, and the license and content rating dialogs
+    'qml/SoukApplicationPage\.qml:[0-9]+:[0-9]+: QML (ReviewsPage|AddonsView|Dialog|PromptDialog): Binding loop detected for property "(y|implicitHeight)"'
+    #   SoukAboutPage.qml: the dialog that shows the text of the license
+    'qml/SoukAboutPage\.qml:[0-9]+:[0-9]+: QML Dialog: Binding loop detected for property "(y|implicitHeight)"'
     'kirigami/private/PrivateActionToolButton\.qml:[0-9]+:[0-9]+: QML Binding: Binding loop detected for property "value"'
     '^qrc:/qt/qml/org/kde/kirigami/(dialogs/Dialog|templates/OverlaySheet|private/PrivateActionToolButton)\.qml:[0-9]+(:[0-9]+)?$'
-    # Kirigami.PageRow says this when a page is replaced right after being pushed.
-    'QML [A-Za-z]+Page: Created graphical object was not placed in the graphics scene'
-    # Screenshots of applications and avatars of contributors are downloaded;
-    # there may be no network.
-    '(CarouselDelegate|kirigamiaddons/components/Avatar)\.qml:[0-9]+:[0-9]+: QML QQuickImage'
-    # Kirigami Addons dialogs of the About page complain when the page is left.
-    "kirigamiaddons/(formcard/AboutPage|components/MessageDialog)\\.qml:[0-9]+: TypeError: Cannot read property '(width|height)' of null"
+    # Kirigami.PageRow says this about the root item (column 1) of a page that
+    # is replaced right after being pushed; Discover gets it for its pages too.
+    'qml/[A-Za-z]+Page\.qml:[0-9]+:1: QML [A-Za-z]+Page: Created graphical object was not placed in the graphics scene'
+    # Screenshots of the dummy applications are downloaded; there may be no network.
+    'qml/CarouselDelegate\.qml:[0-9]+:[0-9]+: QML QQuickImage'
 )
 
 # check_log <log file> <what was run>
@@ -217,26 +259,53 @@ color_scheme() {
 
 color_scheme BreezeLight
 
-# The featured applications normally come from autoconfig.kde.org. Seed the
-# cache with applications of the dummy backend so that the banner and the
-# "Editor's Choice" row have something to show when there is no network.
-FEATURED='["dummy://dummy.1","dummy://dummy.2","dummy://dummy.3","dummy://dummy.4","dummy://dummy.5","dummy://dummy.6","dummy://dummy.7","dummy://dummy.8"]'
-for cache in "$XDG_CACHE_HOME/emporium" "$HOME/.qttest/cache/emporium"; do
-    mkdir -p "$cache"
-    echo "$FEATURED" > "$cache/featured-5.9.json"
+# The featured applications normally come from autoconfig.kde.org. For the
+# check they come from a local file, through the vendor file of Emporium
+# (emporium/featuredurlrc in the data directory): applications of the dummy
+# backend, the same at every run, and no request to that server.
+FEATURED_LIST=$RUN_HOME/featured.json
+echo '["dummy://dummy.1","dummy://dummy.2","dummy://dummy.3","dummy://dummy.4","dummy://dummy.5","dummy://dummy.6","dummy://dummy.7","dummy://dummy.8"]' > "$FEATURED_LIST"
+for data in "$XDG_DATA_HOME/emporium" "$HOME/.qttest/share/emporium"; do
+    mkdir -p "$data"
+    printf '[Software]\nFeaturedListingURL=file://%s\n' "$FEATURED_LIST" > "$data/featuredurlrc"
 done
 
-step "Headless start of every top-level page (${RUN_SECONDS}s each)"
-for mode in browsing installed update sources about search; do
-    log=$LOG_DIR/run-$mode.log
+step "Headless start of every page (${RUN_SECONDS}s each)"
+# The six top-level pages, then the two pages people spend most time on:
+# an application and a category (with sub-categories).
+RUNS=(
+    "browsing|--mode browsing"
+    "installed|--mode installed"
+    "update|--mode update"
+    "sources|--mode sources"
+    "about|--mode about"
+    "search|--mode search"
+    "application|--application dummy://dummy.1"
+    "category|--category dummy with stuff"
+)
+for run in "${RUNS[@]}"; do
+    name=${run%%|*}
+    option=${run#*|}
+    log=$LOG_DIR/run-$name.log
     rc=0
+    # shellcheck disable=SC2086  # the option and its value are two words; the value may hold spaces
     timeout "$RUN_SECONDS" dbus-run-session -- \
-        "$PREFIX/bin/emporium" --backends dummy-backend --mode "$mode" > "$log" 2>&1 || rc=$?
+        "$PREFIX/bin/emporium" --backends dummy-backend ${option%% *} "${option#* }" > "$log" 2>&1 || rc=$?
     # 124: still running when the time was up, which is what we expect
-    [ "$rc" = 124 ] || { tail -n 20 "$log"; fail "emporium --mode $mode exited with code $rc (log: $log)"; }
-    check_log "$log" "--mode $mode"
-    echo "  $mode: OK"
+    [ "$rc" = 124 ] || { tail -n 20 "$log"; fail "emporium $option exited with code $rc (log: $log)"; }
+    check_log "$log" "$option"
+    echo "  $name: OK"
 done
+step "Keyboard paths (tools/tests/interactions.qml)"
+log=$LOG_DIR/interactions.log
+rc=0
+timeout 240 dbus-run-session -- \
+    "$PREFIX/bin/emporium" --test "$ROOT/tools/tests/interactions.qml" > "$log" 2>&1 || rc=$?
+# With --test the exit code is the number of QML warnings, known ones
+# included, so judge the run on its log instead.
+check_log "$log" "the keyboard paths"
+grep -E 'interactions: (PASS|FAIL)' "$log" | sed 's/^qml: interactions: /  /'
+grep -q -E 'interactions: [0-9]+ passed, 0 failed' "$log" || { tail -n 15 "$log"; fail "keyboard paths (exit code $rc, log: $log)"; }
 
 # --- Documented upstream changes ----------------------------------------------
 

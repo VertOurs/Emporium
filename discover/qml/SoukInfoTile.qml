@@ -37,9 +37,18 @@ BasicAbstractCard {
     Accessible.name: i18ndc("emporium", "@info accessible name of a tile, %1 is a caption such as 'Size', %2 the value", "%1: %2", label, value)
     Accessible.role: hasDetails ? Accessible.Button : Accessible.StaticText
 
-    Keys.onReturnPressed: if (hasDetails) { clicked(); }
-    Keys.onEnterPressed: if (hasDetails) { clicked(); }
-    Keys.onSpacePressed: if (hasDetails) { clicked(); }
+    // Emitted by a click or by Return, Enter or Space, only when the tile
+    // has details: a tile without details does nothing
+    signal activated()
+
+    onClicked: if (hasDetails) { activated(); }
+    Keys.onReturnPressed: if (hasDetails) { activated(); }
+    Keys.onEnterPressed: if (hasDetails) { activated(); }
+    Keys.onSpacePressed: event => {
+        if (hasDetails && !event.isAutoRepeat) {
+            activated();
+        }
+    }
 
     content: ColumnLayout {
         spacing: Kirigami.Units.smallSpacing

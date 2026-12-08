@@ -84,6 +84,7 @@ Kirigami.ApplicationWindow {
         text: i18ndc("emporium", "@title:tab the top-level page to discover applications", "&Explore")
         component: topBrowsingComp
         objectName: "discover"
+        onTriggered: window.returnToTabRoot(component)
     }
 
     // Kept for the "search" mode (souk --mode search). The search
@@ -100,9 +101,10 @@ Kirigami.ApplicationWindow {
     TopLevelPageData {
         id: installedAction
         icon.name: "view-list-details"
-        text: i18ndc("emporium", "@title:tab the top-level page listing installed applications", "&Installed")
+        text: window.ownOrUpstream(i18ndc("emporium", "@title:tab the top-level page listing installed applications", "&Installed"), "&Installed", i18n("&Installed"))
         component: topInstalledComp
         objectName: "installed"
+        onTriggered: window.returnToTabRoot(component)
     }
     TopLevelPageData {
         id: updateAction
@@ -114,11 +116,15 @@ Kirigami.ApplicationWindow {
         text: Discover.ResourcesModel.isFetching
             ? i18n("&Updates (Fetching…)")
             : (Discover.ResourcesModel.updatesCount > 0
-                ? i18ndc("emporium", "@title:tab %1 is the number of available updates", "&Updates (%1)", Discover.ResourcesModel.updatesCount)
-                : i18ndc("emporium", "@title:tab", "&Updates"))
+                ? window.ownOrUpstream(i18ndc("emporium", "@title:tab %1 is the number of available updates", "&Updates (%1)", Discover.ResourcesModel.updatesCount),
+                                       "&Updates (" + Discover.ResourcesModel.updatesCount + ")",
+                                       i18n("&Updates (%1)", Discover.ResourcesModel.updatesCount))
+                // Discover has no label without a number: take its label and drop the number
+                : window.ownOrUpstream(i18ndc("emporium", "@title:tab", "&Updates"), "&Updates", i18n("&Updates (%1)", 0).replace(/\s*[(（][^)）]*[)）]\s*$/, "")))
 
         component: topUpdateComp
         objectName: "update"
+        onTriggered: window.returnToTabRoot(component)
     }
     TopLevelPageData {
         id: aboutAction
@@ -172,8 +178,14 @@ Kirigami.ApplicationWindow {
         }
 
         function onListCategoryInternal(cat)  {
-            currentTopLevel = topBrowsingComp;
-            Navigation.openCategory(cat)
+            // Same page as a click on the category tile of Explore: the
+            // category, with its sub-category chips, on top of Explore
+            if (currentTopLevel === topBrowsingComp) {
+                window.returnToTabRoot(topBrowsingComp);
+            } else {
+                currentTopLevel = topBrowsingComp;
+            }
+            window.pageStack.push(Qt.resolvedUrl("SoukCategoryPage.qml"), { category: cat });
         }
 
         function onOpenSearch(search) {
@@ -205,8 +217,40 @@ Kirigami.ApplicationWindow {
     }
 
 
-    // The tabs sit in the header when they fit, in the footer otherwise
-    readonly property bool tabsInHeader: window.width >= soukHeader.tabsMinimumWidth
+    // The tabs sit in the header when they fit, in the footer otherwise.
+    // They come back to the header only once there is some room to spare, so
+    // that a window whose width is right at the limit does not flicker.
+    property bool tabsInHeader: true
+    readonly property real tabsHysteresis: Kirigami.Units.gridUnit * 2
+    function placeTabs(): void {
+        if (width < soukHeader.tabsMinimumWidth) {
+            tabsInHeader = false;
+        } else if (width >= soukHeader.tabsMinimumWidth + (tabsInHeader ? 0 : tabsHysteresis)) {
+            tabsInHeader = true;
+        }
+    }
+    onWidthChanged: placeTabs()
+    Connections {
+        target: soukHeader
+        function onTabsMinimumWidthChanged() {
+            window.placeTabs();
+        }
+    }
+
+    // A click on the tab of the page that is already shown goes back to the
+    // top of that page (it used to do nothing when a category or an
+    // application was open on it)
+    function returnToTabRoot(component: string): void {
+        if (currentTopLevel === component && pageStack.depth > 1) {
+            pageStack.pop(pageStack.get(0));
+        }
+    }
+
+    // The translation of Emporium when there is one (French), otherwise the
+    // one of Discover, which exists in every language Discover has
+    function ownOrUpstream(own: string, english: string, upstream: string): string {
+        return own !== english ? own : upstream;
+    }
 
     readonly property list<Kirigami.Action> tabActions: [
         featuredAction,

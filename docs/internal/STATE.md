@@ -10,13 +10,13 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- session de nuit du 8 déc., lot en cours : 4
+- session de nuit du 8 déc., lot en cours : 5
 - Branch of that session: `claude/dreamy-planck-nac82k`, started from
   `claude/elegant-faraday-nlmvyz` (`git merge-base` of the two is `3e32e2f86`).
   Never work on `master` or `Plasma/6.5`: they are KDE's branches.
 - Lots of the night session: 0 start, 1 clean-up, 2 name and identity,
   3 updates, 4 bugs confirmed by the reviews, 5 one entry per application,
-  6 visual rework. Done so far: 0, 1, 2, 3.
+  6 visual rework. Done so far: 0, 1, 2, 3, 4.
 - To check a change: `tools/check.sh` (add `--screenshots` when the interface
   changed on purpose), inside the `mageia:10` container described under
   "Test bench".
@@ -187,7 +187,6 @@ The four reports are in `docs/internal/review/`. Status after lot 1:
 | SEC-02 | done: telemetry never loaded, checked by `tools/check.sh` |
 | SEC-08, CODE-37 | done: no `snap:`/`apt:` handler, `WITH_KCM` and `WITH_NOTIFIER` off by default, checked by `tools/check.sh` |
 | SEC-10 | done: `docs/PRIVACY.md` |
-| SEC-11 | open until lot 6 (the check still contacts autoconfig.kde.org and odrs.gnome.org); written in `docs/PRIVACY.md` |
 | SEC-09 | partly: notifyrc changed, fwupd user agent kept |
 | SEC-05, SEC-12 | open: documented under "Known limits"; the trailers of the commits are the owner's decision |
 | REPO-01 | partly: README of Emporium; the default branch and the description of the GitHub repository are settings the owner has to change |
@@ -197,6 +196,14 @@ The four reports are in `docs/internal/review/`. Status after lot 1:
 | REPO-13 | done: `emporium/featuredurlrc` |
 | CODE-33 | done differently: no extraction step, but `tools/check-po.py` fails when the catalogue and the code differ |
 | CODE-38 | done: the tray entry says Emporium |
+| RUN-02, RUN-03, RUN-04 (CODE-06), RUN-06, RUN-07 (CODE-07), RUN-08 (CODE-09), RUN-05 (CODE-10, CODE-11), CODE-02, CODE-04, CODE-05, CODE-08 | fixed in lot 4; each has a keyboard path in `tools/tests/interactions.qml`, run by `tools/check.sh` (11 tests pass). Counter-check on 2026-12-08: with the `SoukHeader.qml` of before the fixes, the tests of RUN-02, RUN-06 and CODE-04 fail (CODE-04: 2 triggers for 4 presses of Alt+I). The other tests were not run against the old code |
+| RUN-03 | the chips keep the search; the category filter on the global results page is not done, written in CHANGELOG |
+| CODE-03 | done: labels of Discover reused, the French wording of Emporium kept (`ownOrUpstream()`, `caption()`); seen in French and English only |
+| CODE-05 | done differently: the threshold uses the widest tab bar seen so far and a margin of 2 grid units; the "Fetching…" label of the review cannot appear at all, see "Known limits" |
+| CODE-19, REPO-04, REPO-05 (CODE-20), CODE-36 | done in `tools/check.sh`: application and category runs, keyboard paths, warning filters anchored to files, `tools/qmllint-baseline.txt` (421 notes; a new note fails), Qt 6 qmllint first |
+| CODE-22, REPO-08, REPO-18, RUN-13 | done: CHANGELOG, DESIGN and TESTING corrected |
+| SEC-11 | half done: the check takes its featured list from a local file; it still asks odrs.gnome.org for ratings (lot 6) |
+| RUN-09 to RUN-12, RUN-14, RUN-15, CODE-23 to CODE-32 | open (not in the lots of the night) |
 | REPO-06, REPO-12 | open: no CI, no RPM |
 | everything else | open, see the lots above |
 
@@ -204,7 +211,7 @@ The four reports are in `docs/internal/review/`. Status after lot 1:
 
 | Part | Files |
 |---|---|
-| Tools | `tools/check.sh`, `tools/screenshots.qml`, `tools/build-mageia.sh`, `tools/sync-upstream-l10n.py`, `tools/check-po.py` |
+| Tools | `tools/check.sh`, `tools/screenshots.qml`, `tools/build-mageia.sh`, `tools/sync-upstream-l10n.py`, `tools/check-po.py`, `tools/tests/interactions.qml`, `tools/qmllint-baseline.txt` |
 | Window | `SoukWindow`, `SoukHeader`, `SoukFooter`, `SoukDrawerStub` |
 | Explore | `SoukBrowsingPage`, `SoukFeaturedBanner`, `SoukTileGrid`, `SoukCategoryTile`, `SoukAppRow`, `SoukAppCard`, `SoukCategoryPage` |
 | Application page | `SoukApplicationPage`, `SoukInfoTile` |
@@ -291,6 +298,13 @@ decisions; both were set to the most conservative choice.
 
 ## Known limits
 
+- The label "Updates (Fetching…)" never shows, in Discover either: the QML
+  reads `Discover.ResourcesModel.isFetching`, a property that does not exist
+  (`grep Q_PROPERTY libdiscover/resources/ResourcesModel.h`; it evaluates to
+  undefined in a `--test` script).
+- Tab order of a category page: header, toolbar, list of applications, then
+  the sub-category chips (traced with `tools/tests/interactions.qml`): the
+  chips are above the list on screen but after it for the Tab key.
 - `appiumtests/` and `discover/autotests/toplevels.qml` are the upstream
   tests; they look for the sidebar and were not adapted.
 - `DiscoverWindow.qml`, `DiscoverDrawer.qml`, `BrowsingPage.qml` and
@@ -318,6 +332,14 @@ decisions; both were set to the most conservative choice.
   `GridLayout` is unreliable; `SoukTileGrid` uses a `Grid` positioner.
 - QML files are compiled into the binary (`resources.qrc`): rebuild after
   every QML change, and list every new file there.
+- The container reaches `autoconfig.kde.org` directly: without the local
+  featured list of `tools/check.sh`, KDE's list replaces the dummy
+  applications and the banner of the tests is empty.
+- `emporium --test`: `console.log` only shows with
+  `QT_LOGGING_RULES="qml.debug=true"`. Key events need a `TestEvent` (module
+  QtTest) placed inside the window (`parent: appRoot.contentItem`).
+- The dummy backend answers a refresh (F5) with a message that opens the
+  "Update Issue" dialog: keep that test last.
 - An empty Explore or Installed page says nothing about the interface:
   run `appstreamcli status` and `rpm -q libdnf5-plugin-appstream` first.
 - The dnf5 plugin writes the catalog files again at every refresh, changed
@@ -375,7 +397,7 @@ scratch tree; the other steps were never run as a whole.
 | `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry |
 | `discover/FeaturedModel.cpp` | vendor file looked up as `emporium/featuredurlrc` |
 | `discover/main.cpp` | `KAboutData`: identity |
-| `discover/qml/Navigation.qml` | window type, application page |
+| `discover/qml/Navigation.qml` | window type, application page, category page |
 | `discover/qml/qmldir` | `SoukWindow` |
 | `discover/resources.qrc` | the `Souk*.qml` files |
 | `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists |
@@ -398,7 +420,7 @@ untouched: upstream changes them at every translation sync.
 | `SoukHeader.qml` | `DiscoverDrawer.qml` (search field, top-level actions) | v6.5.6 |
 | `SoukFooter.qml` | `DiscoverDrawer.qml` (progress view, tab bar) | v6.5.6 |
 | `SoukDrawerStub.qml` | `DiscoverDrawer.qml` (the functions other files call) | v6.5.6 |
-| `SoukCategoryPage.qml` | inherits `ApplicationsListPage.qml`, sets `listHeader` | v6.5.6 |
+| `SoukCategoryPage.qml` | inherits `ApplicationsListPage.qml`, sets its page `header` | v6.5.6 |
 | `io.github.vertours.Emporium.desktop.cmake` | `org.kde.discover.desktop.cmake`, through `tools/sync-upstream-l10n.py` (`tools/check.sh` fails when it is out of date) | v6.5.6 |
 | `io.github.vertours.Emporium.metainfo.xml` | `org.kde.discover.appdata.xml`, same script | v6.5.6 |
 | `SoukAboutPage.qml` | `FormCard.AboutPage` of Kirigami Addons (layout and strings), replaces `AboutPage.qml` | Kirigami Addons of Mageia 10 |

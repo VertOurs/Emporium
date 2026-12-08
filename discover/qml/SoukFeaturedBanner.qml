@@ -25,6 +25,17 @@ QQC2.Control {
 
     visible: count > 0
 
+    // Keyboard focus is on the banner or on something inside it
+    readonly property bool hasFocusInside: activeFocus || (Window.activeFocusItem !== null && isInside(Window.activeFocusItem))
+    function isInside(item: Item): bool {
+        for (let ancestor = item; ancestor; ancestor = ancestor.parent) {
+            if (ancestor === root) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     implicitHeight: Kirigami.Units.gridUnit * 11 + topPadding + bottomPadding
     // The desktop style sets a padding on each side: stay aligned with the page
     topPadding: 0
@@ -37,7 +48,7 @@ QQC2.Control {
 
     Timer {
         // Pause while the user is looking at or handling the banner
-        running: root.visible && repeater.count > 1 && !hoverHandler.hovered && !root.activeFocus && !view.moving
+        running: root.visible && repeater.count > 1 && !hoverHandler.hovered && !root.hasFocusInside && !view.moving
         interval: Kirigami.Units.humanMoment * 3
         repeat: true
         onTriggered: view.currentIndex = (view.currentIndex + 1) % view.count
@@ -77,7 +88,8 @@ QQC2.Control {
                         hoverEnabled: true
 
                         showClickFeedback: true
-                        activeFocusOnTab: QQC2.SwipeView.isCurrentItem
+                        // The attached property belongs to the slide, the child of the view
+                        activeFocusOnTab: slide.QQC2.SwipeView.isCurrentItem
                         highlighted: activeFocus
 
                         Accessible.name: slide.application.name
@@ -155,7 +167,7 @@ QQC2.Control {
                 leftMargin: Kirigami.Units.largeSpacing
                 verticalCenter: parent.verticalCenter
             }
-            visible: repeater.count > 1 && (hoverHandler.hovered || activeFocus)
+            visible: repeater.count > 1 && (hoverHandler.hovered || root.hasFocusInside)
             enabled: view.currentIndex > 0
             icon.name: mirrored ? "go-next" : "go-previous"
             text: i18ndc("emporium", "@action:button", "Previous featured application")
@@ -173,7 +185,7 @@ QQC2.Control {
                 rightMargin: Kirigami.Units.largeSpacing
                 verticalCenter: parent.verticalCenter
             }
-            visible: repeater.count > 1 && (hoverHandler.hovered || activeFocus)
+            visible: repeater.count > 1 && (hoverHandler.hovered || root.hasFocusInside)
             enabled: view.currentIndex < view.count - 1
             icon.name: mirrored ? "go-previous" : "go-next"
             text: i18ndc("emporium", "@action:button", "Next featured application")

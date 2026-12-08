@@ -32,8 +32,12 @@ QQC2.ToolBar {
     // Whether the tabs are shown here (true) or in the window footer (false)
     property bool showTabs: true
 
-    // Width under which the tabs no longer fit next to the search field
-    readonly property real tabsMinimumWidth: tabBar.implicitWidth + 2 * sideWidth + 2 * layout.spacing + leftPadding + rightPadding
+    // Width under which the tabs no longer fit next to the search field. It
+    // is computed from the widest the tab bar has been so far: the label of
+    // the Updates tab changes ("Fetching…", the number of updates), and the
+    // tabs must not jump between header and footer each time it does.
+    property real widestTabBar: 0
+    readonly property real tabsMinimumWidth: widestTabBar + 2 * sideWidth + 2 * layout.spacing + leftPadding + rightPadding
     readonly property real sideWidth: Kirigami.Units.gridUnit * 12
 
     // The list page the search field filters, if the current page is one
@@ -42,8 +46,15 @@ QQC2.ToolBar {
         return page && page.hasOwnProperty("search") ? page : null;
     }
 
+    // True while a new search replaces the pages: the pages that become
+    // current for an instant must not overwrite the text being searched
+    property bool startingSearch: false
+
     // Show the search of the page being looked at, e.g. after "--search"
     onSearchTargetChanged: {
+        if (startingSearch) {
+            return;
+        }
         const search = searchTarget?.search ?? "";
         if (searchField.currentSearchText !== search) {
             searchField.text = search;
@@ -92,13 +103,19 @@ QQC2.ToolBar {
                 const target = root.searchTarget;
                 if (target) {
                     target.search = currentSearchText;
-                    if (currentSearchText === "" && window.currentTopLevel === "" && target === window.leftPage && !target.category) {
+                    // "category" is never null from QML (it wraps a shared pointer): look at the object
+                    if (currentSearchText === "" && window.currentTopLevel === "" && target === window.leftPage && !target.categoryObject) {
                         // Leaving the global search results: back to Explore
                         window.currentTopLevel = window.topBrowsingComp;
                     }
                 } else if (currentSearchText) {
+                    // Keep the text: clearing the stack makes the page under an
+                    // application page current for an instant
+                    const text = currentSearchText;
+                    root.startingSearch = true;
                     Navigation.clearStack();
-                    Navigation.openApplicationList({ search: currentSearchText });
+                    Navigation.openApplicationList({ search: text });
+                    root.startingSearch = false;
                 }
             }
         }
@@ -117,6 +134,9 @@ QQC2.ToolBar {
 
                 anchors.centerIn: parent
                 spacing: Kirigami.Units.smallSpacing
+
+                onImplicitWidthChanged: root.widestTabBar = Math.max(root.widestTabBar, implicitWidth)
+                Component.onCompleted: root.widestTabBar = Math.max(root.widestTabBar, implicitWidth)
 
                 Repeater {
                     model: root.tabActions
@@ -139,15 +159,14 @@ QQC2.ToolBar {
                         Accessible.role: Accessible.PageTab
                         Accessible.name: tab.Kirigami.MnemonicData.plainTextLabel ?? ""
 
-                        // The "&" of the action text is the Alt shortcut of the page
+                        // The "&" of the action text is the Alt shortcut of the page.
+                        // The button registers it itself (QQuickAbstractButton does for
+                        // any text with a mnemonic): a Shortcut here would be a second
+                        // one for the same keys, and each press would then be ambiguous.
+                        // MnemonicData only draws the underlined letter.
                         Kirigami.MnemonicData.enabled: enabled && visible
                         Kirigami.MnemonicData.controlType: Kirigami.MnemonicData.MenuItem
                         Kirigami.MnemonicData.label: tab.text
-
-                        Shortcut {
-                            sequence: tab.Kirigami.MnemonicData.sequence
-                            onActivated: tab.action.trigger()
-                        }
 
                         background: Rectangle {
                             radius: height / 2
@@ -168,9 +187,20 @@ QQC2.ToolBar {
                             }
 
                             QQC2.Label {
+                                // The width of the bold text, checked or not: the
+                                // tab bar keeps its width when the page changes
+                                Layout.minimumWidth: boldMetrics.advanceWidth
                                 text: tab.Kirigami.MnemonicData.richTextLabel
                                 textFormat: Text.StyledText
                                 font.bold: tab.checked
+
+                                TextMetrics {
+                                    id: boldMetrics
+                                    font.family: Kirigami.Theme.defaultFont.family
+                                    font.pointSize: Kirigami.Theme.defaultFont.pointSize
+                                    font.bold: true
+                                    text: tab.Kirigami.MnemonicData.plainTextLabel ?? ""
+                                }
                             }
                         }
                     }

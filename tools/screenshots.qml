@@ -1,5 +1,5 @@
 /*
- *   SPDX-FileCopyrightText: 2026 Emporium contributors
+ *   SPDX-FileCopyrightText: 2026 Raphaël Perrin
  *
  *   SPDX-License-Identifier: LGPL-2.0-or-later
  */
@@ -30,7 +30,7 @@ Item {
     // Each step prepares a page; the screenshot is taken once it has settled.
     readonly property var steps: [
         { name: "explore", width: 1280, run: () => app.openMode("Browsing") },
-        { name: "category", width: 1280, run: () => app.openCategory("dummy 3") },
+        { name: "category", width: 1280, run: () => app.openCategory("dummy with stuff") },
         { name: "application", width: 1280, run: () => app.openApplication("dummy://dummy.1") },
         { name: "search", width: 1280, run: () => { app.openMode("Browsing"); app.openSearch("dummy"); } },
         { name: "installed", width: 1280, run: () => app.openMode("Installed") },

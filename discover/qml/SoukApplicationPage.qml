@@ -47,7 +47,6 @@ DiscoverPage {
     readonly property bool isTechnicalPackage: application.type == Discover.AbstractResource.ApplicationSupport
                                             || application.type == Discover.AbstractResource.System
 
-    readonly property int smallButtonSize: Kirigami.Units.iconSizes.small + (Kirigami.Units.smallSpacing * 2)
 
     function colorForLicenseType(licenseType: string): color {
         switch(licenseType) {
@@ -137,15 +136,46 @@ DiscoverPage {
         shareAction
     ]
 
-    // Most restrictive kind among the licenses of the application
+    // The kinds of the licenses of the application. A backend that does not
+    // say what a license is (fwupd for firmware) gives no kind: that is not
+    // "free", and not "unknown" either, which means that the application
+    // names no license. It is shown in the neutral colour, without a text.
+    readonly property list<string> licenseTypes: appInfo.application.licenses.map(license => license.licenseType ?? "unclassified")
+    // Most restrictive kind among them: it gives the tile its colour
     readonly property string licenseType: {
-        const types = appInfo.application.licenses.map(license => license.licenseType);
-        for (const type of ["proprietary", "non-free", "unknown"]) {
-            if (types.includes(type)) {
+        for (const type of ["proprietary", "non-free", "unknown", "unclassified"]) {
+            if (licenseTypes.includes(type)) {
                 return type;
             }
         }
-        return types.length > 0 ? "free" : "unknown";
+        return licenseTypes.length > 0 ? "free" : "unknown";
+    }
+    // The kind the license dialog explains. "unknown" is only explained when
+    // no license is known at all: its text says the application does not
+    // indicate any license, which is false for "GPL or something else".
+    readonly property string explainedLicenseType: {
+        if (licenseTypes.includes("proprietary")) {
+            return "proprietary";
+        } else if (licenseTypes.includes("non-free")) {
+            return "non-free";
+        } else if (licenseTypes.every(type => type === "unknown")) {
+            return "unknown";
+        }
+        return "free";
+    }
+
+    // The progress and the Cancel button of an installation are in the header
+    // of this page; once it is scrolled away the window footer shows them
+    readonly property bool showsProgressInline: flickable.contentY < headerBackground.height
+
+    // For the dialogs opened from the tiles (and tools/tests/interactions.qml)
+    readonly property alias licensesDialog: licensesDialog
+    readonly property alias contentRatingDialog: contentRatingDialog
+
+    // A caption of Emporium when it is translated (French), otherwise the
+    // label of Discover without its colon
+    function caption(own: string, english: string, upstream: string): string {
+        return own !== english ? own : upstream.replace(/\s*[:：]\s*$/, "");
     }
 
     QQC2.ActionGroup {
@@ -259,6 +289,8 @@ DiscoverPage {
 
         // Colored header with app icon, name, author, rating and main actions
         Rectangle {
+            id: headerBackground
+
             Layout.fillWidth: true
 
             // Undo page paddings so that the header touches the edges. We don't
@@ -460,31 +492,28 @@ DiscoverPage {
 
             SoukInfoTile {
                 iconName: "package-x-generic"
-                label: i18ndc("emporium", "@label caption of an information tile", "Version")
+                label: appInfo.caption(i18ndc("emporium", "@label caption of an information tile", "Version"), "Version", i18n("Version:"))
                 value: appInfo.application.versionString
             }
 
             SoukInfoTile {
                 iconName: "download"
-                label: i18ndc("emporium", "@label caption of an information tile", "Size")
+                label: i18n("Size")
                 value: appInfo.application.sizeDescription
             }
 
             SoukInfoTile {
                 iconName: "license"
-                label: i18ndcp("emporium", "@label caption of an information tile", "License", "Licenses", Math.max(1, appInfo.application.licenses.length))
+                label: appInfo.caption(i18ndcp("emporium", "@label caption of an information tile", "License", "Licenses", Math.max(1, appInfo.application.licenses.length)),
+                                       appInfo.application.licenses.length > 1 ? "Licenses" : "License",
+                                       i18np("License:", "Licenses:", Math.max(1, appInfo.application.licenses.length)))
                 value: appInfo.application.licenses.length === 0
                     ? i18nc("The app does not provide any licenses", "Unknown")
                     : appInfo.application.licenses.map(license => license.name).join(i18ndc("emporium", "Separator between license names e.g. 'GPL-3.0, Proprietary'", ", "))
                 valueColor: appInfo.colorForLicenseType(appInfo.licenseType)
-                hasDetails: appInfo.licenseType !== "free" || appInfo.application.licenses.some(license => license.url !== "")
-                onClicked: {
-                    if (appInfo.licenseType !== "free") {
-                        licenseDetailsDialog.openWithLicenseType(appInfo.licenseType);
-                    } else {
-                        allLicensesSheet.open();
-                    }
-                }
+                // The dialog has something to say: a link to a license text, or an explanation
+                hasDetails: appInfo.explainedLicenseType !== "free" || appInfo.application.licenses.some(license => (license.url ?? "") !== "")
+                onActivated: licensesDialog.open()
             }
 
             SoukInfoTile {
@@ -496,7 +525,7 @@ DiscoverPage {
                     : i18nc("@item %1 is a person's age in number of years",
                             "%1+", appInfo.application.contentRatingMinimumAge)
                 hasDetails: appInfo.application.contentRatingDescription.length > 0
-                onClicked: contentRatingDialog.open()
+                onActivated: contentRatingDialog.open()
             }
         }
 
@@ -867,12 +896,18 @@ DiscoverPage {
         parent: appInfo.QQC2.Overlay.overlay
     }
 
+    // Every license of the application with a link to its text, then what
+    // the most restrictive kind among them means. Discover showed the links
+    // in the page header and one explanation per license; one of the two
+    // became unreachable when they moved into the License tile.
     Kirigami.Dialog {
-        id: allLicensesSheet
-        title: i18n("All Licenses")
+        id: licensesDialog
+
+        parent: appInfo.QQC2.Overlay.overlay
+        title: i18nc("@title:window", "License Information")
         standardButtons: Kirigami.Dialog.NoButton
-        preferredWidth: Kirigami.Units.gridUnit * 16
-        maximumHeight: Kirigami.Units.gridUnit * 20
+        preferredWidth: Kirigami.Units.gridUnit * 25
+        maximumHeight: Kirigami.Units.gridUnit * 30
 
         ColumnLayout {
             spacing: 0
@@ -881,24 +916,65 @@ DiscoverPage {
                 model: appInfo.application.licenses
 
                 delegate: QQC2.ItemDelegate {
-                    background: null
                     id: delegate
 
                     required property var modelData
+                    readonly property bool hasUrl: (modelData.url ?? "") !== ""
+
+                    Layout.fillWidth: true
+                    background: null
+                    // A license without a link is text, not a stop for the Tab key
+                    activeFocusOnTab: hasUrl
+
+                    Keys.onReturnPressed: if (hasUrl) { Qt.openUrlExternally(modelData.url); }
+                    Keys.onEnterPressed: if (hasUrl) { Qt.openUrlExternally(modelData.url); }
+                    Keys.onSpacePressed: if (hasUrl) { Qt.openUrlExternally(modelData.url); }
 
                     contentItem: Kirigami.UrlButton {
                         // Override some things to keep the right appearance for non-free licenses with no URL.
-                        readonly property bool hasUrl: url !== ""
                         enabled: true
-                        font.underline: hasUrl
-                        acceptedButtons: hasUrl ? Qt.LeftButton : Qt.NoButton
-                        mouseArea.cursorShape: hasUrl ? Qt.PointingHandCursor : undefined
+                        font.underline: delegate.hasUrl
+                        acceptedButtons: delegate.hasUrl ? Qt.LeftButton : Qt.NoButton
+                        mouseArea.cursorShape: delegate.hasUrl ? Qt.PointingHandCursor : undefined
 
                         text: delegate.modelData.name
-                        url: delegate.modelData.url
+                        url: delegate.modelData.url ?? ""
                         horizontalAlignment: Text.AlignLeft
-                        normalColor: appInfo.colorForLicenseType(delegate.modelData.licenseType)
+                        normalColor: appInfo.colorForLicenseType(delegate.modelData.licenseType ?? "unclassified")
                     }
+                }
+            }
+
+            Kirigami.Separator {
+                Layout.fillWidth: true
+                Layout.topMargin: Kirigami.Units.smallSpacing
+                Layout.bottomMargin: Kirigami.Units.largeSpacing
+                visible: licenseExplanation.visible && appInfo.application.licenses.length > 0
+            }
+
+            TextEdit {
+                id: licenseExplanation
+
+                Layout.fillWidth: true
+                leftPadding: Kirigami.Units.largeSpacing
+                rightPadding: Kirigami.Units.largeSpacing
+                bottomPadding: Kirigami.Units.largeSpacing
+
+                visible: text.length > 0
+                text: appInfo.explanationForLicenseType(appInfo.explainedLicenseType)
+                wrapMode: Text.Wrap
+                textFormat: TextEdit.RichText
+                readOnly: true
+
+                color: Kirigami.Theme.textColor
+                selectedTextColor: Kirigami.Theme.highlightedTextColor
+                selectionColor: Kirigami.Theme.highlightColor
+
+                onLinkActivated: url => Qt.openUrlExternally(url)
+
+                HoverHandler {
+                    acceptedButtons: Qt.NoButton
+                    cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
                 }
             }
         }
@@ -915,44 +991,6 @@ DiscoverPage {
             text: appInfo.application.contentRatingDescription
             textFormat: Text.MarkdownText
             wrapMode: Text.Wrap
-        }
-    }
-
-    Kirigami.Dialog {
-        id: licenseDetailsDialog
-
-        function openWithLicenseType(licenseType: string): void {
-            licenseExplanation.text = appInfo.explanationForLicenseType(licenseType);
-            open();
-        }
-
-        parent: appInfo.QQC2.Overlay.overlay
-        width: Kirigami.Units.gridUnit * 25
-        standardButtons: Kirigami.Dialog.NoButton
-
-        title: i18nc("@title:window", "License Information")
-
-        TextEdit {
-            id: licenseExplanation
-
-            leftPadding: Kirigami.Units.largeSpacing
-            rightPadding: Kirigami.Units.largeSpacing
-            bottomPadding: Kirigami.Units.largeSpacing
-
-            wrapMode: Text.Wrap
-            textFormat: TextEdit.RichText
-            readOnly: true
-
-            color: Kirigami.Theme.textColor
-            selectedTextColor: Kirigami.Theme.highlightedTextColor
-            selectionColor: Kirigami.Theme.highlightColor
-
-            onLinkActivated: url => Qt.openUrlExternally(url)
-
-            HoverHandler {
-                acceptedButtons: Qt.NoButton
-                cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
-            }
         }
     }
 }

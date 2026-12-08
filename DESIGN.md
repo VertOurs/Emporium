@@ -55,7 +55,8 @@ Differences from the brief, imposed by the sources:
 - `Kirigami.CardsGridView` does not exist in Kirigami 6; `CardsLayout` and
   `AbstractCard` are used instead (as upstream Discover does).
 - Permissions are not a property of `AbstractResource`. The Flatpak backend
-  provides them as a QML block (`bottomObjects`), shown below the tiles.
+  provides them as a QML block (`bottomObjects`), shown at the end of the
+  page, after "External Links", as in Discover.
 - Firmware has no page of its own in Discover: it is part of Updates.
 
 ## Look
@@ -92,9 +93,13 @@ Every colour comes from `Kirigami.Theme`, mixed with
   `--mode` values), `leftPage`, `describeSources`, the ids used by upstream
   pages (`window`, `refreshAction`, `feedbackLoader`…) and a `globalDrawer`
   stub (`SoukDrawerStub.qml`).
-- `SoukWindow.qml` and `SoukApplicationPage.qml` started from
-  `DiscoverWindow.qml` and `ApplicationPage.qml`. When moving to a newer
-  Discover, diff those two upstream files between the tags and port the changes.
-- Strings: upstream strings are reused verbatim with `i18n()` so they stay
-  translated. New strings use `i18nd("emporium", …)`; the French catalogue is
-  `po/fr/emporium.po`.
+- Several `Souk*.qml` files started from upstream files or copy parts of
+  them. The list, and the procedure to follow when moving to a newer
+  Discover, are in `docs/internal/STATE.md` ("Moving to a newer Discover").
+- Strings: a string that exists in the catalogues of Discover is requested
+  with `i18n()` and its exact upstream text, so that it stays translated in
+  every language. A string of Emporium uses `i18nd("emporium", …)` and is
+  translated in `po/fr/emporium.po` (French only). Five labels do both: the
+  wording of Emporium where it is translated, the label of Discover
+  elsewhere (`ownOrUpstream()` in `SoukWindow.qml`, `caption()` in
+  `SoukApplicationPage.qml`).

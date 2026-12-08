@@ -5,9 +5,12 @@ SPDX-License-Identifier: CC0-1.0
 
 # Manual tests on Mageia 10
 
-The automatic check (`tools/check.sh`) only proves that the interface loads
-without QML errors on a fake catalogue. Everything below needs a real Plasma
-session and real backends, and has to be done by hand.
+The automatic check (`tools/check.sh`) proves that the interface loads
+without QML errors on a fake catalogue, and runs the keyboard paths of
+`tools/tests/interactions.qml` on it. Everything below needs a real Plasma
+session and real backends, and has to be done by hand. Lines marked (s) were
+run by a script on the fake catalogue; the others were not run by the author
+of this file and describe what is expected.
 
 ## Setup
 
@@ -30,9 +33,9 @@ Window
 - [ ] The title bar and the About page say Emporium; starting Emporium while Discover
       is open gives a second window, not the one of Discover.
 - [ ] Three tabs at the top: Explore, Installed, Updates. No sidebar.
-- [ ] Narrow the window: the tabs move to the bottom, the search field stays.
+- [ ] (s) Narrow the window: the tabs move to the bottom, the search field stays.
 - [ ] Menu button (top right): Settings and About both work.
-- [ ] Ctrl+F focuses the search field; typing on a page starts a search.
+- [ ] (s) Ctrl+F focuses the search field; typing on a page starts a search.
 
 Explore
 
@@ -47,8 +50,13 @@ Explore
 
 Search
 
-- [ ] Search "firefox" from Explore: results appear, the back button returns.
-- [ ] Clear the search field: back to Explore.
+- [ ] Search "firefox" from Explore: results appear. The results page has no
+      back button; the Explore tab goes back.
+- [ ] (s) Empty the search field and press Enter: back to Explore.
+- [ ] (s) Open a result, type another search in the header: the new results
+      appear (the text is not lost).
+- [ ] (s) In a category, search, then click a sub-category chip: the search is
+      kept in the sub-category.
 - [ ] Search inside Installed only filters the installed applications.
 
 Install, remove (pick a small application, e.g. `kcalc`)
@@ -62,7 +70,9 @@ Install, remove (pick a small application, e.g. `kcalc`)
 - [ ] Remove: the button comes back to Install.
 - [ ] An application available as RPM and as Flatpak: the source button under
       Install lists both, and switching changes the page.
-- [ ] License tile: a click explains the license. Age rating tile: same.
+- [ ] (s) License tile: a click lists the licenses with links to their texts,
+      and explains the ones that are not free. Age rating tile: a click
+      shows the details when there are some, and does nothing otherwise.
 
 Updates
 
@@ -70,7 +80,7 @@ Updates
 - [ ] Untick one update, "Update Selected" only installs the others.
 - [ ] "Update All" runs to the end; progress is visible on every tab.
 - [ ] Firmware updates (if the machine has any) are listed here too.
-- [ ] F5, or "Refresh" on the Updates page, downloads the lists again (there
+- [ ] (s) F5, or "Refresh" on the Updates page, downloads the lists again (there
       is no "Refresh" entry in the menu any more).
 
 Plasma add-ons (KNewStuff)
@@ -81,15 +91,19 @@ Plasma add-ons (KNewStuff)
 
 Sources
 
-- [ ] Menu, Settings: the RPM media and the Flatpak remotes are listed.
+- [ ] Menu, Settings: the dnf repositories of Mageia (not the urpmi media:
+      they are configured separately) and the Flatpak remotes are listed.
 - [ ] Untick then tick a source again; add Flathub if it is missing.
 
 Command line (same options as Discover)
 
 - [ ] `tools/build-mageia.sh run --mode update` opens Updates.
 - [ ] `tools/build-mageia.sh run --search kate` opens the results.
-- [ ] `tools/build-mageia.sh run --application appstream://org.kde.kate` opens the
-      page of Kate.
+- [ ] `tools/build-mageia.sh run --application appstream://org.kde.kate.desktop`
+      opens the page of Kate (the identifiers of Mageia's catalog end in
+      `.desktop`).
+- [ ] (s) `tools/build-mageia.sh run --category Games` opens Games with its
+      sub-category chips, on top of Explore.
 
 Report each failure with the page, the steps and the terminal output.
 

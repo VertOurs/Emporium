@@ -29,7 +29,8 @@ ColumnLayout {
 
     readonly property int transactions: Discover.TransactionModel.count
     readonly property bool currentPageShowsTransactionProgressInline:
-           applicationWindow().pageStack.currentItem instanceof SoukApplicationPage
+           // only while its header, where the progress is, is on screen
+           (applicationWindow().pageStack.currentItem instanceof SoukApplicationPage && applicationWindow().pageStack.currentItem.showsProgressInline)
         || applicationWindow().pageStack.currentItem instanceof ApplicationsListPage
         || applicationWindow().pageStack.currentItem instanceof UpdatesPage
 

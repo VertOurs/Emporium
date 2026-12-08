@@ -38,7 +38,11 @@ QtObject {
 
     function openCategory(category: string, search = "") {
         clearStack()
-        openApplicationList({ category, search })
+        // Emporium (2026): the category page with the sub-category chips
+        const page = window.pageStack.push(Qt.resolvedUrl("SoukCategoryPage.qml"), { category, search });
+        if (search === "") {
+            page.clearSearch();
+        }
     }
 
     function openApplicationList(props) {

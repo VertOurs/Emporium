@@ -89,11 +89,6 @@ msgstr "Version"
 
 #: discover/qml/SoukApplicationPage.qml
 msgctxt "@label caption of an information tile"
-msgid "Size"
-msgstr "Taille"
-
-#: discover/qml/SoukApplicationPage.qml
-msgctxt "@label caption of an information tile"
 msgid "License"
 msgid_plural "Licenses"
 msgstr[0] "Licence"
