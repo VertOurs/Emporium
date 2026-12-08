@@ -31,7 +31,7 @@ Window
       is open gives a second window, not the one of Discover.
 - [ ] Three tabs at the top: Explore, Installed, Updates. No sidebar.
 - [ ] Narrow the window: the tabs move to the bottom, the search field stays.
-- [ ] Menu button (top right): Refresh, Settings, About all work.
+- [ ] Menu button (top right): Settings and About both work.
 - [ ] Ctrl+F focuses the search field; typing on a page starts a search.
 
 Explore
@@ -70,6 +70,8 @@ Updates
 - [ ] Untick one update, "Update Selected" only installs the others.
 - [ ] "Update All" runs to the end; progress is visible on every tab.
 - [ ] Firmware updates (if the machine has any) are listed here too.
+- [ ] F5, or "Refresh" on the Updates page, downloads the lists again (there
+      is no "Refresh" entry in the menu any more).
 
 Plasma add-ons (KNewStuff)
 
@@ -90,3 +92,56 @@ Command line (same options as Discover)
       page of Kate.
 
 Report each failure with the page, the steps and the terminal output.
+
+## When Mageia's applet shows updates and Emporium says "Up to date"
+
+Mageia's applet starts MageiaUpdate, which uses urpmi. Emporium uses
+PackageKit, whose backend on Mageia 10 is dnf5. They have separate lists of
+repositories and separate caches, so they can disagree. The case below was
+reproduced on 2026-12-08 in a `mageia:10` container with a local test
+repository (a package installed in version 1, then version 2 published).
+
+First press F5 in Emporium, or "Refresh" on the Updates page, and wait for
+the end of "Fetching updates…". If the updates appear, the cause was the age
+of the lists (see the last paragraph). If they do not, run these commands in
+a terminal and keep their output for the bug report:
+
+```sh
+dnf5 repolist
+su -c 'dnf5 check-upgrade --refresh'
+pkgcli list-updates
+```
+
+Mageia 10 has no `pkcon`: `pkgcli` is the command line of PackageKit 1.3. On
+a system that has `pkcon`, the third command is `pkcon get-updates`.
+
+How to read them:
+
+- `dnf5 repolist` lists the repositories dnf, and therefore Emporium, uses.
+  It must contain `updates-x86_64` ("Mageia 10 - x86_64 - Updates"). If it
+  is missing, the updates repository is enabled for urpmi only: tick
+  "Mageia 10 - x86_64 - Updates" in the settings of Emporium, or run
+  `su -c 'dnf5 config-manager setopt updates-x86_64.enabled=1'` (that command
+  was not run here). Nonfree and Tainted have their own updates
+  repositories (`updates-x86_64-nonfree`, `updates-x86_64-tainted`).
+- `dnf5 check-upgrade --refresh` downloads the lists again and prints one
+  line per pending update (name, new version, repository), or nothing when
+  the system is up to date. If it prints updates, dnf sees them.
+  If it prints nothing while MageiaUpdate lists updates, the mirror dnf uses
+  is behind the one urpmi uses (dnf takes a mirror from Mageia's mirror
+  list, urpmi has its own): wait, or compare with `urpmq --list-url`.
+- `pkgcli list-updates` prints what PackageKit, and therefore Emporium,
+  knows, without downloading anything. If `dnf5 check-upgrade --refresh`
+  printed updates and this prints none, PackageKit's lists are old:
+  `pkgcli refresh force`, then run it again.
+- If `pkgcli list-updates` prints updates and Emporium still says "Up to
+  date" after F5, it is a bug of Emporium: report it with the three outputs
+  and the output of `QT_FORCE_STDERR_LOGGING=1 tools/build-mageia.sh run`.
+
+Why the lists can be old: PackageKit only downloads the lists of a
+repository again when they are older than dnf's `metadata_expire`, 48 hours
+on Mageia 10 (`dnf5 --dump-repo-config=updates-x86_64 | grep
+metadata_expire`), unless the refresh is forced. Discover never forces it.
+Emporium forces it when it starts, at most once an hour, and when F5 or
+"Refresh" is used, at most once every five minutes. A forced refresh
+downloads about 31 MB for the core and updates repositories of Mageia 10.

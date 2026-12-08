@@ -17,7 +17,7 @@ of a real run; "read" means it was only read in the code.
 
 | Server | When | What is sent | How to avoid it |
 |---|---|---|---|
-| The Mageia mirrors configured in `/etc/yum.repos.d` | By PackageKit (a system service), when the lists are refreshed and when a package is downloaded | The files requested | Disable the repository in Settings |
+| The Mageia mirrors configured in `/etc/yum.repos.d` | By PackageKit (a system service), when the lists are refreshed (at the start of Emporium, at most once an hour, and on F5: about 31 MB) and when a package is downloaded | The files requested | Disable the repository in Settings |
 | The Flatpak remotes that are configured (Flathub: `dl.flathub.org`) | When the lists are refreshed, when an application is installed or updated | The files requested | Remove the remote in Settings |
 | `odrs.gnome.org` (Open Desktop Ratings Service, GNOME) | At every start: the file of all ratings. On the page of an application: its reviews | For the reviews of one application: its identifier, the language, the name of the distribution and a `user_hash`, a salted hash of the login name and of `/etc/machine-id` that is the same at every request (read: `libdiscover/appstream/OdrsReviewsBackend.cpp`; request at start verified by review 1) | Not possible yet (planned: reviews off by default) |
 | `autoconfig.kde.org` (KDE) | At every start: the list of featured applications (verified by review 1) | Nothing but the request | Not possible yet (planned: a list shipped with Emporium) |

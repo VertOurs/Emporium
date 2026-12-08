@@ -204,6 +204,9 @@ private:
     QStringList m_globalHints;
     bool m_allPackagesLoaded = false;
 
+    // Emporium (2026): checkForUpdates() forces the download of the package lists, see the .cpp
+    void refreshCache(bool force);
+
     // Emporium (2026): load the AppStream pool again when the catalog of the system changes while we run
     static QString systemCatalogStamp();
     void reloadCatalogIfChanged();

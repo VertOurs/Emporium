@@ -10,13 +10,13 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- session de nuit du 8 déc., lot en cours : 3
+- session de nuit du 8 déc., lot en cours : 4
 - Branch of that session: `claude/dreamy-planck-nac82k`, started from
   `claude/elegant-faraday-nlmvyz` (`git merge-base` of the two is `3e32e2f86`).
   Never work on `master` or `Plasma/6.5`: they are KDE's branches.
 - Lots of the night session: 0 start, 1 clean-up, 2 name and identity,
   3 updates, 4 bugs confirmed by the reviews, 5 one entry per application,
-  6 visual rework. Done so far: 0, 1, 2.
+  6 visual rework. Done so far: 0, 1, 2, 3.
 - To check a change: `tools/check.sh` (add `--screenshots` when the interface
   changed on purpose), inside the `mageia:10` container described under
   "Test bench".
@@ -107,11 +107,67 @@ that day), screenshot after 90 to 110 s.
 
 ## Updates tab
 
-Not verified. The tester's machine said "Up to date"; whether it really was
-up to date was never checked, and the Updates tab was never seen with a
-pending update on the real machine (REPO-07). In the container the tab shows
-"Updates (51)" after the first refresh (screenshot of the RUN-01 runs, the
-image is older than the repositories). Lot 3 looks at it.
+Owner's report (7 Dec., evening): updates had just arrived on his Mageia 10;
+Mageia's applet showed them (it starts MageiaUpdate, which uses urpmi), this
+program said the system was up to date.
+
+Reproduced and fixed in the container on 2026-12-08:
+
+- Starting state: the image is older than the repositories. `dnf5
+  check-upgrade` lists 50 updates, `pkgcli list-updates` and
+  `urpmq --auto-select` 51, the Updates tab says "Updates (51)": no
+  disagreement when all the lists are fresh.
+- Then, with a local repository (`/etc/yum.repos.d/emporium-test.repo`,
+  `baseurl=file:///srv/testrepo`) holding a package `emporium-testpkg` built
+  with `rpmbuild` in several versions: version 1.0 installed, version 2.0
+  published (`createrepo_c`). Result: `dnf5 check-upgrade` does not see it,
+  `pkgcli refresh` then `pkgcli list-updates` do not see it, even with
+  `--cache-age=300`, and a start of the program does not see it.
+  `dnf5 check-upgrade --refresh` sees it, and so does PackageKit after
+  `pkgcli refresh force`.
+- Cause, read in the source of PackageKit 1.3.5
+  (`backends/dnf5/dnf5-backend-utils.cpp`, `dnf5_setup_base()`): the dnf5
+  backend only expires the metadata when the refresh is forced, and ignores
+  the cache-age hint. Otherwise libdnf5 keeps the metadata until
+  `metadata_expire`, 172800 s on Mageia 10 (`dnf5
+  --dump-repo-config=updates-x86_64`). Discover always asks for a refresh
+  that is not forced: an update published less than 48 hours after the last
+  download stays invisible. urpmi downloads its lists at every check.
+- Fix (`PackageKitBackend::checkForUpdates()` and `refreshCache()`): the
+  refresh is forced when the user asks (F5, "Refresh" of the Updates page),
+  at most once every 5 minutes, and at the start, at most once an hour (the
+  time is kept in `emporiumstaterc`, `[PackageKit] LastForcedRefresh`). The
+  hourly check of a running window is not forced, as upstream.
+- Checked: version 3.0 published, state file removed, start with `--mode
+  update`: the log says "Refreshing the package lists, forced: true" and
+  `pkgcli list-updates` shows 3.0. Version 4.0 published, `LastForcedRefresh`
+  set to 13 minutes earlier: a start without F5 leaves 3.0 (control), a
+  start followed by F5 (`xdotool key F5`) shows 4.0, and the screenshot of the
+  Updates page lists "emporium-testpkg 1.0-1 → 4.0-1".
+- Cost: a forced refresh downloads all the metadata again, changed or not
+  (the files of `/var/cache/PackageKit/10/metadata/*/repodata/` are written
+  again; 4.8 s in the container): about 31 MB for core and updates.
+- Not verified: on the owner's machine. Other causes are possible there
+  (updates repository enabled for urpmi and not for dnf; a dnf mirror that
+  is behind): `docs/TESTING.md`, "When Mageia's applet shows updates…", has
+  the commands to tell them apart.
+- The "Refresh" entry of the menu is gone (same action as the button of the
+  Updates page); F5 stays, see the F5 run above.
+
+Passwords (polkit is not touched by Emporium):
+
+- The list of updates is shown without a password: fetching it needs no
+  authorisation, and refreshing is `system-sources-refresh`, "yes" for an
+  active session.
+- On Mageia 10 polkit lets an active local session apply updates without a
+  password: `pkaction --verbose --action-id
+  org.freedesktop.packagekit.system-update` says `implicit active: yes`
+  (container, 2026-12-08; same result in review 1). The rule file
+  `/usr/share/polkit-1/rules.d/org.freedesktop.packagekit.rules` also says
+  yes to members of `wheel` or `sudo`.
+- Installing and removing ask for the administrator password
+  (`package-install` and `package-remove`: `auth_admin_keep`, same command).
+  Not seen on screen: the container has no polkit agent.
 
 ## Review findings (7 Dec.)
 
@@ -123,7 +179,7 @@ The four reports are in `docs/internal/review/`. Status after lot 1:
 | CODE-01, CODE-12 to CODE-18, CODE-21, CODE-34 | resolved by removal, same proof |
 | RUN-01 | fixed, see "First start" |
 | REPO-02, REPO-03 | done, see "Moving to a newer Discover" |
-| REPO-07 | done, see "Updates tab" |
+| REPO-07 | done: the Updates tab was checked with a pending update, see "Updates tab" |
 | REPO-14 | partly: `CLAUDE.md` exists; the integration branch is the owner's decision |
 | REPO-17 | done: `breeze` is in `TOOLS` of `tools/build-mageia.sh` |
 | REPO-20 | partly: `tools/check.sh` runs `CategoriesTest`, `listbackends`, `listmodes` |
@@ -322,7 +378,7 @@ scratch tree; the other steps were never run as a whole.
 | `discover/qml/Navigation.qml` | window type, application page |
 | `discover/qml/qmldir` | `SoukWindow` |
 | `discover/resources.qrc` | the `Souk*.qml` files |
-| `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes |
+| `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists |
 | `libdiscover/backends/PackageKitBackend/PackageKitBackend.h` | same |
 | `libdiscover/resources/ResourcesUpdatesModel.cpp` | `UseOfflineUpdates` read from `discoverrc` |
 | `libdiscover/resources/discoverabstractnotifier.notifyrc` | icon and desktop entry of Emporium |

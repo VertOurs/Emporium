@@ -217,7 +217,9 @@ Kirigami.ApplicationWindow {
     header: SoukHeader {
         id: soukHeader
         tabActions: window.tabActions
-        menuActions: [refreshAction, sourcesAction, aboutAction]
+        // No "Refresh" entry: it is the refresh button of the Updates page
+        // (same action, Discover.ResourcesModel.updateAction), and F5 anywhere.
+        menuActions: [sourcesAction, aboutAction]
         showTabs: window.tabsInHeader
     }
 

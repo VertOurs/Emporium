@@ -46,6 +46,7 @@
 
 #include <KConfig>
 #include <KConfigGroup>
+#include <KSharedConfig>
 #include <KLocalizedString>
 #include <KProtocolManager>
 
@@ -130,6 +131,27 @@ Delay::Delay()
     });
 }
 
+// Emporium (2026): a refresh that is not forced does not download anything while the metadata is
+// younger than the metadata_expire of dnf (48 hours on Mageia 10): the dnf5 backend of PackageKit
+// 1.3.5 only expires the metadata when "force" is set and ignores the cache-age hint
+// (dnf5_setup_base() in backends/dnf5/dnf5-backend-utils.cpp). Updates published in the meantime
+// stayed invisible here while urpmi, which Mageia's applet uses, showed them. A forced refresh
+// downloads the metadata of every enabled repository again (about 31 MB for Mageia 10 core and
+// updates), so it is kept for when someone asks and for the start, see forcedRefreshDue().
+static KConfigGroup refreshState()
+{
+    return KConfigGroup(KSharedConfig::openStateConfig(), u"PackageKit"_s);
+}
+
+/// Whether the last forced refresh this program asked for is older than @p seconds
+static bool forcedRefreshOlderThan(qint64 seconds)
+{
+    const QDateTime last = refreshState().readEntry("LastForcedRefresh", QDateTime());
+    const QDateTime now = QDateTime::currentDateTimeUtc();
+    // A date in the future (clock changed) counts as old
+    return !last.isValid() || last > now || last.secsTo(now) > seconds;
+}
+
 PackageKitBackend::PackageKitBackend(QObject *parent)
     : AbstractResourcesBackend(parent)
     , m_appdata(new AppStream::ConcurrentPool)
@@ -139,7 +161,10 @@ PackageKitBackend::PackageKitBackend(QObject *parent)
     , m_reviews(OdrsReviewsBackend::global())
 {
     QTimer *t = new QTimer(this);
-    connect(t, &QTimer::timeout, this, &PackageKitBackend::checkForUpdates);
+    // Emporium (2026): the hourly check is not forced, see refreshCache()
+    connect(t, &QTimer::timeout, this, [this] {
+        refreshCache(false);
+    });
     t->setInterval(60 * 60 * 1000);
     t->setSingleShot(false);
     t->start();
@@ -219,8 +244,12 @@ PackageKitBackend::PackageKitBackend(QObject *parent)
     setWhenAvailable(
         PackageKit::Daemon::getTimeSinceAction(PackageKit::Transaction::RoleRefreshCache),
         [this](uint timeSince) {
-            if (timeSince > 3600) {
-                checkForUpdates();
+            // Emporium (2026): at the start, download the lists again if this program has not done so
+            // for an hour, whatever other programs refreshed without forcing
+            if (forcedRefreshOlderThan(60 * 60)) {
+                refreshCache(true);
+            } else if (timeSince > 3600) {
+                refreshCache(false);
             } else if (!PackageKit::Daemon::global()->offline()->upgradeTriggered()) {
                 fetchUpdates();
             }
@@ -631,6 +660,13 @@ T PackageKitBackend::resourcesByPackageNames(const W &pkgnames) const
 
 void PackageKitBackend::checkForUpdates()
 {
+    // Asked by the user (F5, "Check for Updates") or by the notifier of the distribution. Not more
+    // than one download every 5 minutes, whoever asks.
+    refreshCache(forcedRefreshOlderThan(5 * 60));
+}
+
+void PackageKitBackend::refreshCache(bool force)
+{
     if (auto offline = PackageKit::Daemon::global()->offline(); offline->updateTriggered() || offline->upgradeTriggered()) {
         qCDebug(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "Won't be checking for updates again, the system needs a reboot to apply the fetched offline updates.";
         return;
@@ -640,7 +676,12 @@ void PackageKitBackend::checkForUpdates()
         acquireFetching(true);
         Q_EMIT m_updater->fetchingChanged();
         m_updater->clearDistroUpgrade();
-        m_refresher = PackageKit::Daemon::refreshCache(false);
+        qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "Refreshing the package lists, forced:" << force;
+        if (force) {
+            refreshState().writeEntry("LastForcedRefresh", QDateTime::currentDateTimeUtc());
+            refreshState().sync();
+        }
+        m_refresher = PackageKit::Daemon::refreshCache(force);
         // Limit the cache-age so that we actually download new caches if necessary
         m_refresher->setHints(globalHints() << QStringLiteral("cache-age=300" /* 5 minutes */));
 

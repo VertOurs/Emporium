@@ -17,7 +17,7 @@ Base: KDE Discover `v6.5.6`.
 
 - New main window: Explore, Installed and Updates tabs at the top
   (`Kirigami.NavigationTabBar`), search field in the header, application menu
-  with Refresh, Settings and About. On a narrow window the tabs move to the
+  with Settings and About. On a narrow window the tabs move to the
   bottom.
 - New Explore page: banner of featured applications, grid of category tiles,
   rows of applications, "Customize Plasma" tiles for the Plasma add-ons.
@@ -47,6 +47,10 @@ Base: KDE Discover `v6.5.6`.
 - Translated sessions: searching an installed application by name (for
   example "vlc" in French) found nothing. This change of the search of the
   PackageKit backend applies on every system.
+- Updates published in the last 48 hours were not shown, while Mageia's
+  applet (urpmi) showed them: PackageKit only downloads the package lists
+  again when asked to force it. Emporium now forces the refresh at its start
+  (at most once an hour) and when F5 or "Refresh" is used.
 - From Discover 6.5.6: a cancelled transaction is no longer reported as done.
 
 ### Changed
@@ -78,6 +82,8 @@ Base: KDE Discover `v6.5.6`.
 - The handlers of `snap:` and `apt:` links: Emporium has no backend for them.
 - The icons of Discover are no longer installed.
 
+- The menu has no "Refresh" entry: it was the same action as the "Refresh"
+  button of the Updates page. F5 still refreshes from any page.
 - The sidebar of Discover is gone: its search field is in the header, its
   categories are tiles on the Explore page, its other entries are tabs or
   menu items.
