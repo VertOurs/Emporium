@@ -129,8 +129,16 @@ publishes an inline message (Explore and Updates) with "Enable for
 Emporium", which enables them one after the other and refreshes. Checked on
 the owner's machine with the real PackageKit (private session bus,
 offscreen, 45 s, log at info level): "on for urpmi" and "off for dnf" both
-list the four repositories. The message and the button were not looked at
-or used yet. Known limit: Discover has a single inline message, so this one
+list the four repositories. The owner then used the button (8 Dec.):
+it worked (`dnf5 repolist` lists the four repositories, the Updates tab
+offered many updates) but nothing showed the work after the password, and
+the warning came back during it: each enabled repository makes PackageKit
+announce a new list and the comparison ran again. Fixed the same day: during
+the work an information message "Enabling the repositories for Emporium (n
+of 4)…", then "Refreshing Cache…" until the refresh is over, and no
+comparison in between. That second version was not seen on screen (the
+repositories are on now); a run with them on gives "off for dnf QList()"
+and no message (same probe, 45 s). Known limit: Discover has a single inline message, so this one
 and the offer of a major upgrade (`PackageKitBackend.cpp`) replace each
 other. Not verified that `dnf upgrade` then brings the `.tainted` builds
 back.

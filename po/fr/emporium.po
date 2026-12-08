@@ -350,3 +350,8 @@ msgstr ""
 "Des dépôts utilisés par urpmi, l'outil de l'applet de mises à jour de Mageia, "
 "sont désactivés pour Emporium : %1. Les mises à jour installées depuis "
 "Emporium peuvent alors remplacer leurs paquets par d'autres versions."
+
+#: libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.cpp
+msgctxt "@info %1 and %2 are numbers"
+msgid "Enabling the repositories for Emporium (%1 of %2)…"
+msgstr "Activation des dépôts pour Emporium (%1 sur %2)…"

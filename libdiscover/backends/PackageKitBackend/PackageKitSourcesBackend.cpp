@@ -160,6 +160,10 @@ void PackageKitSourcesBackend::checkUrpmiAlignment()
 
 void PackageKitSourcesBackend::showAlignmentMessage(const QStringList &missingIds, const QStringList &sections)
 {
+    if (m_enablingRepositories) {
+        // the message of the work in progress stays until the end
+        return;
+    }
     if (missingIds.isEmpty()) {
         if (m_alignmentMessageShown) {
             m_alignmentMessageShown = false;
@@ -178,6 +182,7 @@ void PackageKitSourcesBackend::showAlignmentMessage(const QStringList &missingId
         // a second click while the first one runs does nothing
         if (!m_enablingRepositories) {
             m_enablingRepositories = true;
+            m_repositoriesToEnable = missingIds.size();
             enableRepositories(missingIds);
         }
     });
@@ -189,16 +194,54 @@ void PackageKitSourcesBackend::showAlignmentMessage(const QStringList &missingId
     Q_EMIT resourcesBackend()->inlineMessageChanged(QSharedPointer<InlineMessage>::create(InlineMessage::Warning, QStringLiteral("dialog-warning"), text, enable));
 }
 
+void PackageKitSourcesBackend::showWorkingMessage(const QString &text)
+{
+    m_alignmentMessageShown = true;
+    Q_EMIT resourcesBackend()->inlineMessageChanged(QSharedPointer<InlineMessage>::create(InlineMessage::Information, QStringLiteral("view-refresh"), text));
+}
+
+void PackageKitSourcesBackend::refreshAfterEnabling()
+{
+    qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "urpmi alignment: repositories enabled, refreshing the package lists";
+    showWorkingMessage(i18n("Refreshing Cache…"));
+    auto backend = resourcesBackend();
+    auto done = QSharedPointer<bool>::create(false);
+    auto finish = [this, done] {
+        if (*done) {
+            return;
+        }
+        *done = true;
+        m_enablingRepositories = false;
+        qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "urpmi alignment: refresh over, comparing again";
+        checkUrpmiAlignment();
+    };
+    // The refresh is over when the progress of the backend is back to 100
+    // (PackageKitBackend::fetchingUpdatesProgress); ten minutes at most, in
+    // case that signal never comes
+    auto connection = QSharedPointer<QMetaObject::Connection>::create();
+    *connection = connect(backend, &AbstractResourcesBackend::fetchingUpdatesProgressChanged, this, [backend, finish, connection] {
+        if (backend->fetchingUpdatesProgress() >= 100) {
+            disconnect(*connection);
+            finish();
+        }
+    });
+    QTimer::singleShot(10 * 60 * 1000, this, finish);
+    backend->checkForUpdates();
+}
+
 void PackageKitSourcesBackend::enableRepositories(QStringList ids)
 {
     // One after the other: polkit asks for the password once and keeps it
     // for the next ones (auth_admin_keep), instead of several dialogs at once
     if (ids.isEmpty()) {
-        m_enablingRepositories = false;
-        qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "urpmi alignment: repositories enabled, refreshing the package lists";
-        resourcesBackend()->checkForUpdates();
+        refreshAfterEnabling();
         return;
     }
+    showWorkingMessage(i18ndc("emporium",
+                              "@info %1 and %2 are numbers",
+                              "Enabling the repositories for Emporium (%1 of %2)…",
+                              m_repositoriesToEnable - ids.size() + 1,
+                              m_repositoriesToEnable));
     const QString id = ids.takeFirst();
     qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "urpmi alignment: enabling" << id;
     auto transaction = PackageKit::Daemon::global()->repoEnable(id, true);
@@ -207,6 +250,8 @@ void PackageKitSourcesBackend::enableRepositories(QStringList ids)
         if (exit != PackageKit::Transaction::ExitSuccess) {
             m_enablingRepositories = false;
             qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "urpmi alignment: stopped, exit" << exit;
+            // back to the warning, with its button, for another try
+            checkUrpmiAlignment();
             return;
         }
         enableRepositories(ids);
