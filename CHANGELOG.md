@@ -113,6 +113,9 @@ Base: KDE Discover `v6.5.6`.
   Preferences, and a search in Preferences no longer switches to the
   repositories. Owner's request, 8 Dec.
 - The window title is "Emporium" alone, without the name of the page.
+- Installed is in sections by type, as Updates: applications, add-ons
+  (wallpapers, codecs…), application support (Flatpak runtimes), system
+  software. Owner's request, 8 Dec.
 
 - RPM progress never goes back within a transaction: the dnf5 backend
   reports 50 % then 0 at the start of a download (debug log of an install of

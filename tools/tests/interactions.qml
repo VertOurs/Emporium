@@ -28,6 +28,7 @@ Item {
     property real widthBefore: 0
     property Item indicator: null
     property Item inlineMessage: null
+    property var installedTypes: []
 
     // --- helpers -------------------------------------------------------------
 
@@ -160,6 +161,31 @@ Item {
                 },
                 () => compare(typeName(page), "SoukApplicationPage", "page opened by Return on a card"),
                 () => appRoot.currentTopLevel = appRoot.topInstalledComp,
+            ],
+        },
+        {
+            name: "Installed is in sections by type; Down goes from one section to the next",
+            steps: [
+                () => appRoot.currentTopLevel = appRoot.topInstalledComp,
+                () => {
+                    compare(typeName(page), "SoukInstalledPage", "page of the installed applications");
+                    verify(page.model.grouped, "the model is sorted by type first");
+                    const view = page.flickable;
+                    compare(view.section.property, "type", "the list has sections by type");
+                    const types = [];
+                    for (let row = 0; row < view.count; row++) {
+                        types.push(page.model.data(page.model.index(row, 0), Discover.ResourcesProxyModel.TypeRole));
+                    }
+                    verify(new Set(types).size >= 2, "the dummy backend has installed resources of several types: " + types.join(","));
+                    verify(types.every((type, row) => row === 0 || types[row - 1] <= type), "each section is in one piece: " + types.join(","));
+                    root.installedTypes = types;
+                    view.forceActiveFocus(Qt.TabFocusReason);
+                    view.currentIndex = 0;
+                    for (let presses = 0; presses < types.length && types[view.currentIndex] === types[0]; presses++) {
+                        key(Qt.Key_Down);
+                    }
+                },
+                () => verify(root.installedTypes[page.flickable.currentIndex] !== root.installedTypes[0], "Down reached the next section"),
             ],
         },
         {

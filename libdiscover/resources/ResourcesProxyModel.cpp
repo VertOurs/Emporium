@@ -43,7 +43,8 @@ const QHash<int, QByteArray> ResourcesProxyModel::s_roles = {{NameRole, "name"},
                                                              {LongDescriptionRole, "longDescription"},
                                                              {SourceIconRole, "sourceIcon"},
                                                              {SizeRole, "size"},
-                                                             {ReleaseDateRole, "releaseDate"}};
+                                                             {ReleaseDateRole, "releaseDate"},
+                                                             {TypeRole, "type"}};
 
 int levenshteinDistance(const QString &source, const QString &target)
 {
@@ -144,6 +145,15 @@ void ResourcesProxyModel::setSortOrder(Qt::SortOrder sortOrder)
     if (sortOrder != m_sortOrder) {
         m_sortOrder = sortOrder;
         Q_EMIT sortOrderChanged(sortOrder);
+        invalidateSorting();
+    }
+}
+
+void ResourcesProxyModel::setGrouped(bool grouped)
+{
+    if (grouped != m_grouped) {
+        m_grouped = grouped;
+        Q_EMIT groupedChanged();
         invalidateSorting();
     }
 }
@@ -527,12 +537,17 @@ bool ResourcesProxyModel::orderedLessThan(const StreamResult &left, const Stream
 {
     // (role, order) pair
     using SortCombination = std::pair<Roles, Qt::SortOrder>;
-    const std::array<SortCombination, 2> sortFallbackChain = {{
+    const std::array<SortCombination, 3> sortFallbackChain = {{
+        // Emporium: the type first when grouped, so that each section is in one piece
+        {TypeRole, Qt::AscendingOrder},
         {m_sortRole, m_sortOrder},
         {NameRole, Qt::AscendingOrder},
     }};
 
     for (const auto &[role, order] : sortFallbackChain) {
+        if (role == TypeRole && !m_grouped) {
+            continue;
+        }
         QVariant leftValue = roleToOrderedValue(left, role);
         QVariant rightValue = roleToOrderedValue(right, role);
 
@@ -673,6 +688,10 @@ QVariant ResourcesProxyModel::roleToValue(const StreamResult &result, int role) 
     switch (role) {
     case ApplicationRole:
         return QVariant::fromValue<QObject *>(resource);
+    case TypeRole:
+        // A number, not the enum: compared for sorting, and a string for the
+        // sections of a ListView
+        return int(resource->type());
     case RatingPointsRole: {
         const auto rating = resource->rating();
         return rating.ratingPoints();

@@ -13,9 +13,10 @@ proves it, or says "not verified".
 - Branch: `claude/lot10-finishing`, from `claude/lot9-repo-alignment`, from `claude/lot8-progress`, from
   `claude/lot7-bugs-real-machine`, from `Main` at `725819349` (lots 0 to 6).
   Never work on `master` or `Plasma/6.5`: they are KDE's branches.
-- Last lot finished: 9 (warning when urpmi and dnf use different Tainted and
-  Nonfree repositories). Next: lot 10 (R1 to R4, D7). The owner tried lots
-  7 and 8 (see D1 to D6); lot 9 is not yet seen by the owner.
+- Last lot finished: 10 (R1 to R4, D7: menu Preferences, Sources, Keyboard
+  Shortcuts; title "Emporium"; Installed in sections). Next: the owner's
+  test of lot 10. The owner tried lots 7 to 9 (lot 9 with its button, 8
+  Dec.); lot 10 is not yet seen by the owner.
 - What the second session did: built the branch again in a new `mageia:10`
   container and ran `tools/check.sh --screenshots` as an unprivileged user:
   "All checks passed", 5 unit tests, 9 headless starts, 14 keyboard paths.
@@ -101,7 +102,11 @@ Defects and requests (owner's report, none investigated yet):
   a button, tabs kept at the top; keyboard path in
   `tools/tests/interactions.qml`. Not checked on the real machine.
 - D7 Installed mixes wallpapers, add-ons and system packages at one level;
-  the owner wants them separated.
+  the owner wants them separated. Lot 10: sections by type, with the names
+  and order of the Updates page (Applications, Addons, Application Support,
+  System Software); the chosen sorting applies within each section
+  (`ResourcesProxyModel.grouped`, role `type`). Keyboard path on the dummy
+  backend (three types). Not seen on the real machine.
 - R1 Window header: the icon is too small and sits at the left; wanted
   bigger, centred, with the title "EMPORIUM" in bold capitals and nothing
   else (the highlighted tab already says where one is).
@@ -753,7 +758,7 @@ scratch tree; the other steps were never run as a whole.
 | `libdiscover/appstream/OdrsReviewsBackend.cpp` | no ratings fetched while reviews are off |
 | `libdiscover/appstream/AppStreamUtils.cpp` | `appstreamIds()` also returns the other identifiers of the same application |
 | `libdiscover/resources/ResourcesModel.cpp` | Flatpak preferred by default; the choice is written at once |
-| `libdiscover/resources/ResourcesProxyModel.cpp` | applications merged by normalised identifier and by the list of pairs; one upstream condition corrected in `removeDuplicates()` |
+| `libdiscover/resources/ResourcesProxyModel.cpp` | applications merged by normalised identifier and by the list of pairs; one upstream condition corrected in `removeDuplicates()`; role `type` and property `grouped` (sorted by type first, for the sections of Installed) |
 | `libdiscover/resources/ResourcesProxyModel.h` | same |
 | `libdiscover/resources/ResourcesUpdatesModel.cpp` | `UseOfflineUpdates` read from `discoverrc` |
 | `libdiscover/tests/CMakeLists.txt` | `DuplicateKeyTest` |

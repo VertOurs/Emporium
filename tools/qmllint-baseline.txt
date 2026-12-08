@@ -491,9 +491,17 @@ discover/qml/SoukInstalledDelegate.qml | Type "Discover.AbstractResource" of pro
 discover/qml/SoukInstalledPage.qml | No type found for property "allBackends". This may be due to a missing import statement or incomplete qmltypes files. [missing-type] | allBackends: true
 discover/qml/SoukInstalledPage.qml | No type found for property "sortRole". This may be due to a missing import statement or incomplete qmltypes files. [missing-type] | sortRole: DiscoverApp.DiscoverSettings.installedPageSorting
 discover/qml/SoukInstalledPage.qml | No type found for property "stateFilter". This may be due to a missing import statement or incomplete qmltypes files. [missing-type] | stateFilter: Discover.AbstractResource.Installed
+discover/qml/SoukInstalledPage.qml | Unqualified access [unqualified] | case Discover.AbstractResource.Addon:
+discover/qml/SoukInstalledPage.qml | Unqualified access [unqualified] | case Discover.AbstractResource.Application:
+discover/qml/SoukInstalledPage.qml | Unqualified access [unqualified] | case Discover.AbstractResource.ApplicationSupport:
 discover/qml/SoukInstalledPage.qml | Unqualified access [unqualified] | name: i18n("Installed")
+discover/qml/SoukInstalledPage.qml | Unqualified access [unqualified] | return i18ndc("libdiscover", "@item:inlistbox", "Addons");
+discover/qml/SoukInstalledPage.qml | Unqualified access [unqualified] | return i18ndc("libdiscover", "@item:inlistbox", "Application Support");
+discover/qml/SoukInstalledPage.qml | Unqualified access [unqualified] | return i18ndc("libdiscover", "@item:inlistbox", "Applications");
+discover/qml/SoukInstalledPage.qml | Unqualified access [unqualified] | return i18ndc("libdiscover", "@item:inlistbox", "System Software");
 discover/qml/SoukInstalledPage.qml | Unqualified access [unqualified] | sortRole: DiscoverApp.DiscoverSettings.installedPageSorting
 discover/qml/SoukInstalledPage.qml | Unqualified access [unqualified] | stateFilter: Discover.AbstractResource.Installed
+discover/qml/SoukInstalledPage.qml | Unqualified access [unqualified] | text: page.sectionName(sectionItem.section)
 discover/qml/SoukPlasmaPage.qml | Unqualified access [unqualified] | explanation: i18ndc("emporium", "@info placeholder explanation", "The add-ons for Plasma come from the KDE Store. They are listed here once it has answered.")
 discover/qml/SoukPlasmaPage.qml | Unqualified access [unqualified] | subtitle: i18ndc("emporium", "@info", "Widgets, themes, wallpapers and other add-ons shared by the community on the KDE Store.")
 discover/qml/SoukPlasmaPage.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@info placeholder message", "No add-ons to show")
