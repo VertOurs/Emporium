@@ -608,12 +608,11 @@ discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | text: i18n
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@info", "When an application exists in several sources")
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@option:check", "Show all repositories")
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@option:check", "Show reviews and ratings")
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@title:tab", "General")
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@title:tab", "Repositories")
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | title: i18n("Reviews")
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | title: i18n("Settings")
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | title: i18nc("@info", "Updates")
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | title: i18ndc("emporium", "@title:group", "Preferred Source")
+discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | title: page.generalTab ? i18ndc("emporium", "@title:window", "Preferences") : i18ndc("emporium", "@title:window", "Sources")
+discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | title: page.generalTab ? i18ndc("emporium", "@title:window", "Preferences") : i18ndc("emporium", "@title:window", "Sources")
 discover/qml/SoukTileGrid.qml | Unqualified access [unqualified] | if (Discover.CategoryModel.get(ptr)?.visible) {
 discover/qml/SoukWindow.qml | Could not find property "launcherId". [missing-property] | launcherId: "io.github.vertours.Emporium.desktop"
 discover/qml/SoukWindow.qml | Could not find property "preventSleep". [missing-property] | preventSleep: Discover.TransactionModel.count > 0
@@ -630,7 +629,6 @@ discover/qml/SoukWindow.qml | Member "forceSearchFieldFocus" not found on type "
 discover/qml/SoukWindow.qml | Member "open" not found on type "QObject" [missing-property] | dialog.open()
 discover/qml/SoukWindow.qml | Member "open" not found on type "QObject" [missing-property] | dialog.open()
 discover/qml/SoukWindow.qml | Member "open" not found on type "QObject" [missing-property] | sheet.open()
-discover/qml/SoukWindow.qml | Member "title" not found on type "QQuickItem" [missing-property] | title: leftPage?.title ?? ""
 discover/qml/SoukWindow.qml | Type "Discover.DiscoverAction" of property "action" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | enabled: action.enabled
 discover/qml/SoukWindow.qml | Type "Discover.DiscoverAction" of property "action" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | onTriggered: action.trigger()
 discover/qml/SoukWindow.qml | Type "Discover.DiscoverAction" of property "action" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | text: action.text
@@ -680,6 +678,7 @@ discover/qml/SoukWindow.qml | Unqualified access [unqualified] | progress: Disco
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | progressVisible: Discover.TransactionModel.count > 0
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | readonly property Discover.DiscoverAction action: Discover.ResourcesModel.updateAction
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | reason: Discover.TransactionModel.mainTransactionText
+discover/qml/SoukWindow.qml | Unqualified access [unqualified] | return index >= 0 && index + 1 < text.length ? i18ndc("emporium", "@info %1 is a letter", "Alt+%1", text.charAt(index + 1).toUpperCase()) : "";
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | target: Discover.ResourcesModel
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | target: app
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: Discover.ResourcesModel.isFetching
@@ -688,7 +687,6 @@ discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18n("&Se
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18n("Cancel")
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18n("Copy to Clipboard")
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18n("Proceed")
-discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18n("S&ettings")
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18n("See Technical Details")
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18n("There was an issue during the update or installation process. Please try again later.")
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18nc("@action:button", "Show Next")
@@ -696,6 +694,9 @@ discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18nc("@a
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18nc("@info %1 is the name of the operating system", "Report this issue to %1", Discover.ResourcesModel.distroName())
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18nc("@info %1 is the name of the operating system", "Report this issue to %1", Discover.ResourcesModel.distroName())
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@action:inmenu a checkable menu entry", "Show &Reviews")
+discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@action:inmenu", "&Keyboard Shortcuts")
+discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@action:inmenu", "&Preferences")
+discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@action:inmenu", "&Sources")
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@title:tab the top-level page to discover applications", "&Explore")
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@title:tab the top-level page with the add-ons for the Plasma desktop", "&Plasma")
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: window.ownOrUpstream(i18ndc("emporium", "@title:tab the top-level page listing installed applications", "&Installed"), "&Installed", i18n("&Installed"))
@@ -710,6 +711,10 @@ discover/qml/SoukWindow.qml | Unqualified access [unqualified] | window.currentT
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | window.pageStack.push(errorPageComponent, { title: i18n("Error"), errorMessage, errorExplanation, buttonText, buttonIcon, buttonUrl })
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | window.returnToTabRoot(topBrowsingComp);
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | window.showPassiveNotification(i18ndc("emporium", "@info:status", "The ratings will be loaded the next time Emporium starts."));
+discover/qml/SoukWindow.qml | Unqualified access [unqualified] | { keys: "Ctrl+F", what: i18n("Search") },
+discover/qml/SoukWindow.qml | Unqualified access [unqualified] | { keys: "F5", what: i18n("Refresh") },
+discover/qml/SoukWindow.qml | Unqualified access [unqualified] | { keys: i18ndc("emporium", "@info name of a key", "Escape"), what: i18ndc("emporium", "@info what the Escape key does", "Close the search field when it took the place of the tabs") },
+discover/qml/SoukWindow.qml | Unqualified access [unqualified] | { keys: i18ndc("emporium", "@info name of a key", "Escape"), what: i18ndc("emporium", "@info what the Escape key does", "Close the search field when it took the place of the tabs") },
 tools/screenshots.qml | Member "footer" not found on type "QObject" [missing-property] | parts = [appRoot.header, appRoot.pageStack, appRoot.footer].filter(item => item && item.visible && item.height > 0);
 tools/screenshots.qml | Member "header" not found on type "QObject" [missing-property] | parts = [appRoot.header, appRoot.pageStack, appRoot.footer].filter(item => item && item.visible && item.height > 0);
 tools/screenshots.qml | Member "pageStack" not found on type "QObject" [missing-property] | parent: root.appRoot?.pageStack ?? null

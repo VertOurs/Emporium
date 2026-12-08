@@ -173,28 +173,37 @@ Item {
             ],
         },
         {
-            name: "Reviews are off by default; the menu entry turns them on and off",
+            name: "Reviews are off by default; Ctrl+Shift+, opens Preferences, whose switch turns them on and off",
             steps: [
                 () => {
                     verify(!appRoot.showReviewsAction.checked, "reviews are off on a new configuration");
+                    key(Qt.Key_Comma, Qt.ControlModifier | Qt.ShiftModifier);
+                },
+                () => {
+                    compare(typeName(page), "SoukPreferencesPage", "page opened by Ctrl+Shift+,");
+                    verify(page.generalTab, "the Preferences section");
+                    let reviews = null;
+                    for (let presses = 0; presses < 20 && !reviews; presses++) {
+                        key(Qt.Key_Tab);
+                        if (appRoot.activeFocusItem?.objectName === "showReviewsSwitch") {
+                            reviews = appRoot.activeFocusItem;
+                        }
+                    }
+                    verify(reviews !== null, "Tab reaches the switch of the reviews");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    verify(appRoot.showReviewsAction.checked, "Space turned the reviews on");
                     app.openApplication("dummy://dummy.1");
                 },
                 () => {
-                    compare(page.showReviews, false, "the application page hides the reviews");
-                    // The menu button is the last Tab stop of the header: Space opens the
-                    // menu, whose first entry is "Show Reviews"
-                    const button = findItem(appRoot.header, item => typeName(item) === "ToolButton" && item.icon.name === "application-menu");
-                    button.forceActiveFocus(Qt.TabFocusReason);
-                    key(Qt.Key_Space);
-                },
-                () => key(Qt.Key_Down),
-                () => key(Qt.Key_Return),
-                () => {
-                    verify(appRoot.showReviewsAction.checked, "the menu entry turned the reviews on");
                     compare(page.showReviews, true, "the application page shows the reviews");
                     appRoot.showReviewsAction.trigger();
                 },
-                () => verify(!appRoot.showReviewsAction.checked, "and off again"),
+                () => {
+                    verify(!appRoot.showReviewsAction.checked, "and off again");
+                    compare(page.showReviews, false, "the application page hides them");
+                },
             ],
         },
         {
@@ -424,23 +433,13 @@ Item {
             ],
         },
         {
-            name: "Settings: Tab and Right open Repositories; Tab reaches a source and Space toggles it",
+            name: "Sources: Tab reaches a source and Space toggles it",
             steps: [
                 () => appRoot.currentTopLevel = appRoot.topSourcesComp,
                 () => {
-                    compare(typeName(page), "SoukSourcesPage", "page of the settings");
-                    // The sources are in the second tab: Tab to the tab bar, then Right
+                    compare(typeName(page), "SoukSourcesPage", "page of the sources");
+                    verify(!page.generalTab, "the Sources section");
                     key(Qt.Key_F, Qt.ControlModifier);
-                    let onTabs = false;
-                    for (let presses = 0; presses < 12 && !onTabs; presses++) {
-                        key(Qt.Key_Tab);
-                        onTabs = appRoot.activeFocusItem?.objectName === "generalTab";
-                    }
-                    verify(onTabs, "Tab reaches the tab bar of the settings");
-                    key(Qt.Key_Right);
-                },
-                () => {
-                    verify(!page.generalTab, "Right opens the Repositories tab");
                     let source = null;
                     for (let presses = 0; presses < 20 && !source; presses++) {
                         key(Qt.Key_Tab);
@@ -463,12 +462,20 @@ Item {
         },
         {
             // Last: the dummy backend answers a refresh with a message, shown in a dialog
-            name: "F5 refreshes from any page; the menu has Show Reviews, Settings and About",
+            name: "F5 refreshes from any page; the menu has Preferences, Sources, Keyboard Shortcuts and About; Ctrl+Alt+, lists the shortcuts",
             steps: [
                 () => {
                     appRoot.currentTopLevel = appRoot.topInstalledComp;
                     const entries = appRoot.header.menuActions.map(action => action.objectName);
-                    compare(entries.join(","), "showReviews,sources,about", "entries of the menu");
+                    compare(entries.join(","), "preferences,sources,shortcuts,about", "entries of the menu");
+                    key(Qt.Key_Comma, Qt.ControlModifier | Qt.AltModifier);
+                },
+                () => {
+                    verify(appRoot.shortcutsDialog.visible, "Ctrl+Alt+, opens the list of the shortcuts");
+                    key(Qt.Key_Escape);
+                },
+                () => {
+                    verify(!appRoot.shortcutsDialog.visible, "Escape closes it");
                 },
                 () => {
                     root.messages = [];

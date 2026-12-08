@@ -34,12 +34,17 @@ Kirigami.ApplicationWindow {
     readonly property string topSearchComp: "SearchPage.qml"
     readonly property string topUpdateComp: "UpdatesPage.qml"
     readonly property string topSourcesComp: "SoukSourcesPage.qml"
+    readonly property string topPreferencesComp: "SoukPreferencesPage.qml"
     readonly property string topAboutComp: "SoukAboutPage.qml"
     // The add-ons for Plasma (emporium --mode plasma)
     readonly property string topPlasmaComp: "SoukPlasmaPage.qml"
 
     objectName: "DiscoverMainWindow"
-    title: leftPage?.title ?? ""
+    // Only "Emporium" in the title bar: an empty title makes Qt show the
+    // display name of the application (KAboutData), and nothing else
+    // (qtbase v6.10.0, QPlatformWindow::formatWindowTitle). The highlighted
+    // tab says where one is (owner's request, 2026-12-08).
+    title: ""
 
     width: Kirigami.Units.gridUnit * 52
     height: Kirigami.Units.gridUnit * 39
@@ -165,13 +170,86 @@ Kirigami.ApplicationWindow {
         shortcut: "F1"
     }
     TopLevelPageData {
-        id: sourcesAction
+        id: preferencesAction
         icon.name: "configure"
-        text: i18n("S&ettings")
-        component: topSourcesComp
-        objectName: "sources"
+        text: i18ndc("emporium", "@action:inmenu", "&Preferences")
+        component: window.topPreferencesComp
+        objectName: "preferences"
         // The key sequence of StandardKey.Preferences on Plasma, for the same reason
         shortcut: "Ctrl+Shift+,"
+    }
+    TopLevelPageData {
+        id: sourcesAction
+        icon.name: "repository"
+        text: i18ndc("emporium", "@action:inmenu", "&Sources")
+        component: topSourcesComp
+        objectName: "sources"
+    }
+    // The keyboard shortcuts of Emporium, in a dialog (owner's request,
+    // 2026-12-08). Ctrl+Alt+, is the key sequence of "Configure Keyboard
+    // Shortcuts" in KDE applications (KStandardShortcut::KeyBindings).
+    Kirigami.Action {
+        id: shortcutsAction
+        objectName: "shortcuts"
+        icon.name: "configure-shortcuts"
+        text: i18ndc("emporium", "@action:inmenu", "&Keyboard Shortcuts")
+        shortcut: "Ctrl+Alt+,"
+        onTriggered: shortcutsDialog.open()
+    }
+
+    // "Alt+E" for "&Explore", from the text of the action as translated
+    function mnemonicKeys(text: string): string {
+        const index = text.indexOf("&");
+        return index >= 0 && index + 1 < text.length ? i18ndc("emporium", "@info %1 is a letter", "Alt+%1", text.charAt(index + 1).toUpperCase()) : "";
+    }
+    function plainText(text: string): string {
+        return text.replace(/&(?!&)/g, "").replace(/\s*[(（][^)）]*[)）]\s*$/, "");
+    }
+
+    Kirigami.Dialog {
+        id: shortcutsDialog
+        objectName: "shortcutsDialog"
+        title: window.plainText(shortcutsAction.text)
+        standardButtons: Kirigami.Dialog.Close
+        preferredWidth: Kirigami.Units.gridUnit * 24
+        padding: Kirigami.Units.largeSpacing
+
+        GridLayout {
+            columns: 2
+            columnSpacing: Kirigami.Units.largeSpacing * 2
+            rowSpacing: Kirigami.Units.smallSpacing
+
+            Repeater {
+                model: [
+                    ...window.tabActions.map(action => ({ keys: window.mnemonicKeys(action.text), what: window.plainText(action.text) })),
+                    { keys: "Ctrl+F", what: i18n("Search") },
+                    { keys: i18ndc("emporium", "@info name of a key", "Escape"), what: i18ndc("emporium", "@info what the Escape key does", "Close the search field when it took the place of the tabs") },
+                    { keys: "F5", what: i18n("Refresh") },
+                    { keys: preferencesAction.shortcut, what: window.plainText(preferencesAction.text) },
+                    { keys: shortcutsAction.shortcut, what: window.plainText(shortcutsAction.text) },
+                    { keys: aboutAction.shortcut, what: window.plainText(aboutAction.text) },
+                ]
+
+                delegate: RowLayout {
+                    id: shortcutRow
+                    required property var modelData
+                    Layout.columnSpan: 2
+                    spacing: Kirigami.Units.largeSpacing * 2
+
+                    QQC2.Label {
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 7
+                        text: shortcutRow.modelData.keys
+                        font.family: "monospace"
+                        horizontalAlignment: Text.AlignRight
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        text: shortcutRow.modelData.what
+                        wrapMode: Text.Wrap
+                    }
+                }
+            }
+        }
     }
 
     Kirigami.Action {
@@ -281,6 +359,7 @@ Kirigami.ApplicationWindow {
 
     // For tools/tests/interactions.qml
     readonly property alias showReviewsAction: showReviewsAction
+    readonly property alias shortcutsDialog: shortcutsDialog
 
     // A click on the tab of the page that is already shown goes back to the
     // top of that page (it used to do nothing when a category or an
@@ -309,7 +388,8 @@ Kirigami.ApplicationWindow {
         tabActions: window.tabActions
         // No "Refresh" entry: it is the refresh button of the Updates page
         // (same action, Discover.ResourcesModel.updateAction), and F5 anywhere.
-        menuActions: [showReviewsAction, sourcesAction, aboutAction]
+        // "Show Reviews" moved to Preferences, with the preferred source
+        menuActions: [preferencesAction, sourcesAction, shortcutsAction, aboutAction]
         showTabs: window.tabsInHeader
         compact: window.tabsInHeader && window.headerCompact
     }

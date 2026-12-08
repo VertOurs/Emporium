@@ -16,10 +16,13 @@ import org.kde.kirigami as Kirigami
 import org.kde.kirigamiaddons.formcard as FormCard
 
 /*
- * Settings of Emporium, in two tabs: "General" (the preferred source of
- * applications, reviews, updates) and "Repositories" (the Flatpak remotes,
- * then the repositories of the distribution, one switch each, with a name
- * and a description in plain words for the ones of Mageia).
+ * Settings of Emporium, in two sections that are two entries of the menu
+ * (owner's request, 2026-12-08: "Settings" only configured the sources):
+ * "Preferences" (section "general": the preferred source of applications,
+ * reviews, updates; SoukPreferencesPage.qml) and "Sources" (section
+ * "repositories": the Flatpak remotes, then the repositories of the
+ * distribution, one switch each, with a name and a description in plain
+ * words for the ones of Mageia). They used to be two tabs of one page.
  *
  * It replaces SourcesPage.qml and uses the same models and the same calls:
  * Discover.SourcesModel, Discover.ResourcesModel.currentApplicationBackend
@@ -34,14 +37,13 @@ FormCard.FormCardPage {
     readonly property string name: title
     readonly property bool isHome: true
 
-    title: i18n("Settings")
+    // "general" (Preferences) or "repositories" (Sources)
+    property string section: "repositories"
+    readonly property bool generalTab: section === "general"
+
+    title: page.generalTab ? i18ndc("emporium", "@title:window", "Preferences") : i18ndc("emporium", "@title:window", "Sources")
 
     Component.onCompleted: Qt.callLater(Discover.SourcesModel.showingNow)
-
-    // A search filters the repositories: show them
-    onSearchChanged: if (search.length > 0) { tabs.currentIndex = 1; }
-
-    readonly property bool generalTab: tabs.currentIndex === 0
 
     // The repositories of Mageia in plain words. The identifiers are those of
     // /etc/yum.repos.d/mageia-*.repo (package mageia-repos): "mageia-x86_64",
@@ -90,26 +92,6 @@ FormCard.FormCardPage {
             return i18ndc("emporium", "@info description of a source of applications, %1 is the name of the distribution", "Packages prepared and tested by %1. They integrate best with the system.", Discover.ResourcesModel.distroName);
         default:
             return "";
-        }
-    }
-
-    // The two tabs. First item of the page content, not its header: the Tab
-    // key reaches a page header after the content.
-    QQC2.TabBar {
-        id: tabs
-
-        Layout.topMargin: Kirigami.Units.largeSpacing
-        Layout.alignment: Qt.AlignHCenter
-
-        QQC2.TabButton {
-            objectName: "generalTab"
-            text: i18ndc("emporium", "@title:tab", "General")
-            width: Math.max(implicitWidth, Kirigami.Units.gridUnit * 8)
-        }
-        QQC2.TabButton {
-            objectName: "repositoriesTab"
-            text: i18ndc("emporium", "@title:tab", "Repositories")
-            width: Math.max(implicitWidth, Kirigami.Units.gridUnit * 8)
         }
     }
 

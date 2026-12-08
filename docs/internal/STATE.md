@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- Branch: `claude/lot9-repo-alignment`, from `claude/lot8-progress`, from
+- Branch: `claude/lot10-finishing`, from `claude/lot9-repo-alignment`, from `claude/lot8-progress`, from
   `claude/lot7-bugs-real-machine`, from `Main` at `725819349` (lots 0 to 6).
   Never work on `master` or `Plasma/6.5`: they are KDE's branches.
 - Last lot finished: 9 (warning when urpmi and dnf use different Tainted and
@@ -105,10 +105,23 @@ Defects and requests (owner's report, none investigated yet):
 - R1 Window header: the icon is too small and sits at the left; wanted
   bigger, centred, with the title "EMPORIUM" in bold capitals and nothing
   else (the highlighted tab already says where one is).
-- R2 Hamburger menu: an entry listing the keyboard shortcuts.
+  Lot 10: the owner chose (8 Dec.) the title "Emporium" alone; the icon,
+  its place and the bold are drawn by the window decoration of Plasma
+  (System Settings, Window Decorations), not by Emporium. The window title
+  is now empty, so Qt shows the display name "Emporium" alone (qtbase
+  v6.10.0 `QPlatformWindow::formatWindowTitle`, read). Not seen on screen.
+- R2 Hamburger menu: an entry listing the keyboard shortcuts. Lot 10: entry
+  "Keyboard Shortcuts" (Ctrl+Alt+,, the KDE standard shortcut KeyBindings on
+  the owner's machine, printed by a small `KStandardShortcut` program) opens
+  a dialog listing them; keyboard path in `interactions.qml`.
 - R3 A Preferences page holding the reviews switch and the choice of tabs on
-  top or a sidebar.
-- R4 "Configuration" only configures the sources: rename it "Sources".
+  top or a sidebar. Lot 10: the owner chose (8 Dec.) Preferences without
+  the sidebar (left for later). Entry "Preferences" (Ctrl+Shift+,): the
+  former "General" tab (preferred source, reviews, updates). "Show Reviews"
+  left the menu; the switch is in Preferences (keyboard path).
+- R4 "Configuration" only configures the sources: rename it "Sources". Lot
+  10: entry "Sources", the former "Repositories" tab; no more tabs in that
+  page.
 
 ## urpmi and dnf do not use the same repositories (8 Dec. 2026)
 

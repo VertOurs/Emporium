@@ -50,6 +50,7 @@
     <!-- Emporium interface (the files keep their Souk prefix) -->
     <file>qml/SoukAboutPage.qml</file>
     <file>qml/SoukSourcesPage.qml</file>
+    <file>qml/SoukPreferencesPage.qml</file>
     <file>qml/SoukCategories.qml</file>
     <file>qml/SoukInstalledDelegate.qml</file>
     <file>qml/SoukInstalledPage.qml</file>

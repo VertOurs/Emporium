@@ -206,15 +206,7 @@ msgctxt ""
 msgid "Source: %1"
 msgstr "Source : %1"
 
-#: discover/qml/SoukSourcesPage.qml
-msgctxt "@title:tab"
-msgid "General"
-msgstr "Général"
 
-#: discover/qml/SoukSourcesPage.qml
-msgctxt "@title:tab"
-msgid "Repositories"
-msgstr "Dépôts"
 
 #: discover/qml/SoukSourcesPage.qml
 msgctxt "@item a Mageia repository"
@@ -355,3 +347,43 @@ msgstr ""
 msgctxt "@info %1 and %2 are numbers"
 msgid "Enabling the repositories for Emporium (%1 of %2)…"
 msgstr "Activation des dépôts pour Emporium (%1 sur %2)…"
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@title:window"
+msgid "Preferences"
+msgstr "Préférences"
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@title:window"
+msgid "Sources"
+msgstr "Sources"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@action:inmenu"
+msgid "&Preferences"
+msgstr "&Préférences"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@action:inmenu"
+msgid "&Sources"
+msgstr "&Sources"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@action:inmenu"
+msgid "&Keyboard Shortcuts"
+msgstr "&Raccourcis clavier"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@info %1 is a letter"
+msgid "Alt+%1"
+msgstr "Alt+%1"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@info name of a key"
+msgid "Escape"
+msgstr "Échap"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@info what the Escape key does"
+msgid "Close the search field when it took the place of the tabs"
+msgstr "Fermer le champ de recherche quand il a pris la place des onglets"

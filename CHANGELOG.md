@@ -105,6 +105,15 @@ Base: KDE Discover `v6.5.6`.
 
 ### Changed
 
+- The menu has "Preferences" (Ctrl+Shift+,: preferred source, reviews,
+  updates), "Sources" (Flatpak remotes and repositories), "Keyboard
+  Shortcuts" (Ctrl+Alt+,, a dialog listing them) and "About". They replace
+  "Show Reviews" and "Settings", whose two tabs (General, Repositories)
+  became the first two entries; the shortcut Ctrl+Shift+, now opens
+  Preferences, and a search in Preferences no longer switches to the
+  repositories. Owner's request, 8 Dec.
+- The window title is "Emporium" alone, without the name of the page.
+
 - RPM progress never goes back within a transaction: the dnf5 backend
   reports 50 % then 0 at the start of a download (debug log of an install of
   KMines on the owner's machine).
