@@ -1,310 +1,284 @@
 <!--
-SPDX-FileCopyrightText: 2026 Souk contributors
+SPDX-FileCopyrightText: 2026 Raphaël Perrin
 SPDX-License-Identifier: CC0-1.0
 -->
 
 # State of the project
 
+Rules for whoever continues: `CLAUDE.md`. Every statement below cites what
+proves it, or says "not verified".
+
 ## Reprise (resume here)
 
-- Branch: `claude/elegant-faraday-nlmvyz`. It continues
-  `claude/discover-gnome-kde-interface-1nclwu` (same commits, plus the ones
-  made since) and is based on the tag `v6.5.5` of KDE Discover. Never work on
-  `master`: it is the upstream development branch and needs a Qt that Mageia
-  10 does not have.
-- Scope: Souk manages RPM packages (through PackageKit) and Flatpak.
-  AppImage comes later.
-- Status: milestones J0 to J5 done, first test on a real Mageia 10 Plasma
-  session done on 2026-12-07 (see below). The empty Explore and Installed
-  pages found by that test are fixed and the fix was checked in a Mageia 10
-  container with the real PackageKit backend, then on the real machine.
-- Since then: search fix, own identity (the program is `souk`, see
-  "Identity"), new look of the Explore page (lead 1 below). All of it was
-  confirmed by the tester on the real Mageia 10 machine on 2026-12-07, see
-  "Third round" below.
-- Not done: installing, removing or updating anything through Souk; Flatpak
-  with a real remote; an icon for Souk; the look of the pages reused from
-  Discover.
-- Next action: none pending. The next real test is to install, remove and
-  update one application through Souk (`docs/TESTING.md`).
-- To check a change: `tools/check.sh --screenshots`, then look at the files
-  in `docs/screenshots/`.
+- session de nuit du 8 déc., lot en cours : 2
+- Branch of that session: `claude/dreamy-planck-nac82k`, started from
+  `claude/elegant-faraday-nlmvyz` (`git merge-base` of the two is `3e32e2f86`).
+  Never work on `master` or `Plasma/6.5`: they are KDE's branches.
+- Lots of the night session: 0 start, 1 clean-up, 2 name and identity,
+  3 updates, 4 bugs confirmed by the reviews, 5 one entry per application,
+  6 visual rework. Done so far: 0, 1.
+- To check a change: `tools/check.sh` (add `--screenshots` when the interface
+  changed on purpose), inside the `mageia:10` container described under
+  "Test bench".
 
-## Test on a real Mageia 10 session (2026-12-07)
+## Test bench
 
-Feedback of the tester:
+Everything marked "container" below was run in a `mageia:10` Docker container
+(packagekit 1.3.5 with the dnf5 backend, appstream 1.1.1, Qt 6.10, KF 6.22;
+`rpm -q packagekit appstream`), set up like this:
 
-1. Souk starts and Explore shows software: the logic of GNOME Software
-   (Explore, Installed, Updates) is there.
-2. The Installed and Updates tabs stay empty, as if they were not connected
-   to the backends.
-3. The look is a bit dated (maybe Breeze).
+- `tools/build-mageia.sh deps`, plus `x11-server-xvfb imagemagick xdotool
+  openbox flatpak` for the runs with a display. The image has no usable
+  UTF-8 locale until `urpmi --replacepkgs locales locales-fr locales-en`.
+- `dbus-daemon --system --fork`, then `/usr/lib/polkit-1/polkitd --no-debug`.
+  `packagekitd` is left to D-Bus activation: started by hand it crashed at
+  its first transaction (seen 3 times on 2026-12-08, `g_dbus_proxy_new`
+  assertions in its output; a container artefact, not verified on a real
+  machine).
+- An unprivileged user. There is no logind session in a container, so polkit
+  sees that user as "any" and wants a password nobody can type: a rule in
+  `/etc/polkit-1/rules.d/` answers yes for the test user. Password prompts
+  are therefore never exercised in the container.
+- The program under `Xvfb` with `QT_QPA_PLATFORM=xcb`, a screenshot with
+  ImageMagick's `import -window root`, clicks and keys with `xdotool`.
+- Mageia has no `pkcon`: the command line of PackageKit 1.3 is `pkgcli`
+  (`rpm -ql packagekit | grep bin/` gives `/usr/bin/pkgcli`).
 
-What the screenshots of that test show, beyond the feedback: Explore says
-"Unable to load applications" above the category tiles, "All Applications"
-says "Nothing found", and the Plasma add-ons (KNewStuff) are listed
-normally. So the network works and the tabs are wired; it is the PackageKit
-backend that knows no application at all.
+## Why Explore and Installed were empty on Mageia 10
 
-### Cause
+Tester's report of 2026-12-07 on a real Mageia 10 Plasma session: Explore said
+"Unable to load applications", Installed and Updates were empty.
 
-Reproduced in a `mageia:10` container (packagekit 1.3.5, appstream 1.1.1,
-libdnf5 5.4.0, discover 6.5.5):
+Cause: the package `libdnf5-plugin-appstream` is missing from a Plasma
+installation of Mageia 10. It is the dnf5 plugin that installs the AppStream
+catalog of the repositories into `/var/cache/swcatalog`. Mageia only made it
+a weak dependency of gnome-software (advisory MGAA-2026-0126, bug 35733; told
+by the owner, the advisory itself was not read here). The PackageKit backend
+of Discover only lists the applications of that catalog.
 
-- The PackageKit backend of Discover only knows the applications of the
-  AppStream catalog of the system. Applications that merely ship a metainfo
-  file are skipped, because nothing says which package they belong to.
-- Mageia publishes that catalog in the metadata of its repositories
-  (`appstream` and `appstream-icons` in `repomd.xml`) and PackageKit
-  downloads it into `/var/cache/PackageKit/10/metadata/<repo>/repodata/`.
-- Installing it into `/var/cache/swcatalog` is the job of libdnf5, and the
-  libdnf5 of Mageia 10 is built without AppStream support. `appstreamcli
-  status` reports `Catalog XML: 0`.
-- Result: no application, so nothing in Explore and nothing in Installed.
-  The Discover of Mageia (`/usr/bin/plasma-discover`) shows exactly the same
-  empty Installed page: it is not a regression of Souk.
-- Updates is not affected. In the container it listed the 5 pending RPM
-  updates before and after the fix. "Up to date" on the test machine most
-  likely meant that the machine was up to date; this could not be verified
-  from here.
+Evidence:
 
-### Fix
+- Owner, real machine, 2026-12-07: with the package installed and PackageKit
+  restarted, Discover and this program both show Explore and Installed.
+- Container, 2026-12-08: with the package installed
+  (`rpm -q libdnf5-plugin-appstream` gives 5.4.0.0-3.mga10), starting the
+  program with an empty `/var/cache/PackageKit` and an empty
+  `/var/cache/swcatalog/xml` makes PackageKit download the metadata, and
+  `ls /var/cache/swcatalog/xml` then shows `mageia-x86_64.xml` and
+  `updates-x86_64.xml`; `appstreamcli status` goes from `Catalog XML: 0` to
+  `Catalog XML: 2`.
 
-`libdiscover/backends/PackageKitBackend/RepoCatalogFallback.{h,cpp}`: when
-the system has no AppStream catalog at all, the PackageKit backend gives
-AppStream the catalogs found in PackageKit's cache, through a private
-directory (`~/.cache/souk/packagekit-swcatalog`: links to the XML files,
-icons extracted once per archive). The pool is loaded again when PackageKit
-downloads new metadata (first start, new repository). Nothing changes on a
-system that has a catalog, so the day Mageia fixes libdnf5 the code simply
-stops being used.
+What was wrong before: the previous version of this file said that the
+libdnf5 of Mageia was built without AppStream support, and the four reviews
+repeated it. It is false: the support is a separate plugin package.
 
-Checked in the container: Installed goes from "Nothing found" to 22 items,
-Explore lists applications with their icons, Updates still lists 5 updates;
-same result when PackageKit's cache is empty at start. Unit test:
-`repocatalogfallbacktest`, run by `tools/check.sh`.
+Consequences:
 
-Limits of the fix:
+- `RepoCatalogFallback` (a private copy of the catalogs taken from
+  PackageKit's cache) was removed in lot 1, with its test and its wiring. The
+  PackageKit backend is the upstream one again, plus the two changes listed
+  under "Moving to a newer Discover".
+- `tools/build-mageia.sh deps` installs `libdnf5-plugin-appstream`.
+- Mageia's own Discover has the same empty pages without the package. Not
+  reported to Mageia by us (the advisory above exists).
 
-- Mageia's catalog is small (about 1000 applications for `core`) and only
-  the enabled repositories PackageKit has refreshed are used. An installed
-  application that is not in the catalog is still not listed in Installed.
-- The first start after a change of the `core` catalog extracts about 1600
-  icons in the main thread: around half a second in the container.
-- The real fix belongs to Mageia (libdnf5 built with AppStream). Not
-  reported to them yet.
+### First start (RUN-01)
 
-### Second round of feedback (same day, with the fix)
+Checked again without the fallback, container, 2026-12-08, starting state:
+`pkill -x packagekitd; rm -rf /var/cache/PackageKit /var/cache/swcatalog/xml/*
+/var/cache/swcatalog/icons/* ~/.cache ~/.config ~/.local`, then
+`souk --backends packagekit-backend`, screenshot after 90 to 110 s.
 
-On the real machine: Explore shows the banner and the rows, Installed lists
-75 applications, the sources are listed, Updates says "Up to date" (the
-machine is up to date; updating was not exercised). Lead 1 below was chosen
-for the look, and the tiles look badly arranged on a maximised window.
+- Before the fix: the catalog arrives during the session, Explore keeps
+  "Unable to load applications" (upstream loads the AppStream pool once, at
+  start). Reproduced once.
+- Fix: `PackageKitBackend::reloadCatalogIfChanged()` loads the pool again
+  when the list of catalog files (names and sizes) changed after a refresh
+  or after the list of updates was fetched, then makes every list search
+  again. Checked 2 times from the empty state: the log says "The AppStream
+  catalog of the system changed: loading it again" and Explore shows the
+  category tiles and the two rows of applications. A second start on the
+  same state does not reload (checked once).
+- Not verified: on the real machine; with the featured banner and the ODRS
+  rows (their hosts are not reachable from the container).
+- Limit: a catalog whose files change without changing size is not seen
+  until the next start.
 
-Questions raised, with the answers found:
+## Updates tab
 
-- Nothing goes through urpmi: Souk talks to PackageKit, whose only backend
-  on Mageia 10 is dnf5 (`libpk_backend_dnf5.so`). The sources listed in
-  Souk are the dnf repositories (`/etc/yum.repos.d`), which are configured
-  separately from the urpmi media: a medium enabled only in urpmi is not
-  seen.
-- Steam is not found: it is in the `nonfree` repository
-  (`com.valvesoftware.Steam.desktop`, package `steam`). It appears once
-  "Mageia 10 - x86_64 - Nonfree" is ticked in the settings and the list was
-  refreshed. Checked on the mirror, then confirmed on the machine.
-- Searching "vlc" found nothing although VLC is on the Explore page: fixed.
-  An installed application is returned twice with the catalog fallback (the
-  catalog entry, and its own metainfo file, which has no package); in a
-  French session the translated metainfo scored higher, was kept and then
-  dropped. Reproduced and fixed in the container with `LANG=fr_FR.UTF-8`.
-  Kdenlive was found because it was not installed.
+Not verified. The tester's machine said "Up to date"; whether it really was
+up to date was never checked, and the Updates tab was never seen with a
+pending update on the real machine (REPO-07). In the container the tab shows
+"Updates (51)" after the first refresh (screenshot of the RUN-01 runs, the
+image is older than the repositories). Lot 3 looks at it.
 
-### Third round (same day): everything confirmed on the real machine
+## Review findings (7 Dec.)
 
-The tester went through a checklist on the Mageia 10 machine and reported
-that every item passes:
+The four reports are in `docs/internal/review/`. Status after lot 1:
 
-- identity: title bar and About page say Souk, Souk and Discover run side by
-  side in two windows, Souk starts with its own default settings;
-- Explore: tinted tiles without outline, pill tabs, three rows of four
-  categories and aligned application cards on a maximised window, tabs at
-  the bottom on a narrow window, readable in a dark colour scheme;
-- search: "vlc", "kdenlive" and another installed application are found;
-- Steam is found once the Nonfree repository is ticked and the list
-  refreshed;
-- Installed still lists the applications, Updates shows no error, category
-  tiles and application pages open.
-
-### Leads for a more modern look (lead 1 done)
-
-Why it looks dated: the tiles and cards are white boxes with a grey outline,
-the category icons are the full-colour Breeze `applications-*` icons, all
-the Plasma add-on tiles have the same icon, and the header is a grey toolbar
-with boxed tabs.
-
-1. Recommended: restyle Souk's own components only (`SoukCategoryTile`,
-   `SoukAppRow`, `SoukHeader`, `SoukTileGrid`). Tiles without outline, larger
-   radius, a tinted background per category with a symbolic icon, more
-   spacing, a header that takes the colour of the page with pill-shaped
-   tabs. Kirigami primitives and theme colours only, so light, dark and
-   other colour schemes keep working. No C++, no new dependency.
-   Done on the same day, see "Look" in `DESIGN.md`: `SoukCategoryTile`,
-   `SoukTileGrid`, `SoukAppRow`, the new `SoukAppCard` (it replaces the
-   upstream `GridApplicationDelegate` on the Explore page), the banner and
-   the tabs of `SoukHeader`. The badly arranged tiles of a maximised window
-   came from the application rows: narrow cards centred in the page, not
-   aligned with the category tiles, with cut names. Checked on screenshots
-   only (dummy data in light, dark and narrow; real catalog at 936 and 1920
-   pixels wide in the container), then confirmed on the real machine. The header
-   kept its colour, see `DESIGN.md`. The pages reused from Discover
-   (Installed, Updates, search results, category list) still have the
-   outlined cards of Discover.
-2. Alternative: make Explore richer instead of restyling it: a list of
-   featured applications chosen for Mageia (`featuredurlrc`, see
-   `README.md`) so that the banner always shows, with screenshots in it.
-   More visible, but a list to maintain; whether the default KDE list matches
-   the identifiers of Mageia's catalog was not checked.
+| Finding | Status |
+|---|---|
+| SEC-01, SEC-03, SEC-04, SEC-06, SEC-07 | resolved by removal (`RepoCatalogFallback` is gone: `git grep -c RepoCatalog -- '*.cpp' '*.h' '*.txt'` finds nothing) |
+| CODE-01, CODE-12 to CODE-18, CODE-21, CODE-34 | resolved by removal, same proof |
+| RUN-01 | fixed, see "First start" |
+| REPO-02, REPO-03 | done, see "Moving to a newer Discover" |
+| REPO-07 | done, see "Updates tab" |
+| REPO-14 | partly: `CLAUDE.md` exists; the integration branch is the owner's decision |
+| REPO-17 | done: `breeze` is in `TOOLS` of `tools/build-mageia.sh` |
+| REPO-20 | partly: `tools/check.sh` runs `CategoriesTest`, `listbackends`, `listmodes` |
+| CODE-35 | comment reworded; not sent upstream |
+| everything else | open, see the lots above |
 
 ## What exists
 
-| Milestone | Content |
+| Part | Files |
 |---|---|
-| J0 | `tools/check.sh`, `tools/screenshots.qml`, `DESIGN.md` |
-| J1 | Window: `SoukWindow`, `SoukHeader`, `SoukFooter`, `SoukDrawerStub` |
-| J2 | Explore: `SoukBrowsingPage`, `SoukFeaturedBanner`, `SoukTileGrid`, `SoukCategoryTile`, `SoukAppRow`, `SoukCategoryPage` |
-| J3 | Application page: `SoukApplicationPage`, `SoukInfoTile` |
-| J4 | French catalogue `po/fr/souk.po` |
-| J5 | Screenshots, `tools/build-mageia.sh`, `docs/TESTING.md`, `CHANGELOG.md` |
-| J6 | Catalog fallback for Mageia (`RepoCatalogFallback`), own identity, look of the Explore page (`SoukAppCard`) |
-
-Only the last commit of the branch was run through `tools/check.sh`; the
-intermediate commits were not built one by one.
+| Tools | `tools/check.sh`, `tools/screenshots.qml`, `tools/build-mageia.sh` |
+| Window | `SoukWindow`, `SoukHeader`, `SoukFooter`, `SoukDrawerStub` |
+| Explore | `SoukBrowsingPage`, `SoukFeaturedBanner`, `SoukTileGrid`, `SoukCategoryTile`, `SoukAppRow`, `SoukAppCard`, `SoukCategoryPage` |
+| Application page | `SoukApplicationPage`, `SoukInfoTile` |
+| Translations | `po/fr/souk.po` |
+| Documents | `README.md` (still Discover's until lot 2), `DESIGN.md`, `CHANGELOG.md`, `docs/TESTING.md`, `docs/screenshots/` |
 
 ## Not tested
 
-- Install, remove, update with PackageKit and Flatpak; firmware updates.
-- Flatpak with a real remote and installed applications: the backend loads,
-  but the container had no remote.
-- Plasma add-ons: the "Customize Plasma" tiles rely on the root categories of
-  the KNewStuff backend ("Plasma Addons", "Application Addons"). The names
-  were read in the sources, but the section was never seen with real data.
-- Explore with a real catalogue (many categories, long names, five banner
-  slides), touch input, right-to-left languages, other colour schemes than
-  Breeze and Breeze Dark, screen readers.
+- Install, remove and update on the real machine; firmware updates.
+- Flatpak with a real remote.
+- Plasma add-ons with real data (the KNewStuff host is not reachable from
+  the container).
+- Touch input, right-to-left languages, colour schemes other than Breeze and
+  Breeze Dark, screen readers.
 - Languages other than French and English: the new strings are English there.
 
 ## Identity
 
-Souk shares nothing with the Discover installed next to it:
-
-| | Souk | Discover |
+| | This program | Discover |
 |---|---|---|
 | Program | `souk` | `plasma-discover` |
-| Displayed name | Souk (window title, About) | Discover |
+| Displayed name | Souk | Discover |
 | Desktop file, Wayland application id, metainfo | `io.github.vertours.Souk` | `org.kde.discover` |
 | Unique D-Bus name | `io.github.vertours.souk` | `org.kde.discover` |
 | Configuration | `~/.config/soukrc`, `~/.local/state/soukstaterc` | `discoverrc`, `discoverstaterc` |
 | Cache and data | `~/.cache/souk`, `~/.local/share/souk` | `~/.cache/discover`… |
 
-How: three lines of `KAboutData` in `discover/main.cpp` (component name
-`souk`, organisation domain `vertours.github.io`, desktop file name), the
-`OUTPUT_NAME` of the program and the names of the installed desktop and
-metainfo files in `discover/CMakeLists.txt`. KDBusService builds the D-Bus
-name from the reversed domain and the lower-case component name, hence
-`…souk` and not `…Souk`. `tools/check.sh` checks all of it (step
-"Identity").
+Proof: step "Identity" of `tools/check.sh` (files installed, D-Bus names
+listed on a live session, no `discoverrc` created).
 
-Kept on purpose, so that upstream merges stay simple: the names of the
-CMake targets, the plugins, the libraries, the QML modules
-(`org.kde.discover*`), the translation domain `plasma-discover` (it is what
-keeps the upstream strings translated) and the D-Bus signal
-`org.kde.discover.NotifyNotifier`, a broadcast that tells the system tray
-notifier to refresh; no name is owned for it.
+Kept on purpose: the names of the CMake targets, plugins, libraries, QML
+modules (`org.kde.discover*`), the translation domain `plasma-discover` and
+the D-Bus signal `org.kde.discover.NotifyNotifier`.
 
-Update settings: the only one the application reads is `UseOfflineUpdates`
-(apply the updates at the next restart), set in System Settings, Software
-Update, which writes it to `discoverrc`. Souk reads it from `discoverrc`
-explicitly (one line in `libdiscover/resources/ResourcesUpdatesModel.cpp`).
-Simplest choice: there is one update policy per machine, System Settings and
-the notifier of the distribution only know `discoverrc`, and Souk needs
-neither a settings page of its own nor a copy to keep in sync. Souk never
-writes to that file. Everything else Souk stores (sorting, default source,
-Flatpak sources, accepted licences, window size) is in `soukrc`.
-
-Files left behind by the versions that were still called Discover:
-`~/.cache/discover/packagekit-swcatalog` can be removed.
+`discoverrc` is read, never written, in two places: `UseOfflineUpdates`
+(`libdiscover/resources/ResourcesUpdatesModel.cpp`, the setting of System
+Settings) and the `[DistroUpgrade]` group
+(`libdiscover/appstream/AppStreamIntegration.cpp`, upstream code).
 
 ## Known limits
 
-- `appiumtests/` are the upstream tests; they look for the sidebar and were
-  not adapted.
+- `appiumtests/` and `discover/autotests/toplevels.qml` are the upstream
+  tests; they look for the sidebar and were not adapted.
 - `DiscoverWindow.qml`, `DiscoverDrawer.qml`, `BrowsingPage.qml` and
-  `ApplicationPage.qml` are still shipped but no longer used. They are kept
-  untouched so that upstream merges stay trivial.
-- Flatpak permissions are not a tile: the backend provides them as a block,
-  shown under the tiles as in Discover.
-- Souk has no icon of its own: it uses `plasmadiscover`, which comes with the
-  Discover of the distribution.
-- Souk cannot be installed into `/usr` next to Discover yet: the internal
-  files (libraries in `lib64/plasma-discover`, plugins in `plugins/discover`,
-  `share/libdiscover`, the metainfo of the backends) keep their upstream
-  names and paths on purpose. A private prefix, as `tools/build-mageia.sh`
-  does, is required.
+  `ApplicationPage.qml` are still shipped but no longer used.
+- The program cannot be installed into `/usr` next to Discover: the internal
+  files keep their upstream names and paths. A private prefix is required
+  (REPO-12).
 - Strings of Discover that name it ("Open Discover in a said mode…") are
   kept: changing them would lose their translations.
-- The notifier of Mageia (system tray) starts Discover, not Souk, when its
-  notification is clicked: the notifier is not built by Souk.
+- The notifier of Mageia (system tray) starts Discover when its notification
+  is clicked, and does not know that this program is running (SEC-05: with
+  automatic updates enabled in System Settings it may start an unattended
+  update while this program works; read in `notifier/DiscoverNotifier.cpp`,
+  not reproduced).
 
 ## Things that cost time (do not rediscover)
 
 - On Mageia, Qt logs to the journal when stderr is not a terminal:
   `QT_FORCE_STDERR_LOGGING=1` is required to see QML errors in a log.
-- `souk --test file.qml` uses `~/.qttest/` instead of the XDG
-  directories, and its exit code is the number of QML warnings.
+- `souk --test file.qml` uses `~/.qttest/` instead of the XDG directories,
+  and its exit code is the number of QML warnings.
 - The desktop style sets a padding on each side of a `QQC2.Control`:
   `padding: 0` alone does not remove it.
 - Binding `Layout.preferredWidth` of the children to the width of their
   `GridLayout` is unreliable; `SoukTileGrid` uses a `Grid` positioner.
 - QML files are compiled into the binary (`resources.qrc`): rebuild after
   every QML change, and list every new file there.
-- The warnings ignored by `tools/check.sh` (`KNOWN_WARNINGS`) were all
-  reproduced on an unmodified Discover 6.5.5 before being listed.
-- The real PackageKit backend can be run without a Mageia machine: in a
-  privileged `mageia:10` container, start `dbus-daemon --system --fork`,
-  `/usr/lib/polkit-1/polkitd` and `/usr/libexec/packagekitd` by hand, then
-  Souk under `Xvfb` with `QT_QPA_PLATFORM=xcb` and take the screenshot with
-  ImageMagick's `import -window root`. There is no `pkcon` on Mageia.
 - An empty Explore or Installed page says nothing about the interface:
-  compare with `/usr/bin/plasma-discover` and run `appstreamcli status`
-  first.
-- Mageia's catalog is in the old appstream-builder format: its icons are
-  named `64x64/name.png`, which AppStream 1.x looks up as
-  `<origin>/64x64/64x64/name.png` and silently drops when missing.
-  `RepoCatalogFallback` creates a `<size>/<size>` link for that.
-- `tools/check.sh` needs the tag `v6.5.5` locally: `git fetch origin tag
-  v6.5.5` in a shallow clone.
-- `tools/check.sh --screenshots` rewrites every PNG even when nothing
-  changed (fonts differ between machines): `git checkout docs/screenshots`
-  unless the interface was changed on purpose.
+  run `appstreamcli status` and `rpm -q libdnf5-plugin-appstream` first.
+- The dnf5 plugin writes the catalog files again at every refresh, changed
+  or not (`ls -la --time-style=full-iso /var/cache/swcatalog/xml` before and
+  after a start): their dates cannot tell whether the catalog changed.
+- The dnf repositories of Mageia use a mirror list that contains plain HTTP
+  mirrors; behind an HTTPS-only proxy, set `baseurl=` to an HTTPS mirror in
+  `/etc/yum.repos.d/*.repo`.
+- ECM writes a git hook at configure time
+  (`kde_configure_git_pre_commit_hook`): the build user needs write access
+  to `.git/hooks`.
+- Editing `tools/build-mageia.sh` while it runs breaks the run: bash reads
+  scripts as it goes.
+- `tools/check.sh --screenshots` rewrites every PNG even when nothing changed
+  (fonts differ between machines): `git checkout docs/screenshots` unless the
+  interface was changed on purpose.
 
 ## Moving to a newer Discover
 
-1. Merge or rebase onto the new tag; conflicts can only come from
-   `resources.qrc`, `qml/qmldir`, `qml/Navigation.qml`, `DiscoverObject.cpp`
-   and, in C++ and CMake:
-   - identity: `discover/main.cpp` (the `KAboutData` block),
-     `discover/CMakeLists.txt` (`OUTPUT_NAME`, desktop and metainfo files);
-   - update setting read from `discoverrc`:
-     `libdiscover/resources/ResourcesUpdatesModel.cpp` (one line);
-   - catalog fallback and search: `PackageKitBackend.{h,cpp}`, its
-     `CMakeLists.txt` and `libdiscover/appstream/AppStreamConcurrentPool.cpp`.
+Run on 2026-12-08: step 1a, for `v6.5.6` (`git merge v6.5.6`: no conflict,
+`tools/check.sh` green). Step 1b was run by review 4 only (REPO-02), on a
+scratch tree; the other steps were never run as a whole.
 
-   `discover/org.kde.discover.desktop.cmake` and
-   `discover/org.kde.discover.appdata.xml` are no longer installed but kept
-   untouched: upstream changes them at every translation sync.
-2. `git diff <old tag> <new tag> -- discover/qml/DiscoverWindow.qml
-   discover/qml/ApplicationPage.qml discover/qml/BrowsingPage.qml` and port
-   what changed to `SoukWindow.qml`, `SoukApplicationPage.qml`,
-   `SoukBrowsingPage.qml`.
-3. Set `SOUK_UPSTREAM_BASE` (default in `tools/check.sh`) to the new tag and
+1. Bring the new upstream code.
+   - a. Same stable line (6.5.x): `git merge <tag>`.
+   - b. Another line (6.6, 6.7): stable tags live on separate `Plasma/x.y`
+     branches and a merge conflicts in about 250 files. Use
+     `git rebase --onto <new tag> <old tag>` on a new branch (history is
+     rewritten: one branch per base). Review 4 got one conflict for 6.6.7
+     and two for 6.7.6.
+2. Check that Mageia can build it: `QT_MIN_VERSION` and `KF6_MIN_VERSION` in
+   `CMakeLists.txt` against `rpm -q lib64qt6core6 lib64kf6coreaddons6`.
+   Known: 6.6.7 needs Qt 6.10 and KF 6.22 (fine on Mageia 10), 6.7.6 needs
+   KF 6.26 (not buildable on Mageia 10); both read by review 4.
+3. Refresh `BUILD_REQUIRES` in `tools/build-mageia.sh` from the
+   `discover.spec` of Mageia's package of that version, if there is one.
+4. Resolve conflicts in the modified upstream files (table A).
+5. Port the upstream changes of the files this program copies or builds on
+   (table B): `git diff <old tag> <new tag> -- <upstream file>` for each row,
+   then update the "synced with" column.
+6. Build a pristine copy of the new tag the same way and check that every
+   entry of `KNOWN_WARNINGS` in `tools/check.sh` still appears there.
+7. Set the default of `UPSTREAM_BASE` in `tools/check.sh` to the new tag and
    run `tools/check.sh --screenshots`.
+
+### A. Upstream files that are modified
+
+`tools/check.sh` fails if a modified upstream file is missing from this table
+(`git diff --name-only --diff-filter=M <base>`).
+
+| File | What changed |
+|---|---|
+| `discover/CMakeLists.txt` | program name, desktop and metainfo files |
+| `discover/DiscoverObject.cpp` | type of the main window |
+| `discover/main.cpp` | `KAboutData`: identity |
+| `discover/qml/Navigation.qml` | window type, application page |
+| `discover/qml/qmldir` | `SoukWindow` |
+| `discover/resources.qrc` | the `Souk*.qml` files |
+| `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes |
+| `libdiscover/backends/PackageKitBackend/PackageKitBackend.h` | same |
+| `libdiscover/resources/ResourcesUpdatesModel.cpp` | `UseOfflineUpdates` read from `discoverrc` |
+
+`discover/org.kde.discover.desktop.cmake` and
+`discover/org.kde.discover.appdata.xml` are no longer installed but kept
+untouched: upstream changes them at every translation sync.
+
+### B. Files derived from upstream files
+
+| File | Upstream source | Synced with |
+|---|---|---|
+| `SoukWindow.qml` | `DiscoverWindow.qml` | v6.5.6 (no upstream change since v6.5.5: `git diff v6.5.5 v6.5.6 -- discover/qml` is empty) |
+| `SoukApplicationPage.qml` | `ApplicationPage.qml` | v6.5.6 |
+| `SoukBrowsingPage.qml` | `BrowsingPage.qml` | v6.5.6 |
+| `SoukAppCard.qml` | `GridApplicationDelegate.qml` (keyboard navigation) | v6.5.6 |
+| `SoukHeader.qml` | `DiscoverDrawer.qml` (search field, top-level actions) | v6.5.6 |
+| `SoukFooter.qml` | `DiscoverDrawer.qml` (progress view, tab bar) | v6.5.6 |
+| `SoukDrawerStub.qml` | `DiscoverDrawer.qml` (the functions other files call) | v6.5.6 |
+| `SoukCategoryPage.qml` | inherits `ApplicationsListPage.qml`, sets `listHeader` | v6.5.6 |
+| `io.github.vertours.Souk.desktop.cmake` | `org.kde.discover.desktop.cmake` | v6.5.6 |
+| `io.github.vertours.Souk.metainfo.xml` | `org.kde.discover.appdata.xml` | v6.5.6 |

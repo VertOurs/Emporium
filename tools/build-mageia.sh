@@ -21,9 +21,9 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 BUILD_DIR=${SOUK_BUILD_DIR:-$ROOT/build-mageia}
 PREFIX=${SOUK_PREFIX:-$BUILD_DIR/prefix}
 
-# Build tools. gettext compiles the translations, qtdeclarative6 has qmllint
-# (used by tools/check.sh).
-TOOLS=(cmake ninja gcc-c++ extra-cmake-modules gettext git-core qtdeclarative6)
+# Build tools. gettext compiles the translations; qtdeclarative6 has qmllint
+# and breeze has the colour schemes, both used by tools/check.sh.
+TOOLS=(cmake ninja gcc-c++ extra-cmake-modules gettext git-core qtdeclarative6 breeze)
 
 # The BuildRequires of Mageia's own package, copied from discover.spec of
 # discover-6.5.5-4.1.mga10.src.rpm. urpmi resolves these names to packages.
@@ -46,7 +46,14 @@ BUILD_REQUIRES=(
 # still uses, and the Software Update page of System Settings, whose settings
 # Souk follows; qt5compat6 has the graphical effects used by the screenshot
 # carousel.
-RUNTIME=(discover qt5compat6)
+#
+# libdnf5-plugin-appstream is what makes applications appear at all: it is the
+# dnf5 plugin that installs the AppStream catalog of the repositories into
+# /var/cache/swcatalog. A Plasma installation of Mageia 10 does not have it
+# (Mageia advisory MGAA-2026-0126, bug 35733, only made it a weak dependency
+# of gnome-software). Restart PackageKit after installing it
+# (systemctl restart packagekit) and refresh once.
+RUNTIME=(discover qt5compat6 libdnf5-plugin-appstream)
 
 as_root() {
     if [ "$(id -u)" = 0 ]; then

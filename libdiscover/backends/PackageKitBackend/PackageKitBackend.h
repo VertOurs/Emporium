@@ -202,4 +202,10 @@ private:
     QPointer<PKResolveTransaction> m_resolveTransaction;
     QStringList m_globalHints;
     bool m_allPackagesLoaded = false;
+
+    // Emporium (2026): load the AppStream pool again when the catalog of the system changes while we run
+    static QString systemCatalogStamp();
+    void reloadCatalogIfChanged();
+    QString m_catalogStamp;
+    bool m_catalogReloading = false;
 };

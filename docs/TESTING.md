@@ -36,10 +36,11 @@ Window
 
 Explore
 
-- [ ] Banner, "Categories" tiles and rows of applications appear. If the page
-      says "Unable to load applications", run `appstreamcli status`: with
-      `Catalog XML: 0` Souk reads the catalogs from PackageKit's cache, which
-      needs one successful refresh (menu, Refresh).
+- [ ] "Categories" tiles and rows of applications appear. If the page
+      says "Unable to load applications", run `rpm -q libdnf5-plugin-appstream`
+      (it must be installed, `tools/build-mageia.sh deps` does it) and
+      `appstreamcli status`: `Catalog XML: 0` means the catalog is not there
+      yet; `systemctl restart packagekit`, then press F5 and wait a minute.
 - [ ] A click on a banner slide or a card opens the application page.
 - [ ] A category tile opens the category; sub-category chips filter further.
 - [ ] "Customize Plasma" shows the kinds of Plasma add-ons (see below).

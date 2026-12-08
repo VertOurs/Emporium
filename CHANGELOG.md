@@ -10,7 +10,7 @@ Changes of Souk compared to KDE Discover. The format follows
 
 ## Unreleased
 
-Base: KDE Discover `v6.5.5`.
+Base: KDE Discover `v6.5.6`.
 
 ### Added
 
@@ -32,12 +32,17 @@ Base: KDE Discover `v6.5.5`.
 ### Fixed
 
 - Mageia 10: Explore said "Unable to load applications" and Installed stayed
-  empty, in Souk as in the Discover of Mageia. The system has no AppStream
-  catalog there (it is downloaded but never installed), so the PackageKit
-  backend knew no application. It now reads the catalogs from PackageKit's
-  cache when the system has none (`RepoCatalogFallback`).
-- Mageia 10, translated sessions: searching an installed application by name
-  (for example "vlc" in French) found nothing.
+  empty, in this program as in the Discover of Mageia. The cause is a missing
+  package, `libdnf5-plugin-appstream`; `tools/build-mageia.sh deps` now
+  installs it. The first attempt at a fix, a private copy of the catalogs
+  (`RepoCatalogFallback`), was removed.
+- First start: the applications appear as soon as PackageKit has downloaded
+  the catalog, without restarting (the PackageKit backend loads the AppStream
+  catalog again when it changes).
+- Translated sessions: searching an installed application by name (for
+  example "vlc" in French) found nothing. This change of the search of the
+  PackageKit backend applies on every system.
+- From Discover 6.5.6: a cancelled transaction is no longer reported as done.
 
 ### Changed
 
@@ -59,11 +64,15 @@ Base: KDE Discover `v6.5.5`.
 - The search field shows the search of the current page (for example after
   `--search`).
 
+### Modified upstream files
+
+Everything else in `libdiscover/`, the backends and the C++ of the
+application is the code of Discover. The modified files, with the reason for
+each, are listed in `docs/internal/STATE.md`, "Moving to a newer Discover",
+table A; `tools/check.sh` fails when that table misses one.
+
 ### Unchanged
 
-- `libdiscover/`, the backends and all C++ logic, except one line of
-  `DiscoverObject.cpp` that names the new window type and the catalog
-  fallback of the PackageKit backend described under "Fixed".
 - The Installed, Updates, Settings (sources) and About pages, and the search
   results list.
 - Command line options, and the names of everything internal (plugins,

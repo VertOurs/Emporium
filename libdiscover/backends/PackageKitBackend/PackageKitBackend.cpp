@@ -25,6 +25,8 @@
 #include <resources/StandardBackendUpdater.h>
 
 #include <QDebug>
+#include <QDir>
+#include <QFileInfo>
 #include <QDesktopServices>
 #include <QFileSystemWatcher>
 #include <QFutureWatcher>
@@ -343,7 +345,16 @@ void PackageKitBackend::reloadPackageList()
             m_appstreamInitialized = true;
             Q_EMIT loadedAppStream();
         }
+        if (m_catalogReloading) {
+            // Emporium (2026): see reloadCatalogIfChanged(). The lists that exist were filled from the
+            // old catalog; this is the signal that makes every ResourcesProxyModel search again.
+            m_catalogReloading = false;
+            m_allPackagesLoaded = false;
+            QTimer::singleShot(0, ResourcesModel::global(), &ResourcesModel::backendsChanged);
+        }
         acquireFetching(false);
+        // The catalog may also have arrived while the pool was loading
+        QTimer::singleShot(0, this, &PackageKitBackend::reloadCatalogIfChanged);
 
         const auto distroComponents = m_appdata->componentsById(AppStream::SystemInfo::currentDistroComponentId());
         if (distroComponents.result().isEmpty()) {
@@ -386,6 +397,46 @@ void PackageKitBackend::reloadPackageList()
             },
             Qt::QueuedConnection);
     });
+    m_catalogStamp = systemCatalogStamp();
+    m_appdata->loadAsync();
+}
+
+// Emporium (2026): the AppStream catalog of the system can arrive while we run: on Mageia the dnf5
+// plugin libdnf5-plugin-appstream installs it into /var/cache/swcatalog when PackageKit downloads the
+// metadata of the repositories, that is during the first refresh. Upstream loads the pool only once,
+// so the application lists stayed empty until the next start.
+//
+// Who can write these directories: root only (the dnf5 plugin, packages). Nothing is parsed here:
+// only names and sizes are read, of at most 64 files per directory. Not the dates: the plugin writes
+// the files again at every refresh, changed or not (seen in a mageia:10 container), and loading the
+// pool again makes every list search again.
+QString PackageKitBackend::systemCatalogStamp()
+{
+    QString stamp;
+    for (const char *dir : {"/var/cache/swcatalog/xml", "/var/lib/swcatalog/xml", "/usr/share/swcatalog/xml"}) {
+        const QFileInfoList entries = QDir(QString::fromLatin1(dir)).entryInfoList(QDir::Files, QDir::Name);
+        for (qsizetype i = 0; i < std::min<qsizetype>(entries.size(), 64); ++i) {
+            const QFileInfo &entry = entries.at(i);
+            stamp += entry.filePath() + u':' + QString::number(entry.size()) + u'\n';
+        }
+    }
+    return stamp;
+}
+
+void PackageKitBackend::reloadCatalogIfChanged()
+{
+    const QString stamp = systemCatalogStamp();
+    // During a load there is nothing to compare with yet; the next refresh will come back here
+    if (!m_appdataLoaded || stamp == m_catalogStamp) {
+        return;
+    }
+    qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "The AppStream catalog of the system changed: loading it again";
+    m_catalogStamp = stamp;
+    m_appdataLoaded = false;
+    m_catalogReloading = true;
+    acquireFetching(true);
+    // Loading a pool again is supported and locked against running queries (as_pool_load_internal
+    // in AppStream 1.1: "load as AsPool also means to reload", under the writer lock)
     m_appdata->loadAsync();
 }
 
@@ -596,6 +647,7 @@ void PackageKitBackend::checkForUpdates()
         connect(m_refresher.data(), &PackageKit::Transaction::percentageChanged, this, &PackageKitBackend::fetchingUpdatesProgressChanged);
         connect(m_refresher.data(), &PackageKit::Transaction::finished, this, [this]() {
             m_refresher = nullptr;
+            reloadCatalogIfChanged();
             fetchUpdates();
             acquireFetching(false);
             Q_EMIT m_updater->fetchingChanged();
@@ -1005,6 +1057,10 @@ void PackageKitBackend::getUpdatesFinished(PackageKit::Transaction::Exit, uint)
     if (!m_isFetching) {
         Q_EMIT updatesCountChanged();
     }
+
+    // Emporium (2026): the dnf5 backend downloads the metadata, and with it the catalog, in the first
+    // transaction that needs it, which may be this one and not the refresh
+    reloadCatalogIfChanged();
 
     if (!m_updater->isDistroUpgrade() && !PackageKit::Daemon::global()->offline()->upgradeTriggered()) {
         const auto loadDone = [this] {
