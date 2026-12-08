@@ -159,8 +159,24 @@ source "$BUILD_DIR/prefix.sh"
 set -u
 
 RUN_HOME=$BUILD_DIR/check-home
-# Services started by an earlier run (kwalletd, see the identity step) may
-# still be writing there for a few seconds: try again before giving up
+# On a machine with a Plasma session, each private bus of the runs below
+# starts xdg-desktop-portal and ksecretd, which outlive their bus: 42 of them
+# were found running on the owner's machine (2026-12-08), still writing into
+# $RUN_HOME. Stop the processes whose environment names $RUN_HOME, before
+# and after the check. Only this user's processes; others are not readable.
+reap_strays() {
+    local pid
+    for pid in $(pgrep -u "$(id -u)" 2> /dev/null); do
+        [ "$pid" = "$$" ] && continue
+        if tr '\0' '\n' < "/proc/$pid/environ" 2> /dev/null | grep -q -F "$RUN_HOME"; then
+            kill "$pid" 2> /dev/null || true
+        fi
+    done
+}
+reap_strays
+trap reap_strays EXIT
+# Services started by an earlier run may still be writing there for a few
+# seconds: try again before giving up
 for attempt in 1 2 3 4 5; do
     rm -rf "$RUN_HOME" 2> /dev/null && break
     [ "$attempt" = 5 ] && { rm -rf "$RUN_HOME" || fail "cannot empty $RUN_HOME"; }

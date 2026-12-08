@@ -603,6 +603,13 @@ decisions; both were set to the most conservative choice.
 
 ## Things that cost time (do not rediscover)
 
+- Mageia 10 has no `dnf config-manager` without the package
+  `dnf5-command(config-manager)` ("Argument config-manager inconnu", owner's
+  machine, 8 Dec.). To switch a repository from a terminal, `pkgcli
+  repo-enable <id>` / `pkgcli repo-disable <id>` go through PackageKit and
+  ask the password with polkit (the owner ran `pkgcli repo-disable
+  updates-x86_64-tainted`).
+
 - On the owner's machine (French Plasma session, 2026-12-08), `tools/check.sh`
   without `EMPORIUM_LOCALE` fails the two chip paths (RUN-07, RUN-03), with
   or without the changes of lot 7; with `EMPORIUM_LOCALE=en_US.UTF-8` all 15
@@ -618,6 +625,12 @@ decisions; both were set to the most conservative choice.
   on is the `find` for telemetry files, which passed when run again by hand.
   Guess, not verified: files removed by those services while find walked the
   tree. That `find` now ends with `|| true`.
+- Those services never stop: 42 `xdg-desktop-portal` and `ksecretd`
+  processes left by the runs of 8 Dec. were found running on the owner's
+  machine, all with `check-home` in their environment (`/proc/<pid>/environ`),
+  and they made `rm -rf check-home` fail again. `tools/check.sh` now stops
+  every process of the user whose environment names its `check-home`, before
+  and after the check (`reap_strays`); none left after a run.
 
 - On Mageia, Qt logs to the journal when stderr is not a terminal:
   `QT_FORCE_STDERR_LOGGING=1` is required to see QML errors in a log.
@@ -709,6 +722,7 @@ scratch tree; the other steps were never run as a whole.
 | `discover/qml/TransactionProgressIndicator.qml` | `busy`: frame at 0 %, sliding segment, light over the bar |
 | `discover/qml/InstallApplicationButton.qml` | the indicator is `busy` while the task runs |
 | `discover/qml/ProgressView.qml` | the bar is indeterminate while a task runs at 0 % |
+| `discover/qml/DiscoverInlineMessage.qml` | the icon of a message about work in progress (`view-refresh`) turns |
 | `discover/qml/ApplicationDelegate.qml` | no Install button in list rows, only the progress of a running task |
 | `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.cpp` | compares the Tainted and Nonfree media of urpmi with the dnf repositories, warning with "Enable for Emporium" (`UrpmiMedia.h`) |
 | `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.h` | same |

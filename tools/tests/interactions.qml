@@ -27,6 +27,7 @@ Item {
     readonly property int settle: 700
     property real widthBefore: 0
     property Item indicator: null
+    property Item inlineMessage: null
 
     // --- helpers -------------------------------------------------------------
 
@@ -405,6 +406,20 @@ Item {
                     verify(!root.indicator.animate, "and nothing moves");
                     root.indicator.destroy();
                     root.indicator = null;
+                },
+            ],
+        },
+        {
+            name: "The icon of an inline message can be found, so that a message about work in progress can turn it",
+            steps: [
+                () => {
+                    root.inlineMessage = Qt.createQmlObject('import org.kde.kirigami as Kirigami; Kirigami.InlineMessage { visible: true; text: "test"; icon.name: "view-refresh"; width: 300 }', appRoot.contentItem);
+                },
+                () => {
+                    const icons = Array.from(root.inlineMessage.contentItem?.children ?? []).filter(child => child instanceof Kirigami.Icon);
+                    compare(icons.length, 1, "Kirigami icons among the children of the content of an InlineMessage (DiscoverInlineMessage.qml relies on it)");
+                    root.inlineMessage.destroy();
+                    root.inlineMessage = null;
                 },
             ],
         },

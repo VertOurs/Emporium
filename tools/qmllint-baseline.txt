@@ -111,6 +111,13 @@ discover/qml/ApplicationsListPage.qml | Unqualified access [unqualified] | text:
 discover/qml/ApplicationsListPage.qml | Unqualified access [unqualified] | visible: appsModel.search.length > 0 && stateFilter !== Discover.AbstractResource.Installed
 discover/qml/ApplicationsListPage.qml | Unqualified access [unqualified] | visible: appsModel.search.length > 0 && stateFilter !== Discover.AbstractResource.Installed
 discover/qml/ApplicationsListPage.qml | Unqualified access [unqualified] | window.globalDrawer.resetMenu();
+discover/qml/DiscoverInlineMessage.qml | Discover.InlineMessage was not found. Did you add all imports and dependencies? [import] | property Discover.InlineMessage inlineMessage
+discover/qml/DiscoverInlineMessage.qml | Type "Discover.InlineMessage" of property "inlineMessage" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | active: inlineMessage !== null
+discover/qml/DiscoverInlineMessage.qml | Unqualified access [unqualified] | actions: root.inlineMessage.actions.map(action => component.createObject(this, { action }))
+discover/qml/DiscoverInlineMessage.qml | Unqualified access [unqualified] | icon.name: root.inlineMessage.iconName
+discover/qml/DiscoverInlineMessage.qml | Unqualified access [unqualified] | readonly property bool working: root.inlineMessage.iconName === "view-refresh" && Kirigami.Units.longDuration > 0
+discover/qml/DiscoverInlineMessage.qml | Unqualified access [unqualified] | text: root.inlineMessage.message
+discover/qml/DiscoverInlineMessage.qml | Unqualified access [unqualified] | type: root.inlineMessage.type
 discover/qml/InstallApplicationButton.qml | Cannot resolve alias "application" [unresolved-alias] | property alias application: listener.resource
 discover/qml/InstallApplicationButton.qml | Cannot resolve alias "isActive" [unresolved-alias] | readonly property alias isActive: listener.isActive
 discover/qml/InstallApplicationButton.qml | Discover.TransactionListener was not found. Did you add all imports and dependencies? [import] | Discover.TransactionListener {

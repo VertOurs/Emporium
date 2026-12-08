@@ -20,8 +20,9 @@ Base: KDE Discover `v6.5.6`.
   "Enable for Emporium" button, which enables the same repositories for dnf
   (password asked by polkit) and refreshes the lists. Without it, updates
   from Emporium replaced the .tainted builds of mesa on the owner's machine.
-  Parser tested by `UrpmiMediaTest`; the button was not yet used on a real
-  machine.
+  Parser tested by `UrpmiMediaTest`. While it works, the message says so
+  ("Enabling the repositories for Emporium (n of 4)…", then "Refreshing
+  Cache…") and its icon turns. Used on the owner's machine on 8 Dec.
 - New main window: Explore, Installed and Updates tabs at the top (pill
   buttons in the header), search field in the header, application menu
   with Settings and About. On a narrow window the tabs move to the
