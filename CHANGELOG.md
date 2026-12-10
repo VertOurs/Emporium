@@ -15,6 +15,14 @@ Base: KDE Discover `v6.5.6`.
 
 ### Added
 
+- Mageia: when urpmi (Mageia's update applet) uses the Tainted or Nonfree
+  repositories and dnf does not, Explore and Updates show a warning with an
+  "Enable for Emporium" button, which enables the same repositories for dnf
+  (password asked by polkit) and refreshes the lists. Without it, updates
+  from Emporium replaced the .tainted builds of mesa on the owner's machine.
+  Parser tested by `UrpmiMediaTest`. While it works, the message says so
+  ("Enabling the repositories for Emporium (n of 4)…", then "Refreshing
+  Cache…") and its icon turns. Used on the owner's machine on 8 Dec.
 - New main window: Explore, Installed and Updates tabs at the top (pill
   buttons in the header), search field in the header, application menu
   with Settings and About. On a narrow window the tabs move to the
@@ -43,6 +51,11 @@ Base: KDE Discover `v6.5.6`.
 
 ### Fixed
 
+- A maximised window shrank when a dialog opened (for instance the question
+  before a removal): `DiscoverObject::restore()` called `QWindow::show()`,
+  which calls `showNormal()` on a desktop (qtbase v6.10.0, `qwindow.cpp`).
+  Seen by the owner on Mageia 10 on 2026-12-08; the fix is not yet checked
+  on that machine.
 - Mageia 10: Explore said "Unable to load applications" and Installed stayed
   empty, in this program as in the Discover of Mageia. The cause is a missing
   package, `libdnf5-plugin-appstream`; `tools/build-mageia.sh deps` now
@@ -92,6 +105,43 @@ Base: KDE Discover `v6.5.6`.
 
 ### Changed
 
+- The menu has "Preferences" (Ctrl+Shift+,: preferred source, reviews,
+  updates), "Sources" (Flatpak remotes and repositories), "Keyboard
+  Shortcuts" (Ctrl+Alt+,, a dialog listing them) and "About". They replace
+  "Show Reviews" and "Settings", whose two tabs (General, Repositories)
+  became the first two entries; the shortcut Ctrl+Shift+, now opens
+  Preferences, and a search in Preferences no longer switches to the
+  repositories. Owner's request, 8 Dec.
+- The window title is "Emporium" alone, without the name of the page.
+- Installed is in sections by type, as Updates: applications, add-ons
+  (wallpapers, codecs…), application support (Flatpak runtimes), system
+  software. Owner's request, 8 Dec.
+
+- RPM progress never goes back within a transaction: the dnf5 backend
+  reports 50 % then 0 at the start of a download (debug log of an install of
+  KMines on the owner's machine).
+- Flatpak: the progress bar is weighted by download size instead of giving
+  each operation (runtime, extension, application) the same share. With the
+  sizes of a real install of Pinta (8 operations), the bar now goes from 29
+  to 78 % while the GNOME runtime downloads, instead of 75 to 87 %. Unit test
+  `FlatpakProgressTest`; not yet seen on a real install.
+- A running task always shows a sign of life: the frame of its bar from 0 %,
+  a segment that slides while nothing is known, then a light that sweeps the
+  filled part. On the Updates page the window footer now shows the overall
+  progress ("Tasks"), whose bar moves (indeterminate) while nothing is known
+  yet. The indicator is checked by `tools/tests/interactions.qml`; none of
+  it was seen yet on the owner's machine.
+- Compact header: when the window is too narrow for the search field and the
+  tabs (the default size is), the search field folds into a button and the
+  tabs stay at the top. Ctrl+F or the button shows the field in place of the
+  tabs; Return, Escape, leaving the field or changing tab folds it again. The
+  tabs move to the footer only under that. Keyboard path in
+  `tools/tests/interactions.qml`; not yet seen on the owner's machine.
+- Removing an RPM application no longer lists the libraries that go with it.
+  The question comes only when other applications are removed too, names
+  them (at most 10) and explains in plain words what happens to them. An
+  installation that removes packages still asks the question of Discover.
+  Unit test `RemovalConfirmationTest`; not yet seen on a real removal.
 - New look of the Explore page: tiles and cards without outline, category
   tiles tinted with the colours of the colour scheme and symbolic icons,
   tabs as pills in the header. On a wide window the category tiles are
@@ -114,6 +164,11 @@ Base: KDE Discover `v6.5.6`.
 
 ### Removed
 
+- The Install button of the rows of search results and category lists: it
+  installed from the preferred source without the choice of sources of the
+  application page (owner's request, 2026-12-08). Return or a click on the
+  row opens that page, as before; a running task still shows its progress
+  in the row.
 - From the home page of Discover: the featured banner, "Most Popular" (the
   most reviewed applications of the ODRS server), "Editor's Choice" (a list
   fetched from autoconfig.kde.org) and "Newly Published & Recently Updated".

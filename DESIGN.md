@@ -16,7 +16,7 @@ newer Discover").
 
 | Page | File | Notes |
 |---|---|---|
-| Window | `SoukWindow.qml` (new) | Header: search, tabs Explore / Installed / Updates / Plasma, menu. Tabs move to the footer when the window is narrow. Tasks progress in the footer. |
+| Window | `SoukWindow.qml` (new) | Header: search, tabs Explore / Installed / Updates / Plasma, menu. On a window that is not wide enough for the search field and the tabs, the search field folds into a button (Ctrl+F or the button shows it in place of the tabs, Escape brings them back); the tabs move to the footer only when the window is narrow. Tasks progress in the footer. |
 | Explore | `SoukBrowsingPage.qml` (new) | The selection of the distribution (`SoukSelection.qml`, data in `discover/data/selection-mageia.txt`), category tiles, and two rated rows while reviews are shown. |
 | Plasma | `SoukPlasmaPage.qml` (new) | Tiles of the add-on categories (KNewStuff). |
 | Application | `SoukApplicationPage.qml` (new) | Large header with Install, Launch and the source, info tiles, screenshots, description, what's new, reviews, links. |

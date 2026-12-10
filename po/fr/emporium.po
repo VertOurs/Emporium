@@ -4,7 +4,7 @@
 #
 # Strings shared with Discover stay in plasma-discover.po and libdiscover.po.
 # This catalogue only holds the strings requested with i18nd("emporium", …)
-# in discover/. It is kept by hand; tools/check-po.py (run by tools/check.sh)
+# in discover/ and libdiscover/. It is kept by hand; tools/check-po.py (run by tools/check.sh)
 # fails when it no longer matches the code.
 #
 msgid ""
@@ -206,15 +206,7 @@ msgctxt ""
 msgid "Source: %1"
 msgstr "Source : %1"
 
-#: discover/qml/SoukSourcesPage.qml
-msgctxt "@title:tab"
-msgid "General"
-msgstr "Général"
 
-#: discover/qml/SoukSourcesPage.qml
-msgctxt "@title:tab"
-msgid "Repositories"
-msgstr "Dépôts"
 
 #: discover/qml/SoukSourcesPage.qml
 msgctxt "@item a Mageia repository"
@@ -308,3 +300,90 @@ msgid ""
 msgstr ""
 "Dépôts 32 bits, sources, débogage, tests et rétroportages. La plupart des "
 "gens n'en ont jamais besoin."
+
+#: libdiscover/backends/PackageKitBackend/RemovalConfirmation.h
+msgctxt "@title:window"
+msgid "Other Applications Will Be Removed"
+msgstr "D'autres applications vont être supprimées"
+
+#: libdiscover/backends/PackageKitBackend/RemovalConfirmation.h
+msgctxt "@item:inlist at the end of a cut list of applications"
+msgid "and %1 other"
+msgid_plural "and %1 others"
+msgstr[0] "et %1 autre"
+msgstr[1] "et %1 autres"
+
+#: libdiscover/backends/PackageKitBackend/RemovalConfirmation.h
+msgctxt "@info %1 is the application being removed, %2 a list of applications"
+msgid ""
+"Removing <b>%1</b> also removes these applications, because they cannot work "
+"without it or were installed only for it:%2Your documents and settings are "
+"kept, and you can install these applications again at any time. If you still "
+"use one of them, choose Cancel."
+msgstr ""
+"Supprimer <b>%1</b> supprime aussi ces applications, car elles ne peuvent pas "
+"fonctionner sans elle ou n'avaient été installées que pour elle :%2Vos "
+"documents et vos réglages sont conservés, et vous pourrez réinstaller ces "
+"applications à tout moment. Si vous utilisez encore l'une d'elles, choisissez "
+"Annuler."
+
+#: libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.cpp
+msgctxt "@action:button"
+msgid "Enable for Emporium"
+msgstr "Activer pour Emporium"
+
+#: libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.cpp
+msgctxt "@info %1 is a list of repository names such as Tainted, Nonfree"
+msgid ""
+"Repositories used by urpmi, the tool of Mageia's update applet, are off for "
+"Emporium: %1. Updates installed from Emporium can then replace their packages "
+"with other builds."
+msgstr ""
+"Des dépôts utilisés par urpmi, l'outil de l'applet de mises à jour de Mageia, "
+"sont désactivés pour Emporium : %1. Les mises à jour installées depuis "
+"Emporium peuvent alors remplacer leurs paquets par d'autres versions."
+
+#: libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.cpp
+msgctxt "@info %1 and %2 are numbers"
+msgid "Enabling the repositories for Emporium (%1 of %2)…"
+msgstr "Activation des dépôts pour Emporium (%1 sur %2)…"
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@title:window"
+msgid "Preferences"
+msgstr "Préférences"
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@title:window"
+msgid "Sources"
+msgstr "Sources"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@action:inmenu"
+msgid "&Preferences"
+msgstr "&Préférences"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@action:inmenu"
+msgid "&Sources"
+msgstr "&Sources"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@action:inmenu"
+msgid "&Keyboard Shortcuts"
+msgstr "&Raccourcis clavier"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@info %1 is a letter"
+msgid "Alt+%1"
+msgstr "Alt+%1"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@info name of a key"
+msgid "Escape"
+msgstr "Échap"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@info what the Escape key does"
+msgid "Close the search field when it took the place of the tabs"
+msgstr "Fermer le champ de recherche quand il a pris la place des onglets"

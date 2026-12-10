@@ -30,6 +30,7 @@ def unescape(text: str) -> str:
 def code_strings() -> set:
     found = set()
     files = list((ROOT / "discover").rglob("*.qml")) + list((ROOT / "discover").rglob("*.cpp"))
+    files += list((ROOT / "libdiscover").rglob("*.cpp")) + list((ROOT / "libdiscover").rglob("*.h"))
     for path in files:
         for match in CALL.finditer(path.read_text(encoding="utf-8")):
             function, first, second = match.group(1).lstrip("x"), match.group(2), match.group(3)

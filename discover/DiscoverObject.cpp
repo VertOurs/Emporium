@@ -502,7 +502,12 @@ void DiscoverObject::restore()
         m_sni.reset();
     }
     if (m_mainWindow) {
-        m_mainWindow->show();
+        // Not show(): on a desktop it calls showNormal(), which takes the
+        // maximised state away (qtbase v6.10.0, qwindow.cpp, QWindow::show).
+        // restore() runs each time a dialog opens, so a maximised window
+        // shrank when a removal asked for confirmation.
+        m_mainWindow->setWindowStates(m_mainWindow->windowStates() & ~Qt::WindowMinimized);
+        m_mainWindow->setVisible(true);
     }
 }
 

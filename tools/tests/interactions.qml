@@ -25,6 +25,10 @@ Item {
     property QtObject appRoot
 
     readonly property int settle: 700
+    property real widthBefore: 0
+    property Item indicator: null
+    property Item inlineMessage: null
+    property var installedTypes: []
 
     // --- helpers -------------------------------------------------------------
 
@@ -160,6 +164,31 @@ Item {
             ],
         },
         {
+            name: "Installed is in sections by type; Down goes from one section to the next",
+            steps: [
+                () => appRoot.currentTopLevel = appRoot.topInstalledComp,
+                () => {
+                    compare(typeName(page), "SoukInstalledPage", "page of the installed applications");
+                    verify(page.model.grouped, "the model is sorted by type first");
+                    const view = page.flickable;
+                    compare(view.section.property, "type", "the list has sections by type");
+                    const types = [];
+                    for (let row = 0; row < view.count; row++) {
+                        types.push(page.model.data(page.model.index(row, 0), Discover.ResourcesProxyModel.TypeRole));
+                    }
+                    verify(new Set(types).size >= 2, "the dummy backend has installed resources of several types: " + types.join(","));
+                    verify(types.every((type, row) => row === 0 || types[row - 1] <= type), "each section is in one piece: " + types.join(","));
+                    root.installedTypes = types;
+                    view.forceActiveFocus(Qt.TabFocusReason);
+                    view.currentIndex = 0;
+                    for (let presses = 0; presses < types.length && types[view.currentIndex] === types[0]; presses++) {
+                        key(Qt.Key_Down);
+                    }
+                },
+                () => verify(root.installedTypes[page.flickable.currentIndex] !== root.installedTypes[0], "Down reached the next section"),
+            ],
+        },
+        {
             name: "Alt+P opens the Plasma page, with the add-on tiles",
             steps: [
                 () => key(Qt.Key_P, Qt.AltModifier),
@@ -170,28 +199,37 @@ Item {
             ],
         },
         {
-            name: "Reviews are off by default; the menu entry turns them on and off",
+            name: "Reviews are off by default; Ctrl+Shift+, opens Preferences, whose switch turns them on and off",
             steps: [
                 () => {
                     verify(!appRoot.showReviewsAction.checked, "reviews are off on a new configuration");
+                    key(Qt.Key_Comma, Qt.ControlModifier | Qt.ShiftModifier);
+                },
+                () => {
+                    compare(typeName(page), "SoukPreferencesPage", "page opened by Ctrl+Shift+,");
+                    verify(page.generalTab, "the Preferences section");
+                    let reviews = null;
+                    for (let presses = 0; presses < 20 && !reviews; presses++) {
+                        key(Qt.Key_Tab);
+                        if (appRoot.activeFocusItem?.objectName === "showReviewsSwitch") {
+                            reviews = appRoot.activeFocusItem;
+                        }
+                    }
+                    verify(reviews !== null, "Tab reaches the switch of the reviews");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    verify(appRoot.showReviewsAction.checked, "Space turned the reviews on");
                     app.openApplication("dummy://dummy.1");
                 },
                 () => {
-                    compare(page.showReviews, false, "the application page hides the reviews");
-                    // The menu button is the last Tab stop of the header: Space opens the
-                    // menu, whose first entry is "Show Reviews"
-                    const button = findItem(appRoot.header, item => typeName(item) === "ToolButton" && item.icon.name === "application-menu");
-                    button.forceActiveFocus(Qt.TabFocusReason);
-                    key(Qt.Key_Space);
-                },
-                () => key(Qt.Key_Down),
-                () => key(Qt.Key_Return),
-                () => {
-                    verify(appRoot.showReviewsAction.checked, "the menu entry turned the reviews on");
                     compare(page.showReviews, true, "the application page shows the reviews");
                     appRoot.showReviewsAction.trigger();
                 },
-                () => verify(!appRoot.showReviewsAction.checked, "and off again"),
+                () => {
+                    verify(!appRoot.showReviewsAction.checked, "and off again");
+                    compare(page.showReviews, false, "the application page hides them");
+                },
             ],
         },
         {
@@ -341,23 +379,93 @@ Item {
             ],
         },
         {
-            name: "Settings: Tab and Right open Repositories; Tab reaches a source and Space toggles it",
+            name: "A window between the two limits keeps its tabs; Ctrl+F shows the search field in their place, Escape brings them back",
+            steps: [
+                () => {
+                    root.widthBefore = appRoot.width;
+                    appRoot.width = appRoot.header.fullMinimumWidth - 20;
+                },
+                () => {
+                    verify(appRoot.tabsInHeader, "tabs still in the header");
+                    verify(appRoot.header.compact, "search folded into a button");
+                    verify(!searchField.visible, "search field hidden");
+                    key(Qt.Key_F, Qt.ControlModifier);
+                },
+                () => {
+                    verify(searchField.visible && searchField.activeFocus, "Ctrl+F shows the field and gives it the focus");
+                    verify(appRoot.header.searching, "the field is in place of the tabs");
+                    key(Qt.Key_Escape);
+                },
+                () => {
+                    verify(!appRoot.header.searching, "Escape brings the tabs back");
+                    verify(!searchField.visible, "and hides the field");
+                    search("dummy");
+                },
+                () => {
+                    compare(typeName(page), "ApplicationsListPage", "Ctrl+F, a word and Return search");
+                    verify(!appRoot.header.searching, "Return folds the field: the tabs are back");
+                    key(Qt.Key_E, Qt.AltModifier);
+                },
+                () => {
+                    compare(typeName(page), "SoukBrowsingPage", "Alt+E works after a search");
+                    appRoot.width = appRoot.header.fullMinimumWidth + appRoot.tabsHysteresis + 4;
+                },
+                () => {
+                    verify(!appRoot.header.compact, "wide enough again: the search field is back");
+                    verify(searchField.visible, "the field is shown");
+                    appRoot.width = root.widthBefore;
+                },
+            ],
+        },
+        {
+            name: "A running task shows a sign of life at 0 % and while its bar moves; a row that waits stays still",
+            steps: [
+                () => {
+                    const component = Qt.createComponent("qrc:/qt/qml/org/kde/discover/qml/TransactionProgressIndicator.qml");
+                    verify(component.status === Component.Ready, `the indicator loads: ${component.errorString()}`);
+                    root.indicator = component.createObject(appRoot.contentItem, { width: 200, busy: true, progress: 0, text: "test" });
+                    verify(root.indicator !== null, "the indicator is created");
+                },
+                () => {
+                    verify(root.indicator.background.visible, "busy at 0 %: the frame shows");
+                    verify(Kirigami.Units.longDuration === 0 || root.indicator.animate, "busy: the sign of life runs (unless animations are off)");
+                    root.indicator.progress = 0.4;
+                },
+                () => {
+                    verify(root.indicator.background.visible && (Kirigami.Units.longDuration === 0 || root.indicator.animate), "busy at 40 %: still alive");
+                    root.indicator.busy = false;
+                    root.indicator.progress = 0;
+                },
+                () => {
+                    verify(!root.indicator.background.visible, "not busy at 0 % (an update row that waits): nothing shown");
+                    verify(!root.indicator.animate, "and nothing moves");
+                    root.indicator.destroy();
+                    root.indicator = null;
+                },
+            ],
+        },
+        {
+            name: "The icon of an inline message can be found, so that a message about work in progress can turn it",
+            steps: [
+                () => {
+                    root.inlineMessage = Qt.createQmlObject('import org.kde.kirigami as Kirigami; Kirigami.InlineMessage { visible: true; text: "test"; icon.name: "view-refresh"; width: 300 }', appRoot.contentItem);
+                },
+                () => {
+                    const icons = Array.from(root.inlineMessage.contentItem?.children ?? []).filter(child => child instanceof Kirigami.Icon);
+                    compare(icons.length, 1, "Kirigami icons among the children of the content of an InlineMessage (DiscoverInlineMessage.qml relies on it)");
+                    root.inlineMessage.destroy();
+                    root.inlineMessage = null;
+                },
+            ],
+        },
+        {
+            name: "Sources: Tab reaches a source and Space toggles it",
             steps: [
                 () => appRoot.currentTopLevel = appRoot.topSourcesComp,
                 () => {
-                    compare(typeName(page), "SoukSourcesPage", "page of the settings");
-                    // The sources are in the second tab: Tab to the tab bar, then Right
+                    compare(typeName(page), "SoukSourcesPage", "page of the sources");
+                    verify(!page.generalTab, "the Sources section");
                     key(Qt.Key_F, Qt.ControlModifier);
-                    let onTabs = false;
-                    for (let presses = 0; presses < 12 && !onTabs; presses++) {
-                        key(Qt.Key_Tab);
-                        onTabs = appRoot.activeFocusItem?.objectName === "generalTab";
-                    }
-                    verify(onTabs, "Tab reaches the tab bar of the settings");
-                    key(Qt.Key_Right);
-                },
-                () => {
-                    verify(!page.generalTab, "Right opens the Repositories tab");
                     let source = null;
                     for (let presses = 0; presses < 20 && !source; presses++) {
                         key(Qt.Key_Tab);
@@ -380,12 +488,20 @@ Item {
         },
         {
             // Last: the dummy backend answers a refresh with a message, shown in a dialog
-            name: "F5 refreshes from any page; the menu has Show Reviews, Settings and About",
+            name: "F5 refreshes from any page; the menu has Preferences, Sources, Keyboard Shortcuts and About; Ctrl+Alt+, lists the shortcuts",
             steps: [
                 () => {
                     appRoot.currentTopLevel = appRoot.topInstalledComp;
                     const entries = appRoot.header.menuActions.map(action => action.objectName);
-                    compare(entries.join(","), "showReviews,sources,about", "entries of the menu");
+                    compare(entries.join(","), "preferences,sources,shortcuts,about", "entries of the menu");
+                    key(Qt.Key_Comma, Qt.ControlModifier | Qt.AltModifier);
+                },
+                () => {
+                    verify(appRoot.shortcutsDialog.visible, "Ctrl+Alt+, opens the list of the shortcuts");
+                    key(Qt.Key_Escape);
+                },
+                () => {
+                    verify(!appRoot.shortcutsDialog.visible, "Escape closes it");
                 },
                 () => {
                     root.messages = [];

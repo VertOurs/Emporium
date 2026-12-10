@@ -834,6 +834,9 @@ AbstractBackendUpdater::State toUpdateState(PackageKit::Transaction::Status t)
 void PackageKitUpdater::itemProgress(const QString &itemID, PackageKit::Transaction::Status status, uint percentage)
 {
     const auto resources = packagesForPackageId({itemID});
+    // Emporium: what the backend reports per package (lot 8, progress of the
+    // Updates page); debug level
+    qCDebug(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "item progress" << itemID << status << percentage << "resources:" << resources.count();
 
     for (auto resource : resources) {
         Q_EMIT resourceProgressed(resource, percentage, toUpdateState(status));

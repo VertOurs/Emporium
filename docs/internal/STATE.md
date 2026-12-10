@@ -10,13 +10,13 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- session de nuit du 8 déc., lot en cours : aucun (lots 0 à 6 faits)
-- Branch: `claude/modest-noether-su2lmp`. It is the branch of the second
-  session of that night; it starts from `claude/dreamy-planck-nac82k` (first
-  session, lots 0 to 6, last commit `ac47919cf`) and adds one commit.
+- Branch: `claude/lot10-finishing`, from `claude/lot9-repo-alignment`, from `claude/lot8-progress`, from
+  `claude/lot7-bugs-real-machine`, from `Main` at `725819349` (lots 0 to 6).
   Never work on `master` or `Plasma/6.5`: they are KDE's branches.
-- Last lot finished: 6 (visual rework). Next: nothing planned; the owner's
-  tests on the real machine come first, see "To test on the real machine".
+- Last lot finished: 10 (R1 to R4, D7: menu Preferences, Sources, Keyboard
+  Shortcuts; title "Emporium"; Installed in sections). The owner tried lots
+  7 to 10 on the real machine (lot 10 on 8 Dec., see "Owner's test of lot
+  10"). Next: the items left for later in that section.
 - What the second session did: built the branch again in a new `mageia:10`
   container and ran `tools/check.sh --screenshots` as an unprivileged user:
   "All checks passed", 5 unit tests, 9 headless starts, 14 keyboard paths.
@@ -28,20 +28,155 @@ proves it, or says "not verified".
   changed on purpose), inside the `mageia:10` container described under
   "Test bench".
 
-## To test on the real machine
+## Owner's tests on the real machine (8 Dec. 2026)
 
-Nothing below was seen on the owner's machine; all of it was checked in the
-container only.
+Owner's Mageia 10 Plasma session, build of `Main` at `725819349` with
+`tools/build-mageia.sh`, Flathub added as a system remote
+(`flatpak remotes`), `libdnf5-plugin-appstream` installed (`rpm -q`).
 
-1. Updates: when Mageia's applet shows updates, start Emporium (or press F5):
-   the Updates tab must list them. If not, the three commands of
-   `docs/TESTING.md`, "When Mageia's applet shows updates…".
-2. With Flathub added: search "pinta" or "shotwell": one entry each; its page
-   offers "From Flathub" and Mageia; Settings, "Preferred Source" switches
-   which one is listed.
-3. Explore shows "Mageia Selection", the Plasma tab lists the add-ons,
-   Installed shows RPM and Flatpak badges, and installing then removing one
-   small application works from both sources (never exercised this night).
+Works (owner's report unless said otherwise):
+
+1. Updates: the tab listed the updates Mageia's applet showed; "Update All"
+   installed them. Proof: `/var/lib/PackageKit/transactions.db` has an
+   `update-packages` transaction at 10:24:56 CET, cmdline
+   `build-mageia/prefix/bin/emporium`, succeeded, 34 s; `dnf5 history info 4`
+   lists 46 upgrades from `updates-x86_64` (its times are in UTC);
+   `pkgcli list-updates` is empty afterwards.
+2. Flathub: one entry for pinta, its page offers Flathub and Mageia,
+   "Preferred Source" switches the listed one.
+3. Explore shows "Mageia Selection"; the Plasma tab lists add-ons and a
+   wallpaper installed; Installed shows the RPM and Flatpak badges; pinta
+   installed and removed from Flathub; audacity installed (password prompt
+   shown) and removed from the RPM source, from the list and from its page.
+4. Alt+I and F1 work.
+5. The `PreparedUpgrade` warnings of packagekit-qt are not ours: Mageia's
+   own `DiscoverNotifier` writes the same ones (`journalctl --since 10:20`).
+
+Defects and requests (owner's report, none investigated yet):
+
+- D1 Progress on the Updates page: during the 34 s only the "Cancel" button
+  showed that something ran; no per-row progress seen. Cause not measured:
+  the measuring run of lot 8 installed KMines from Flathub (the preferred
+  source), so PackageKit was not used. Debug lines are in place for the
+  next run (`transaction status`, `item progress`, `reporting progress`,
+  category `org.kde.plasma.libdiscover.backend.packagekit`). Lot 8: the
+  window footer ("Tasks") now also shows on the Updates page, and its bar is
+  indeterminate while a task runs at 0 % (`SoukFooter.qml`,
+  `ProgressView.qml`). Not seen on the real machine.
+- D2 Flatpak install: the button says "pending" for a long time with no other
+  sign, then the bar appears already above 80 % and does not move until the
+  end. Flatpak removal: 2 s of "pending", no bar. Measured (owner's machine,
+  `QT_LOGGING_RULES="org.kde.plasma.libdiscover.backend.*.debug=true"
+  tools/build-mageia.sh run`, log `~/emporium-progress.log`, no timestamps):
+  Pinta and KMines each took 8 Flatpak operations (runtimes, GL drivers,
+  codecs, translations), 590 and 520 MB; Discover gave each operation 1/8 of
+  the bar, and the GNOME runtime (334 MB) was the 7th. Lot 8: shares weighted
+  by download size (`FlatpakProgress.h`, `FlatpakProgressTest` replays the
+  measured sizes). The long "pending" before the first operation was not
+  measured (no timestamps in that log).
+- D3 No sign of life while a task runs (the bar does not move, nothing
+  animates); the owner wants a visible activity indicator. Lot 8:
+  `TransactionProgressIndicator.busy` (frame from 0 %, sliding segment, light
+  over the bar), on the install button; checked by
+  `tools/tests/interactions.qml`. Stops when `Kirigami.Units.longDuration` is
+  0; that this is the case when Plasma's animations are off was not
+  verified.
+- D4 Removing audacity from Installed: the maximised window got un-maximised
+  by itself. Lot 7: `DiscoverObject::restore()` called `QWindow::show()`,
+  which calls `showNormal()` on a desktop (read in qtbase v6.10.0
+  `qwindow.cpp`); it now only clears the minimised state and sets the window
+  visible. Not checked on the real machine.
+- D5 Removal shows a dialog listing the dependencies to remove; the owner
+  finds it frightening for beginners and useless for experts. Lot 7, owner's
+  choice: the question comes only when other applications go too, with a
+  text for beginners (`RemovalConfirmation.h`, `RemovalConfirmationTest`).
+  Installs that remove packages keep Discover's question. Not checked on a
+  real removal.
+- D6 As soon as the window is un-maximised, the top tabs disappear and the
+  search field takes the whole header. Cause: the default width (52 grid
+  units, 936 px in the test run) is under the width needed by the search
+  field and the four tabs (1004 px, printed by a probe of
+  `appRoot.header.tabsMinimumWidth` with the dummy backend), so the tabs went
+  to the footer. The owner did not see them there (not investigated). Lot 7,
+  owner's idea: a compact header between 640 and 1004 px, search folded into
+  a button, tabs kept at the top; keyboard path in
+  `tools/tests/interactions.qml`. Not checked on the real machine.
+- D7 Installed mixes wallpapers, add-ons and system packages at one level;
+  the owner wants them separated. Lot 10: sections by type, with the names
+  and order of the Updates page (Applications, Addons, Application Support,
+  System Software); the chosen sorting applies within each section
+  (`ResourcesProxyModel.grouped`, role `type`). Keyboard path on the dummy
+  backend (three types). Not seen on the real machine.
+- R1 Window header: the icon is too small and sits at the left; wanted
+  bigger, centred, with the title "EMPORIUM" in bold capitals and nothing
+  else (the highlighted tab already says where one is).
+  Lot 10: the owner chose (8 Dec.) the title "Emporium" alone; the icon,
+  its place and the bold are drawn by the window decoration of Plasma
+  (System Settings, Window Decorations), not by Emporium. The window title
+  is now empty, so Qt shows the display name "Emporium" alone (qtbase
+  v6.10.0 `QPlatformWindow::formatWindowTitle`, read). Not seen on screen.
+- R2 Hamburger menu: an entry listing the keyboard shortcuts. Lot 10: entry
+  "Keyboard Shortcuts" (Ctrl+Alt+,, the KDE standard shortcut KeyBindings on
+  the owner's machine, printed by a small `KStandardShortcut` program) opens
+  a dialog listing them; keyboard path in `interactions.qml`.
+- R3 A Preferences page holding the reviews switch and the choice of tabs on
+  top or a sidebar. Lot 10: the owner chose (8 Dec.) Preferences without
+  the sidebar (left for later). Entry "Preferences" (Ctrl+Shift+,): the
+  former "General" tab (preferred source, reviews, updates). "Show Reviews"
+  left the menu; the switch is in Preferences (keyboard path).
+- R4 "Configuration" only configures the sources: rename it "Sources". Lot
+  10: entry "Sources", the former "Repositories" tab; no more tabs in that
+  page.
+
+## Owner's test of lot 10 (8 Dec. 2026)
+
+Branch `claude/lot10-finishing` at `1879c45e2`, owner's prefix
+(`tools/build-mageia.sh run`), real PackageKit and Flatpak. The owner's
+words, summed up:
+
+- R1 title "Emporium" alone: validated. Left for later: the icon looks too
+  small in the title bar; the owner prefers to rework the icon itself (less
+  empty space around the drawing) rather than the decoration settings.
+- R2, R3, R4 menu (Preferences, Sources, Keyboard Shortcuts, About):
+  "parfait", "Sources" much better. Left for later: finishing touches on
+  the Sources page, not detailed yet.
+- D7 Installed in sections: much better. Left for later: not finished,
+  details not given yet.
+- Lot 9 again (`pkgcli repo-disable updates-x86_64-tainted`, then "Enable
+  for Emporium"): works, the icon of the work message turns.
+
+## urpmi and dnf do not use the same repositories (8 Dec. 2026)
+
+On the owner's machine urpmi has the Tainted and Nonfree media enabled
+(`urpmq --list-media active`) while dnf, hence PackageKit and Emporium, has
+them disabled (`enabled=0` in `/etc/yum.repos.d/mageia-tainted-x86_64.repo`
+and `mageia-nonfree-x86_64.repo`; `dnf5 repolist` lists only
+`mageia-x86_64` and `updates-x86_64`). The updates installed from Emporium on
+8 Dec. therefore replaced the `.tainted` builds of mesa by the Core ones
+(`dnf5 history info 4`: `Replaced lib64dri-drivers-0:26.1.5-1.mga10.tainted`
+and 9 more), and Mageia's applet keeps offering the `.tainted` builds back
+(`urpmq --auto-select -f`: `lib64dri-drivers-26.2.8-1.mga10.tainted`, mesa,
+mplayer, gstreamer1.0-plugins-ugly…). Mageia's own Discover goes through dnf
+too and would do the same (deduction, not tried). Lot 9, owner's choice
+(warn, do not change anything alone): `UrpmiMedia.h` reads urpmi.cfg,
+`PackageKitSourcesBackend` compares with the repositories of PackageKit and
+publishes an inline message (Explore and Updates) with "Enable for
+Emporium", which enables them one after the other and refreshes. Checked on
+the owner's machine with the real PackageKit (private session bus,
+offscreen, 45 s, log at info level): "on for urpmi" and "off for dnf" both
+list the four repositories. The owner then used the button (8 Dec.):
+it worked (`dnf5 repolist` lists the four repositories, the Updates tab
+offered many updates) but nothing showed the work after the password, and
+the warning came back during it: each enabled repository makes PackageKit
+announce a new list and the comparison ran again. Fixed the same day: during
+the work an information message "Enabling the repositories for Emporium (n
+of 4)…", then "Refreshing Cache…" until the refresh is over, and no
+comparison in between. That second version was not seen on screen (the
+repositories are on now); a run with them on gives "off for dnf QList()"
+and no message (same probe, 45 s). Known limit: Discover has a single inline message, so this one
+and the offer of a major upgrade (`PackageKitBackend.cpp`) replace each
+other. Not verified that `dnf upgrade` then brings the `.tainted` builds
+back.
 
 ## Test bench
 
@@ -503,6 +638,35 @@ decisions; both were set to the most conservative choice.
 
 ## Things that cost time (do not rediscover)
 
+- Mageia 10 has no `dnf config-manager` without the package
+  `dnf5-command(config-manager)` ("Argument config-manager inconnu", owner's
+  machine, 8 Dec.). To switch a repository from a terminal, `pkgcli
+  repo-enable <id>` / `pkgcli repo-disable <id>` go through PackageKit and
+  ask the password with polkit (the owner ran `pkgcli repo-disable
+  updates-x86_64-tainted`).
+
+- On the owner's machine (French Plasma session, 2026-12-08), `tools/check.sh`
+  without `EMPORIUM_LOCALE` fails the two chip paths (RUN-07, RUN-03), with
+  or without the changes of lot 7; with `EMPORIUM_LOCALE=en_US.UTF-8` all 15
+  pass. Why French breaks them was not looked for.
+- Also there, the identity step of `tools/check.sh` hung: the private bus
+  started `xdg-desktop-portal` and the kwallet portal
+  (`check-logs/run-identity-dbus.log`), which outlived `timeout 30`, and
+  `names=$(...)` waited for its output to close (the inherited output is a
+  deduction, not traced). The names now go to a file. The same services kept
+  writing into `check-home/data` and made the next `rm -rf` fail; it is now
+  tried five times. One run then stopped silently with code 1 right after
+  the D-Bus names were listed; the only command there that set -e can stop
+  on is the `find` for telemetry files, which passed when run again by hand.
+  Guess, not verified: files removed by those services while find walked the
+  tree. That `find` now ends with `|| true`.
+- Those services never stop: 42 `xdg-desktop-portal` and `ksecretd`
+  processes left by the runs of 8 Dec. were found running on the owner's
+  machine, all with `check-home` in their environment (`/proc/<pid>/environ`),
+  and they made `rm -rf check-home` fail again. `tools/check.sh` now stops
+  every process of the user whose environment names its `check-home`, before
+  and after the check (`reap_strays`); none left after a run.
+
 - On Mageia, Qt logs to the journal when stderr is not a terminal:
   `QT_FORCE_STDERR_LOGGING=1` is required to see QML errors in a log.
 - `emporium --test file.qml` uses `~/.qttest/` instead of the XDG directories,
@@ -586,7 +750,17 @@ scratch tree; the other steps were never run as a whole.
 |---|---|
 | `CMakeLists.txt` (root) | `WITH_KCM` and `WITH_NOTIFIER` off by default |
 | `discover/CMakeLists.txt` | program name, desktop and metainfo files, icon, no `snap:` and `apt:` handlers |
-| `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews` saved when changed |
+| `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews` saved when changed; `restore()` keeps the maximised state |
+| `libdiscover/backends/PackageKitBackend/PKTransaction.cpp` | removal asks for confirmation only when other applications go too, with a text for beginners; raw status logged at debug level |
+| `libdiscover/backends/PackageKitBackend/PackageKitUpdater.cpp` | progress per package logged at debug level |
+| `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.h` | overall progress weighted by download size (`FlatpakProgress.h`); operations logged at debug level |
+| `discover/qml/TransactionProgressIndicator.qml` | `busy`: frame at 0 %, sliding segment, light over the bar |
+| `discover/qml/InstallApplicationButton.qml` | the indicator is `busy` while the task runs |
+| `discover/qml/ProgressView.qml` | the bar is indeterminate while a task runs at 0 % |
+| `discover/qml/DiscoverInlineMessage.qml` | the icon of a message about work in progress (`view-refresh`) turns |
+| `discover/qml/ApplicationDelegate.qml` | no Install button in list rows, only the progress of a running task |
+| `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.cpp` | compares the Tainted and Nonfree media of urpmi with the dnf repositories, warning with "Enable for Emporium" (`UrpmiMedia.h`) |
+| `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.h` | same |
 | `discover/FeaturedModel.cpp`, `discover/FeaturedModel.h` | the featured applications are the local selection file; `selection` property; vendor file `emporium/featuredurlrc` |
 | `discover/autotests/CMakeLists.txt` | `SelectionParserTest` |
 | `discover/discoversettings.kcfg` | `showReviews` |
@@ -601,7 +775,7 @@ scratch tree; the other steps were never run as a whole.
 | `libdiscover/appstream/OdrsReviewsBackend.cpp` | no ratings fetched while reviews are off |
 | `libdiscover/appstream/AppStreamUtils.cpp` | `appstreamIds()` also returns the other identifiers of the same application |
 | `libdiscover/resources/ResourcesModel.cpp` | Flatpak preferred by default; the choice is written at once |
-| `libdiscover/resources/ResourcesProxyModel.cpp` | applications merged by normalised identifier and by the list of pairs; one upstream condition corrected in `removeDuplicates()` |
+| `libdiscover/resources/ResourcesProxyModel.cpp` | applications merged by normalised identifier and by the list of pairs; one upstream condition corrected in `removeDuplicates()`; role `type` and property `grouped` (sorted by type first, for the sections of Installed) |
 | `libdiscover/resources/ResourcesProxyModel.h` | same |
 | `libdiscover/resources/ResourcesUpdatesModel.cpp` | `UseOfflineUpdates` read from `discoverrc` |
 | `libdiscover/tests/CMakeLists.txt` | `DuplicateKeyTest` |
