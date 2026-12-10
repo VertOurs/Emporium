@@ -10,23 +10,156 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- Branch: `claude/lot10-finishing`, from `claude/lot9-repo-alignment`, from `claude/lot8-progress`, from
-  `claude/lot7-bugs-real-machine`, from `Main` at `725819349` (lots 0 to 6).
-  Never work on `master` or `Plasma/6.5`: they are KDE's branches.
-- Last lot finished: 10 (R1 to R4, D7: menu Preferences, Sources, Keyboard
-  Shortcuts; title "Emporium"; Installed in sections). The owner tried lots
-  7 to 10 on the real machine (lot 10 on 8 Dec., see "Owner's test of lot
-  10"). Next: the items left for later in that section.
-- What the second session did: built the branch again in a new `mageia:10`
-  container and ran `tools/check.sh --screenshots` as an unprivileged user:
-  "All checks passed", 5 unit tests, 9 headless starts, 14 keyboard paths.
-  It fixed one defect seen on the screenshots (application page on a narrow
-  window, see "Visual rework"). Nothing else of lots 1 to 6 was run again:
-  the real backends, Flathub and the updates test were not exercised by the
-  second session.
+- session de nuit du 11 déc., point en cours : 2
+- Branch: `claude/lot11-finishing`, from `claude/lot10-finishing` at
+  `76276ffa4` (which comes from `claude/lot9-repo-alignment`,
+  `claude/lot8-progress`, `claude/lot7-bugs-real-machine` and `Main` at
+  `725819349`). Never work on `master` or `Plasma/6.5`: they are KDE's
+  branches. Nothing is merged into `Main`.
+- Pull request "Lots 7 à 10" (`claude/lot10-finishing` into `Main`):
+  https://github.com/VertOurs/Emporium/pull/1, opened on 10 Dec., not merged.
+- Last point finished: 1 (passwords: measure, `docs/POLKIT.md`, optional
+  rule). Next: 2 (application page of Firefox), then 3, 4, 5 of the brief of
+  the night, see "Night of 11 Dec. (lot 11)".
+- Read "Night of 11 Dec. (lot 11)", "Bench of the night", first: nothing of
+  this night ran in `mageia:10`.
 - To check a change: `tools/check.sh` (add `--screenshots` when the interface
   changed on purpose), inside the `mageia:10` container described under
   "Test bench".
+
+## Night of 11 Dec. (lot 11)
+
+### Bench of the night: Ubuntu 26.04, not mageia:10
+
+The session of this night could not reach any Mageia mirror: its network
+settings refuse `distrib-coffee.ipsl.jussieu.fr` (the mirror of
+`/etc/urpmi/urpmi.cfg` in the `mageia:10` image; `urpmi` ends with
+"You may need to update your urpmi database", the proxy answers 403), and
+also `www.mageia.org`, `dl.flathub.org`, `fwupd.org`, `invent.kde.org` and
+`src.fedoraproject.org` (`curl`, 10 Dec. 22:45 UTC). Nothing could be
+installed in `mageia:10`, so nothing was built or run there. Rules 1 and 5
+of `CLAUDE.md` could not be followed to the letter this night.
+
+What was used instead:
+
+- The `mageia:10` image as it is, to read files: `/etc/yum.repos.d`,
+  `/etc/urpmi/urpmi.cfg`, `getent group`, and the names and versions of the
+  packages of the repositories with `urpmq -r` (the image holds the urpmi
+  lists).
+- An `ubuntu:26.04` container to build and run: Qt 6.10.2, KDE Frameworks
+  6.24, Kirigami Addons 1.11.0 (the version of Mageia 10: `urpmq -r
+  kirigami-addons`), packagekit 1.3.4 (apt backend), polkit 127, flatpak
+  1.16.6, appstream 1.1.2 (`dpkg -l`). Set up with `apt-get build-dep
+  plasma-discover`, then `ninja-build git gettext qt6-declarative-dev-tools
+  breeze desktop-file-utils appstream xvfb imagemagick xdotool openbox
+  flatpak polkitd pkexec packagekit locales dbus-x11
+  qml6-module-qt5compat-graphicaleffects plasma-discover fwupd librsvg2-bin
+  rsync`, `locale-gen en_US.UTF-8 fr_FR.UTF-8`, and `apt-get remove
+  libsnapd-qt-dev` (with it the Snap backend is built and its install step
+  writes into `/usr/share/polkit-1`). The tree is copied into the container
+  and `tools/check.sh` runs there as an unprivileged user.
+- `tools/check.sh` on the unmodified `76276ffa4` in that container: all
+  checks passed (8 unit tests, 9 headless starts, 18 keyboard paths,
+  identity), with one difference: the qmllint of Ubuntu prints 681 notes
+  where `tools/qmllint-baseline.txt` has 421, so the bench compares with the
+  notes of the unmodified tree instead. The notes the new QML files of this
+  night add were appended to `tools/qmllint-baseline.txt` as that qmllint
+  prints them; if the qmllint of Mageia words them differently,
+  `tools/check.sh --no-build --update-qmllint-baseline` on the real machine
+  settles it (not verified).
+- Sources read in Git clones (GitHub is reachable): PackageKit `v1.3.5`,
+  AppStream `v1.1.1`, polkit (`f1517e5`, after 128), Flatpak (`7f83d9e`),
+  fwupd (`ce60491`).
+
+Every "checked" below therefore means "in the Ubuntu 26.04 container" unless
+it says otherwise, and every statement about the dnf5 backend, Flathub or
+the real PackageKit of Mageia is "not verified" this night.
+
+### Point 1: the password is asked too often
+
+Owner's words (10 Dec.): "il faut trouver un moyen de ne pas demander le mot
+de passe toutes les 5 minutes".
+
+Measure. Not done in `mageia:10` (see the bench). Read instead in the
+sources of the versions Mageia 10 ships (`urpmq -r packagekit polkit
+flatpak`: 1.3.5, 127, 1.16.6); `allow_active` is the value for an active
+local session. That Mageia does not patch these files was measured on 8 Dec.
+for the three actions marked (m) (`pkaction --verbose`, "Updates tab"
+below) and is not verified for the others.
+
+| What Emporium does | Call | polkit action | allow_active (upstream) |
+|---|---|---|---|
+| Install an RPM | `InstallPackages` (`PKTransaction.cpp`) | `org.freedesktop.packagekit.package-install` | `auth_admin_keep` (m) |
+| Remove an RPM | `RemovePackages` (`PKTransaction.cpp`) | `…package-remove` | `auth_admin_keep` (m) |
+| Update | `UpdatePackages` (`PackageKitUpdater.cpp`) | `…system-update` | `yes` (m) |
+| Enable or disable a repository | `RepoEnable` (`PackageKitSourcesBackend.cpp`) | `…system-sources-configure` | `auth_admin_keep` |
+| Refresh | `RefreshCache` | `…system-sources-refresh` | `yes` |
+| Install an unsigned package | `InstallPackages` without `only-trusted` | `…package-install-untrusted` | `auth_admin` |
+| Trust a repository key | `InstallSignature` | `…system-trust-signing-key` | `auth_admin` |
+| Install a Flatpak | helper `Deploy` | `org.freedesktop.Flatpak.app-install`, `runtime-install` | `auth_admin_keep` |
+| Update a Flatpak | helper `Deploy` | `…app-update`, `runtime-update` | `yes` |
+| Remove a Flatpak | helper `Uninstall` | `…app-uninstall`, `runtime-uninstall` | `auth_admin_keep` |
+| Change a Flatpak remote | helper `ConfigureRemote` | `…configure-remote` | `auth_admin_keep` |
+
+Sources: `policy/org.freedesktop.packagekit.policy.in` and
+`pk_transaction_role_to_actions()` (`src/pk-transaction.c`) of PackageKit
+v1.3.5; `system-helper/org.freedesktop.Flatpak.policy.in` and
+`flatpak_authorize_method_handler()` of Flatpak.
+
+Rule files. Upstream PackageKit 1.3.5 ships
+`org.freedesktop.packagekit.rules`: yes for `system-update`,
+`trigger-offline-update` and `trigger-offline-upgrade` to members of `wheel`
+or `sudo` in an active local session, nothing for installs (the rule for
+installs was removed in 1.3.3, commit `c43ce32d`). Flatpak ships
+`org.freedesktop.Flatpak.rules`: yes for install, uninstall and
+`modify-repo` to members of its privileged group (`wheel` by default). The
+files Mageia installs and its privileged group: not verified this night. In
+`mageia:10` the group `wheel` exists and is empty (`getent group wheel`).
+
+Why "every 5 minutes" (read in polkit,
+`src/polkitbackend/polkitbackendinteractiveauthority.c`): an
+`auth_admin_keep` authorisation lasts 300 s, for one action identifier and
+one process. So install then remove asks twice, and so does a restart of
+Emporium.
+
+What belongs to Emporium:
+
+- One gesture, one PackageKit transaction: an install or a removal is one
+  `InstallPackages` or `RemovePackages` call with all the packages of the
+  resource (`PKTransaction::trigger()`), after a simulation that needs no
+  authorisation. Nothing to fix there.
+- Several repositories: four `RepoEnable` calls sent at once ask polkit four
+  times before the first answer exists. Lot 9 already sends them one after
+  the other ("Enable for Emporium"); the group switches of the new Sources
+  page (point 4) do the same from QML. How many dialogs really show was not
+  measured: a container has no logind session, so polkit never uses
+  `allow_active` there.
+- Flatpak: an application that brings a runtime needs two actions
+  (`runtime-install`, `app-install`), hence up to two prompts for one click,
+  and one more when the downloads last longer than 300 s. Deduced from the
+  helper's source, not measured; not fixable in Emporium.
+
+Everything else is polkit's configuration: `docs/POLKIT.md` (in French, for
+the owner's decision) lists the options, what Fedora's family, openSUSE,
+Debian and Ubuntu ship, the risks and a recommendation. Two files are
+prepared in `packaging/polkit/`, installed by nothing:
+
+- `polkitd.conf.example`: `ExpirationSeconds=3600` (polkit 127 and later).
+  The key is in the polkitd binary of polkit 127 (`strings`, Ubuntu bench);
+  its effect was not measured.
+- `49-emporium-wheel.rules`: yes for `package-install` and `system-update`
+  to members of `wheel` in an active local session; removal and
+  repositories are two commented lines. Checked with polkitd 127 in the
+  bench: the file loads without a message in the log of `polkitd`; with the
+  two session conditions removed (no logind in a container), `pkcheck
+  --action-id … --process <pid>` answers `yes` for `package-install` and
+  `system-update` to a member of `wheel`, and `auth_admin` for
+  `package-remove`, for `package-install-untrusted` and for a user outside
+  the group. The conditions `subject.active` and `subject.local` were not
+  exercised.
+
+To do on the real machine: the commands at the end of `docs/POLKIT.md`, then
+the owner's choice.
 
 ## Owner's tests on the real machine (8 Dec. 2026)
 

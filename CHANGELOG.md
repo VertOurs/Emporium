@@ -15,6 +15,11 @@ Base: KDE Discover `v6.5.6`.
 
 ### Added
 
+- `docs/POLKIT.md` (in French): why the password comes back every five
+  minutes, what other distributions ship, the options and their risks. Two
+  optional files in `packaging/polkit/`, installed by nothing: a polkit rule
+  for the group `wheel` and a `polkitd.conf` that keeps the password longer.
+  Rule checked with polkitd 127 in an Ubuntu 26.04 container, not on Mageia.
 - Mageia: when urpmi (Mageia's update applet) uses the Tainted or Nonfree
   repositories and dnf does not, Explore and Updates show a warning with an
   "Enable for Emporium" button, which enables the same repositories for dnf
