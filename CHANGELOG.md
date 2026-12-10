@@ -56,6 +56,16 @@ Base: KDE Discover `v6.5.6`.
 
 ### Fixed
 
+- The page of an application did not know a package of the distribution
+  that has no AppStream metadata: on Mageia 10 the page of Firefox only
+  offered Flathub although the RPM was installed (owner, 10 Dec.).
+  `emporium-same-applications.txt` can now name such a package
+  (`org.mozilla.firefox = package:firefox`); the page then offers it and,
+  when it is installed, says "Firefox is already installed from … (package
+  firefox)" with a button to it. When another source that has its own
+  metadata is the installed one, the page shows that source first. Checked
+  with PackageKit's apt backend and a local Flatpak remote in an Ubuntu
+  26.04 container; not on Mageia.
 - A maximised window shrank when a dialog opened (for instance the question
   before a removal): `DiscoverObject::restore()` called `QWindow::show()`,
   which calls `showNormal()` on a desktop (qtbase v6.10.0, `qwindow.cpp`).

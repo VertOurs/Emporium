@@ -29,6 +29,8 @@ Item {
     property Item indicator: null
     property Item inlineMessage: null
     property var installedTypes: []
+    property var otherResource: null
+    property Item pageBefore: null
 
     // --- helpers -------------------------------------------------------------
 
@@ -455,6 +457,48 @@ Item {
                     compare(icons.length, 1, "Kirigami icons among the children of the content of an InlineMessage (DiscoverInlineMessage.qml relies on it)");
                     root.inlineMessage.destroy();
                     root.inlineMessage = null;
+                },
+            ],
+        },
+        {
+            // What preferInstalledSource() does with two real sources is checked on the real
+            // backends (docs/internal/STATE.md); here: the message it shows and its keyboard path
+            name: "An application installed from a plain package: the page says so, Tab and Space lead to that package",
+            steps: [
+                () => appRoot.currentTopLevel = appRoot.topInstalledComp,
+                () => {
+                    root.otherResource = page.model.data(page.model.index(0, 0), Discover.ResourcesProxyModel.ApplicationRole);
+                    verify(root.otherResource !== null && root.otherResource !== undefined, "a resource of the dummy backend to stand for the package");
+                    app.openApplication("dummy://dummy.1");
+                },
+                () => {
+                    compare(typeName(page), "SoukApplicationPage", "page of the application");
+                    const message = findItem(page, item => item.objectName === "installedPackageMessage");
+                    verify(message !== null, "the page has the message");
+                    verify(!message.visible, "hidden while no other source has the application installed");
+                    root.pageBefore = page;
+                    page.installedPackage = root.otherResource;
+                },
+                () => {
+                    const message = findItem(page, item => item.objectName === "installedPackageMessage");
+                    verify(message.visible, "the message shows");
+                    verify(message.text.indexOf(root.otherResource.packageName) >= 0, "it names the package: " + message.text);
+                    page.forceActiveFocus(Qt.TabFocusReason);
+                    let reached = false;
+                    for (let presses = 0; presses < 30 && !reached; presses++) {
+                        key(Qt.Key_Tab);
+                        for (let item = appRoot.activeFocusItem; item && !reached; item = item.parent) {
+                            reached = item === message;
+                        }
+                    }
+                    verify(reached, "Tab reaches the button of the message");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    verify(page !== root.pageBefore, "Space opened another page");
+                    compare(typeName(page), "SoukApplicationPage", "the page of the package");
+                    compare(page.application, root.otherResource, "resource of that page");
+                    root.pageBefore.installedPackage = null;
                 },
             ],
         },

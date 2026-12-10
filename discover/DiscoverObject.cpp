@@ -372,8 +372,15 @@ void DiscoverObject::openApplication(const QUrl &url)
                         if (m_isDeleting) {
                             return false;
                         }
-                        auto idx = kIndexOf(res, [](auto res) {
-                            return res.resource->isInstalled();
+                        // Emporium (2026): a plain package named by emporium-same-applications.txt
+                        // (PackageAliases.h) is never opened in place of the application: its page
+                        // has no icon, screenshot or description. The page of the application
+                        // names it instead (SoukApplicationPage.qml, preferInstalledSource()).
+                        const auto isPlainPackage = [](const StreamResult &res) {
+                            return res.resource->type() == AbstractResource::System;
+                        };
+                        auto idx = kIndexOf(res, [isPlainPackage](auto res) {
+                            return res.resource->isInstalled() && !isPlainPackage(res);
                         });
                         if (idx < 0) {
                             bool oneBroken = kContains(res, [](auto res) {
@@ -383,7 +390,9 @@ void DiscoverObject::openApplication(const QUrl &url)
                                 return false;
                             }
 
-                            idx = 0;
+                            idx = std::max<int>(0, kIndexOf(res, [isPlainPackage](auto res) {
+                                return !isPlainPackage(res);
+                            }));
                         }
                         Q_EMIT openApplicationInternal(res[idx].resource);
                         return true;

@@ -387,3 +387,13 @@ msgstr "Échap"
 msgctxt "@info what the Escape key does"
 msgid "Close the search field when it took the place of the tabs"
 msgstr "Fermer le champ de recherche quand il a pris la place des onglets"
+
+#: discover/qml/SoukApplicationPage.qml
+msgctxt "@info %1 is the name of an application, %2 a source such as Mageia 10, %3 the name of a package"
+msgid "%1 is already installed from %2 (package %3)."
+msgstr "%1 est déjà installé depuis %2 (paquet %3)."
+
+#: discover/qml/SoukApplicationPage.qml
+msgctxt "@action:button"
+msgid "Show the Installed Version"
+msgstr "Voir la version installée"

@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- session de nuit du 11 déc., point en cours : 2
+- session de nuit du 11 déc., point en cours : 3
 - Branch: `claude/lot11-finishing`, from `claude/lot10-finishing` at
   `76276ffa4` (which comes from `claude/lot9-repo-alignment`,
   `claude/lot8-progress`, `claude/lot7-bugs-real-machine` and `Main` at
@@ -18,9 +18,10 @@ proves it, or says "not verified".
   branches. Nothing is merged into `Main`.
 - Pull request "Lots 7 à 10" (`claude/lot10-finishing` into `Main`):
   https://github.com/VertOurs/Emporium/pull/1, opened on 10 Dec., not merged.
-- Last point finished: 1 (passwords: measure, `docs/POLKIT.md`, optional
-  rule). Next: 2 (application page of Firefox), then 3, 4, 5 of the brief of
-  the night, see "Night of 11 Dec. (lot 11)".
+- Last point finished: 2 (application page of Firefox: the RPM is named on
+  the page; description language diagnosed). Next: 3 (About, icon), then 4
+  (Sources page) and 5 (ROADMAP) of the brief of the night, see "Night of
+  11 Dec. (lot 11)".
 - Read "Night of 11 Dec. (lot 11)", "Bench of the night", first: nothing of
   this night ran in `mageia:10`.
 - To check a change: `tools/check.sh` (add `--screenshots` when the interface
@@ -160,6 +161,129 @@ prepared in `packaging/polkit/`, installed by nothing:
 
 To do on the real machine: the commands at the end of `docs/POLKIT.md`, then
 the owner's choice.
+
+### Point 2: the page of Firefox
+
+Owner's report (10 Dec., 19:30, real machine): the page of Firefox offers to
+install it from Flathub and does not say that it exists as an RPM and is
+installed; its description is in English in a French session.
+
+Why the RPM was not seen. Not the comparison of identifiers
+(`ResourcesProxyModel::removeDuplicates`): there is nothing to compare. The
+Firefox of Mageia 10 has no AppStream metadata at all:
+
+- `urpmq --provides firefox` in `mageia:10` lists `application(firefox.desktop)`
+  and no `metainfo()`; pinta has `metainfo(pinta.appdata.xml)`, gimp
+  `metainfo(org.gimp.GIMP.appdata.xml)`, kate
+  `metainfo(org.kde.kate.appdata.xml)` (10 Dec., from the urpmi lists of the
+  image; the same for thunderbird). So the catalog of Mageia cannot list it
+  (lot 6 had found it missing from the catalog of core and updates).
+- Once installed it is still unknown as an application: the PackageKit
+  backend loads the catalog and the metainfo files of the system, not the
+  desktop files (AppStream 1.1.1 `as_pool_init`: `LOAD_OS_CATALOG |
+  LOAD_OS_METAINFO | LOAD_FLATPAK`), and drops every component without a
+  package name (`resultsByComponents()` in `PackageKitBackend.cpp`).
+- The identifier of Flathub is `org.mozilla.firefox`, without `<provides>`
+  (read in Mozilla's metainfo,
+  `browser/installer/linux/app/flatpak/files/share/appdata/org.mozilla.firefox.appdata.xml.in`,
+  github.com/mozilla-firefox/firefox at `c2d0c09e`). The catalog Flathub
+  publishes was not read: `flathub.org` is refused by the session.
+
+Fix, as small as found:
+
+- `libdiscover/data/emporium-same-applications.txt` accepts
+  `org.mozilla.firefox = package:firefox`: the right-hand side names a
+  package of the distribution. Lines added for firefox, thunderbird, gimp
+  and krita (package names checked with `urpmq -r` in `mageia:10`; gimp and
+  krita because lot 6 did not find them in the catalog, which was not read
+  again this night: such a line changes nothing when the catalog has the
+  application). LibreOffice, Steam and HandBrake are not added: which
+  package marks them as installed was not established.
+- `PackageAliases.h` (new, header only, in the PackageKit backend) turns the
+  identifiers asked for a page into package names, bounded and filtered, and
+  has PackageKit resolve them; `PackageKitBackend::findResourceByPackageName()`
+  calls it in one place. The package comes back as a plain package
+  (installed or not).
+- `SoukApplicationPage.qml`, `preferInstalledSource()`: when another source
+  has the application installed and the one shown has not, the page shows
+  the installed source instead, unless the user picked a source in the menu.
+  When the installed one is a plain package (no icon, screenshots or
+  description of its own), the page keeps the application and says
+  "Firefox is already installed from Mageia (package firefox)" with a button
+  "Show the Installed Version" that opens the package on a page of its own
+  (the back button returns). Both decisions are logged at info level.
+- `DiscoverObject::openApplication()` (links and `--application`): upstream
+  already opened the installed source first; a plain package is no longer
+  picked there, so that the page of the application opens, with the message.
+
+Checked, Ubuntu bench (see "Bench of the night"), not on Mageia:
+
+- `DuplicateKeyTest`: `testPackageAliases` with the two real identifiers
+  (`org.mozilla.firefox`, package `firefox`) and the shipped file,
+  `testPackageAliasesBadInput` (shell characters, paths, too long, too
+  many). Keyboard path "An application installed from a plain package…" in
+  `tools/tests/interactions.qml` (the message, Tab, Space, the page of the
+  package). `tools/check.sh`: all checks passed, 8 unit tests, 19 keyboard
+  paths.
+- Real backends: PackageKit 1.3.4 with its apt backend, and a local Flatpak
+  remote made for the bench (`flatpak build-export`, two applications that
+  are never installed, `org.mozilla.firefox` and `org.kde.kcalc`, with a
+  catalog written by hand). Flathub was not reachable; this is the fallback
+  the brief allows. Ubuntu is a fair stand-in for the Firefox case: its
+  `firefox` package has no AppStream component either (`appstreamcli search
+  firefox`). Under Xvfb, `emporium --backends
+  packagekit-backend,flatpak-backend`:
+  1. `--application appstream://org.mozilla.firefox` with the shipped table:
+     the log says "PackageAliases: the application is also known as the
+     package(s) ("firefox") - resolving" then "1 resource(s) found", and the
+     page shows the source button "From Bench (local)", which only shows
+     when there are two sources (the package is not installed there).
+  2. The same with a table in `~/.local/share/libdiscover/` naming an
+     installed package (`package:xdotool`), French session: the page stays
+     on Firefox and shows "Firefox est déjà installé depuis Ubuntu (paquet
+     xdotool)." with "Voir la version installée"; log: "is installed as the
+     package xdotool of Ubuntu - the page says so". Before the change to
+     `openApplication()` the same run opened the bare page of xdotool.
+  3. KCalc installed as a deb (catalog identifier `org.kde.kcalc.desktop`)
+     and present in the Flatpak remote: a search for "kcalc" gives one
+     entry, the Flatpak one (preferred source); a click on it opens a page
+     whose log says "KCalc is installed from Ubuntu - showing that source
+     instead of Bench (local)". Opened with `--application`, the page shows
+     "From Ubuntu", Remove and Launch (screenshot).
+- Not verified: anything on the dnf5 backend (that `Resolve` of "firefox"
+  answers the same way there, what `displayOrigin` says for it), the real
+  Flathub, the owner's machine. No run of the unchanged program was made for
+  case 3 this night.
+
+Limits: the message only knows the applications listed in the table; the
+package names are compared in lower case; the Installed page still does not
+list an RPM that has no AppStream metadata (it lists applications of the
+catalog); the page of the plain package has no way to the Flathub page
+other than the back button.
+
+Description in English in a French session. Not a selection bug:
+
+- Emporium does not choose the language itself: the texts come from
+  AppStream, which follows `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` and `LANG`
+  (`as_get_current_locale_bcp47()` in AppStream 1.1.1, `src/as-utils.c`).
+- Checked in the bench: with `<summary xml:lang="fr">` and `<description
+  xml:lang="fr">` added to the catalog of the local Flatpak remote, the page
+  of Firefox shows the French summary and description in a `fr_FR.UTF-8`
+  session, and the English ones before they were added (two screenshots of
+  the same page).
+- Mozilla's metainfo has no translation at all (`grep -c "xml:lang"` on the
+  file named above: 0): name, summary and description exist in English
+  only. That the catalog of Flathub has none either was not read (host
+  refused); it is the likely state, since Flathub builds its catalog from
+  that file.
+- On the Mageia side there is no AppStream text for Firefox, in any
+  language (see above); the page of the plain package shows the summary and
+  description of the RPM.
+- What could be done, not done: show the comment of the installed desktop
+  file, which Mozilla does translate (`desktop-entry-comment-1 = Navigateur
+  rapide et privé` in firefox-l10n, read by the research of this night), or
+  keep a small table of French summaries for the applications of the
+  selection. Written in `ROADMAP.md`.
 
 ## Owner's tests on the real machine (8 Dec. 2026)
 
@@ -659,7 +783,7 @@ The four reports are in `docs/internal/review/`. Status after lot 1:
 | Window | `SoukWindow`, `SoukHeader`, `SoukFooter`, `SoukDrawerStub` |
 | Explore | `SoukBrowsingPage`, `SoukSelection`, `SoukSectionHeading`, `SoukTileGrid`, `SoukCategoryTile`, `SoukAppRow`, `SoukAppCard`, `SoukCategoryPage`, `SoukCategories`; data: `discover/data/selection-mageia.txt` |
 | Plasma, Installed | `SoukPlasmaPage`, `SoukInstalledPage`, `SoukInstalledDelegate`, `SoukSourceBadge` |
-| Application page | `SoukApplicationPage`, `SoukInfoTile` |
+| Application page | `SoukApplicationPage`, `SoukInfoTile`; packages without AppStream metadata: `PackageAliases.h`, lines `package:` of `libdiscover/data/emporium-same-applications.txt` |
 | About, settings | `SoukAboutPage`, `SoukSourcesPage` |
 | Translations | `po/fr/emporium.po`, checked by `tools/check-po.py` |
 | Documents | `README.md`, `COPYING`, `docs/PRIVACY.md`, `DESIGN.md`, `CHANGELOG.md`, `docs/TESTING.md`, `docs/screenshots/` |
@@ -883,7 +1007,7 @@ scratch tree; the other steps were never run as a whole.
 |---|---|
 | `CMakeLists.txt` (root) | `WITH_KCM` and `WITH_NOTIFIER` off by default |
 | `discover/CMakeLists.txt` | program name, desktop and metainfo files, icon, no `snap:` and `apt:` handlers |
-| `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews` saved when changed; `restore()` keeps the maximised state |
+| `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews` saved when changed; `restore()` keeps the maximised state; `openApplication()` does not open a plain package in place of the application |
 | `libdiscover/backends/PackageKitBackend/PKTransaction.cpp` | removal asks for confirmation only when other applications go too, with a text for beginners; raw status logged at debug level |
 | `libdiscover/backends/PackageKitBackend/PackageKitUpdater.cpp` | progress per package logged at debug level |
 | `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.h` | overall progress weighted by download size (`FlatpakProgress.h`); operations logged at debug level |
@@ -902,7 +1026,7 @@ scratch tree; the other steps were never run as a whole.
 | `discover/qml/Navigation.qml` | window type, application page, category page, no stars in lists while reviews are off |
 | `discover/qml/qmldir` | `SoukWindow`, `SoukCategories` |
 | `discover/resources.qrc` | the `Souk*.qml` files |
-| `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists |
+| `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists; one call into `PackageAliases.h` when an application is asked by its identifier |
 | `libdiscover/backends/PackageKitBackend/PackageKitBackend.h` | same |
 | `libdiscover/CMakeLists.txt` | installs `emporium-same-applications.txt` |
 | `libdiscover/appstream/OdrsReviewsBackend.cpp` | no ratings fetched while reviews are off |

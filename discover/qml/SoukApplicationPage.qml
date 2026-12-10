@@ -233,7 +233,20 @@ DiscoverPage {
             resourcesUrl: appInfo.application.url
         }
         delegate: QQC2.Action {
+            id: sourceAction
+
             required property var model
+
+            // Emporium (2026): a package of the distribution that has no AppStream metadata
+            // (PackageAliases.h): its own page has no icon, screenshots or description
+            readonly property bool plainPackage: model.application.type === Discover.AbstractResource.System
+                                              || model.application.type === Discover.AbstractResource.ApplicationSupport
+            // Installed from this source while the page shows a source that is not
+            readonly property bool installedElsewhere: model.application !== appInfo.application
+                                                    && model.application.isInstalled && !appInfo.application.isInstalled
+
+            onInstalledElsewhereChanged: Qt.callLater(appInfo.preferInstalledSource)
+            Component.onCompleted: Qt.callLater(appInfo.preferInstalledSource)
 
             QQC2.ActionGroup.group: sourcesGroup
             text: model.availableVersion
@@ -243,9 +256,50 @@ DiscoverPage {
             checkable: true
             checked: appInfo.application === model.application
             onTriggered: {
-                appInfo.application = model.application
+                appInfo.sourceChosenByUser = true;
+                if (plainPackage && !appInfo.isTechnicalPackage) {
+                    // On a page of its own: from there, the "back" button returns to this page
+                    checked = Qt.binding(() => appInfo.application === sourceAction.model.application);
+                    Navigation.openApplication(model.application);
+                } else {
+                    appInfo.application = model.application;
+                }
             }
         }
+    }
+
+    // Emporium (2026), owner's rule of 2026-12-10: when a source has the application installed, the
+    // page says so and shows that source first. The page opened on the preferred source (Flathub by
+    // default) even when the RPM was the installed one.
+    // - An installed source that has its own metadata takes the place of the one shown, unless the
+    //   user picked a source in the menu.
+    // - An installed plain package (Firefox on Mageia 10) is named in a message that leads to it:
+    //   showing it in place would replace the page by the bare page of a package.
+    property bool sourceChosenByUser: false
+    property Discover.AbstractResource installedPackage
+
+    function preferInstalledSource(): void {
+        let installedPlainPackage = null;
+        for (const action of sourcesGroup.actions) {
+            if (!action.installedElsewhere) {
+                continue;
+            }
+            if (!action.plainPackage) {
+                if (!appInfo.sourceChosenByUser) {
+                    console.info("SoukApplicationPage:", appInfo.application.name, "is installed from", action.model.application.displayOrigin,
+                                 "- showing that source instead of", appInfo.application.displayOrigin);
+                    appInfo.application = action.model.application;
+                    return;
+                }
+            } else if (!appInfo.isTechnicalPackage) {
+                installedPlainPackage = action.model.application;
+            }
+        }
+        if (installedPlainPackage && installedPlainPackage !== appInfo.installedPackage) {
+            console.info("SoukApplicationPage:", appInfo.application.name, "is installed as the package", installedPlainPackage.packageName,
+                         "of", installedPlainPackage.displayOrigin, "- the page says so");
+        }
+        appInfo.installedPackage = installedPlainPackage;
     }
 
     Kirigami.Action {
@@ -580,6 +634,26 @@ DiscoverPage {
 
             carouselModel: Discover.ScreenshotsModel {
                 application: appInfo.application
+            }
+        }
+
+        // Emporium (2026): the application is installed from a package of the distribution that the
+        // catalog does not know (see preferInstalledSource())
+        Kirigami.InlineMessage {
+            objectName: "installedPackageMessage"
+
+            Layout.fillWidth: true
+            visible: appInfo.installedPackage !== null
+            type: Kirigami.MessageType.Information
+            text: appInfo.installedPackage
+                ? i18ndc("emporium", "@info %1 is the name of an application, %2 a source such as Mageia 10, %3 the name of a package",
+                         "%1 is already installed from %2 (package %3).",
+                         appInfo.application.name, appInfo.installedPackage.displayOrigin, appInfo.installedPackage.packageName)
+                : ""
+            actions: Kirigami.Action {
+                icon.name: "go-next-symbolic"
+                text: i18ndc("emporium", "@action:button", "Show the Installed Version")
+                onTriggered: Navigation.openApplication(appInfo.installedPackage)
             }
         }
 
