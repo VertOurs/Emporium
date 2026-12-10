@@ -15,7 +15,6 @@ interface is different. The interface is organised like GNOME Software, with
 Explore, Installed and Updates tabs, and keeps the Breeze look of Plasma.
 
 Emporium is not a KDE project and is not supported by KDE or by Mageia.
-The repository is still named `souk`, the first name of the project.
 
 ![The Explore page](docs/screenshots/explore-light.png)
 
@@ -33,8 +32,8 @@ deps` installs it.
 ## Build and run
 
 ```sh
-git clone https://github.com/VertOurs/souk.git
-cd souk
+git clone https://github.com/VertOurs/Emporium.git
+cd Emporium
 tools/build-mageia.sh deps    # once, asks for the root password
 systemctl restart packagekit  # once, as root, after the line above
 tools/build-mageia.sh         # build, then start Emporium
@@ -51,7 +50,7 @@ There is no RPM package of Emporium yet.
 
 ## Reporting a bug
 
-Please report problems at <https://github.com/VertOurs/souk/issues>, not to
+Please report problems at <https://github.com/VertOurs/Emporium/issues>, not to
 KDE: say what you did, what happened, and add the output of
 `QT_FORCE_STDERR_LOGGING=1 tools/build-mageia.sh run` if you can.
 

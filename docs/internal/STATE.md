@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- session de nuit du 11 déc., point en cours : 3
+- session de nuit du 11 déc., point en cours : 4
 - Branch: `claude/lot11-finishing`, from `claude/lot10-finishing` at
   `76276ffa4` (which comes from `claude/lot9-repo-alignment`,
   `claude/lot8-progress`, `claude/lot7-bugs-real-machine` and `Main` at
@@ -18,10 +18,9 @@ proves it, or says "not verified".
   branches. Nothing is merged into `Main`.
 - Pull request "Lots 7 à 10" (`claude/lot10-finishing` into `Main`):
   https://github.com/VertOurs/Emporium/pull/1, opened on 10 Dec., not merged.
-- Last point finished: 2 (application page of Firefox: the RPM is named on
-  the page; description language diagnosed). Next: 3 (About, icon), then 4
-  (Sources page) and 5 (ROADMAP) of the brief of the night, see "Night of
-  11 Dec. (lot 11)".
+- Last point finished: 3 (version 0.11.0 and About page; icon redrawn).
+  Next: 4 (Sources page in plain words), then 5 (ROADMAP) of the brief of
+  the night, see "Night of 11 Dec. (lot 11)".
 - Read "Night of 11 Dec. (lot 11)", "Bench of the night", first: nothing of
   this night ran in `mageia:10`.
 - To check a change: `tools/check.sh` (add `--screenshots` when the interface
@@ -55,7 +54,9 @@ What was used instead:
   breeze desktop-file-utils appstream xvfb imagemagick xdotool openbox
   flatpak polkitd pkexec packagekit locales dbus-x11
   qml6-module-qt5compat-graphicaleffects plasma-discover fwupd librsvg2-bin
-  rsync`, `locale-gen en_US.UTF-8 fr_FR.UTF-8`, and `apt-get remove
+  rsync breeze-icon-theme plasma-integration qt6-svg-plugins
+  libkf6iconthemes-bin` (without the last four the screenshots have no
+  icons), `locale-gen en_US.UTF-8 fr_FR.UTF-8`, and `apt-get remove
   libsnapd-qt-dev` (with it the Snap backend is built and its install step
   writes into `/usr/share/polkit-1`). The tree is copied into the container
   and `tools/check.sh` runs there as an unprivileged user.
@@ -284,6 +285,27 @@ Description in English in a French session. Not a selection bug:
   rapide et privé` in firefox-l10n, read by the research of this night), or
   keep a small table of French summaries for the applications of the
   selection. Written in `ROADMAP.md`.
+
+
+### Point 3: version, About page, icon
+
+1. Version and About page. Details and proofs in "Identity" (rows "Version"
+   and "About page"). Checked in the Ubuntu bench: `emporium --version`
+   prints "emporium 0.11.0"; the screenshots `about-light.png` and
+   `about-dark.png` show "Emporium 0.11.0", "VertOurs (Raphaël Perrin)",
+   and "Based on KDE Discover 6.5.6" under each of the three credits. The
+   French wording ("Auteur et mainteneur", "Basé sur KDE Discover 6.5.6") is
+   in `po/fr/emporium.po`; it was not looked at on a screenshot.
+   Outward effects of the two names changed (rule 6): the homepage and bug
+   links now point to github.com/VertOurs/Emporium (About page, metainfo
+   through `tools/sync-upstream-l10n.py`, README); a bug report sent by the
+   crash handler would carry version 0.11.0 instead of 6.5.6. The fwupd user
+   agent is unchanged (`plasma-discover/6.5.6`).
+2. Icon. See "Identity". The owner's four requests (fill the square, no
+   bubbles, post on the edge, panel as large as possible) are visible on
+   `docs/screenshots/icon-compare.png`; at 16 px the cube is 6 px wide where
+   it was 3 (counted on the enlarged rows). Whether it reads well in
+   Plasma's title bar is for the owner's eye.
 
 ## Owner's tests on the real machine (8 Dec. 2026)
 
@@ -779,7 +801,7 @@ The four reports are in `docs/internal/review/`. Status after lot 1:
 
 | Part | Files |
 |---|---|
-| Tools | `tools/check.sh`, `tools/screenshots.qml`, `tools/build-mageia.sh`, `tools/sync-upstream-l10n.py`, `tools/check-po.py`, `tools/tests/interactions.qml`, `tools/qmllint-baseline.txt` |
+| Tools | `tools/check.sh`, `tools/screenshots.qml`, `tools/icon-compare.sh`, `tools/build-mageia.sh`, `tools/sync-upstream-l10n.py`, `tools/check-po.py`, `tools/tests/interactions.qml`, `tools/qmllint-baseline.txt` |
 | Window | `SoukWindow`, `SoukHeader`, `SoukFooter`, `SoukDrawerStub` |
 | Explore | `SoukBrowsingPage`, `SoukSelection`, `SoukSectionHeading`, `SoukTileGrid`, `SoukCategoryTile`, `SoukAppRow`, `SoukAppCard`, `SoukCategoryPage`, `SoukCategories`; data: `discover/data/selection-mageia.txt` |
 | Plasma, Installed | `SoukPlasmaPage`, `SoukInstalledPage`, `SoukInstalledDelegate`, `SoukSourceBadge` |
@@ -801,7 +823,9 @@ The four reports are in `docs/internal/review/`. Status after lot 1:
 ## Identity
 
 The program is Emporium since lot 2 (it was Souk from 5 to 8 Dec. 2026, and
-Discover before). The GitHub repository keeps the name `souk` for now.
+Discover before). The GitHub repository is `VertOurs/Emporium` (the remote of
+the working copy and the links of the pull requests, 10 Dec.); the README,
+the About page and the metainfo file name it since lot 11, they said `souk`.
 
 | | Emporium | Discover |
 |---|---|---|
@@ -827,8 +851,8 @@ Files a user or packager sees, and where they come from:
 | `README.md`, `COPYING`, `docs/PRIVACY.md` | written for Emporium |
 | `share/applications/io.github.vertours.Emporium*.desktop` (3 files: launcher, `appstream:` links, `flatpak+https:` links) | `discover/io.github.vertours.Emporium.desktop.cmake`, generated by `tools/sync-upstream-l10n.py` from the file of Discover (translations kept) |
 | `share/metainfo/io.github.vertours.Emporium.metainfo.xml` | same script; summary translated as in Discover, description in English and French only |
-| `share/icons/hicolor/scalable/apps/io.github.vertours.Emporium.svg` | `branding/emporium.svg` (made by the owner's session of 7 Dec., commit `3e32e2f86`). Only the scalable size is installed; how it reads at 16 px was not looked at |
-| About page | `discover/qml/SoukAboutPage.qml` and the `KAboutData` of `discover/main.cpp`: author "Raphaël Perrin (Raf)", credits to the three authors Discover names, "© 2026 Raphaël Perrin" and "© 2010-2025 KDE Discover", homepage and bugs on GitHub. Seen on a screenshot in the container |
+| `share/icons/hicolor/scalable/apps/io.github.vertours.Emporium.svg` | `branding/emporium.svg`. Redrawn in lot 11 (owner's request of 10 Dec.): the drawing fills the square, the bubbles are gone, the post sits on the left edge, the blue panel and its cube are as large as the square allows; same colours. Old and new at 16, 22, 32, 48 and 256 px, light and dark background: `docs/screenshots/icon-compare.png`, made by `tools/icon-compare.sh` (run in the Ubuntu bench). Only the scalable size is installed. Not seen in a title bar or a panel |
+| About page | `discover/qml/SoukAboutPage.qml` and the `KAboutData` of `discover/main.cpp`: "Emporium 0.11.0", author "VertOurs (Raphaël Perrin)", "Author and maintainer"; credits to the three authors Discover names, each "Based on KDE Discover 6.5.6"; "© 2026 VertOurs (Raphaël Perrin)" and "© 2010-2025 KDE Discover"; homepage and bugs on github.com/VertOurs/Emporium. Seen on the screenshots `about-*.png` of lot 11 (Ubuntu bench) |
 
 Outward effects of the names, with the decision taken (rule 6 of
 `CLAUDE.md`; found with `git grep -n -i -E "souk|plasmadiscover|org.kde.discover"`):
@@ -842,7 +866,7 @@ Outward effects of the names, with the decision taken (rule 6 of
 | `discoverabstractnotifier.notifyrc` | notifications of the backends are filed under Emporium's desktop entry; in `/usr` the file would collide with the one of Discover | changed; private prefix only (REPO-12) |
 | fwupd backend | asks LVFS with the user agent `plasma-discover/<version>` (`libdiscover/backends/FwupdBackend/FwupdBackend.cpp`) | kept (SEC-09 open): changing it is one more modified upstream file |
 | Mageia's notifier | looks for `org.kde.discover` on the bus, not for Emporium (SEC-05) | kept, documented under "Known limits" |
-| Version | the About page says "Emporium 6.5.6": the version is the one of Discover | owner's decision (REPO-12, question 5) |
+| Version | Emporium has its own version since lot 11: `EMPORIUM_VERSION` in `EmporiumVersion.cmake`, the only place (0.11.0: before V1, lot 11). `discover/CMakeLists.txt` turns it into `EmporiumVersion.h`; `main.cpp` gives it to `KAboutData`, so the About page, `emporium --version` and the crash handler say 0.11.0. `PROJECT_VERSION` stays the version of Discover (6.5.6): it names the plugin identifiers (`DISCOVER_PLUGIN_IID`), the user agent of the firmware backend and the "Based on KDE Discover 6.5.6" credit (`git grep -n -E "PROJECT_VERSION|DiscoverVersion"`). The metainfo file has no `<release>` entry, as before | owner's decision of 10 Dec.; it replaces "the version is the one of Discover" |
 
 Kept on purpose (internal names): the CMake targets, plugins, libraries, QML
 modules (`org.kde.discover*`), the `Souk*.qml` file names, the translation
@@ -1006,7 +1030,7 @@ scratch tree; the other steps were never run as a whole.
 | File | What changed |
 |---|---|
 | `CMakeLists.txt` (root) | `WITH_KCM` and `WITH_NOTIFIER` off by default |
-| `discover/CMakeLists.txt` | program name, desktop and metainfo files, icon, no `snap:` and `apt:` handlers |
+| `discover/CMakeLists.txt` | program name, desktop and metainfo files, icon, no `snap:` and `apt:` handlers; includes `EmporiumVersion.cmake` |
 | `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews` saved when changed; `restore()` keeps the maximised state; `openApplication()` does not open a plain package in place of the application |
 | `libdiscover/backends/PackageKitBackend/PKTransaction.cpp` | removal asks for confirmation only when other applications go too, with a text for beginners; raw status logged at debug level |
 | `libdiscover/backends/PackageKitBackend/PackageKitUpdater.cpp` | progress per package logged at debug level |
@@ -1022,7 +1046,7 @@ scratch tree; the other steps were never run as a whole.
 | `discover/autotests/CMakeLists.txt` | `SelectionParserTest` |
 | `discover/discoversettings.kcfg` | `showReviews` |
 | `discover/qml/ApplicationsListPage.qml` | `listDelegate` alias |
-| `discover/main.cpp` | `KAboutData`: identity |
+| `discover/main.cpp` | `KAboutData`: identity, version of Emporium (`EmporiumVersion.h`) |
 | `discover/qml/Navigation.qml` | window type, application page, category page, no stars in lists while reviews are off |
 | `discover/qml/qmldir` | `SoukWindow`, `SoukCategories` |
 | `discover/resources.qrc` | the `Souk*.qml` files |

@@ -15,6 +15,10 @@ Base: KDE Discover `v6.5.6`.
 
 ### Added
 
+- Emporium has its own version, 0.11.0, defined in `EmporiumVersion.cmake`
+  and shown by the About page and `--version`. The credits say "Based on
+  KDE Discover 6.5.6"; the author is "VertOurs (Raphaël Perrin)".
+- `tools/icon-compare.sh` renders two versions of the icon side by side.
 - `docs/POLKIT.md` (in French): why the password comes back every five
   minutes, what other distributions ship, the options and their risks. Two
   optional files in `packaging/polkit/`, installed by nothing: a polkit rule
@@ -120,6 +124,10 @@ Base: KDE Discover `v6.5.6`.
 
 ### Changed
 
+- Icon redrawn: the sign fills the square, without the bubbles, the post on
+  the left edge and a larger panel (`docs/screenshots/icon-compare.png`).
+- The links of the About page, the metainfo file and the README point to
+  github.com/VertOurs/Emporium.
 - The menu has "Preferences" (Ctrl+Shift+,: preferred source, reviews,
   updates), "Sources" (Flatpak remotes and repositories), "Keyboard
   Shortcuts" (Ctrl+Alt+,, a dialog listing them) and "About". They replace

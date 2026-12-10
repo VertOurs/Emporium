@@ -86,8 +86,8 @@ come from org.kde.discover.appdata.xml. Do not edit by hand.
   <developer id="io.github.vertours">
     <name>Raphaël Perrin</name>
   </developer>
-  <url type="homepage">https://github.com/VertOurs/souk</url>
-  <url type="bugtracker">https://github.com/VertOurs/souk/issues</url>
+  <url type="homepage">https://github.com/VertOurs/Emporium</url>
+  <url type="bugtracker">https://github.com/VertOurs/Emporium/issues</url>
   <categories>
     <category>System</category>
   </categories>

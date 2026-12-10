@@ -9,6 +9,7 @@
 
 #include "DiscoverObject.h"
 #include "DiscoverVersion.h"
+#include "EmporiumVersion.h"
 #include <DiscoverBackendsFactory.h>
 #include <KAboutData>
 #include <KCrash>
@@ -133,26 +134,28 @@ int main(int argc, char **argv)
     // the strings of Emporium itself are in the "emporium" domain.
     KAboutData about(QStringLiteral("emporium"),
                      QStringLiteral("Emporium"),
-                     version,
+                     QStringLiteral(EMPORIUM_VERSION), // Emporium's own version, not the one of Discover
                      i18n("An application explorer"),
                      KAboutLicense::GPL,
-                     QStringLiteral("© 2026 Raphaël Perrin\n© 2010-2025 KDE Discover"));
+                     QStringLiteral("© 2026 VertOurs (Raphaël Perrin)\n© 2010-2025 KDE Discover"));
     about.setOrganizationDomain("vertours.github.io");
     about.setDesktopFileName(QStringLiteral("io.github.vertours.Emporium"));
-    about.setHomepage(QStringLiteral("https://github.com/VertOurs/souk"));
-    about.setBugAddress("https://github.com/VertOurs/souk/issues");
-    about.addAuthor(QStringLiteral("Raphaël Perrin (Raf)"), i18ndc("emporium", "@info:credit", "Author and maintainer"));
-    // Emporium is KDE Discover with another interface: its authors, as Discover names them
+    about.setHomepage(QStringLiteral("https://github.com/VertOurs/Emporium"));
+    about.setBugAddress("https://github.com/VertOurs/Emporium/issues");
+    about.addAuthor(QStringLiteral("VertOurs (Raphaël Perrin)"), i18ndc("emporium", "@info:credit", "Author and maintainer"));
+    // Emporium is KDE Discover with another interface: its authors, as Discover names them.
+    // "version" is the version of Discover (DiscoverVersion.h).
+    const QString basedOn = i18ndc("emporium", "@info:credit %1 is a version number such as 6.5.6", "Based on KDE Discover %1", version);
     about.addCredit(i18n("Aleix Pol Gonzalez"),
-                    i18ndc("emporium", "@info:credit", "Based on KDE Discover"),
+                    basedOn,
                     QStringLiteral("aleixpol@kde.org"),
                     QStringLiteral("https://proli.net"));
     about.addCredit(i18n("Nate Graham"),
-                    i18ndc("emporium", "@info:credit", "Based on KDE Discover"),
+                    basedOn,
                     QStringLiteral("nate@kde.org"),
                     QStringLiteral("https://pointieststick.com/"));
     about.addCredit(i18n("Dan Leinir Turthra Jensen"),
-                    i18ndc("emporium", "@info:credit", "Based on KDE Discover"),
+                    basedOn,
                     QStringLiteral("admin@leinir.dk"),
                     QStringLiteral("https://leinir.dk/"));
     about.setProgramLogo(app.windowIcon());
