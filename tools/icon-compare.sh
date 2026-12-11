@@ -16,6 +16,10 @@
 set -euo pipefail
 [ $# = 3 ] || { sed -n '5,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2; }
 old=$1 new=$2 out=$3
+# ImageMagick 7 (Mageia 10) calls the command "magick" and warns at every "convert"
+if command -v magick > /dev/null; then
+    convert() { magick "$@"; }
+fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 height=288

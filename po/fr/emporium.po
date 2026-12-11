@@ -402,6 +402,11 @@ msgid "32-bit Software"
 msgstr "Logiciels 32 bits"
 
 #: discover/qml/SoukSourceLabels.qml
+msgctxt "@title:group the card of the firmware updates"
+msgid "Hardware"
+msgstr "Matériel"
+
+#: discover/qml/SoukSourceLabels.qml
 msgctxt "@option:check group of repositories"
 msgid "32-bit"
 msgstr "32 bits"

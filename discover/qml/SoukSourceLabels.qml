@@ -22,8 +22,10 @@ import QtQml
  *     the channels mageia, updates, updates_testing, backports and
  *     backports_testing and the architectures x86_64 and i686. Only
  *     mageia-x86_64 and updates-x86_64 are enabled on a new system.
- *   - firmware: the remotes of fwupd (/etc/fwupd/remotes.d/*.conf: lvfs,
- *     lvfs-testing, lvfs-embargo, vendor-directory).
+ *   - firmware: the remotes of fwupd (/etc/fwupd/remotes.d/*.conf). The
+ *     fwupd 2.1.1 of Mageia 10 has lvfs, lvfs-testing and vendor-directory
+ *     (read in mageia:10 on 2026-12-11); lvfs-embargo comes with other
+ *     builds of fwupd.
  *   - Flatpak: the names of the remotes (flathub…).
  *
  * Rule of the main page (owner, 2026-12-10): an ordinary user understands
@@ -45,7 +47,7 @@ QtObject {
      *                  group.
      * Groups that have the same "section" share a card. The title of the
      * card is sectionTitles[section], or the name of the backend the sources
-     * come from ("Mageia 10", "Firmware Updates") when there is none.
+     * come from ("Mageia 10") when there is none.
      * A group none of whose sources exists on the system is not shown.
      */
     readonly property var groups: [
@@ -95,6 +97,10 @@ QtObject {
 
     readonly property var sectionTitles: ({
         "32bit": i18ndc("emporium", "@title:group", "32-bit Software"),
+        // Without it the card is named by the fwupd backend: "Firmware
+        // Updates", in French "Mises à jour des microprogrammes" (seen on
+        // Mageia 10 on 2026-12-11), a third word for the same thing
+        "firmware": i18ndc("emporium", "@title:group the card of the firmware updates", "Hardware"),
     })
 
     function group(id: string): var {

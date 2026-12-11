@@ -62,6 +62,10 @@ Base: KDE Discover `v6.5.6`.
 
 ### Fixed
 
+- `tools/check.sh` failed two keyboard paths in a French session (the
+  category chips): the test looked for the English name of a category that
+  is translated. It now compares with the translated name; all paths pass
+  in French and in English.
 - The page of an application did not know a package of the distribution
   that has no AppStream metadata: on Mageia 10 the page of Firefox only
   offered Flathub although the RPM was installed (owner, 10 Dec.).
@@ -133,7 +137,8 @@ Base: KDE Discover `v6.5.6`.
   switches, one line "Hardware updates (firmware)" and "Advanced
   Settings…". A group that is partly on says so and one click aligns it;
   its repositories are changed one after the other. The names and
-  descriptions are in one table, `SoukSourceLabels.qml`.
+  descriptions are in one table, `SoukSourceLabels.qml`. The firmware card
+  is titled "Hardware" instead of the name of the fwupd backend.
   From the first Sources page of Emporium (itself `SourcesPage.qml` of
   Discover):
   - kept: the messages of the backends, the confirmation dialogs, the

@@ -168,7 +168,7 @@ reap_strays() {
     local pid
     for pid in $(pgrep -u "$(id -u)" 2> /dev/null); do
         [ "$pid" = "$$" ] && continue
-        if tr '\0' '\n' < "/proc/$pid/environ" 2> /dev/null | grep -q -F "$RUN_HOME"; then
+        if tr '\0' '\n' 2> /dev/null < "/proc/$pid/environ" | grep -q -F "$RUN_HOME"; then
             kill "$pid" 2> /dev/null || true
         fi
     done

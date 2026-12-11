@@ -31,6 +31,9 @@ Item {
     property var installedTypes: []
     property var otherResource: null
     property Item pageBefore: null
+    // The categories of the dummy backend are translated ("factice 2.1" in
+    // French): the chips and the page show the translated name
+    readonly property string subCategory: i18ndc("libdiscover", "Category", "dummy 2.1")
 
     // --- helpers -------------------------------------------------------------
 
@@ -242,7 +245,7 @@ Item {
                     compare(typeName(page), "SoukCategoryPage", "page opened by app.openCategory");
                     compare(appRoot.pageStack.depth, 2, "the category is on top of Explore");
                     compare(appRoot.currentTopLevel, appRoot.topBrowsingComp, "the Explore tab is the current one");
-                    verify(findItem(page, item => typeName(item) === "Chip" && item.text === "dummy 2.1") !== null, "the chip of the sub-category is there");
+                    verify(findItem(page, item => typeName(item) === "Chip" && item.text === root.subCategory) !== null, "the chip of the sub-category is there");
                 },
             ],
         },
@@ -259,7 +262,7 @@ Item {
                     for (let presses = 0; presses < 12 && !reached; presses++) {
                         key(Qt.Key_Tab);
                         const focused = appRoot.activeFocusItem;
-                        reached = typeName(focused) === "Chip" && focused.text === "dummy 2.1";
+                        reached = typeName(focused) === "Chip" && focused.text === root.subCategory;
                     }
                     verify(reached, "Tab reaches the chip of the sub-category");
                     key(Qt.Key_F, Qt.ControlModifier);
@@ -269,7 +272,7 @@ Item {
                 },
                 () => {
                     compare(typeName(page), "SoukCategoryPage", "page opened by the chip");
-                    compare(page.name, "dummy 2.1", "category opened by the chip");
+                    compare(page.name, root.subCategory, "category opened by the chip");
                     compare(page.search, "dummy", "search kept by the chip");
                     compare(searchField.text, "dummy", "text of the search field");
                 },
