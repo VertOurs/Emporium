@@ -531,6 +531,149 @@ Item {
             ],
         },
         {
+            // The dummy backend gets sources named like those of Mageia 10 and of fwupd
+            // (/etc/yum.repos.d of a mageia:10 image, /etc/fwupd/remotes.d): Mageia and the
+            // firmware remote "lvfs" on, the rest off, as on a new Mageia 10.
+            name: "Sources: one switch turns the four repositories of the non-free software and codecs on, one after the other, then off; a part alone is shown and aligned",
+            steps: [
+                () => {
+                    appRoot.currentTopLevel = appRoot.topSourcesComp;
+                    const backend = Discover.SourcesModel.sources[0];
+                    for (const id of root.mageiaSources) {
+                        verify(backend.addSource(id), "source added to the dummy backend: " + id);
+                    }
+                },
+                () => {
+                    for (const id of root.mageiaSources) {
+                        if (!/^(mageia|updates)-x86_64$|^lvfs$|^vendor-directory$/.test(id)) {
+                            setSource(id, false);
+                        }
+                    }
+                },
+                () => {
+                    compare(typeName(page), "SoukSourcesPage", "page of the sources");
+                    compare(page.shownSections.map(section => section.id).join(","), "distribution,32bit,firmware", "cards of the groups");
+                    compare(page.groupState("distribution"), "on", "Mageia and its updates");
+                    compare(page.groupState("nonfree"), "off", "non-free software and codecs on a new system");
+                    compare(page.groupState("32bit"), "off", "32-bit on a new system");
+                    compare(page.groupState("firmware"), "on", "firmware");
+                    compare(page.otherSourcesOn, 10, "sources of the advanced settings that are on (the ten DummySource)");
+                    const info = findItem(page, item => item.objectName === "groupInfo-distribution" && item.visible);
+                    verify(info !== null, "Mageia is shown as an information");
+                    verify(findItem(page, item => item.objectName === "groupRepair-distribution" && item.visible) === null, "without a button while it is all on");
+                    verify(findItem(page, item => item.objectName === "source-lvfs-testing" && item.visible) === null, "lvfs-testing is not on the main page");
+                    verify(findItem(page, item => item.objectName === "source-DummySource0" && item.visible) === null, "nor are the sources without a group");
+                    // count the refreshes the page asks for, instead of running one (15 s and a dialog on the dummy backend)
+                    root.refreshRequests = 0;
+                    page.refreshesLists = false;
+                    page.refreshWanted.connect(() => root.refreshRequests++);
+                    verify(tabTo("group-nonfree"), "Tab reaches the switch of the non-free software and codecs");
+                    verify(!appRoot.activeFocusItem.checked, "it is off");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    compare(page.groupState("nonfree"), "on", "the group after Space");
+                    for (const id of ["mageia-x86_64-nonfree", "updates-x86_64-nonfree", "mageia-x86_64-tainted", "updates-x86_64-tainted"]) {
+                        verify(page.sourceById(id).on, id + " is on");
+                    }
+                    compare(page.chainGroup, "", "the work is over");
+                    compare(page.groupState("32bit-nonfree"), "off", "the 32-bit group was not touched");
+                    compare(root.refreshRequests, 1, "refreshes asked for once the repositories are on");
+                    compare(appRoot.activeFocusItem?.objectName, "group-nonfree", "the switch kept the focus");
+                    verify(appRoot.activeFocusItem.checked, "and is checked");
+                    setSource("updates-x86_64-tainted", false);
+                },
+                () => {
+                    compare(page.groupState("nonfree"), "mixed", "one repository off: the group is mixed");
+                    const groupSwitch = findItem(page, item => item.objectName === "group-nonfree");
+                    verify(!groupSwitch.checked, "a mixed group is not shown as on");
+                    verify(groupSwitch.description.length > groupSwitch.parent.group.description.length, "and its description says so: " + groupSwitch.description);
+                    verify(tabTo("group-nonfree"), "Tab reaches the switch again");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    compare(page.groupState("nonfree"), "on", "Space on a mixed group turns all of it on");
+                    compare(root.refreshRequests, 2, "refreshes asked for");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    compare(page.groupState("nonfree"), "off", "Space on a group that is on turns all of it off");
+                    verify(!appRoot.activeFocusItem.checked, "the switch shows it");
+                    compare(root.refreshRequests, 2, "no refresh after turning repositories off");
+                    setSource("updates-x86_64", false);
+                },
+                () => {
+                    compare(page.groupState("distribution"), "mixed", "updates of Mageia off");
+                    verify(tabTo("groupRepair-distribution"), "a button shows, and Tab reaches it");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    compare(page.groupState("distribution"), "on", "the button turned the updates of Mageia back on");
+                },
+            ],
+        },
+        {
+            name: "Sources: the 32-bit section has two switches, off on a new system; each one turns on its own repositories",
+            steps: [
+                () => {
+                    compare(typeName(page), "SoukSourcesPage", "page of the sources");
+                    verify(tabTo("group-32bit"), "Tab reaches the 32-bit switch");
+                    verify(!appRoot.activeFocusItem.checked, "off");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    compare(page.groupState("32bit"), "on", "32-bit after Space");
+                    verify(page.sourceById("mageia-i686").on && page.sourceById("updates-i686").on, "the 32-bit repository and its updates");
+                    compare(page.groupState("32bit-nonfree"), "off", "the non-free 32-bit group is another switch");
+                    verify(tabTo("group-32bit-nonfree"), "Tab reaches the second 32-bit switch");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    compare(page.groupState("32bit-nonfree"), "on", "non-free 32-bit after Space");
+                },
+            ],
+        },
+        {
+            name: "Sources: Tab and Space open the advanced settings, which list every source with a plain name and its technical name; Space toggles one",
+            steps: [
+                () => {
+                    verify(tabTo("advancedSettings"), "Tab reaches the button of the advanced settings");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    compare(typeName(page), "SoukSourcesAdvancedPage", "page opened by the button");
+                    compare(appRoot.pageStack.depth, 2, "on top of the Sources page");
+                    const testing = findItem(page, item => item.objectName === "source-updates_testing-x86_64" && item.visible);
+                    verify(testing !== null, "the testing repository is listed");
+                    verify(testing.text !== "updates_testing-x86_64", "under a plain name: " + testing.text);
+                    verify(testing.description.indexOf("updates_testing-x86_64") >= 0, "with its technical name: " + testing.description);
+                    verify(findItem(page, item => item.objectName === "source-lvfs-testing" && item.visible) !== null, "and so is lvfs-testing");
+                    verify(findItem(page, item => item.objectName === "source-DummySource0" && item.visible) !== null, "and a source nobody described");
+                    verify(!testing.checked, "testing is off");
+                    verify(tabTo("source-updates_testing-x86_64"), "Tab reaches it");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    const testing = findItem(page, item => item.objectName === "source-updates_testing-x86_64");
+                    verify(testing.checked, "Space turned it on, alone");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    verify(!findItem(page, item => item.objectName === "source-updates_testing-x86_64").checked, "and off again");
+                    // back to the Sources page, then leave the dummy backend as it was
+                    appRoot.pageStack.goBack();
+                },
+                () => {
+                    compare(typeName(page), "SoukSourcesPage", "page after going back");
+                    const backend = Discover.SourcesModel.sources[0];
+                    for (const id of root.mageiaSources) {
+                        backend.removeSource(id);
+                    }
+                },
+                () => compare(page.shownSections.length, 0, "no group is left without their sources"),
+            ],
+        },
+        {
             // Last: the dummy backend answers a refresh with a message, shown in a dialog
             name: "F5 refreshes from any page; the menu has Preferences, Sources, Keyboard Shortcuts and About; Ctrl+Alt+, lists the shortcuts",
             steps: [
@@ -559,6 +702,32 @@ Item {
         },
     ]
 
+    // Sources named like those of Mageia 10 and of fwupd, for the dummy backend
+    readonly property var mageiaSources: [
+        "mageia-x86_64", "updates-x86_64", "mageia-x86_64-nonfree", "updates-x86_64-nonfree", "mageia-x86_64-tainted", "updates-x86_64-tainted",
+        "mageia-i686", "updates-i686", "mageia-i686-nonfree", "updates-i686-nonfree", "mageia-i686-tainted", "updates-i686-tainted",
+        "updates_testing-x86_64", "backports-x86_64", "mageia-x86_64-debuginfo", "lvfs", "lvfs-testing", "vendor-directory",
+    ]
+
+    // Turn a source of the Sources page on or off through the model, as its switch does
+    function setSource(id: string, on: bool): void {
+        const source = page.sourceById(id);
+        verify(source !== null, "the source exists: " + id);
+        Discover.SourcesModel.setData(Discover.SourcesModel.index(source.index, 0), on ? Qt.Checked : Qt.Unchecked, Qt.CheckStateRole);
+    }
+
+    // Press Tab until the item with this object name has the focus
+    function tabTo(objectName: string): bool {
+        for (let presses = 0; presses < 300; presses++) {
+            if (appRoot.activeFocusItem?.objectName === objectName) {
+                return true;
+            }
+            key(Qt.Key_Tab);
+        }
+        return appRoot.activeFocusItem?.objectName === objectName;
+    }
+
+    property int refreshRequests: 0
     property Item sourceSwitch: null
     property bool sourceWasChecked: false
 

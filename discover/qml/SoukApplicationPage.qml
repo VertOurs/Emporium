@@ -552,6 +552,27 @@ DiscoverPage {
             }
         }
 
+        // Emporium (2026): the application is installed from a package of the distribution that the
+        // catalog does not know (see preferInstalledSource()). Right under the header: lower, under the
+        // screenshots, nobody would see it.
+        Kirigami.InlineMessage {
+            objectName: "installedPackageMessage"
+
+            Layout.fillWidth: true
+            visible: appInfo.installedPackage !== null
+            type: Kirigami.MessageType.Information
+            text: appInfo.installedPackage
+                ? i18ndc("emporium", "@info %1 is the name of an application, %2 a source such as Mageia 10, %3 the name of a package",
+                         "%1 is already installed from %2 (package %3).",
+                         appInfo.application.name, appInfo.installedPackage.displayOrigin, appInfo.installedPackage.packageName)
+                : ""
+            actions: Kirigami.Action {
+                icon.name: "go-next-symbolic"
+                text: i18ndc("emporium", "@action:button", "Show the Installed Version")
+                onTriggered: Navigation.openApplication(appInfo.installedPackage)
+            }
+        }
+
         // Information tiles
         GridLayout {
             Layout.fillWidth: true
@@ -634,26 +655,6 @@ DiscoverPage {
 
             carouselModel: Discover.ScreenshotsModel {
                 application: appInfo.application
-            }
-        }
-
-        // Emporium (2026): the application is installed from a package of the distribution that the
-        // catalog does not know (see preferInstalledSource())
-        Kirigami.InlineMessage {
-            objectName: "installedPackageMessage"
-
-            Layout.fillWidth: true
-            visible: appInfo.installedPackage !== null
-            type: Kirigami.MessageType.Information
-            text: appInfo.installedPackage
-                ? i18ndc("emporium", "@info %1 is the name of an application, %2 a source such as Mageia 10, %3 the name of a package",
-                         "%1 is already installed from %2 (package %3).",
-                         appInfo.application.name, appInfo.installedPackage.displayOrigin, appInfo.installedPackage.packageName)
-                : ""
-            actions: Kirigami.Action {
-                icon.name: "go-next-symbolic"
-                text: i18ndc("emporium", "@action:button", "Show the Installed Version")
-                onTriggered: Navigation.openApplication(appInfo.installedPackage)
             }
         }
 

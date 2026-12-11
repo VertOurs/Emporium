@@ -24,7 +24,8 @@ newer Discover").
 | Search | `ApplicationsListPage.qml` (upstream) | Reused as is. |
 | Installed | `SoukInstalledPage.qml` (new) | Upstream `ApplicationsListPage.qml` with `SoukInstalledDelegate.qml`: badge RPM or Flatpak, large Remove button. |
 | Updates | `UpdatesPage.qml` (upstream) | Reused as is. Firmware (fwupd) updates show up here. |
-| Settings | `SoukSourcesPage.qml` (new) | Preferred source, then one switch per source. Same models as the upstream `SourcesPage.qml`. Opened from the menu. |
+| Preferences | `SoukPreferencesPage.qml` (new) | Preferred source, reviews, updates. Opened from the menu. |
+| Sources | `SoukSourcesPage.qml`, `SoukSourcesAdvancedPage.qml` (new) | See "Sources" below. Same models as the upstream `SourcesPage.qml`. Opened from the menu. |
 | About | `SoukAboutPage.qml` (new) | The `KAboutData` of the application, without the list of libraries. Opened from the menu. |
 
 ## GNOME Software element to Kirigami equivalent
@@ -59,6 +60,40 @@ Differences from the brief, imposed by the sources:
   provides them as a QML block (`bottomObjects`), shown at the end of the
   page, after "External Links", as in Discover.
 - Firmware has no page of its own in Discover: it is part of Updates.
+
+## Sources
+
+Rule: an ordinary user understands every line of the main page; everything
+else is one click away, in "Advanced Settings…".
+
+- The main page shows groups, not repositories. A group is a line of the
+  table `SoukSourceLabels.qml` and gathers the sources whose identifiers
+  match its pattern. A repository and its updates are always in the same
+  group, and so are Nonfree and Tainted: the page offers no way to have one
+  without the other.
+- Three kinds of lines: an information (the distribution itself, always
+  on), a switch for a group, and one switch per source for what has no
+  group (Flatpak remotes; the repositories of a distribution the table does
+  not know).
+- The table is the only place where a source gets a name: no backend is
+  changed, and a distribution adapts Emporium by editing one QML file.
+- The advanced page is the list Discover had, with a name, a sentence and
+  the technical name for each source.
+- A group is applied one repository at a time, so that polkit asks once
+  (`docs/POLKIT.md`).
+
+Left for later (it did not fit in the night of 11 Dec.):
+
+- the check on the real PackageKit of Mageia, and the count of password
+  dialogs for one group (`docs/internal/STATE.md`, "Point 4");
+- a sign on the main page when a change was refused (today the switch just
+  stays where it was);
+- a refresh of the lists after a group is turned off;
+- names for the sources of other distributions, and for the 32-bit
+  repositories of other architectures;
+- the table read from a data file at run time, as the selection and the
+  list of applications known under two names are, instead of a QML file
+  compiled into the program.
 
 ## Look
 

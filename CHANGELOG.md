@@ -124,6 +124,31 @@ Base: KDE Discover `v6.5.6`.
 
 ### Changed
 
+- Sources page in plain words (owner, 10 Dec.). The main page has the
+  Flatpak remotes with a "View Applications" button, "Mageia" as an
+  information, one switch "Non-free software and codecs" (Nonfree, Tainted
+  and their updates together), a "32-bit Software" section with two
+  switches, one line "Hardware updates (firmware)" and "Advanced
+  Settings…". A group that is partly on says so and one click aligns it;
+  its repositories are changed one after the other. The names and
+  descriptions are in one table, `SoukSourceLabels.qml`.
+  From the first Sources page of Emporium (itself `SourcesPage.qml` of
+  Discover):
+  - kept: the messages of the backends, the confirmation dialogs, the
+    actions of a backend ("Add Flathub"), one switch per source for a
+    distribution the table does not know;
+  - moved to "Advanced Settings…": one switch per repository, the buttons
+    that change the priority of a source, "Add Source…", removing a source,
+    the filter by the search field (typing on the main page now searches
+    applications);
+  - replaced: the "Show contents" arrow by the "View Applications" button,
+    "Show all repositories" by "Advanced Settings…", the six named
+    repositories of Mageia by the groups;
+  - dropped: a repository that is on is no longer listed on the main page
+    when it belongs to no group (the button of the advanced settings says
+    how many such sources are on).
+  Checked on the dummy backend and on the Flatpak and apt backends of an
+  Ubuntu 26.04 container; not on the dnf5 backend of Mageia.
 - Icon redrawn: the sign fills the square, without the bubbles, the post on
   the left edge and a larger panel (`docs/screenshots/icon-compare.png`).
 - The links of the About page, the metainfo file and the README point to

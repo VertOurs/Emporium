@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- session de nuit du 11 déc., point en cours : 4
+- session de nuit du 11 déc., point en cours : 5
 - Branch: `claude/lot11-finishing`, from `claude/lot10-finishing` at
   `76276ffa4` (which comes from `claude/lot9-repo-alignment`,
   `claude/lot8-progress`, `claude/lot7-bugs-real-machine` and `Main` at
@@ -18,9 +18,9 @@ proves it, or says "not verified".
   branches. Nothing is merged into `Main`.
 - Pull request "Lots 7 à 10" (`claude/lot10-finishing` into `Main`):
   https://github.com/VertOurs/Emporium/pull/1, opened on 10 Dec., not merged.
-- Last point finished: 3 (version 0.11.0 and About page; icon redrawn).
-  Next: 4 (Sources page in plain words), then 5 (ROADMAP) of the brief of
-  the night, see "Night of 11 Dec. (lot 11)".
+- Last point finished: 4 (Sources page in plain words, advanced settings).
+  Next: 5 (ROADMAP), then the pull request "Lot 11"; see "Night of 11 Dec.
+  (lot 11)".
 - Read "Night of 11 Dec. (lot 11)", "Bench of the night", first: nothing of
   this night ran in `mageia:10`.
 - To check a change: `tools/check.sh` (add `--screenshots` when the interface
@@ -212,7 +212,11 @@ Fix, as small as found:
   description of its own), the page keeps the application and says
   "Firefox is already installed from Mageia (package firefox)" with a button
   "Show the Installed Version" that opens the package on a page of its own
-  (the back button returns). Both decisions are logged at info level.
+  (the back button returns). Both decisions are logged at info level. The
+  message sits right under the header of the page (moved there during
+  point 4: under the screenshots it was out of sight); see
+  `docs/screenshots/application-installed-*.png`, where a resource of the
+  dummy backend stands for the package.
 - `DiscoverObject::openApplication()` (links and `--application`): upstream
   already opened the installed source first; a plain package is no longer
   picked there, so that the page of the application opens, with the message.
@@ -306,6 +310,136 @@ Description in English in a French session. Not a selection bug:
    `docs/screenshots/icon-compare.png`; at 16 px the cube is 6 px wide where
    it was 3 (counted on the enlarged rows). Whether it reads well in
    Plasma's title bar is for the owner's eye.
+
+### Point 4: the Sources page in plain words
+
+Owner's words (10 Dec.): "vendor-directory (vendor automatic)",
+"lvfs-testing": "même moi je ne sais pas trop ce que c'est"; Nonfree and
+Tainted apart are not understood, 95 % of people want both; a repository on
+without its updates makes no sense; the "Show contents" arrow is not
+understood. Rule: an ordinary user understands every line of the main page.
+The backends are not touched: only QML (`git diff --stat 3095ce9b2 --
+libdiscover` is empty for this point).
+
+Identifiers, read this night (not from memory):
+
+- Repositories of Mageia 10, `/etc/yum.repos.d/*.repo` of the `mageia:10`
+  image (package `mageia-repos-10-2.mga10`), 80 of them:
+  `<channel>-<arch>[-nonfree|-tainted][-debuginfo|-source]`, channels
+  `mageia`, `updates`, `updates_testing`, `backports`, `backports_testing`,
+  architectures `x86_64` and `i686` (the i686 ones have no `-source`).
+  `enabled=1` only for `mageia-x86_64` and `updates-x86_64`: every 32-bit
+  repository, Nonfree and Tainted are off on a new system (`awk` over the
+  files).
+- fwupd: `lvfs`, `lvfs-testing`, `lvfs-embargo`, `vendor-directory`
+  (`/etc/fwupd/remotes.d/` of fwupd 2.1.6 in the Ubuntu bench, and
+  `data/remotes.d/` of the fwupd sources); `vendor` exists in the sources
+  and is of the local kind, which the backend of Discover does not list
+  (`FwupdSourcesBackend::populateSources()`). The files of Mageia's fwupd
+  2.1.1 were not read (package not installable this night).
+
+What was built:
+
+- `SoukSourceLabels.qml` (new, a singleton): the one table of names and
+  descriptions, commented, that a distribution can edit. "groups" are the
+  lines of the main page, matched by identifier; `describe()` names single
+  sources for the advanced settings (channel, then qualifiers: "Updates
+  (non-free, 32-bit)").
+- `SoukSourcesPage.qml`, main page: the Flatpak remotes (a remote the table
+  does not know keeps its name), each with a text button "View
+  Applications" in place of the arrow (same call,
+  `Navigation.openApplicationListSource`); then one card per section of the
+  table: "Mageia" as an information without a switch (Core and its
+  updates), one switch "Non-free software and codecs" for Nonfree, Tainted
+  and their updates (four repositories), a section "32-bit Software" with
+  the switches "32-bit" and "32-bit non-free software and codecs", and one
+  line "Hardware updates (firmware)" that drives `lvfs`; then "Advanced
+  Settings…".
+  - A group that is partly on shows it (the switch is off and its
+    description adds "Only a part of it is on: a click turns all of it
+    on"), and a click aligns all of it. The information line of Mageia
+    turns into a warning with a "Turn It Back On" button when a part of it
+    is off.
+  - A backend none of whose sources is in a group (another distribution) is
+    listed whole, one switch per source, as before.
+  - The sources of the advanced settings that are on are counted next to
+    the button ("2 other sources are on"), `vendor-directory` left out.
+- `SoukSourcesAdvancedPage.qml` (new), pushed by the button, with the back
+  button of the window: every source of every backend, a plain name, a
+  sentence and the technical name in small letters, and the buttons that
+  order, add and remove sources. It replaces "Show all repositories". The
+  search field filters this page (it no longer filters the main page, where
+  typing now searches applications).
+- `SoukSourceDelegate.qml` (new): the switch of one source, shared by both
+  pages.
+- One group, several repositories: the page changes them one after the
+  other, each one after the model shows the previous one changed, and asks
+  for a refresh of the lists at the end when repositories were turned on
+  (the action of F5). This is the same idea as "Enable for Emporium" of
+  lot 9, written again in QML because that code is private to the
+  PackageKit sources backend and only turns repositories on; lot 9 itself
+  is unchanged. A change that is refused stops the work: the page learns it
+  from the message PackageKit's backend sends, or after two minutes.
+- A defect found on the way: `FormSwitchDelegate` of Kirigami Addons 1.11
+  assigns its own `checked` when its switch moves, which removes a binding
+  set on it; a switch then stops following a change made elsewhere. The
+  switches of the sources now follow the model explicitly (seen as a
+  failing step of the keyboard test before the fix: a group shown on while
+  its repositories were off).
+
+Checked, Ubuntu bench:
+
+- `tools/check.sh --screenshots`: all checks passed, 8 unit tests, 9
+  headless starts, 22 keyboard paths. New paths, on the dummy backend given
+  sources named like those above: "Sources: one switch turns the four
+  repositories of the non-free software and codecs on, one after the other,
+  then off; a part alone is shown and aligned" (also the "Turn It Back On"
+  button, the focus kept on the switch, one refresh asked after "on", none
+  after "off"), "Sources: the 32-bit section has two switches…", "Sources:
+  Tab and Space open the advanced settings…". The log of the first one
+  says "group nonfree on: 4 source(s) to change, one after the other:
+  mageia-x86_64-nonfree, updates-x86_64-nonfree, mageia-x86_64-tainted,
+  updates-x86_64-tainted" then "done 4 of 4 changed".
+- Screenshots, light and dark: `sources-*.png`, `sources-narrow-*.png`,
+  `sources-advanced-*.png` (the dummy backend with the same sources, hence
+  the card titles "Dummy" where the real system says "Mageia 10" and
+  "Firmware Updates"). The French texts were read on a French pass of the
+  same screenshots, not committed.
+- Real backends of the bench (PackageKit with apt, Flatpak with the local
+  remote), French session, `--mode sources`: the Flatpak card shows the
+  remote under its own name with "Voir les applications" and "Ajouter
+  Flathub"; Ubuntu's sources, which the table does not know, are listed
+  whole; "Paramètres avancés…" follows.
+- In French two older keyboard paths fail (`EMPORIUM_LOCALE=fr_FR.UTF-8`:
+  "--category opens the category page with its chips" and "A chip keeps the
+  search of the category"); they do not touch this page and were not
+  investigated. The owner's runs of lots 7 to 10 used `en_US.UTF-8`.
+
+Not done, not verified:
+
+- The test the brief asks on the real PackageKit of Mageia (`dnf5 repolist`
+  before and after the combined switch): impossible this night, see "Bench
+  of the night". The apt backend of the bench cannot stand in: its sources
+  have other identifiers.
+- How many password dialogs one group switch shows: not measured (no logind
+  session in a container, and no dnf5 backend). Expected from the sources
+  read at point 1: one, since the four `RepoEnable` calls follow each other
+  within polkit's 5 minutes and use the same action
+  (`system-sources-configure`, `auth_admin_keep`).
+- That PackageKit's dnf5 backend announces each change
+  (`repoListChanged`), which the chain waits for: seen by the owner on
+  8 Dec. for lot 9 ("each enabled repository makes PackageKit announce a new
+  list"), not seen again with this page.
+- A refused change on a real backend (the dummy one never refuses).
+- fwupd: the line was only seen with a source named `lvfs` of the dummy
+  backend; fwupd asks to accept a licence for some remotes
+  (`proceedRequest`), a path kept from Discover and not exercised.
+- Turning a group off does not refresh the lists.
+- aarch64 has no 32-bit section; other 32-bit architectures are not in the
+  table.
+
+To test on the real machine: the list at the end of `ROADMAP.md` and of the
+pull request "Lot 11".
 
 ## Owner's tests on the real machine (8 Dec. 2026)
 
@@ -806,7 +940,7 @@ The four reports are in `docs/internal/review/`. Status after lot 1:
 | Explore | `SoukBrowsingPage`, `SoukSelection`, `SoukSectionHeading`, `SoukTileGrid`, `SoukCategoryTile`, `SoukAppRow`, `SoukAppCard`, `SoukCategoryPage`, `SoukCategories`; data: `discover/data/selection-mageia.txt` |
 | Plasma, Installed | `SoukPlasmaPage`, `SoukInstalledPage`, `SoukInstalledDelegate`, `SoukSourceBadge` |
 | Application page | `SoukApplicationPage`, `SoukInfoTile`; packages without AppStream metadata: `PackageAliases.h`, lines `package:` of `libdiscover/data/emporium-same-applications.txt` |
-| About, settings | `SoukAboutPage`, `SoukSourcesPage` |
+| About, settings | `SoukAboutPage`, `SoukSourcesPage` (Preferences and Sources), `SoukSourcesAdvancedPage`, `SoukSourceDelegate`, `SoukSourceLabels` (the table of names) |
 | Translations | `po/fr/emporium.po`, checked by `tools/check-po.py` |
 | Documents | `README.md`, `COPYING`, `docs/PRIVACY.md`, `DESIGN.md`, `CHANGELOG.md`, `docs/TESTING.md`, `docs/screenshots/` |
 
@@ -1048,7 +1182,7 @@ scratch tree; the other steps were never run as a whole.
 | `discover/qml/ApplicationsListPage.qml` | `listDelegate` alias |
 | `discover/main.cpp` | `KAboutData`: identity, version of Emporium (`EmporiumVersion.h`) |
 | `discover/qml/Navigation.qml` | window type, application page, category page, no stars in lists while reviews are off |
-| `discover/qml/qmldir` | `SoukWindow`, `SoukCategories` |
+| `discover/qml/qmldir` | `SoukWindow`, `SoukCategories`, `SoukSourceLabels` |
 | `discover/resources.qrc` | the `Souk*.qml` files |
 | `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists; one call into `PackageAliases.h` when an application is asked by its identifier |
 | `libdiscover/backends/PackageKitBackend/PackageKitBackend.h` | same |
@@ -1082,5 +1216,5 @@ untouched: upstream changes them at every translation sync.
 | `SoukCategoryPage.qml` | inherits `ApplicationsListPage.qml`, sets its page `header` | v6.5.6 |
 | `io.github.vertours.Emporium.desktop.cmake` | `org.kde.discover.desktop.cmake`, through `tools/sync-upstream-l10n.py` (`tools/check.sh` fails when it is out of date) | v6.5.6 |
 | `io.github.vertours.Emporium.metainfo.xml` | `org.kde.discover.appdata.xml`, same script | v6.5.6 |
-| `SoukSourcesPage.qml` | `SourcesPage.qml` (models, dialogs, per-source actions), replaces it | v6.5.6 |
+| `SoukSourcesPage.qml`, `SoukSourcesAdvancedPage.qml`, `SoukSourceDelegate.qml` | `SourcesPage.qml` (models, dialogs, per-source actions), replace it | v6.5.6 |
 | `SoukAboutPage.qml` | `FormCard.AboutPage` of Kirigami Addons (layout and strings), replaces `AboutPage.qml` | Kirigami Addons of Mageia 10 |
