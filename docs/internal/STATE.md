@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- session de nuit du 11 déc., point en cours : 5
+- session de nuit du 11 déc., point en cours : aucun (points 1 à 5 faits)
 - Branch: `claude/lot11-finishing`, from `claude/lot10-finishing` at
   `76276ffa4` (which comes from `claude/lot9-repo-alignment`,
   `claude/lot8-progress`, `claude/lot7-bugs-real-machine` and `Main` at
@@ -18,9 +18,16 @@ proves it, or says "not verified".
   branches. Nothing is merged into `Main`.
 - Pull request "Lots 7 à 10" (`claude/lot10-finishing` into `Main`):
   https://github.com/VertOurs/Emporium/pull/1, opened on 10 Dec., not merged.
-- Last point finished: 4 (Sources page in plain words, advanced settings).
-  Next: 5 (ROADMAP), then the pull request "Lot 11"; see "Night of 11 Dec.
-  (lot 11)".
+- Last point finished: 5 (`ROADMAP.md`, rule 17 of `CLAUDE.md`). Next:
+  nothing planned by the brief of the night. The owner's tests come first
+  (list at the end of `ROADMAP.md`), then their choices on `docs/POLKIT.md`
+  and on the roadmap.
+- Pull request "Lot 11" (`claude/lot11-finishing` into `Main`), to merge
+  after "Lots 7 à 10": opened at the end of the night, see its link in the
+  last message of the session; not merged.
+- First thing a next session should do if it can reach a Mageia mirror:
+  build in `mageia:10`, run `tools/check.sh` there and the checks listed
+  as "not verified" under points 1, 2 and 4.
 - Read "Night of 11 Dec. (lot 11)", "Bench of the night", first: nothing of
   this night ran in `mageia:10`.
 - To check a change: `tools/check.sh` (add `--screenshots` when the interface
@@ -440,6 +447,16 @@ Not done, not verified:
 
 To test on the real machine: the list at the end of `ROADMAP.md` and of the
 pull request "Lot 11".
+
+### Point 5: roadmap
+
+`ROADMAP.md` at the root, in French, titled as a proposal for the owner to
+validate: scope of V1, V2 and later, as dictated by the brief, with what was
+done this night marked "fait, à tester", and the list of what the owner
+should test. Rule 17 added to `CLAUDE.md` (no new logic in a KDE file of
+`libdiscover`). The two files that keep logic of lots 5 and 9 inside KDE
+files (`ResourcesProxyModel.cpp`, `PackageKitSourcesBackend.cpp`) were not
+reworked: the rule applies from now on.
 
 ## Owner's tests on the real machine (8 Dec. 2026)
 
@@ -942,7 +959,7 @@ The four reports are in `docs/internal/review/`. Status after lot 1:
 | Application page | `SoukApplicationPage`, `SoukInfoTile`; packages without AppStream metadata: `PackageAliases.h`, lines `package:` of `libdiscover/data/emporium-same-applications.txt` |
 | About, settings | `SoukAboutPage`, `SoukSourcesPage` (Preferences and Sources), `SoukSourcesAdvancedPage`, `SoukSourceDelegate`, `SoukSourceLabels` (the table of names) |
 | Translations | `po/fr/emporium.po`, checked by `tools/check-po.py` |
-| Documents | `README.md`, `COPYING`, `docs/PRIVACY.md`, `DESIGN.md`, `CHANGELOG.md`, `docs/TESTING.md`, `docs/screenshots/` |
+| Documents | `README.md`, `ROADMAP.md` (French), `COPYING`, `docs/PRIVACY.md`, `docs/POLKIT.md` (French), `DESIGN.md`, `CHANGELOG.md`, `docs/TESTING.md`, `docs/screenshots/`; optional polkit files: `packaging/polkit/` |
 
 ## Not tested
 

@@ -15,6 +15,8 @@ Base: KDE Discover `v6.5.6`.
 
 ### Added
 
+- `ROADMAP.md` (in French): a proposal of scope for V1 and V2, to be
+  validated by the owner.
 - Emporium has its own version, 0.11.0, defined in `EmporiumVersion.cmake`
   and shown by the About page and `--version`. The credits say "Based on
   KDE Discover 6.5.6"; the author is "VertOurs (Raphaël Perrin)".
