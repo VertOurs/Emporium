@@ -8,10 +8,11 @@ SPDX-License-Identifier: CC0-1.0
 **Proposition, à valider par le propriétaire.** Écrite le 11 déc. 2026, à la
 fin du lot 11. Rien ici n'est décidé tant que le propriétaire ne l'a pas dit.
 
-Légende : **[fait, à tester]** = codé dans la nuit du 11 déc. et vérifié
-dans un conteneur Ubuntu 26.04 seulement (les miroirs Mageia étaient
-injoignables, voir `docs/internal/STATE.md`) ; **[à décider]** = attend un
-choix du propriétaire ; sans mention = à faire.
+Légende : **[fait, à tester]** = codé dans la nuit du 11 déc., puis vérifié
+le 11 déc. au matin dans un conteneur `mageia:10` avec le vrai PackageKit
+(dnf5), le vrai Flathub et fwupd (voir `docs/internal/STATE.md`, « Checks in
+mageia:10 ») ; il reste à le voir sur la vraie machine. **[à décider]** =
+attend un choix du propriétaire ; sans mention = à faire.
 
 ## V1 : la ligne d'arrivée
 
@@ -21,7 +22,9 @@ Bogues
   options sont dans `docs/POLKIT.md`, deux fichiers sont prêts dans
   `packaging/polkit/` (non installés). Côté Emporium, les dépôts d'un groupe
   sont changés l'un après l'autre pour ne demander qu'une fois **[fait, à
-  tester]**.
+  tester]** : dans `mageia:10`, un clic fait 4 demandes à polkit pour la
+  même action et le même processus, donc une seule fenêtre attendue ; la
+  fenêtre elle-même reste à compter sur la vraie machine.
 - Fiche qui ignore le RPM installé (Firefox). **[fait, à tester]** La fiche
   dit « Firefox est déjà installé depuis Mageia (paquet firefox) » et mène à
   la version installée ; quand la source installée a ses propres
@@ -29,7 +32,8 @@ Bogues
   liste toujours pas un RPM sans métadonnées AppStream.
 - Description dans la langue du système. Diagnostic fait : Emporium choisit
   bien le français quand il existe ; Mozilla ne fournit pas de description
-  française pour Firefox. Pistes : reprendre le commentaire traduit du
+  française pour Firefox (vérifié dans le catalogue de Flathub du 11 déc. :
+  aucune traduction pour `org.mozilla.firefox`). Pistes : reprendre le commentaire traduit du
   fichier `.desktop` installé, ou une petite table de résumés français pour
   les applis de la sélection.
 
@@ -91,13 +95,16 @@ Intégration
 2. Une appli installée en RPM et présente sur Flathub (pinta) : ouverte
    depuis une recherche, la fiche montre la source Mageia, avec Supprimer.
 3. Page Sources : l'interrupteur « Logiciels non libres et codecs » active
-   bien les quatre dépôts (`dnf5 repolist` avant et après) ; compter les
-   demandes de mot de passe ; les deux interrupteurs 32 bits ; la ligne des
+   bien les quatre dépôts (vu dans `mageia:10` ; à revoir sur la vraie
+   machine avec `dnf5 repolist` avant et après) ; **compter les demandes de
+   mot de passe** (une seule attendue, c'est le seul point qu'un conteneur
+   ne peut pas montrer) ; les deux interrupteurs 32 bits ; la ligne des
    micrologiciels ; « Paramètres avancés… » et son retour.
 4. À propos : « Emporium 0.11.0 », « VertOurs (Raphaël Perrin) », « Basé
    sur KDE Discover 6.5.6 ».
 5. La nouvelle icône dans la barre de titre et le lanceur.
 6. `docs/POLKIT.md` : lancer les commandes de la fin, choisir une option.
-7. `tools/check.sh` sur la vraie machine : si qmllint signale des notes
-   nouvelles, `tools/check.sh --no-build --update-qmllint-baseline` (la
-   référence a été complétée avec le qmllint d'Ubuntu).
+7. `tools/check.sh` sur la vraie machine : il passe dans `mageia:10`, en
+   français comme en anglais (la référence qmllint a été refaite avec le
+   qmllint de Mageia, et les deux chemins clavier qui échouaient en français
+   depuis le 8 déc. sont corrigés).
