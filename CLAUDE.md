@@ -23,3 +23,4 @@ Read `docs/internal/STATE.md` first ("Reprise" block), then:
 14. As little C++ as possible. Internal names (plugins, libraries, QML module `org.kde.discover`, `Souk*.qml` files) are not renamed.
 15. Never write an em dash in a French text.
 16. Never work on `master` or `Plasma/6.5`: they are KDE's branches.
+17. No new logic in a KDE file of `libdiscover`: the logic goes into a new file, and the KDE file only gets a one-line call.

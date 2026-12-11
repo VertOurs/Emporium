@@ -53,6 +53,9 @@ class DISCOVERCOMMON_EXPORT ResourcesProxyModel : public QAbstractListModel, pub
     Q_INTERFACES(QQmlParserStatus)
     Q_PROPERTY(Roles sortRole READ sortRole WRITE setSortRole NOTIFY sortRoleChanged)
     Q_PROPERTY(Qt::SortOrder sortOrder READ sortOrder WRITE setSortOrder NOTIFY sortOrderChanged)
+    // Emporium: sort by type first (applications, add-ons, application
+    // support, system), for sections in the list (role "type")
+    Q_PROPERTY(bool grouped READ grouped WRITE setGrouped NOTIFY groupedChanged)
     Q_PROPERTY(std::shared_ptr<Category> filteredCategory READ filteredCategory WRITE setFiltersFromCategory NOTIFY categoryChanged)
     Q_PROPERTY(QString filteredCategoryName READ filteredCategoryName WRITE setFilteredCategoryName NOTIFY categoryChanged)
     Q_PROPERTY(QString originFilter READ originFilter WRITE setOriginFilter)
@@ -102,6 +105,10 @@ public:
         LongDescriptionRole,
         SourceIconRole,
         ReleaseDateRole,
+        // Emporium: AbstractResource::Type as a number, for the sections of
+        // the Installed page. Before SearchRelevanceRole so that the numbers
+        // of the roles saved in emporiumrc (page sorting) do not change.
+        TypeRole,
         // This is better that's always the last value as this one should be never saved to disk
         SearchRelevanceRole
     };
@@ -122,6 +129,11 @@ public:
         return m_sortRole;
     }
     void setSortOrder(Qt::SortOrder sortOrder);
+    void setGrouped(bool grouped);
+    bool grouped() const
+    {
+        return m_grouped;
+    }
     Qt::SortOrder sortOrder() const
     {
         return m_sortOrder;
@@ -193,6 +205,7 @@ private:
 
     Roles m_sortRole;
     Qt::SortOrder m_sortOrder;
+    bool m_grouped = false;
 
     bool m_setup = false;
     QString m_categoryName;
@@ -210,6 +223,7 @@ Q_SIGNALS:
     void busyChanged();
     void sortRoleChanged(int sortRole);
     void sortOrderChanged(Qt::SortOrder order);
+    void groupedChanged();
     void categoryChanged();
     void stateFilterChanged();
     void searchChanged(const QString &search);

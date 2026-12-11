@@ -4,7 +4,7 @@
 #
 # Strings shared with Discover stay in plasma-discover.po and libdiscover.po.
 # This catalogue only holds the strings requested with i18nd("emporium", …)
-# in discover/. It is kept by hand; tools/check-po.py (run by tools/check.sh)
+# in discover/ and libdiscover/. It is kept by hand; tools/check-po.py (run by tools/check.sh)
 # fails when it no longer matches the code.
 #
 msgid ""
@@ -95,9 +95,9 @@ msgid "Author and maintainer"
 msgstr "Auteur et mainteneur"
 
 #: discover/main.cpp
-msgctxt "@info:credit"
-msgid "Based on KDE Discover"
-msgstr "Basé sur KDE Discover"
+msgctxt "@info:credit %1 is a version number such as 6.5.6"
+msgid "Based on KDE Discover %1"
+msgstr "Basé sur KDE Discover %1"
 
 #: discover/DiscoverObject.cpp
 msgctxt "@info:tooltip %1 is the name of this application"
@@ -206,80 +206,7 @@ msgctxt ""
 msgid "Source: %1"
 msgstr "Source : %1"
 
-#: discover/qml/SoukSourcesPage.qml
-msgctxt "@title:tab"
-msgid "General"
-msgstr "Général"
 
-#: discover/qml/SoukSourcesPage.qml
-msgctxt "@title:tab"
-msgid "Repositories"
-msgstr "Dépôts"
-
-#: discover/qml/SoukSourcesPage.qml
-msgctxt "@item a Mageia repository"
-msgid "Mageia"
-msgstr "Mageia"
-
-#: discover/qml/SoukSourcesPage.qml
-msgctxt "@info"
-msgid "The main repository: the free software Mageia maintains."
-msgstr "Le dépôt principal : les logiciels libres maintenus par Mageia."
-
-#: discover/qml/SoukSourcesPage.qml
-msgctxt "@item a Mageia repository"
-msgid "Updates of Mageia"
-msgstr "Mises à jour de Mageia"
-
-#: discover/qml/SoukSourcesPage.qml
-msgctxt "@info"
-msgid "Security and bug fixes. Keep it on."
-msgstr "Correctifs de sécurité et de bogues. À laisser activé."
-
-#: discover/qml/SoukSourcesPage.qml
-msgctxt "@item a Mageia repository"
-msgid "Non-free software"
-msgstr "Logiciels non libres"
-
-#: discover/qml/SoukSourcesPage.qml
-msgctxt "@info"
-msgid "Software that is not free: NVIDIA drivers, firmware, Steam."
-msgstr "Logiciels non libres : pilotes NVIDIA, micrologiciels, Steam."
-
-#: discover/qml/SoukSourcesPage.qml
-msgctxt "@item a Mageia repository"
-msgid "Updates of the non-free software"
-msgstr "Mises à jour des logiciels non libres"
-
-#: discover/qml/SoukSourcesPage.qml
-msgctxt "@info"
-msgid "Security and bug fixes for the non-free software."
-msgstr "Correctifs de sécurité et de bogues des logiciels non libres."
-
-#: discover/qml/SoukSourcesPage.qml
-msgctxt "@info"
-msgid "Security and bug fixes for the patent-restricted software."
-msgstr ""
-"Correctifs de sécurité et de bogues des logiciels soumis à des brevets."
-
-#: discover/qml/SoukSourcesPage.qml
-msgctxt "@item a Mageia repository"
-msgid "Patent-restricted software"
-msgstr "Logiciels soumis à des brevets"
-
-#: discover/qml/SoukSourcesPage.qml
-msgctxt "@info"
-msgid ""
-"Free software that patents restrict in some countries: some audio and video "
-"codecs, DVD playback."
-msgstr ""
-"Logiciels libres que des brevets restreignent dans certains pays : certains "
-"codecs audio et vidéo, lecture des DVD."
-
-#: discover/qml/SoukSourcesPage.qml
-msgctxt "@item a Mageia repository"
-msgid "Updates of the patent-restricted software"
-msgstr "Mises à jour des logiciels soumis à des brevets"
 
 #: discover/qml/SoukSourcesPage.qml
 msgctxt "@option:check"
@@ -295,16 +222,351 @@ msgstr ""
 "Ils viennent du service Open Desktop Ratings (odrs.gnome.org). Tant que "
 "cette option est désactivée, Emporium ne le contacte pas."
 
+#: libdiscover/backends/PackageKitBackend/RemovalConfirmation.h
+msgctxt "@title:window"
+msgid "Other Applications Will Be Removed"
+msgstr "D'autres applications vont être supprimées"
+
+#: libdiscover/backends/PackageKitBackend/RemovalConfirmation.h
+msgctxt "@item:inlist at the end of a cut list of applications"
+msgid "and %1 other"
+msgid_plural "and %1 others"
+msgstr[0] "et %1 autre"
+msgstr[1] "et %1 autres"
+
+#: libdiscover/backends/PackageKitBackend/RemovalConfirmation.h
+msgctxt "@info %1 is the application being removed, %2 a list of applications"
+msgid ""
+"Removing <b>%1</b> also removes these applications, because they cannot work "
+"without it or were installed only for it:%2Your documents and settings are "
+"kept, and you can install these applications again at any time. If you still "
+"use one of them, choose Cancel."
+msgstr ""
+"Supprimer <b>%1</b> supprime aussi ces applications, car elles ne peuvent pas "
+"fonctionner sans elle ou n'avaient été installées que pour elle :%2Vos "
+"documents et vos réglages sont conservés, et vous pourrez réinstaller ces "
+"applications à tout moment. Si vous utilisez encore l'une d'elles, choisissez "
+"Annuler."
+
+#: libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.cpp
+msgctxt "@action:button"
+msgid "Enable for Emporium"
+msgstr "Activer pour Emporium"
+
+#: libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.cpp
+msgctxt "@info %1 is a list of repository names such as Tainted, Nonfree"
+msgid ""
+"Repositories used by urpmi, the tool of Mageia's update applet, are off for "
+"Emporium: %1. Updates installed from Emporium can then replace their packages "
+"with other builds."
+msgstr ""
+"Des dépôts utilisés par urpmi, l'outil de l'applet de mises à jour de Mageia, "
+"sont désactivés pour Emporium : %1. Les mises à jour installées depuis "
+"Emporium peuvent alors remplacer leurs paquets par d'autres versions."
+
+#: libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.cpp
+msgctxt "@info %1 and %2 are numbers"
+msgid "Enabling the repositories for Emporium (%1 of %2)…"
+msgstr "Activation des dépôts pour Emporium (%1 sur %2)…"
+
 #: discover/qml/SoukSourcesPage.qml
-msgctxt "@option:check"
-msgid "Show all repositories"
-msgstr "Afficher tous les dépôts"
+msgctxt "@title:window"
+msgid "Preferences"
+msgstr "Préférences"
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@title:window"
+msgid "Sources"
+msgstr "Sources"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@action:inmenu"
+msgid "&Preferences"
+msgstr "&Préférences"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@action:inmenu"
+msgid "&Sources"
+msgstr "&Sources"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@action:inmenu"
+msgid "&Keyboard Shortcuts"
+msgstr "&Raccourcis clavier"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@info %1 is a letter"
+msgid "Alt+%1"
+msgstr "Alt+%1"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@info name of a key"
+msgid "Escape"
+msgstr "Échap"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@info what the Escape key does"
+msgid "Close the search field when it took the place of the tabs"
+msgstr "Fermer le champ de recherche quand il a pris la place des onglets"
+
+#: discover/qml/SoukApplicationPage.qml
+msgctxt "@info %1 is the name of an application, %2 a source such as Mageia 10, %3 the name of a package"
+msgid "%1 is already installed from %2 (package %3)."
+msgstr "%1 est déjà installé depuis %2 (paquet %3)."
+
+#: discover/qml/SoukApplicationPage.qml
+msgctxt "@action:button"
+msgid "Show the Installed Version"
+msgstr "Voir la version installée"
+
+#: discover/qml/SoukSourceDelegate.qml
+msgctxt "@action:button lists the applications of one source"
+msgid "View Applications"
+msgstr "Voir les applications"
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@action:button opens the list of every source"
+msgid "Advanced Settings…"
+msgstr "Paramètres avancés…"
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@action:button turns on the repositories of a group that are off"
+msgid "Turn It Back On"
+msgstr "Réactiver"
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@info %1 and %2 are numbers"
+msgid "Changing the repositories (%1 of %2)…"
+msgstr "Modification des dépôts (%1 sur %2)…"
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@info %1 is the description of a group of repositories"
+msgid "%1\nOnly a part of it is on: a click turns all of it on."
+msgstr "%1\nUne partie seulement est activée : un clic active tout."
 
 #: discover/qml/SoukSourcesPage.qml
 msgctxt "@info"
-msgid ""
-"32-bit, source, debug, testing and backports repositories. Most people never "
-"need them."
-msgstr ""
-"Dépôts 32 bits, sources, débogage, tests et rétroportages. La plupart des "
-"gens n'en ont jamais besoin."
+msgid "A part of it is off: software and updates may be missing."
+msgstr "Une partie est désactivée : des logiciels et des mises à jour peuvent manquer."
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@info"
+msgid "Every source, one by one. %1 other source is on."
+msgid_plural "Every source, one by one. %1 other sources are on."
+msgstr[0] "Toutes les sources, une par une. %1 autre source est activée."
+msgstr[1] "Toutes les sources, une par une. %1 autres sources sont activées."
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@info"
+msgid "Every source, one by one: testing, backports, debugging, source code. Most people never need them."
+msgstr "Toutes les sources, une par une : tests, backports, débogage, code source. La plupart des gens n'en ont jamais besoin."
+
+#: discover/qml/SoukSourcesAdvancedPage.qml
+msgctxt "@title:window"
+msgid "Sources: Advanced Settings"
+msgstr "Sources : paramètres avancés"
+
+#: discover/qml/SoukSourcesAdvancedPage.qml
+msgctxt "@info"
+msgid "For people who know what a repository is"
+msgstr "Pour qui sait ce qu'est un dépôt"
+
+#: discover/qml/SoukSourcesAdvancedPage.qml
+msgctxt "@info"
+msgid "The Sources page turns the usual repositories on and off together with their updates. Here each one has its own switch."
+msgstr "La page Sources active et coupe les dépôts habituels avec leurs mises à jour. Ici, chacun a son interrupteur."
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@item the repositories of the distribution; Mageia is its name"
+msgid "Mageia"
+msgstr "Mageia"
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@info"
+msgid "The free software Mageia maintains, with its security and bug fixes. Always on."
+msgstr "Les logiciels libres maintenus par Mageia, avec leurs correctifs de sécurité et de bogues. Toujours actif."
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@option:check group of repositories"
+msgid "Non-free software and codecs"
+msgstr "Logiciels non libres et codecs"
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@info"
+msgid "NVIDIA drivers, firmware, Steam, audio and video codecs, DVD playback."
+msgstr "Pilotes NVIDIA, micrologiciels, Steam, codecs audio et vidéo, lecture des DVD."
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@title:group"
+msgid "32-bit Software"
+msgstr "Logiciels 32 bits"
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@title:group the card of the firmware updates"
+msgid "Hardware"
+msgstr "Matériel"
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@option:check group of repositories"
+msgid "32-bit"
+msgstr "32 bits"
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@info"
+msgid "The 32-bit version of the free software of Mageia. For Steam, Wine and old games."
+msgstr "La version 32 bits des logiciels libres de Mageia. Pour Steam, Wine et les vieux jeux."
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@option:check group of repositories"
+msgid "32-bit non-free software and codecs"
+msgstr "32 bits non libres et codecs"
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@info"
+msgid "The 32-bit version of the non-free software and of the codecs."
+msgstr "La version 32 bits des logiciels non libres et des codecs."
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@option:check"
+msgid "Hardware updates (firmware)"
+msgstr "Mises à jour du matériel (micrologiciels)"
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@info"
+msgid "Updates provided by the makers of your computer and of its devices."
+msgstr "Mises à jour fournies par les fabricants de votre ordinateur et de ses périphériques."
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@info"
+msgid "The software of the release, as it was published."
+msgstr "Les logiciels de la version, tels qu'ils ont été publiés."
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@item kind of repository"
+msgid "Updates"
+msgstr "Mises à jour"
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@info"
+msgid "Security and bug fixes."
+msgstr "Correctifs de sécurité et de bogues."
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@item kind of repository"
+msgid "Updates being tested"
+msgstr "Mises à jour en test"
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@info"
+msgid "Updates that are not validated yet. For testers: they can break the system."
+msgstr "Mises à jour pas encore validées. Pour les testeurs : elles peuvent casser le système."
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@item kind of repository"
+msgid "Newer versions (backports)"
+msgstr "Versions plus récentes (backports)"
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@info"
+msgid "Newer versions of some software, less tested than the release."
+msgstr "Versions plus récentes de certains logiciels, moins testées que celles de la version."
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@item kind of repository"
+msgid "Backports being tested"
+msgstr "Backports en test"
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@info"
+msgid "Backports that are not validated yet. For testers."
+msgstr "Backports pas encore validés. Pour les testeurs."
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@item source of firmware"
+msgid "Firmware from hardware makers (LVFS)"
+msgstr "Micrologiciels des fabricants (LVFS)"
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@info"
+msgid "The Linux Vendor Firmware Service, where makers publish firmware for Linux."
+msgstr "Le Linux Vendor Firmware Service, où les fabricants publient leurs micrologiciels pour Linux."
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@item source of firmware"
+msgid "Firmware being tested"
+msgstr "Micrologiciels en test"
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@info"
+msgid "Firmware the makers have not validated yet. For testers."
+msgstr "Micrologiciels que les fabricants n'ont pas encore validés. Pour les testeurs."
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@item source of firmware"
+msgid "Firmware under embargo"
+msgstr "Micrologiciels sous embargo"
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@info"
+msgid "For hardware makers only: it needs an account."
+msgstr "Réservé aux fabricants de matériel : il faut un compte."
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@item source of firmware"
+msgid "Firmware shipped by the distribution"
+msgstr "Micrologiciels fournis par la distribution"
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@info"
+msgid "Firmware files installed by packages of the distribution, without any download."
+msgstr "Micrologiciels installés par des paquets de la distribution, sans téléchargement."
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@info"
+msgid "The main catalog of Flatpak applications, published by their developers."
+msgstr "Le principal catalogue d'applications Flatpak, publiées par leurs développeurs."
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@info"
+msgid "Test versions of the applications of Flathub."
+msgstr "Versions de test des applications de Flathub."
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@item qualifier of a repository"
+msgid "non-free"
+msgstr "non libre"
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@item qualifier of a repository: software that patents restrict in some countries"
+msgid "patents"
+msgstr "brevets"
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@item qualifier of a repository"
+msgid "32-bit"
+msgstr "32 bits"
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@item qualifier of a repository"
+msgid "debugging"
+msgstr "débogage"
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@info"
+msgid "Debugging symbols, for developers who analyse crashes."
+msgstr "Symboles de débogage, pour les développeurs qui analysent des plantages."
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@item qualifier of a repository"
+msgid "source code"
+msgstr "code source"
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@info"
+msgid "Source code of the packages, for developers."
+msgstr "Code source des paquets, pour les développeurs."
+
+#: discover/qml/SoukSourceLabels.qml
+msgctxt "@item %1 is a kind of repository such as Updates, %2 a list of qualifiers such as non-free, 32-bit"
+msgid "%1 (%2)"
+msgstr "%1 (%2)"

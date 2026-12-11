@@ -11,3 +11,7 @@ per page, in Breeze light and Breeze dark, rendered without a display.
 The applications shown ("Dummy 1", "addon12"…) come from the dummy backend of
 Discover, a fake catalogue made for tests. Regenerate the files after any
 change to the interface.
+
+For the Sources pages the script gives the dummy backend sources named like
+the repositories of Mageia 10 and the remotes of fwupd, in the state of a
+new system. `icon-compare.png` is made by `tools/icon-compare.sh`.

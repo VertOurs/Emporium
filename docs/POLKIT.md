@@ -1,0 +1,241 @@
+<!--
+SPDX-FileCopyrightText: 2026 VertOurs (Raphaël Perrin)
+SPDX-License-Identifier: CC0-1.0
+-->
+
+# Le mot de passe demandé trop souvent : options
+
+Document de décision pour le propriétaire (11 déc. 2026). Rien de ce qui est
+décrit ici n'est installé par Emporium : les deux fichiers proposés sont dans
+`packaging/polkit/` et ne sont copiés nulle part par la construction.
+
+Chaque affirmation cite sa source. « Non vérifié » veut dire : pas lu ni
+mesuré. La première version de ce document (nuit du 11 déc.) reposait sur le
+code source amont, les miroirs de Mageia étant injoignables. Le 11 déc. au
+matin, tout ce qui concerne Mageia a été relu et mesuré dans un conteneur
+`mageia:10` (packagekit 1.3.5-1.1.mga10, polkit 127-3.1.mga10, flatpak
+1.16.6-1.3.mga10, fwupd 2.1.1-1.mga10 : `rpm -q`) ; ces passages disent
+« mesuré dans mageia:10 ». Un conteneur n'a pas de session graphique : les
+fenêtres de mot de passe elles-mêmes n'ont pas pu être comptées.
+
+## Pourquoi le mot de passe revient
+
+Ce n'est pas Emporium qui demande le mot de passe, c'est polkit, pour le
+compte de PackageKit (paquets RPM) ou de Flatpak. Trois règles de polkit
+expliquent le ressenti « toutes les 5 minutes » :
+
+1. Une action marquée `auth_admin_keep` garde l'autorisation 5 minutes, pas
+   plus (polkit, `src/polkitbackend/polkitbackendinteractiveauthority.c` :
+   `expiration-seconds`, « default to 5 minutes » ; page de manuel
+   `polkit(8)` : « kept for a brief period (e.g. five minutes) »).
+2. L'autorisation gardée vaut pour une seule action : installer, supprimer et
+   activer un dépôt sont trois actions différentes, donc trois demandes même
+   à la suite (même fichier, `temporary_authorization_store_add_authorization`
+   prend l'identifiant de l'action).
+3. Elle vaut pour un seul processus : quitter Emporium et le relancer la fait
+   perdre (même fichier, `convert_temporary_authorization_subject` : le
+   demandeur est ramené à son processus ; PackageKit passe le nom de bus de
+   l'appelant, `src/pk-transaction.c`, `polkit_system_bus_name_new`).
+
+## Ce qu'Emporium déclenche
+
+Valeurs pour une session locale active (`allow_active`). Elles sont les
+mêmes en amont (fichiers `policy/org.freedesktop.packagekit.policy.in` de
+PackageKit v1.3.5 et `system-helper/org.freedesktop.Flatpak.policy.in` de
+Flatpak, lus dans les dépôts Git) et dans Mageia 10 : mesuré dans mageia:10
+pour toutes les lignes, en lisant `/usr/share/polkit-1/actions/org.freedesktop.packagekit.policy`,
+`org.freedesktop.Flatpak.policy` et `org.freedesktop.fwupd.policy` des
+paquets installés. Mageia ne modifie donc pas ces réglages.
+
+| Geste dans Emporium | Appel | Action polkit | Amont et Mageia 10 |
+|---|---|---|---|
+| Installer un RPM | `InstallPackages` | `org.freedesktop.packagekit.package-install` | `auth_admin_keep` |
+| Supprimer un RPM | `RemovePackages` | `…packagekit.package-remove` | `auth_admin_keep` |
+| Tout mettre à jour (RPM) | `UpdatePackages` | `…packagekit.system-update` | `yes` |
+| Activer ou couper un dépôt | `RepoEnable` | `…packagekit.system-sources-configure` | `auth_admin_keep` |
+| Rafraîchir les listes (F5) | `RefreshCache` | `…packagekit.system-sources-refresh` | `yes` |
+| Installer un paquet non signé | `InstallPackages` sans `only-trusted` | `…packagekit.package-install-untrusted` | `auth_admin` |
+| Accepter une clé de dépôt | `InstallSignature` | `…packagekit.system-trust-signing-key` | `auth_admin` |
+| Installer une appli Flatpak | `Deploy` | `org.freedesktop.Flatpak.app-install` | `auth_admin_keep` |
+| Son environnement d'exécution | `Deploy` | `…Flatpak.runtime-install` | `auth_admin_keep` |
+| Mettre à jour un Flatpak | `Deploy` | `…Flatpak.app-update`, `runtime-update` | `yes` |
+| Supprimer un Flatpak | `Uninstall` | `…Flatpak.app-uninstall`, `runtime-uninstall` | `auth_admin_keep` |
+| Ajouter ou modifier un dépôt Flatpak | `ConfigureRemote` | `…Flatpak.configure-remote` | `auth_admin_keep` |
+| Activer ou couper les mises à jour du matériel | `ModifyRemote` (fwupd) | `org.freedesktop.fwupd.modify-remote` | `auth_admin_keep` |
+
+Correspondance appel et action : `pk_transaction_role_to_actions` dans
+`src/pk-transaction.c` (PackageKit) et `flatpak_authorize_method_handler`
+dans `system-helper/flatpak-system-helper.c` (Flatpak). Pour les dépôts,
+Flathub et fwupd, la correspondance a aussi été mesurée dans mageia:10 : une
+règle polkit de test qui note chaque demande (`polkit.log`) a vu passer
+`system-sources-configure`, `Flatpak.configure-remote` et
+`fwupd.modify-remote` quand les interrupteurs de la page Sources ont été
+actionnés.
+
+Conséquences (déduites de ces fichiers, non mesurées sur un écran) :
+
+- Les mises à jour ne demandent rien. C'est ce que le propriétaire a vu le
+  8 déc. (« Update All » sans mot de passe, STATE.md).
+- Installer puis supprimer dans les 5 minutes : deux demandes.
+- Une appli Flatpak qui amène un nouvel environnement d'exécution : jusqu'à
+  deux demandes pour un seul clic (`runtime-install` puis `app-install`), et
+  une de plus si les téléchargements durent plus de 5 minutes.
+- Activer 4 dépôts : une seule demande si les 4 appels se suivent ; plusieurs
+  fenêtres si on les lance en même temps. Emporium les enchaîne (lot 9,
+  « Activer pour Emporium », et les interrupteurs de la page Sources du
+  lot 11). Mesuré dans mageia:10 avec le vrai PackageKit (backend dnf5) :
+  l'interrupteur « Logiciels non libres et codecs » fait 4 demandes à polkit,
+  toutes pour la même action (`system-sources-configure`) et le même
+  processus (Emporium), en moins de 20 secondes. Polkit garde une autorisation par
+  action et par processus pendant 5 minutes : la première demande ouvre la
+  fenêtre, les trois suivantes passent sans rien afficher. La fenêtre
+  elle-même n'a pas pu être comptée dans un conteneur : à confirmer sur la
+  vraie machine.
+- Un refus (fenêtre fermée, mauvais mot de passe) arrête l'enchaînement tout
+  de suite : une seule demande, pas quatre (mesuré dans mageia:10 avec une
+  règle qui refuse `system-sources-configure`).
+- Couper ou réactiver les mises à jour du matériel est encore une autre
+  action (`fwupd.modify-remote`) : une demande de plus.
+
+Qui est « administrateur » : polkit demande le mot de passe d'un membre du
+groupe `wheel`, et celui de root si ce groupe est vide
+(`50-default.rules.in` de polkit et « fallback to root password auth » dans
+`polkitbackendduktapeauthority.c`). Mageia livre ce fichier tel quel
+(`/usr/share/polkit-1/rules.d/50-default.rules` du paquet polkit de
+mageia:10 : `return ["unix-group:wheel"]`). Dans l'image `mageia:10` le groupe
+existe et il est vide (`getent group wheel` : `wheel:x:10:`). La composition
+du groupe sur la machine du propriétaire : non vérifiée (`id -nG` le dit).
+
+## Ce que font les autres
+
+| Distribution | Ce qui est livré | Lu dans |
+|---|---|---|
+| PackageKit amont, jusqu'à 1.3.2 | Règle : un membre de `wheel` en session locale active installe les paquets signés sans mot de passe (depuis 2013). | dépôt Git de PackageKit, commit `b78af414` |
+| PackageKit amont, depuis 1.3.3 (donc Mageia 10) | La règle ne couvre plus que les mises à jour, pour `wheel` ou `sudo`. L'installation redemande le mot de passe. | commit `c43ce32d` du 19 oct. 2025 : « Allow admins to trigger updates without password, require password for installations » ; `policy/org.freedesktop.packagekit.rules` de v1.3.5 |
+| Mageia 10 (PackageKit 1.3.5) | Les fichiers amont, sans changement : la règle de PackageKit ne couvre que les mises à jour (`wheel` ou `sudo`) ; celle de Flatpak laisse `wheel` installer, supprimer et modifier un dépôt sans mot de passe ; celle de fwupd laisse `wheel` installer un micrologiciel. `/etc/polkit-1/rules.d/` est vide. | `/usr/share/polkit-1/rules.d/` dans mageia:10 (`org.freedesktop.packagekit.rules`, `org.freedesktop.Flatpak.rules`, `org.freedesktop.fwupd.rules`, `rpm -qf` de chacun) |
+| CentOS Stream 10 (PackageKit 1.2.8, base de Fedora) | L'ancienne règle amont, étendue à la suppression : `wheel` installe et supprime sans mot de passe. | `package-remove-password-prompt.patch` et `PackageKit.spec`, gitlab.com/redhat/centos-stream/rpms/PackageKit, branche `c10s` |
+| Fedora (rawhide, PackageKit 1.4.1) | Fedora remet par un correctif ce que l'amont a retiré, et l'étend : un membre de `wheel` en session locale active installe, supprime et monte de version sans mot de passe. Motif donné : « It's pretty weird to prevent such an attacker from removing software, but allow installing new stuff. » | `package-inst+rem-sysupgrade-password-prompt.patch` (30 janv. 2026) et `PackageKit.spec`, src.fedoraproject.org/rpms/PackageKit, branche `rawhide`, commit `797a6fba` |
+| openSUSE | Installation et suppression : `auth_admin_keep` dans les trois profils (easy, standard, restrictive) ; seules les mises à jour sont libres. Le fichier de règles de PackageKit est retiré du paquet. Pour Flatpak, la règle `wheel` est gardée et étendue aux mises à jour. | github.com/openSUSE/polkit-default-privs, `profiles/` ; `PackageKit.spec` et `flatpak.spec` de Factory |
+| Ubuntu et Kubuntu 26.04 | Plus strict que l'amont : suppression en `auth_admin` (jamais gardée), mises à jour en `auth_admin_keep` mais libres pour le groupe `sudo` par la règle amont. Flatpak : installation et suppression libres pour le groupe `sudo`. | fichiers installés dans un conteneur `ubuntu:26.04` (`pkaction --verbose`, `/usr/share/polkit-1/rules.d/`) |
+| Debian | Même choix qu'Ubuntu depuis 2013 : « Always ask for password when installing packages […] since apparently software on servers started using PackageKit too ». | `debian/changelog` de packagekit, lu dans une copie sur GitHub (deepin-community) ; le dépôt de Debian lui-même : non vérifié |
+| KDE neon | Non vérifié. | |
+| dnf5 (hors PackageKit) | Le paquet `dnf5daemon-server-polkit` laisse `wheel` installer depuis les dépôts de confiance sans mot de passe. Il existe dans Mageia 10 (`urpmq -r dnf5daemon-server-polkit`) ; Emporium ne passe pas par dnf5daemon. | `dnf5daemon-server/polkit/org.rpm.dnf.v0.rules`, github.com/rpm-software-management/dnf5 |
+
+En résumé : laisser les administrateurs installer sans mot de passe a été le
+réglage amont pendant douze ans et reste celui de Fedora et de CentOS Stream ;
+Debian, Ubuntu et openSUSE ont choisi de toujours demander, et Mageia 10 suit
+l'amont actuel (elle demande). Tous laissent les
+mises à jour libres, et presque tous laissent Flatpak libre pour le groupe
+des administrateurs.
+
+## Options
+
+### A. Garder le mot de passe plus longtemps
+
+Fichier `packaging/polkit/polkitd.conf.example`, à copier en
+`/etc/polkit-1/polkitd.conf` :
+
+```ini
+[Polkitd]
+ExpirationSeconds=3600
+```
+
+- Effet : une heure au lieu de 5 minutes. Une demande par type d'action
+  (installer, supprimer, dépôts) et par lancement d'Emporium.
+- Existe depuis polkit 127 (`NEWS.md` de polkit : « INI config file support
+  for polkitd with configurable auth expiration timer » ; page de manuel
+  `polkitd.conf(5)`). Mesuré dans mageia:10 : le paquet polkit 127 de
+  Mageia livre `/usr/share/polkit-1/polkitd.conf` avec la ligne
+  `#ExpirationSeconds=300` en commentaire, son binaire contient la clé et le
+  chemin `/etc/polkit-1/polkitd.conf` (`strings /usr/lib/polkit-1/polkitd`),
+  et `polkitd` démarre sans message d'erreur avec le fichier proposé.
+  L'effet lui-même n'a pas été mesuré : il faut une vraie session.
+- Risque : faible. Le réglage vaut pour tous les programmes qui passent par
+  polkit, pas seulement Emporium : pendant une heure après un mot de passe,
+  le même programme refait la même action sans redemander. Personne de plus
+  n'obtient de droit.
+- Pour revenir en arrière : supprimer le fichier, `systemctl restart polkit`.
+
+### B. Laisser le groupe wheel installer sans mot de passe
+
+Fichier `packaging/polkit/49-emporium-wheel.rules`, à copier dans
+`/etc/polkit-1/rules.d/`, après avoir ajouté l'utilisateur au groupe
+(`usermod -aG wheel <utilisateur>`, puis fermer et rouvrir la session).
+
+- Effet : en session locale active, un membre de `wheel` installe et met à
+  jour des paquets signés sans aucune demande. Deux lignes commentées dans le
+  fichier ajoutent la suppression et les dépôts.
+- Ce qui redemande toujours le mot de passe : un paquet non signé, une
+  nouvelle clé de dépôt, une montée de version de la distribution.
+- Vérifié avec le polkit 127 de Mageia (mesuré dans mageia:10, et la nuit
+  d'avant dans un conteneur Ubuntu 26.04, mêmes réponses) : le fichier tel
+  quel se charge sans erreur dans le journal de `polkitd` et, dans un
+  conteneur, ne change rien (`auth_admin` partout, puisque la session n'y est
+  ni active ni locale) ; sans les deux conditions de session, `pkcheck`
+  répond `yes` pour `package-install` et `system-update` à un membre de
+  `wheel`, et `auth_admin` pour `package-remove`, `package-install-untrusted`
+  et `system-sources-configure`, et pour tout à un utilisateur hors du
+  groupe. Les conditions « active » et « locale » sont celles de la règle
+  amont ; elles n'ont pas pu être exercées.
+- Risque : moyen. N'importe quel programme lancé dans la session (un script,
+  une extension, une appli compromise) peut installer sans rien demander
+  n'importe quel paquet signé des dépôts activés. Il ne peut pas installer un
+  RPM venu d'ailleurs. C'est la raison donnée par Debian pour l'avoir retiré,
+  et l'amont a suivi en 2025.
+- Autres effets d'entrer dans `wheel` : polkit demandera le mot de passe de
+  l'utilisateur au lieu de celui de root pour toutes les actions
+  d'administration (règle par défaut de polkit, voir plus haut), et la règle
+  de Flatpak laissera installer et supprimer des Flatpak sans mot de passe :
+  Mageia garde le groupe par défaut, `wheel` (mesuré dans mageia:10,
+  `org.freedesktop.Flatpak.rules` du paquet flatpak). De même pour les
+  micrologiciels (`org.freedesktop.fwupd.rules`). Effet sur `sudo` : non
+  vérifié. Pour éviter ces effets, remplacer `wheel` dans le
+  fichier par un groupe créé pour l'occasion.
+- Pour revenir en arrière : supprimer le fichier (polkit relit le dossier
+  tout seul, `polkit(8)` : « All of these directories are monitored »).
+
+### C. A et B ensemble
+
+B supprime les demandes pour installer et mettre à jour ; A espace celles qui
+restent (supprimer, dépôts, Flatpak si le groupe ne le couvre pas).
+
+### D. Ne rien changer
+
+Le comportement actuel est celui que l'amont, Debian, Ubuntu et openSUSE ont
+choisi. Emporium fait déjà sa part : une seule demande pour un groupe de
+dépôts.
+
+### Écarté
+
+- Répondre `yes` à tout le monde, sans condition de groupe : n'importe quel
+  compte de la machine installerait des logiciels.
+- Faire porter l'autorisation par Emporium (un assistant privilégié à lui) :
+  du code de sécurité nouveau pour un problème que polkit sait régler.
+
+## Recommandation
+
+1. D'abord l'option A. Elle répond au reproche (« toutes les 5 minutes »),
+   ne donne de droit à personne et se retire en une commande.
+2. Si le propriétaire est seul sur sa machine et veut zéro demande pour
+   installer : ajouter l'option B, de préférence avec un groupe à part
+   plutôt que `wheel`, et sans les deux lignes commentées.
+3. À ne pas livrer par défaut dans un paquet d'Emporium : c'est un choix du
+   propriétaire de chaque machine, et Mageia a suivi l'amont.
+
+## À faire sur la vraie machine
+
+Commandes lancées dans le conteneur `mageia:10` le 11 déc. (sauf `id -nG`,
+qui dépend du compte) :
+
+```sh
+id -nG                                  # suis-je dans wheel ?
+rpm -q polkit packagekit flatpak        # versions (sur Mageia)
+pkaction --verbose --action-id org.freedesktop.packagekit.package-install
+pkaction --verbose --action-id org.freedesktop.packagekit.package-remove
+pkaction --verbose --action-id org.freedesktop.packagekit.system-sources-configure
+pkaction --verbose --action-id org.freedesktop.Flatpak.app-install
+grep -l -r -E "wheel|sudo" /usr/share/polkit-1/rules.d/ /etc/polkit-1/rules.d/
+```
+
+Puis, avec l'option choisie : installer une appli RPM, attendre 6 minutes,
+en installer une autre, et compter les demandes.

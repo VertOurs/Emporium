@@ -10,6 +10,7 @@
 #include "PackageKitMessages.h"
 #include "PackageKitResource.h"
 #include "PackageKitUpdater.h"
+#include "RemovalConfirmation.h"
 #include "libdiscover_backend_packagekit_debug.h"
 #include "utils.h"
 #include <KLocalizedString>
@@ -128,6 +129,8 @@ void PKTransaction::trigger(PackageKit::Transaction::TransactionFlags flags)
 
 void PKTransaction::statusChanged()
 {
+    // Emporium: the raw status, to see where the bar stops moving (lot 8)
+    qCDebug(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "transaction status" << m_trans->status() << "percentage" << m_trans->percentage();
     setStatus(m_trans->status() == PackageKit::Transaction::StatusDownload ? Transaction::DownloadingStatus : Transaction::CommittingStatus);
     progressChanged();
 }
@@ -141,7 +144,10 @@ void PKTransaction::progressChanged()
     }
 
     const auto processedPercentage = percentageWithStatus(m_trans->status(), qBound<int>(0, percent, 100));
-    if (processedPercentage >= 0) {
+    // Emporium: never back. The dnf5 backend first reports 50 % of download,
+    // then 0, and 100, 60, 100 while installing (owner's machine, KMines,
+    // 2026-12-08, debug log): the bar jumped back once at the start.
+    if (processedPercentage >= 0 && processedPercentage >= progress()) {
         setProgress(processedPercentage);
     }
 }
@@ -204,20 +210,43 @@ void PKTransaction::cleanup(PackageKit::Transaction::Exit exit, uint runtime)
                 resourceName(*criticals.begin()));
             Q_EMIT distroErrorMessage(msg);
             setStatus(Transaction::DoneWithErrorStatus);
-        } else if (!packagesToRemove.isEmpty() || !removedResources.isEmpty()) {
-            QString msg;
-            const QStringList removedResourcesStr = kTransform<QStringList>(removedResources, resourceName);
-            msg += QLatin1String("<ul><li>") + PackageKitResource::joinPackages(packagesToRemove, QLatin1String("</li><li>"), {}) + QLatin1Char('\n');
-            msg += removedResourcesStr.join(QLatin1String("</li><li>"));
-            msg += QStringLiteral("</li></ul>");
+        } else if (role() != Transaction::RemoveRole) {
+            // Installing something that removes packages (a conflict): the
+            // question of Discover, unchanged
+            if (!packagesToRemove.isEmpty() || !removedResources.isEmpty()) {
+                QString msg;
+                const QStringList removedResourcesStr = kTransform<QStringList>(removedResources, resourceName);
+                msg += QLatin1String("<ul><li>") + PackageKitResource::joinPackages(packagesToRemove, QLatin1String("</li><li>"), {}) + QLatin1Char('\n');
+                msg += removedResourcesStr.join(QLatin1String("</li><li>"));
+                msg += QStringLiteral("</li></ul>");
 
-            Q_EMIT proceedRequest(i18n("Confirm package removal"),
-                                  i18np("This action will also remove the following package:\n%2",
-                                        "This action will also remove the following packages:\n%2",
-                                        packagesToRemove.count(),
-                                        msg));
+                Q_EMIT proceedRequest(i18n("Confirm package removal"),
+                                      i18np("This action will also remove the following package:\n%2",
+                                            "This action will also remove the following packages:\n%2",
+                                            packagesToRemove.count(),
+                                            msg));
+            } else {
+                proceed();
+            }
         } else {
-            proceed();
+            // Emporium: ask only when other applications go too, with a text
+            // a beginner can follow; libraries and other packages nobody
+            // opens go without asking (owner's test, 2026-12-08). The list
+            // comes from PackageKit's simulated removal (see
+            // RemovalConfirmation.h for who writes the names).
+            auto isApplication = [](AbstractResource *resource) {
+                return resource->type() == AbstractResource::Application;
+            };
+            const auto otherApplications = kFilter<QSet<AbstractResource *>>(removedResources, isApplication);
+            const QString removedName = m_apps.isEmpty() ? QString() : m_apps.constFirst()->name();
+            const QString text = RemovalConfirmation::text(removedName, kTransform<QStringList>(otherApplications, resourceName));
+            qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "Removal of" << removedName << "takes" << packagesToRemove.count() << "other packages and"
+                                                       << otherApplications.count() << "other applications:" << (text.isEmpty() ? "no question" : "asking");
+            if (text.isEmpty()) {
+                proceed();
+            } else {
+                Q_EMIT proceedRequest(RemovalConfirmation::title(), text);
+            }
         }
         return;
     }

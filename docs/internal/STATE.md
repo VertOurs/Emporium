@@ -10,38 +10,827 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- session de nuit du 8 déc., lot en cours : aucun (lots 0 à 6 faits)
-- Branch: `claude/modest-noether-su2lmp`. It is the branch of the second
-  session of that night; it starts from `claude/dreamy-planck-nac82k` (first
-  session, lots 0 to 6, last commit `ac47919cf`) and adds one commit.
-  Never work on `master` or `Plasma/6.5`: they are KDE's branches.
-- Last lot finished: 6 (visual rework). Next: nothing planned; the owner's
-  tests on the real machine come first, see "To test on the real machine".
-- What the second session did: built the branch again in a new `mageia:10`
-  container and ran `tools/check.sh --screenshots` as an unprivileged user:
-  "All checks passed", 5 unit tests, 9 headless starts, 14 keyboard paths.
-  It fixed one defect seen on the screenshots (application page on a narrow
-  window, see "Visual rework"). Nothing else of lots 1 to 6 was run again:
-  the real backends, Flathub and the updates test were not exercised by the
-  second session.
+- session de nuit du 11 déc., point en cours : aucun (points 1 à 5 faits,
+  puis vérifiés dans `mageia:10` le 11 déc. au matin)
+- Branch: `claude/lot11-finishing`, from `claude/lot10-finishing` at
+  `76276ffa4` (which comes from `claude/lot9-repo-alignment`,
+  `claude/lot8-progress`, `claude/lot7-bugs-real-machine` and `Main` at
+  `725819349`). Never work on `master` or `Plasma/6.5`: they are KDE's
+  branches. Nothing is merged into `Main`.
+- Pull request "Lots 7 à 10" (`claude/lot10-finishing` into `Main`):
+  https://github.com/VertOurs/Emporium/pull/1, opened on 10 Dec., not merged.
+- Last point finished: 5 (`ROADMAP.md`, rule 17 of `CLAUDE.md`). Next:
+  nothing planned by the brief of the night. The owner's tests come first
+  (list at the end of `ROADMAP.md`), then their choices on `docs/POLKIT.md`
+  and on the roadmap.
+- Pull request "Lot 11" (`claude/lot11-finishing` into `Main`), to merge
+  after "Lots 7 à 10": https://github.com/VertOurs/Emporium/pull/2, opened
+  on 11 Dec., not merged.
+- The night itself ran in Ubuntu 26.04 only (no Mageia mirror). A second
+  session, on 11 Dec. in the morning, after the owner opened the network,
+  built in `mageia:10`, ran `tools/check.sh --screenshots` there (all
+  passed) and the checks the night had left "not verified" for points 1, 2
+  and 4: read "Checks in mageia:10 (11 Dec., second session)" first. What
+  is still not verified needs the real machine (a password dialog, a title
+  bar).
+- The session reaches the web through a proxy that only allows the hosts
+  of the environment's network settings; the Mageia mirror
+  (`distrib-coffee.ipsl.jussieu.fr`), `dl.flathub.org`, `fwupd.org`,
+  `invent.kde.org` and `src.fedoraproject.org` answered on 11 Dec. from
+  about 05:50 UTC (`curl`).
 - To check a change: `tools/check.sh` (add `--screenshots` when the interface
   changed on purpose), inside the `mageia:10` container described under
   "Test bench".
 
-## To test on the real machine
+## Night of 11 Dec. (lot 11)
 
-Nothing below was seen on the owner's machine; all of it was checked in the
-container only.
+### Bench of the night: Ubuntu 26.04, not mageia:10
 
-1. Updates: when Mageia's applet shows updates, start Emporium (or press F5):
-   the Updates tab must list them. If not, the three commands of
-   `docs/TESTING.md`, "When Mageia's applet shows updates…".
-2. With Flathub added: search "pinta" or "shotwell": one entry each; its page
-   offers "From Flathub" and Mageia; Settings, "Preferred Source" switches
-   which one is listed.
-3. Explore shows "Mageia Selection", the Plasma tab lists the add-ons,
-   Installed shows RPM and Flatpak badges, and installing then removing one
-   small application works from both sources (never exercised this night).
+The session of this night could not reach any Mageia mirror: its network
+settings refuse `distrib-coffee.ipsl.jussieu.fr` (the mirror of
+`/etc/urpmi/urpmi.cfg` in the `mageia:10` image; `urpmi` ends with
+"You may need to update your urpmi database", the proxy answers 403), and
+also `www.mageia.org`, `dl.flathub.org`, `fwupd.org`, `invent.kde.org` and
+`src.fedoraproject.org` (`curl`, 10 Dec. 22:45 UTC). Nothing could be
+installed in `mageia:10`, so nothing was built or run there. Rules 1 and 5
+of `CLAUDE.md` could not be followed to the letter this night.
+
+What was used instead:
+
+- The `mageia:10` image as it is, to read files: `/etc/yum.repos.d`,
+  `/etc/urpmi/urpmi.cfg`, `getent group`, and the names and versions of the
+  packages of the repositories with `urpmq -r` (the image holds the urpmi
+  lists).
+- An `ubuntu:26.04` container to build and run: Qt 6.10.2, KDE Frameworks
+  6.24, Kirigami Addons 1.11.0 (the version of Mageia 10: `urpmq -r
+  kirigami-addons`), packagekit 1.3.4 (apt backend), polkit 127, flatpak
+  1.16.6, appstream 1.1.2 (`dpkg -l`). Set up with `apt-get build-dep
+  plasma-discover`, then `ninja-build git gettext qt6-declarative-dev-tools
+  breeze desktop-file-utils appstream xvfb imagemagick xdotool openbox
+  flatpak polkitd pkexec packagekit locales dbus-x11
+  qml6-module-qt5compat-graphicaleffects plasma-discover fwupd librsvg2-bin
+  rsync breeze-icon-theme plasma-integration qt6-svg-plugins
+  libkf6iconthemes-bin` (without the last four the screenshots have no
+  icons), `locale-gen en_US.UTF-8 fr_FR.UTF-8`, and `apt-get remove
+  libsnapd-qt-dev` (with it the Snap backend is built and its install step
+  writes into `/usr/share/polkit-1`). The tree is copied into the container
+  and `tools/check.sh` runs there as an unprivileged user.
+- `tools/check.sh` on the unmodified `76276ffa4` in that container: all
+  checks passed (8 unit tests, 9 headless starts, 18 keyboard paths,
+  identity), with one difference: the qmllint of Ubuntu prints 681 notes
+  where `tools/qmllint-baseline.txt` has 421, so the bench compares with the
+  notes of the unmodified tree instead. The notes the new QML files of this
+  night add were appended to `tools/qmllint-baseline.txt` as that qmllint
+  prints them; if the qmllint of Mageia words them differently,
+  `tools/check.sh --no-build --update-qmllint-baseline` on the real machine
+  settles it (not verified).
+- Sources read in Git clones (GitHub is reachable): PackageKit `v1.3.5`,
+  AppStream `v1.1.1`, polkit (`f1517e5`, after 128), Flatpak (`7f83d9e`),
+  fwupd (`ce60491`).
+
+Every "checked" below therefore means "in the Ubuntu 26.04 container" unless
+it says otherwise, and every statement about the dnf5 backend, Flathub or
+the real PackageKit of Mageia is "not verified" this night.
+
+### Checks in mageia:10 (11 Dec., second session)
+
+The owner opened the network of the session on 11 Dec. in the morning. The
+branch was then built and run in a `mageia:10` container (image
+`sha256:384eb924d1ee…`), set up as "Test bench" says. "Checked" in this
+section means: in that container, on 11 Dec.
+
+Bench: `tools/build-mageia.sh deps`, plus `x11-server-xvfb imagemagick
+xdotool openbox flatpak rsync librsvg fwupd`, `locales-fr` and `urpmi
+--replacepkgs locales locales-fr locales-en`. `rpm -q`: packagekit
+1.3.5-1.1.mga10 (dnf5 backend), appstream 1.1.1, polkit 127-3.1, flatpak
+1.16.6-1.3, fwupd 2.1.1, libdnf5-plugin-appstream 5.4.0.0-3, kirigami-addons
+1.11.0, Qt 6.10.0, KF 6.22.0. Specific to this session:
+
+- The container uses the network of the host (`--network host`) to reach
+  the proxy of the session, whose certificate goes into
+  `/etc/pki/ca-trust/source/anchors` (`update-ca-trust`); `proxy=` in
+  `/etc/dnf/dnf.conf`, and in `/etc/yum.repos.d/*.repo` the `mirrorlist=`
+  lines replaced by `baseurl=` to the HTTPS mirror of `urpmi.cfg`.
+- `polkitd` started without `--no-debug`, its output in a file, with a rule
+  in `/etc/polkit-1/rules.d/` that writes every check (`polkit.log`: action,
+  user, process) and answers yes to the test user. A container has no logind
+  session (`active=false local=false` in every line of that log), so no
+  password dialog can show there.
+- `/usr/libexec/fwupd/fwupd` started by hand as root (no systemd).
+- Flathub added system-wide (`flatpak remote-add flathub
+  https://dl.flathub.org/repo/flathub.flatpakrepo`, `flatpak update
+  --appstream`).
+- RPMs installed for the tests: firefox 153.8.0-1.mga10, kcalc 25.12.1,
+  pinta 1.7.1-3.
+- The program under `Xvfb` and `openbox`, French session
+  (`LC_ALL=fr_FR.UTF-8`), `emporium --backends
+  packagekit-backend,flatpak-backend,fwupd-backend`; clicks and keys with
+  `xdotool`, screenshots with `import -window root` (looked at, not
+  committed).
+
+`tools/check.sh`:
+
+- On the unchanged `a865fcd33`: the build passes, then qmllint fails on 12
+  notes: the qmllint of Mageia (Qt 6.10.0) words them differently from the
+  one of Ubuntu, as the night had guessed. `tools/check.sh --no-build
+  --update-qmllint-baseline` there: the reference is back to Mageia's wording
+  (47 lines of Ubuntu out, 12 in), and all checks passed: 8 unit tests, 9
+  headless starts, 22 keyboard paths, identity.
+- With the changes of this session: `tools/check.sh --screenshots`, all
+  checks passed (same counts). Every file of `docs/screenshots/` written by
+  the check was rendered again there: those of the night came from Ubuntu's
+  fonts, the earlier lots from `mageia:10`.
+- In French (`EMPORIUM_LOCALE=fr_FR.UTF-8 tools/check.sh --no-build`): 20
+  keyboard paths passed and the two chip paths failed, as on the owner's
+  machine on 8 Dec.; after the fix of the test (below), all checks passed
+  in French too, 22 keyboard paths, and again in English.
+
+Point 1, checked:
+
+- The values of the table of point 1 are those of Mageia's packages, for
+  every line: read in `/usr/share/polkit-1/actions/org.freedesktop.packagekit.policy`,
+  `org.freedesktop.Flatpak.policy` and `org.freedesktop.fwupd.policy`
+  (`allow_active` of each action), and `pkaction --verbose` for
+  `package-install`, `package-remove`, `system-sources-configure` and
+  `Flatpak.app-install`. One line was missing: the firmware switch calls
+  fwupd's `ModifyRemote`, action `org.freedesktop.fwupd.modify-remote`,
+  `auth_admin_keep`.
+- Rule files of Mageia (`/usr/share/polkit-1/rules.d/`, `rpm -qf` of each):
+  the upstream ones, unchanged. `50-default.rules` (polkit): administrators
+  are `unix-group:wheel`. `org.freedesktop.packagekit.rules`: yes for
+  `system-update`, `trigger-offline-update` and `trigger-offline-upgrade` to
+  `wheel` or `sudo` in an active local session. `org.freedesktop.Flatpak.rules`:
+  yes for install, uninstall and `modify-repo` to `wheel` (Mageia keeps the
+  default privileged group). `org.freedesktop.fwupd.rules`: yes for
+  `update-internal` to `wheel`. `/etc/polkit-1/rules.d/` is empty.
+- `packaging/polkit/49-emporium-wheel.rules` with Mageia's polkitd: loads
+  without a message; as shipped it changes nothing in a container
+  (`auth_admin`, the session being neither active nor local); with the two
+  session conditions removed, `pkcheck --action-id … --process <pid>`
+  answers `yes` for `package-install` and `system-update` to a member of
+  `wheel`, `auth_admin` for `package-remove`, `package-install-untrusted`
+  and `system-sources-configure`, and `auth_admin` for everything to a user
+  outside the group.
+- `packaging/polkit/polkitd.conf.example`: Mageia's polkit ships
+  `/usr/share/polkit-1/polkitd.conf` with `#ExpirationSeconds=300`, its
+  binary names the key and `/etc/polkit-1/polkitd.conf` (`strings`), and
+  polkitd starts without an error with the example in place. The effect
+  (one hour) is not measured: it needs a real session.
+- Fedora, read this time (`src.fedoraproject.org/rpms/PackageKit`, branch
+  `rawhide`, commit `797a6fba`, PackageKit 1.4.1):
+  `package-inst+rem-sysupgrade-password-prompt.patch` puts
+  `package-install`, `package-remove` and `upgrade-system` back into the
+  rule for `wheel`. Written into `docs/POLKIT.md`, with a row for Mageia.
+
+Point 2, checked on the dnf5 backend and the real Flathub:
+
+- Mageia's catalog (`/var/cache/swcatalog/xml/`, 10 files after Nonfree,
+  Tainted and their 32-bit side were turned on, 1066 components) has no
+  component for firefox, gimp or krita; it has `pinta.desktop` and
+  `org.kde.kcalc.desktop`. The installed firefox RPM provides
+  `application(firefox.desktop)` and no `metainfo()` (`rpm -q --provides`).
+- Flathub's catalog (`appstream.xml.gz` of `dl.flathub.org`, 11 Dec.):
+  `org.mozilla.firefox` has no `<provides>` and not a single `xml:lang`
+  attribute: name, summary and description exist in English only. The
+  English description in a French session is therefore not a selection
+  defect, as the night had deduced from Mozilla's file. (Krita and Pinta do have a French
+  description there.) Thunderbird is `org.mozilla.thunderbird` there, in
+  lower case; the table compares without regard to case.
+- `--application appstream://org.mozilla.firefox`, firefox RPM installed:
+  the log says "PackageAliases: the application is also known as the
+  package(s) ("firefox") - resolving", "1 resource(s) found", then
+  "Firefox is installed as the package firefox of Mageia - the page says
+  so"; the page shows "Firefox est déjà installé depuis Mageia (paquet
+  firefox)." under the header, with "Voir la version installée". Alt+V
+  opens the page of the package: "firefox", 153.8.0-1.mga10, 255,4 Mio,
+  "Supprimer", and the back button.
+- `--application appstream://org.kde.kcalc`, kcalc RPM installed: the page
+  shows "De Mageia", "Supprimer" and "Lancer".
+- `--search pinta`, pinta RPM installed: one entry (the Flathub one); a
+  click on it opens a page whose log says "Pinta is installed from Mageia -
+  showing that source instead of Flathub", with "De Mageia", "Supprimer",
+  "Lancer", version 1.7.1-3.mga10.
+
+Point 3, checked: `emporium --version` prints "emporium 0.11.0"; the About
+page in French shows "Emporium 0.11.0", "© 2026 VertOurs (Raphaël Perrin)",
+"VertOurs (Raphaël Perrin)", "Auteur et mainteneur" and "Basé sur KDE
+Discover 6.5.6". The label above the copyright lines reads "Licence" in
+French: that is the French translation of "Copyright" in Kirigami Addons
+(`msgunfmt kirigami-addons6.mo`), not a string of Emporium.
+`tools/icon-compare.sh` runs on Mageia (ImageMagick 7: it now calls
+`magick` when there is one; same pixels as with `convert`, `magick compare
+-metric AE`: 0).
+
+Point 4, checked on the real PackageKit (dnf5), Flatpak and fwupd, French
+session, `--mode sources`:
+
+- The page: card "Flatpak" (Flathub, "Voir les applications"), card
+  "Mageia 10" ("Mageia" as an information, "Logiciels non libres et
+  codecs"), card "Logiciels 32 bits" (two switches, off), the firmware card,
+  "Paramètres avancés…".
+- `/etc/fwupd/remotes.d/` of Mageia's fwupd 2.1.1: `lvfs` (on),
+  `lvfs-testing` (off), `vendor-directory` (on, title "Vendor (Automatic)");
+  no `lvfs-embargo`.
+- The combined switch, `dnf5 repolist` before: `mageia-x86_64`,
+  `updates-x86_64`. One click on "Logiciels non libres et codecs"; log:
+  "group nonfree on: 4 source(s) to change, one after the other:
+  updates-x86_64-nonfree, updates-x86_64-tainted, mageia-x86_64-tainted,
+  mageia-x86_64-nonfree", "done 4 of 4 changed", then "Refreshing the
+  package lists". `dnf5 repolist` after: the same two plus
+  `mageia-x86_64-nonfree`, `mageia-x86_64-tainted`, `updates-x86_64-nonfree`
+  and `updates-x86_64-tainted`. A second click: "group nonfree off … done 4
+  of 4 changed", and `dnf5 repolist` is back to the two. So the dnf5 backend
+  does announce each change, which the chain waits for.
+- Password requests for that one click: polkitd's log has four checks, all
+  for `org.freedesktop.packagekit.system-sources-configure` and for the same
+  process (Emporium), within 20 s, then one `system-sources-refresh`
+  (`yes`). polkit keeps an `auth_admin_keep` authorisation per action and
+  per process for 300 s (point 1), so the expected count is one dialog. The
+  dialog itself cannot show in a container: to count on the real machine.
+- A part alone: `updates-x86_64-tainted` turned off in its `.repo` file,
+  PackageKit and Emporium started again: the switch is off and its
+  description adds "Une partie seulement est activée : un clic active
+  tout."; a click: "1 source(s) to change … done 1 of 1 changed", and
+  `dnf5 repolist` has the four again.
+- A refused change (a polkit rule answering no to
+  `system-sources-configure`), click on "32 bits": "group 32bit on: 2
+  source(s) to change", "stopped before the end, 0 of 2 changed",
+  PackageKit's "Failed to obtain authentication."; one check in polkitd's
+  log, not two; the switch is back to off and `dnf5 repolist` unchanged.
+- "32 bits non libres et codecs": "4 source(s) … done 4 of 4 changed";
+  `dnf5 repolist` gains `mageia-i686-nonfree`, `mageia-i686-tainted`,
+  `updates-i686-nonfree`, `updates-i686-tainted`.
+- The firmware line: off then on; `fwupdmgr get-remotes` shows `lvfs`
+  "Enabled: false" then "true"; one check of
+  `org.freedesktop.fwupd.modify-remote` each time. fwupd asked nothing
+  (no licence to accept for `lvfs` here).
+- "Paramètres avancés…": Flathub with the order and remove buttons and
+  "Ajouter une source…", the three remotes of fwupd and the repositories of
+  Mageia, each with a plain name, a sentence and its identifier
+  ("Mises à jour (brevets, 32 bits)", `updates-i686-tainted`); the back
+  button returns.
+- "Voir les applications" on Flathub: the list of its applications
+  ("0 A.D.", "010 Editor"…), title "flathub".
+
+Changed in this session:
+
+- `SoukSourceLabels.qml`: the firmware card has its own title, "Hardware"
+  ("Matériel"). On the real backend it was named by fwupd's backend,
+  "Mises à jour des microprogrammes", a third word above "Mises à jour du
+  matériel (micrologiciels)". One string added to `po/fr/emporium.po`
+  (`grep` in `po/fr/plasma-discover.po` and `libdiscover.po`: no "Hardware"
+  alone). Seen on `docs/screenshots/sources-*.png`.
+- `tools/tests/interactions.qml`: the two chip paths (RUN-07, RUN-03)
+  compare with the translated name of the category. They failed in French
+  since 8 Dec. because the categories of the dummy backend are translated
+  ("dummy 2.1" is "factice 2.1" in `po/fr/libdiscover.po`) and the test
+  looked for the English name. A defect of the test, not of the program.
+- `tools/check.sh`: `reap_strays` no longer prints "Permission denied" for
+  processes whose environment it cannot read (hundreds of lines in this
+  bench).
+- `tools/qmllint-baseline.txt`: see above.
+
+Found, not fixed:
+
+- The advanced settings list the repositories in the order PackageKit gives
+  them, which is not sorted (`mageia-i686-nonfree` first). The search field
+  filters the page.
+- After a Flatpak remote is turned off and on again in the same session,
+  "Voir les applications" shows "Rien n'a été trouvé" until the next start
+  (seen once; a fresh start lists them). Not investigated: the Flatpak
+  backend is unchanged.
+- A click anywhere on the row of a Flatpak remote, outside the button,
+  toggles the remote (the row is a switch, like every row of the page).
+- PackageKit does not see a `.repo` file edited by hand while its daemon
+  runs: the page then shows the old state until `packagekitd` restarts
+  (seen in the bench).
+- With Nonfree and Tainted on, the count of updates of the bench went from
+  19 to 101 (the Tainted builds replace packages of Core). Expected with
+  Mageia's repositories, not looked at further.
+
+Still not verified, needs the real machine: the number of password dialogs
+(expected: one per group switch); the effect of `ExpirationSeconds`; the
+conditions `subject.active` and `subject.local` of the optional rule; the
+icon in a title bar; the owner's own Firefox.
+
+### Point 1: the password is asked too often
+
+Owner's words (10 Dec.): "il faut trouver un moyen de ne pas demander le mot
+de passe toutes les 5 minutes".
+
+Measure. During the night, read in the sources of the versions Mageia 10
+ships (`urpmq -r packagekit polkit flatpak`: 1.3.5, 127, 1.16.6);
+`allow_active` is the value for an active local session. The second session
+read the same values in the files Mageia installs, for every line ("Checks
+in mageia:10" above); (m) marks the three already measured on 8 Dec.
+
+| What Emporium does | Call | polkit action | allow_active (upstream) |
+|---|---|---|---|
+| Install an RPM | `InstallPackages` (`PKTransaction.cpp`) | `org.freedesktop.packagekit.package-install` | `auth_admin_keep` (m) |
+| Remove an RPM | `RemovePackages` (`PKTransaction.cpp`) | `…package-remove` | `auth_admin_keep` (m) |
+| Update | `UpdatePackages` (`PackageKitUpdater.cpp`) | `…system-update` | `yes` (m) |
+| Enable or disable a repository | `RepoEnable` (`PackageKitSourcesBackend.cpp`) | `…system-sources-configure` | `auth_admin_keep` |
+| Refresh | `RefreshCache` | `…system-sources-refresh` | `yes` |
+| Install an unsigned package | `InstallPackages` without `only-trusted` | `…package-install-untrusted` | `auth_admin` |
+| Trust a repository key | `InstallSignature` | `…system-trust-signing-key` | `auth_admin` |
+| Install a Flatpak | helper `Deploy` | `org.freedesktop.Flatpak.app-install`, `runtime-install` | `auth_admin_keep` |
+| Update a Flatpak | helper `Deploy` | `…app-update`, `runtime-update` | `yes` |
+| Remove a Flatpak | helper `Uninstall` | `…app-uninstall`, `runtime-uninstall` | `auth_admin_keep` |
+| Change a Flatpak remote | helper `ConfigureRemote` | `…configure-remote` | `auth_admin_keep` |
+
+Sources: `policy/org.freedesktop.packagekit.policy.in` and
+`pk_transaction_role_to_actions()` (`src/pk-transaction.c`) of PackageKit
+v1.3.5; `system-helper/org.freedesktop.Flatpak.policy.in` and
+`flatpak_authorize_method_handler()` of Flatpak.
+
+Rule files. Upstream PackageKit 1.3.5 ships
+`org.freedesktop.packagekit.rules`: yes for `system-update`,
+`trigger-offline-update` and `trigger-offline-upgrade` to members of `wheel`
+or `sudo` in an active local session, nothing for installs (the rule for
+installs was removed in 1.3.3, commit `c43ce32d`). Flatpak ships
+`org.freedesktop.Flatpak.rules`: yes for install, uninstall and
+`modify-repo` to members of its privileged group (`wheel` by default).
+Mageia installs these files unchanged and keeps `wheel` ("Checks in
+mageia:10" above). In `mageia:10` the group `wheel` exists and is empty
+(`getent group wheel`).
+
+Why "every 5 minutes" (read in polkit,
+`src/polkitbackend/polkitbackendinteractiveauthority.c`): an
+`auth_admin_keep` authorisation lasts 300 s, for one action identifier and
+one process. So install then remove asks twice, and so does a restart of
+Emporium.
+
+What belongs to Emporium:
+
+- One gesture, one PackageKit transaction: an install or a removal is one
+  `InstallPackages` or `RemovePackages` call with all the packages of the
+  resource (`PKTransaction::trigger()`), after a simulation that needs no
+  authorisation. Nothing to fix there.
+- Several repositories: four `RepoEnable` calls sent at once ask polkit four
+  times before the first answer exists. Lot 9 already sends them one after
+  the other ("Enable for Emporium"); the group switches of the new Sources
+  page (point 4) do the same from QML. How many dialogs really show was not
+  measured: a container has no logind session, so polkit never uses
+  `allow_active` there.
+- Flatpak: an application that brings a runtime needs two actions
+  (`runtime-install`, `app-install`), hence up to two prompts for one click,
+  and one more when the downloads last longer than 300 s. Deduced from the
+  helper's source, not measured; not fixable in Emporium.
+
+Everything else is polkit's configuration: `docs/POLKIT.md` (in French, for
+the owner's decision) lists the options, what Fedora's family, openSUSE,
+Debian and Ubuntu ship, the risks and a recommendation. Two files are
+prepared in `packaging/polkit/`, installed by nothing:
+
+- `polkitd.conf.example`: `ExpirationSeconds=3600` (polkit 127 and later).
+  The key is in the polkitd binary of polkit 127 (`strings`, Ubuntu bench);
+  its effect was not measured.
+- `49-emporium-wheel.rules`: yes for `package-install` and `system-update`
+  to members of `wheel` in an active local session; removal and
+  repositories are two commented lines. Checked with polkitd 127 in the
+  bench: the file loads without a message in the log of `polkitd`; with the
+  two session conditions removed (no logind in a container), `pkcheck
+  --action-id … --process <pid>` answers `yes` for `package-install` and
+  `system-update` to a member of `wheel`, and `auth_admin` for
+  `package-remove`, for `package-install-untrusted` and for a user outside
+  the group. The conditions `subject.active` and `subject.local` were not
+  exercised.
+
+To do on the real machine: the commands at the end of `docs/POLKIT.md`, then
+the owner's choice.
+
+### Point 2: the page of Firefox
+
+Owner's report (10 Dec., 19:30, real machine): the page of Firefox offers to
+install it from Flathub and does not say that it exists as an RPM and is
+installed; its description is in English in a French session.
+
+Why the RPM was not seen. Not the comparison of identifiers
+(`ResourcesProxyModel::removeDuplicates`): there is nothing to compare. The
+Firefox of Mageia 10 has no AppStream metadata at all:
+
+- `urpmq --provides firefox` in `mageia:10` lists `application(firefox.desktop)`
+  and no `metainfo()`; pinta has `metainfo(pinta.appdata.xml)`, gimp
+  `metainfo(org.gimp.GIMP.appdata.xml)`, kate
+  `metainfo(org.kde.kate.appdata.xml)` (10 Dec., from the urpmi lists of the
+  image; the same for thunderbird). So the catalog of Mageia cannot list it
+  (lot 6 had found it missing from the catalog of core and updates).
+- Once installed it is still unknown as an application: the PackageKit
+  backend loads the catalog and the metainfo files of the system, not the
+  desktop files (AppStream 1.1.1 `as_pool_init`: `LOAD_OS_CATALOG |
+  LOAD_OS_METAINFO | LOAD_FLATPAK`), and drops every component without a
+  package name (`resultsByComponents()` in `PackageKitBackend.cpp`).
+- The identifier of Flathub is `org.mozilla.firefox`, without `<provides>`
+  (read in Mozilla's metainfo,
+  `browser/installer/linux/app/flatpak/files/share/appdata/org.mozilla.firefox.appdata.xml.in`,
+  github.com/mozilla-firefox/firefox at `c2d0c09e`). The catalog Flathub
+  publishes was not read: `flathub.org` is refused by the session.
+
+Fix, as small as found:
+
+- `libdiscover/data/emporium-same-applications.txt` accepts
+  `org.mozilla.firefox = package:firefox`: the right-hand side names a
+  package of the distribution. Lines added for firefox, thunderbird, gimp
+  and krita (package names checked with `urpmq -r` in `mageia:10`; gimp and
+  krita because lot 6 did not find them in the catalog, which was not read
+  again this night: such a line changes nothing when the catalog has the
+  application). LibreOffice, Steam and HandBrake are not added: which
+  package marks them as installed was not established.
+- `PackageAliases.h` (new, header only, in the PackageKit backend) turns the
+  identifiers asked for a page into package names, bounded and filtered, and
+  has PackageKit resolve them; `PackageKitBackend::findResourceByPackageName()`
+  calls it in one place. The package comes back as a plain package
+  (installed or not).
+- `SoukApplicationPage.qml`, `preferInstalledSource()`: when another source
+  has the application installed and the one shown has not, the page shows
+  the installed source instead, unless the user picked a source in the menu.
+  When the installed one is a plain package (no icon, screenshots or
+  description of its own), the page keeps the application and says
+  "Firefox is already installed from Mageia (package firefox)" with a button
+  "Show the Installed Version" that opens the package on a page of its own
+  (the back button returns). Both decisions are logged at info level. The
+  message sits right under the header of the page (moved there during
+  point 4: under the screenshots it was out of sight); see
+  `docs/screenshots/application-installed-*.png`, where a resource of the
+  dummy backend stands for the package.
+- `DiscoverObject::openApplication()` (links and `--application`): upstream
+  already opened the installed source first; a plain package is no longer
+  picked there, so that the page of the application opens, with the message.
+
+Checked, Ubuntu bench (see "Bench of the night"), not on Mageia:
+
+- `DuplicateKeyTest`: `testPackageAliases` with the two real identifiers
+  (`org.mozilla.firefox`, package `firefox`) and the shipped file,
+  `testPackageAliasesBadInput` (shell characters, paths, too long, too
+  many). Keyboard path "An application installed from a plain package…" in
+  `tools/tests/interactions.qml` (the message, Tab, Space, the page of the
+  package). `tools/check.sh`: all checks passed, 8 unit tests, 19 keyboard
+  paths.
+- Real backends: PackageKit 1.3.4 with its apt backend, and a local Flatpak
+  remote made for the bench (`flatpak build-export`, two applications that
+  are never installed, `org.mozilla.firefox` and `org.kde.kcalc`, with a
+  catalog written by hand). Flathub was not reachable; this is the fallback
+  the brief allows. Ubuntu is a fair stand-in for the Firefox case: its
+  `firefox` package has no AppStream component either (`appstreamcli search
+  firefox`). Under Xvfb, `emporium --backends
+  packagekit-backend,flatpak-backend`:
+  1. `--application appstream://org.mozilla.firefox` with the shipped table:
+     the log says "PackageAliases: the application is also known as the
+     package(s) ("firefox") - resolving" then "1 resource(s) found", and the
+     page shows the source button "From Bench (local)", which only shows
+     when there are two sources (the package is not installed there).
+  2. The same with a table in `~/.local/share/libdiscover/` naming an
+     installed package (`package:xdotool`), French session: the page stays
+     on Firefox and shows "Firefox est déjà installé depuis Ubuntu (paquet
+     xdotool)." with "Voir la version installée"; log: "is installed as the
+     package xdotool of Ubuntu - the page says so". Before the change to
+     `openApplication()` the same run opened the bare page of xdotool.
+  3. KCalc installed as a deb (catalog identifier `org.kde.kcalc.desktop`)
+     and present in the Flatpak remote: a search for "kcalc" gives one
+     entry, the Flatpak one (preferred source); a click on it opens a page
+     whose log says "KCalc is installed from Ubuntu - showing that source
+     instead of Bench (local)". Opened with `--application`, the page shows
+     "From Ubuntu", Remove and Launch (screenshot).
+- The dnf5 backend and the real Flathub: checked by the second session
+  ("Checks in mageia:10" above). Not verified: the owner's machine. No run
+  of the unchanged program was made for case 3.
+
+Limits: the message only knows the applications listed in the table; the
+package names are compared in lower case; the Installed page still does not
+list an RPM that has no AppStream metadata (it lists applications of the
+catalog); the page of the plain package has no way to the Flathub page
+other than the back button.
+
+Description in English in a French session. Not a selection bug:
+
+- Emporium does not choose the language itself: the texts come from
+  AppStream, which follows `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` and `LANG`
+  (`as_get_current_locale_bcp47()` in AppStream 1.1.1, `src/as-utils.c`).
+- Checked in the bench: with `<summary xml:lang="fr">` and `<description
+  xml:lang="fr">` added to the catalog of the local Flatpak remote, the page
+  of Firefox shows the French summary and description in a `fr_FR.UTF-8`
+  session, and the English ones before they were added (two screenshots of
+  the same page).
+- Mozilla's metainfo has no translation at all (`grep -c "xml:lang"` on the
+  file named above: 0): name, summary and description exist in English
+  only. The catalog of Flathub has none either (read by the second
+  session, "Checks in mageia:10" above).
+- On the Mageia side there is no AppStream text for Firefox, in any
+  language (see above); the page of the plain package shows the summary and
+  description of the RPM.
+- What could be done, not done: show the comment of the installed desktop
+  file, which Mozilla does translate (`desktop-entry-comment-1 = Navigateur
+  rapide et privé` in firefox-l10n, read by the research of this night), or
+  keep a small table of French summaries for the applications of the
+  selection. Written in `ROADMAP.md`.
+
+
+### Point 3: version, About page, icon
+
+1. Version and About page. Details and proofs in "Identity" (rows "Version"
+   and "About page"). Checked in the Ubuntu bench: `emporium --version`
+   prints "emporium 0.11.0"; the screenshots `about-light.png` and
+   `about-dark.png` show "Emporium 0.11.0", "VertOurs (Raphaël Perrin)",
+   and "Based on KDE Discover 6.5.6" under each of the three credits. The
+   French wording ("Auteur et mainteneur", "Basé sur KDE Discover 6.5.6") is
+   in `po/fr/emporium.po`; it was not looked at on a screenshot.
+   Outward effects of the two names changed (rule 6): the homepage and bug
+   links now point to github.com/VertOurs/Emporium (About page, metainfo
+   through `tools/sync-upstream-l10n.py`, README); a bug report sent by the
+   crash handler would carry version 0.11.0 instead of 6.5.6. The fwupd user
+   agent is unchanged (`plasma-discover/6.5.6`).
+2. Icon. See "Identity". The owner's four requests (fill the square, no
+   bubbles, post on the edge, panel as large as possible) are visible on
+   `docs/screenshots/icon-compare.png`; at 16 px the cube is 6 px wide where
+   it was 3 (counted on the enlarged rows). Whether it reads well in
+   Plasma's title bar is for the owner's eye.
+
+### Point 4: the Sources page in plain words
+
+Owner's words (10 Dec.): "vendor-directory (vendor automatic)",
+"lvfs-testing": "même moi je ne sais pas trop ce que c'est"; Nonfree and
+Tainted apart are not understood, 95 % of people want both; a repository on
+without its updates makes no sense; the "Show contents" arrow is not
+understood. Rule: an ordinary user understands every line of the main page.
+The backends are not touched: only QML (`git diff --stat 3095ce9b2 --
+libdiscover` is empty for this point).
+
+Identifiers, read this night (not from memory):
+
+- Repositories of Mageia 10, `/etc/yum.repos.d/*.repo` of the `mageia:10`
+  image (package `mageia-repos-10-2.mga10`), 75 of them (`grep -c "^\["`
+  over the files, counted again on 11 Dec.; the night had written 80):
+  `<channel>-<arch>[-nonfree|-tainted][-debuginfo|-source]`, channels
+  `mageia`, `updates`, `updates_testing`, `backports`, `backports_testing`,
+  architectures `x86_64` and `i686` (the i686 ones have no `-source`).
+  `enabled=1` only for `mageia-x86_64` and `updates-x86_64`: every 32-bit
+  repository, Nonfree and Tainted are off on a new system (`awk` over the
+  files).
+- fwupd: `lvfs`, `lvfs-testing`, `lvfs-embargo`, `vendor-directory`
+  (`/etc/fwupd/remotes.d/` of fwupd 2.1.6 in the Ubuntu bench, and
+  `data/remotes.d/` of the fwupd sources); `vendor` exists in the sources
+  and is of the local kind, which the backend of Discover does not list
+  (`FwupdSourcesBackend::populateSources()`). Mageia's fwupd 2.1.1 has
+  `lvfs`, `lvfs-testing` and `vendor-directory` ("Checks in mageia:10"
+  above).
+
+What was built:
+
+- `SoukSourceLabels.qml` (new, a singleton): the one table of names and
+  descriptions, commented, that a distribution can edit. "groups" are the
+  lines of the main page, matched by identifier; `describe()` names single
+  sources for the advanced settings (channel, then qualifiers: "Updates
+  (non-free, 32-bit)").
+- `SoukSourcesPage.qml`, main page: the Flatpak remotes (a remote the table
+  does not know keeps its name), each with a text button "View
+  Applications" in place of the arrow (same call,
+  `Navigation.openApplicationListSource`); then one card per section of the
+  table: "Mageia" as an information without a switch (Core and its
+  updates), one switch "Non-free software and codecs" for Nonfree, Tainted
+  and their updates (four repositories), a section "32-bit Software" with
+  the switches "32-bit" and "32-bit non-free software and codecs", and one
+  line "Hardware updates (firmware)" that drives `lvfs`; then "Advanced
+  Settings…".
+  - A group that is partly on shows it (the switch is off and its
+    description adds "Only a part of it is on: a click turns all of it
+    on"), and a click aligns all of it. The information line of Mageia
+    turns into a warning with a "Turn It Back On" button when a part of it
+    is off.
+  - A backend none of whose sources is in a group (another distribution) is
+    listed whole, one switch per source, as before.
+  - The sources of the advanced settings that are on are counted next to
+    the button ("2 other sources are on"), `vendor-directory` left out.
+- `SoukSourcesAdvancedPage.qml` (new), pushed by the button, with the back
+  button of the window: every source of every backend, a plain name, a
+  sentence and the technical name in small letters, and the buttons that
+  order, add and remove sources. It replaces "Show all repositories". The
+  search field filters this page (it no longer filters the main page, where
+  typing now searches applications).
+- `SoukSourceDelegate.qml` (new): the switch of one source, shared by both
+  pages.
+- One group, several repositories: the page changes them one after the
+  other, each one after the model shows the previous one changed, and asks
+  for a refresh of the lists at the end when repositories were turned on
+  (the action of F5). This is the same idea as "Enable for Emporium" of
+  lot 9, written again in QML because that code is private to the
+  PackageKit sources backend and only turns repositories on; lot 9 itself
+  is unchanged. A change that is refused stops the work: the page learns it
+  from the message PackageKit's backend sends, or after two minutes.
+- A defect found on the way: `FormSwitchDelegate` of Kirigami Addons 1.11
+  assigns its own `checked` when its switch moves, which removes a binding
+  set on it; a switch then stops following a change made elsewhere. The
+  switches of the sources now follow the model explicitly (seen as a
+  failing step of the keyboard test before the fix: a group shown on while
+  its repositories were off).
+
+Checked, Ubuntu bench:
+
+- `tools/check.sh --screenshots`: all checks passed, 8 unit tests, 9
+  headless starts, 22 keyboard paths. New paths, on the dummy backend given
+  sources named like those above: "Sources: one switch turns the four
+  repositories of the non-free software and codecs on, one after the other,
+  then off; a part alone is shown and aligned" (also the "Turn It Back On"
+  button, the focus kept on the switch, one refresh asked after "on", none
+  after "off"), "Sources: the 32-bit section has two switches…", "Sources:
+  Tab and Space open the advanced settings…". The log of the first one
+  says "group nonfree on: 4 source(s) to change, one after the other:
+  mageia-x86_64-nonfree, updates-x86_64-nonfree, mageia-x86_64-tainted,
+  updates-x86_64-tainted" then "done 4 of 4 changed".
+- Screenshots, light and dark: `sources-*.png`, `sources-narrow-*.png`,
+  `sources-advanced-*.png` (the dummy backend with the same sources, hence
+  the card titles "Dummy" where the real system says "Mageia 10" and
+  "Firmware Updates"). The French texts were read on a French pass of the
+  same screenshots, not committed.
+- Real backends of the bench (PackageKit with apt, Flatpak with the local
+  remote), French session, `--mode sources`: the Flatpak card shows the
+  remote under its own name with "Voir les applications" and "Ajouter
+  Flathub"; Ubuntu's sources, which the table does not know, are listed
+  whole; "Paramètres avancés…" follows.
+- In French two older keyboard paths failed (`EMPORIUM_LOCALE=fr_FR.UTF-8`:
+  "--category opens the category page with its chips" and "A chip keeps the
+  search of the category"); they do not touch this page. Explained and
+  fixed by the second session ("Checks in mageia:10" above): the test
+  looked for an English category name.
+
+Not done during the night, done by the second session ("Checks in
+mageia:10" above): the test on the real PackageKit of Mageia (`dnf5
+repolist` before and after the combined switch), the checks polkit receives
+for one group switch, the announcement of each change by the dnf5 backend,
+a refused change, and the firmware line on the real fwupd.
+
+Not done, not verified:
+
+- How many password dialogs one group switch shows on a screen: a
+  container has no logind session. Expected: one (four checks of the same
+  action for the same process within 20 s were measured).
+- fwupd asks to accept a licence for some remotes (`proceedRequest`), a
+  path kept from Discover and not exercised (`lvfs` asked nothing).
+- Turning a group off does not refresh the lists.
+- aarch64 has no 32-bit section; other 32-bit architectures are not in the
+  table.
+
+To test on the real machine: the list at the end of `ROADMAP.md` and of the
+pull request "Lot 11".
+
+### Point 5: roadmap
+
+`ROADMAP.md` at the root, in French, titled as a proposal for the owner to
+validate: scope of V1, V2 and later, as dictated by the brief, with what was
+done this night marked "fait, à tester", and the list of what the owner
+should test. Rule 17 added to `CLAUDE.md` (no new logic in a KDE file of
+`libdiscover`). The two files that keep logic of lots 5 and 9 inside KDE
+files (`ResourcesProxyModel.cpp`, `PackageKitSourcesBackend.cpp`) were not
+reworked: the rule applies from now on.
+
+## Owner's tests on the real machine (8 Dec. 2026)
+
+Owner's Mageia 10 Plasma session, build of `Main` at `725819349` with
+`tools/build-mageia.sh`, Flathub added as a system remote
+(`flatpak remotes`), `libdnf5-plugin-appstream` installed (`rpm -q`).
+
+Works (owner's report unless said otherwise):
+
+1. Updates: the tab listed the updates Mageia's applet showed; "Update All"
+   installed them. Proof: `/var/lib/PackageKit/transactions.db` has an
+   `update-packages` transaction at 10:24:56 CET, cmdline
+   `build-mageia/prefix/bin/emporium`, succeeded, 34 s; `dnf5 history info 4`
+   lists 46 upgrades from `updates-x86_64` (its times are in UTC);
+   `pkgcli list-updates` is empty afterwards.
+2. Flathub: one entry for pinta, its page offers Flathub and Mageia,
+   "Preferred Source" switches the listed one.
+3. Explore shows "Mageia Selection"; the Plasma tab lists add-ons and a
+   wallpaper installed; Installed shows the RPM and Flatpak badges; pinta
+   installed and removed from Flathub; audacity installed (password prompt
+   shown) and removed from the RPM source, from the list and from its page.
+4. Alt+I and F1 work.
+5. The `PreparedUpgrade` warnings of packagekit-qt are not ours: Mageia's
+   own `DiscoverNotifier` writes the same ones (`journalctl --since 10:20`).
+
+Defects and requests (owner's report, none investigated yet):
+
+- D1 Progress on the Updates page: during the 34 s only the "Cancel" button
+  showed that something ran; no per-row progress seen. Cause not measured:
+  the measuring run of lot 8 installed KMines from Flathub (the preferred
+  source), so PackageKit was not used. Debug lines are in place for the
+  next run (`transaction status`, `item progress`, `reporting progress`,
+  category `org.kde.plasma.libdiscover.backend.packagekit`). Lot 8: the
+  window footer ("Tasks") now also shows on the Updates page, and its bar is
+  indeterminate while a task runs at 0 % (`SoukFooter.qml`,
+  `ProgressView.qml`). Not seen on the real machine.
+- D2 Flatpak install: the button says "pending" for a long time with no other
+  sign, then the bar appears already above 80 % and does not move until the
+  end. Flatpak removal: 2 s of "pending", no bar. Measured (owner's machine,
+  `QT_LOGGING_RULES="org.kde.plasma.libdiscover.backend.*.debug=true"
+  tools/build-mageia.sh run`, log `~/emporium-progress.log`, no timestamps):
+  Pinta and KMines each took 8 Flatpak operations (runtimes, GL drivers,
+  codecs, translations), 590 and 520 MB; Discover gave each operation 1/8 of
+  the bar, and the GNOME runtime (334 MB) was the 7th. Lot 8: shares weighted
+  by download size (`FlatpakProgress.h`, `FlatpakProgressTest` replays the
+  measured sizes). The long "pending" before the first operation was not
+  measured (no timestamps in that log).
+- D3 No sign of life while a task runs (the bar does not move, nothing
+  animates); the owner wants a visible activity indicator. Lot 8:
+  `TransactionProgressIndicator.busy` (frame from 0 %, sliding segment, light
+  over the bar), on the install button; checked by
+  `tools/tests/interactions.qml`. Stops when `Kirigami.Units.longDuration` is
+  0; that this is the case when Plasma's animations are off was not
+  verified.
+- D4 Removing audacity from Installed: the maximised window got un-maximised
+  by itself. Lot 7: `DiscoverObject::restore()` called `QWindow::show()`,
+  which calls `showNormal()` on a desktop (read in qtbase v6.10.0
+  `qwindow.cpp`); it now only clears the minimised state and sets the window
+  visible. Not checked on the real machine.
+- D5 Removal shows a dialog listing the dependencies to remove; the owner
+  finds it frightening for beginners and useless for experts. Lot 7, owner's
+  choice: the question comes only when other applications go too, with a
+  text for beginners (`RemovalConfirmation.h`, `RemovalConfirmationTest`).
+  Installs that remove packages keep Discover's question. Not checked on a
+  real removal.
+- D6 As soon as the window is un-maximised, the top tabs disappear and the
+  search field takes the whole header. Cause: the default width (52 grid
+  units, 936 px in the test run) is under the width needed by the search
+  field and the four tabs (1004 px, printed by a probe of
+  `appRoot.header.tabsMinimumWidth` with the dummy backend), so the tabs went
+  to the footer. The owner did not see them there (not investigated). Lot 7,
+  owner's idea: a compact header between 640 and 1004 px, search folded into
+  a button, tabs kept at the top; keyboard path in
+  `tools/tests/interactions.qml`. Not checked on the real machine.
+- D7 Installed mixes wallpapers, add-ons and system packages at one level;
+  the owner wants them separated. Lot 10: sections by type, with the names
+  and order of the Updates page (Applications, Addons, Application Support,
+  System Software); the chosen sorting applies within each section
+  (`ResourcesProxyModel.grouped`, role `type`). Keyboard path on the dummy
+  backend (three types). Not seen on the real machine.
+- R1 Window header: the icon is too small and sits at the left; wanted
+  bigger, centred, with the title "EMPORIUM" in bold capitals and nothing
+  else (the highlighted tab already says where one is).
+  Lot 10: the owner chose (8 Dec.) the title "Emporium" alone; the icon,
+  its place and the bold are drawn by the window decoration of Plasma
+  (System Settings, Window Decorations), not by Emporium. The window title
+  is now empty, so Qt shows the display name "Emporium" alone (qtbase
+  v6.10.0 `QPlatformWindow::formatWindowTitle`, read). Not seen on screen.
+- R2 Hamburger menu: an entry listing the keyboard shortcuts. Lot 10: entry
+  "Keyboard Shortcuts" (Ctrl+Alt+,, the KDE standard shortcut KeyBindings on
+  the owner's machine, printed by a small `KStandardShortcut` program) opens
+  a dialog listing them; keyboard path in `interactions.qml`.
+- R3 A Preferences page holding the reviews switch and the choice of tabs on
+  top or a sidebar. Lot 10: the owner chose (8 Dec.) Preferences without
+  the sidebar (left for later). Entry "Preferences" (Ctrl+Shift+,): the
+  former "General" tab (preferred source, reviews, updates). "Show Reviews"
+  left the menu; the switch is in Preferences (keyboard path).
+- R4 "Configuration" only configures the sources: rename it "Sources". Lot
+  10: entry "Sources", the former "Repositories" tab; no more tabs in that
+  page.
+
+## Owner's test of lot 10 (8 Dec. 2026)
+
+Branch `claude/lot10-finishing` at `1879c45e2`, owner's prefix
+(`tools/build-mageia.sh run`), real PackageKit and Flatpak. The owner's
+words, summed up:
+
+- R1 title "Emporium" alone: validated. Left for later: the icon looks too
+  small in the title bar; the owner prefers to rework the icon itself (less
+  empty space around the drawing) rather than the decoration settings.
+- R2, R3, R4 menu (Preferences, Sources, Keyboard Shortcuts, About):
+  "parfait", "Sources" much better. Left for later: finishing touches on
+  the Sources page, not detailed yet.
+- D7 Installed in sections: much better. Left for later: not finished,
+  details not given yet.
+- Lot 9 again (`pkgcli repo-disable updates-x86_64-tainted`, then "Enable
+  for Emporium"): works, the icon of the work message turns.
+
+## urpmi and dnf do not use the same repositories (8 Dec. 2026)
+
+On the owner's machine urpmi has the Tainted and Nonfree media enabled
+(`urpmq --list-media active`) while dnf, hence PackageKit and Emporium, has
+them disabled (`enabled=0` in `/etc/yum.repos.d/mageia-tainted-x86_64.repo`
+and `mageia-nonfree-x86_64.repo`; `dnf5 repolist` lists only
+`mageia-x86_64` and `updates-x86_64`). The updates installed from Emporium on
+8 Dec. therefore replaced the `.tainted` builds of mesa by the Core ones
+(`dnf5 history info 4`: `Replaced lib64dri-drivers-0:26.1.5-1.mga10.tainted`
+and 9 more), and Mageia's applet keeps offering the `.tainted` builds back
+(`urpmq --auto-select -f`: `lib64dri-drivers-26.2.8-1.mga10.tainted`, mesa,
+mplayer, gstreamer1.0-plugins-ugly…). Mageia's own Discover goes through dnf
+too and would do the same (deduction, not tried). Lot 9, owner's choice
+(warn, do not change anything alone): `UrpmiMedia.h` reads urpmi.cfg,
+`PackageKitSourcesBackend` compares with the repositories of PackageKit and
+publishes an inline message (Explore and Updates) with "Enable for
+Emporium", which enables them one after the other and refreshes. Checked on
+the owner's machine with the real PackageKit (private session bus,
+offscreen, 45 s, log at info level): "on for urpmi" and "off for dnf" both
+list the four repositories. The owner then used the button (8 Dec.):
+it worked (`dnf5 repolist` lists the four repositories, the Updates tab
+offered many updates) but nothing showed the work after the password, and
+the warning came back during it: each enabled repository makes PackageKit
+announce a new list and the comparison ran again. Fixed the same day: during
+the work an information message "Enabling the repositories for Emporium (n
+of 4)…", then "Refreshing Cache…" until the refresh is over, and no
+comparison in between. That second version was not seen on screen (the
+repositories are on now); a run with them on gives "off for dnf QList()"
+and no message (same probe, 45 s). Known limit: Discover has a single inline message, so this one
+and the offer of a major upgrade (`PackageKitBackend.cpp`) replace each
+other. Not verified that `dnf upgrade` then brings the `.tainted` builds
+back.
 
 ## Test bench
 
@@ -387,14 +1176,14 @@ The four reports are in `docs/internal/review/`. Status after lot 1:
 
 | Part | Files |
 |---|---|
-| Tools | `tools/check.sh`, `tools/screenshots.qml`, `tools/build-mageia.sh`, `tools/sync-upstream-l10n.py`, `tools/check-po.py`, `tools/tests/interactions.qml`, `tools/qmllint-baseline.txt` |
+| Tools | `tools/check.sh`, `tools/screenshots.qml`, `tools/icon-compare.sh`, `tools/build-mageia.sh`, `tools/sync-upstream-l10n.py`, `tools/check-po.py`, `tools/tests/interactions.qml`, `tools/qmllint-baseline.txt` |
 | Window | `SoukWindow`, `SoukHeader`, `SoukFooter`, `SoukDrawerStub` |
 | Explore | `SoukBrowsingPage`, `SoukSelection`, `SoukSectionHeading`, `SoukTileGrid`, `SoukCategoryTile`, `SoukAppRow`, `SoukAppCard`, `SoukCategoryPage`, `SoukCategories`; data: `discover/data/selection-mageia.txt` |
 | Plasma, Installed | `SoukPlasmaPage`, `SoukInstalledPage`, `SoukInstalledDelegate`, `SoukSourceBadge` |
-| Application page | `SoukApplicationPage`, `SoukInfoTile` |
-| About, settings | `SoukAboutPage`, `SoukSourcesPage` |
+| Application page | `SoukApplicationPage`, `SoukInfoTile`; packages without AppStream metadata: `PackageAliases.h`, lines `package:` of `libdiscover/data/emporium-same-applications.txt` |
+| About, settings | `SoukAboutPage`, `SoukSourcesPage` (Preferences and Sources), `SoukSourcesAdvancedPage`, `SoukSourceDelegate`, `SoukSourceLabels` (the table of names) |
 | Translations | `po/fr/emporium.po`, checked by `tools/check-po.py` |
-| Documents | `README.md`, `COPYING`, `docs/PRIVACY.md`, `DESIGN.md`, `CHANGELOG.md`, `docs/TESTING.md`, `docs/screenshots/` |
+| Documents | `README.md`, `ROADMAP.md` (French), `COPYING`, `docs/PRIVACY.md`, `docs/POLKIT.md` (French), `DESIGN.md`, `CHANGELOG.md`, `docs/TESTING.md`, `docs/screenshots/`; optional polkit files: `packaging/polkit/` |
 
 ## Not tested
 
@@ -409,7 +1198,9 @@ The four reports are in `docs/internal/review/`. Status after lot 1:
 ## Identity
 
 The program is Emporium since lot 2 (it was Souk from 5 to 8 Dec. 2026, and
-Discover before). The GitHub repository keeps the name `souk` for now.
+Discover before). The GitHub repository is `VertOurs/Emporium` (the remote of
+the working copy and the links of the pull requests, 10 Dec.); the README,
+the About page and the metainfo file name it since lot 11, they said `souk`.
 
 | | Emporium | Discover |
 |---|---|---|
@@ -435,8 +1226,8 @@ Files a user or packager sees, and where they come from:
 | `README.md`, `COPYING`, `docs/PRIVACY.md` | written for Emporium |
 | `share/applications/io.github.vertours.Emporium*.desktop` (3 files: launcher, `appstream:` links, `flatpak+https:` links) | `discover/io.github.vertours.Emporium.desktop.cmake`, generated by `tools/sync-upstream-l10n.py` from the file of Discover (translations kept) |
 | `share/metainfo/io.github.vertours.Emporium.metainfo.xml` | same script; summary translated as in Discover, description in English and French only |
-| `share/icons/hicolor/scalable/apps/io.github.vertours.Emporium.svg` | `branding/emporium.svg` (made by the owner's session of 7 Dec., commit `3e32e2f86`). Only the scalable size is installed; how it reads at 16 px was not looked at |
-| About page | `discover/qml/SoukAboutPage.qml` and the `KAboutData` of `discover/main.cpp`: author "Raphaël Perrin (Raf)", credits to the three authors Discover names, "© 2026 Raphaël Perrin" and "© 2010-2025 KDE Discover", homepage and bugs on GitHub. Seen on a screenshot in the container |
+| `share/icons/hicolor/scalable/apps/io.github.vertours.Emporium.svg` | `branding/emporium.svg`. Redrawn in lot 11 (owner's request of 10 Dec.): the drawing fills the square, the bubbles are gone, the post sits on the left edge, the blue panel and its cube are as large as the square allows; same colours. Old and new at 16, 22, 32, 48 and 256 px, light and dark background: `docs/screenshots/icon-compare.png`, made by `tools/icon-compare.sh` (run in the Ubuntu bench, and again in `mageia:10` on 11 Dec.: same picture). Only the scalable size is installed. Not seen in a title bar or a panel |
+| About page | `discover/qml/SoukAboutPage.qml` and the `KAboutData` of `discover/main.cpp`: "Emporium 0.11.0", author "VertOurs (Raphaël Perrin)", "Author and maintainer"; credits to the three authors Discover names, each "Based on KDE Discover 6.5.6"; "© 2026 VertOurs (Raphaël Perrin)" and "© 2010-2025 KDE Discover"; homepage and bugs on github.com/VertOurs/Emporium. Seen on the screenshots `about-*.png` of lot 11 (Ubuntu bench) |
 
 Outward effects of the names, with the decision taken (rule 6 of
 `CLAUDE.md`; found with `git grep -n -i -E "souk|plasmadiscover|org.kde.discover"`):
@@ -450,7 +1241,7 @@ Outward effects of the names, with the decision taken (rule 6 of
 | `discoverabstractnotifier.notifyrc` | notifications of the backends are filed under Emporium's desktop entry; in `/usr` the file would collide with the one of Discover | changed; private prefix only (REPO-12) |
 | fwupd backend | asks LVFS with the user agent `plasma-discover/<version>` (`libdiscover/backends/FwupdBackend/FwupdBackend.cpp`) | kept (SEC-09 open): changing it is one more modified upstream file |
 | Mageia's notifier | looks for `org.kde.discover` on the bus, not for Emporium (SEC-05) | kept, documented under "Known limits" |
-| Version | the About page says "Emporium 6.5.6": the version is the one of Discover | owner's decision (REPO-12, question 5) |
+| Version | Emporium has its own version since lot 11: `EMPORIUM_VERSION` in `EmporiumVersion.cmake`, the only place (0.11.0: before V1, lot 11). `discover/CMakeLists.txt` turns it into `EmporiumVersion.h`; `main.cpp` gives it to `KAboutData`, so the About page, `emporium --version` and the crash handler say 0.11.0. `PROJECT_VERSION` stays the version of Discover (6.5.6): it names the plugin identifiers (`DISCOVER_PLUGIN_IID`), the user agent of the firmware backend and the "Based on KDE Discover 6.5.6" credit (`git grep -n -E "PROJECT_VERSION|DiscoverVersion"`). The metainfo file has no `<release>` entry, as before | owner's decision of 10 Dec.; it replaces "the version is the one of Discover" |
 
 Kept on purpose (internal names): the CMake targets, plugins, libraries, QML
 modules (`org.kde.discover*`), the `Souk*.qml` file names, the translation
@@ -502,6 +1293,38 @@ decisions; both were set to the most conservative choice.
   not reproduced).
 
 ## Things that cost time (do not rediscover)
+
+- Mageia 10 has no `dnf config-manager` without the package
+  `dnf5-command(config-manager)` ("Argument config-manager inconnu", owner's
+  machine, 8 Dec.). To switch a repository from a terminal, `pkgcli
+  repo-enable <id>` / `pkgcli repo-disable <id>` go through PackageKit and
+  ask the password with polkit (the owner ran `pkgcli repo-disable
+  updates-x86_64-tainted`).
+
+- On the owner's machine (French Plasma session, 2026-12-08), `tools/check.sh`
+  without `EMPORIUM_LOCALE` failed the two chip paths (RUN-07, RUN-03), with
+  or without the changes of lot 7; with `EMPORIUM_LOCALE=en_US.UTF-8` all 15
+  passed. Cause found on 11 Dec.: the dummy categories are translated and
+  the test compared with the English name; fixed in the test, all paths
+  pass in French in `mageia:10`. A test that reads a text of the interface
+  must go through `i18n`.
+- Also there, the identity step of `tools/check.sh` hung: the private bus
+  started `xdg-desktop-portal` and the kwallet portal
+  (`check-logs/run-identity-dbus.log`), which outlived `timeout 30`, and
+  `names=$(...)` waited for its output to close (the inherited output is a
+  deduction, not traced). The names now go to a file. The same services kept
+  writing into `check-home/data` and made the next `rm -rf` fail; it is now
+  tried five times. One run then stopped silently with code 1 right after
+  the D-Bus names were listed; the only command there that set -e can stop
+  on is the `find` for telemetry files, which passed when run again by hand.
+  Guess, not verified: files removed by those services while find walked the
+  tree. That `find` now ends with `|| true`.
+- Those services never stop: 42 `xdg-desktop-portal` and `ksecretd`
+  processes left by the runs of 8 Dec. were found running on the owner's
+  machine, all with `check-home` in their environment (`/proc/<pid>/environ`),
+  and they made `rm -rf check-home` fail again. `tools/check.sh` now stops
+  every process of the user whose environment names its `check-home`, before
+  and after the check (`reap_strays`); none left after a run.
 
 - On Mageia, Qt logs to the journal when stderr is not a terminal:
   `QT_FORCE_STDERR_LOGGING=1` is required to see QML errors in a log.
@@ -585,23 +1408,33 @@ scratch tree; the other steps were never run as a whole.
 | File | What changed |
 |---|---|
 | `CMakeLists.txt` (root) | `WITH_KCM` and `WITH_NOTIFIER` off by default |
-| `discover/CMakeLists.txt` | program name, desktop and metainfo files, icon, no `snap:` and `apt:` handlers |
-| `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews` saved when changed |
+| `discover/CMakeLists.txt` | program name, desktop and metainfo files, icon, no `snap:` and `apt:` handlers; includes `EmporiumVersion.cmake` |
+| `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews` saved when changed; `restore()` keeps the maximised state; `openApplication()` does not open a plain package in place of the application |
+| `libdiscover/backends/PackageKitBackend/PKTransaction.cpp` | removal asks for confirmation only when other applications go too, with a text for beginners; raw status logged at debug level |
+| `libdiscover/backends/PackageKitBackend/PackageKitUpdater.cpp` | progress per package logged at debug level |
+| `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.h` | overall progress weighted by download size (`FlatpakProgress.h`); operations logged at debug level |
+| `discover/qml/TransactionProgressIndicator.qml` | `busy`: frame at 0 %, sliding segment, light over the bar |
+| `discover/qml/InstallApplicationButton.qml` | the indicator is `busy` while the task runs |
+| `discover/qml/ProgressView.qml` | the bar is indeterminate while a task runs at 0 % |
+| `discover/qml/DiscoverInlineMessage.qml` | the icon of a message about work in progress (`view-refresh`) turns |
+| `discover/qml/ApplicationDelegate.qml` | no Install button in list rows, only the progress of a running task |
+| `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.cpp` | compares the Tainted and Nonfree media of urpmi with the dnf repositories, warning with "Enable for Emporium" (`UrpmiMedia.h`) |
+| `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.h` | same |
 | `discover/FeaturedModel.cpp`, `discover/FeaturedModel.h` | the featured applications are the local selection file; `selection` property; vendor file `emporium/featuredurlrc` |
 | `discover/autotests/CMakeLists.txt` | `SelectionParserTest` |
 | `discover/discoversettings.kcfg` | `showReviews` |
 | `discover/qml/ApplicationsListPage.qml` | `listDelegate` alias |
-| `discover/main.cpp` | `KAboutData`: identity |
+| `discover/main.cpp` | `KAboutData`: identity, version of Emporium (`EmporiumVersion.h`) |
 | `discover/qml/Navigation.qml` | window type, application page, category page, no stars in lists while reviews are off |
-| `discover/qml/qmldir` | `SoukWindow`, `SoukCategories` |
+| `discover/qml/qmldir` | `SoukWindow`, `SoukCategories`, `SoukSourceLabels` |
 | `discover/resources.qrc` | the `Souk*.qml` files |
-| `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists |
+| `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists; one call into `PackageAliases.h` when an application is asked by its identifier |
 | `libdiscover/backends/PackageKitBackend/PackageKitBackend.h` | same |
 | `libdiscover/CMakeLists.txt` | installs `emporium-same-applications.txt` |
 | `libdiscover/appstream/OdrsReviewsBackend.cpp` | no ratings fetched while reviews are off |
 | `libdiscover/appstream/AppStreamUtils.cpp` | `appstreamIds()` also returns the other identifiers of the same application |
 | `libdiscover/resources/ResourcesModel.cpp` | Flatpak preferred by default; the choice is written at once |
-| `libdiscover/resources/ResourcesProxyModel.cpp` | applications merged by normalised identifier and by the list of pairs; one upstream condition corrected in `removeDuplicates()` |
+| `libdiscover/resources/ResourcesProxyModel.cpp` | applications merged by normalised identifier and by the list of pairs; one upstream condition corrected in `removeDuplicates()`; role `type` and property `grouped` (sorted by type first, for the sections of Installed) |
 | `libdiscover/resources/ResourcesProxyModel.h` | same |
 | `libdiscover/resources/ResourcesUpdatesModel.cpp` | `UseOfflineUpdates` read from `discoverrc` |
 | `libdiscover/tests/CMakeLists.txt` | `DuplicateKeyTest` |
@@ -627,5 +1460,5 @@ untouched: upstream changes them at every translation sync.
 | `SoukCategoryPage.qml` | inherits `ApplicationsListPage.qml`, sets its page `header` | v6.5.6 |
 | `io.github.vertours.Emporium.desktop.cmake` | `org.kde.discover.desktop.cmake`, through `tools/sync-upstream-l10n.py` (`tools/check.sh` fails when it is out of date) | v6.5.6 |
 | `io.github.vertours.Emporium.metainfo.xml` | `org.kde.discover.appdata.xml`, same script | v6.5.6 |
-| `SoukSourcesPage.qml` | `SourcesPage.qml` (models, dialogs, per-source actions), replaces it | v6.5.6 |
+| `SoukSourcesPage.qml`, `SoukSourcesAdvancedPage.qml`, `SoukSourceDelegate.qml` | `SourcesPage.qml` (models, dialogs, per-source actions), replace it | v6.5.6 |
 | `SoukAboutPage.qml` | `FormCard.AboutPage` of Kirigami Addons (layout and strings), replaces `AboutPage.qml` | Kirigami Addons of Mageia 10 |

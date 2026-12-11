@@ -1,0 +1,104 @@
+/*
+ *   SPDX-FileCopyrightText: 2026 VertOurs (Raphaël Perrin)
+ *
+ *   SPDX-License-Identifier: LGPL-2.0-or-later
+ */
+
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Layouts
+import org.kde.discover as Discover
+import org.kde.kirigami as Kirigami
+import org.kde.kirigamiaddons.formcard as FormCard
+
+/*
+ * "Advanced Settings" of the Sources page: every source of every backend,
+ * one switch each, as SourcesPage.qml of Discover listed them, with the
+ * buttons that order, add and remove sources. It replaces the "Show all
+ * repositories" switch of the first Sources page of Emporium.
+ *
+ * Each line has a name and a sentence in plain words when
+ * SoukSourceLabels.qml knows the source, and its technical name in small
+ * letters. Here a repository can be on without its updates: this page is
+ * for whoever knows what that means.
+ *
+ * The page is pushed on top of SoukSourcesPage.qml, which stays alive under
+ * it and keeps showing what the backends say or ask while a source changes.
+ */
+FormCard.FormCardPage {
+    id: page
+
+    // The header search field filters the sources, as in SourcesPage.qml
+    property string search
+    readonly property string name: title
+
+    title: i18ndc("emporium", "@title:window", "Sources: Advanced Settings")
+
+    Component.onCompleted: Qt.callLater(Discover.SourcesModel.showingNow)
+
+    // The backends that have sources, Flatpak first, as on the Sources page
+    readonly property list<Discover.AbstractSourcesBackend> sourcesBackends: {
+        const backends = Array.from(Discover.SourcesModel.sources);
+        const rank = backend => backend.resourcesBackend?.name === "flatpak-backend" ? 0 : 1;
+        return backends.sort((left, right) => rank(left) - rank(right));
+    }
+
+    FormCard.FormCard {
+        Layout.topMargin: Kirigami.Units.gridUnit
+
+        FormCard.FormTextDelegate {
+            text: i18ndc("emporium", "@info", "For people who know what a repository is")
+            description: i18ndc("emporium", "@info", "The Sources page turns the usual repositories on and off together with their updates. Here each one has its own switch.")
+            descriptionItem.wrapMode: Text.Wrap
+        }
+    }
+
+    Repeater {
+        model: page.sourcesBackends
+
+        delegate: ColumnLayout {
+            id: backendItem
+
+            required property Discover.AbstractSourcesBackend modelData
+            readonly property Discover.AbstractSourcesBackend backend: modelData
+            readonly property Discover.AbstractResourcesBackend resourcesBackend: backend.resourcesBackend
+
+            Layout.fillWidth: true
+            spacing: 0
+
+            Component {
+                id: addSourceDialogComponent
+                AddSourceDialog {
+                    source: backendItem.backend
+                    onClosed: destroy()
+                }
+            }
+
+            FormCard.FormHeader {
+                title: backendItem.resourcesBackend.displayName
+            }
+
+            FormCard.FormCard {
+                Repeater {
+                    model: Discover.SourcesModel
+
+                    delegate: SoukSourceDelegate {
+                        backend: backendItem.backend
+                        advanced: true
+                        filter: page.search
+                    }
+                }
+
+                FormCard.FormButtonDelegate {
+                    visible: backendItem.backend.supportsAdding
+                    icon.name: "list-add"
+                    text: i18n("Add Source…")
+                    onClicked: addSourceDialogComponent.createObject(applicationWindow(), {
+                        displayName: backendItem.resourcesBackend.displayName,
+                    }).open()
+                }
+            }
+        }
+    }
+}

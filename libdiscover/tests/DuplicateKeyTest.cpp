@@ -9,6 +9,8 @@
 
 #include <resources/ResourcesProxyModel.h>
 
+#include "../backends/PackageKitBackend/PackageAliases.h"
+
 using namespace Qt::StringLiterals;
 
 /**
@@ -121,6 +123,43 @@ private Q_SLOTS:
         QCOMPARE(ResourcesProxyModel::duplicateKey(u"org.xbmc.kodi"_s, pairs), ResourcesProxyModel::duplicateKey(u"tv.kodi.Kodi"_s, pairs));
         // Two programs that only share their name stay apart
         QVERIFY(ResourcesProxyModel::duplicateKey(u"org.gnome.Photos.desktop"_s, pairs) != ResourcesProxyModel::duplicateKey(u"org.kde.koko.desktop"_s, pairs));
+    }
+
+    // An application the distribution packages without AppStream metadata: the Firefox of Mageia 10
+    // (package "firefox", firefox.desktop, no metainfo file) and the one of Flathub
+    // (org.mozilla.firefox). See PackageAliases.h.
+    void testPackageAliases()
+    {
+        const auto pairs = ResourcesProxyModel::parseSameApplications("org.mozilla.firefox = package:firefox\npinta.desktop = com.github.PintaProject.Pinta\n");
+        // What the page of the Flathub application asks every backend for
+        const QStringList asked = ResourcesProxyModel::sameApplicationIds(u"org.mozilla.firefox"_s, pairs);
+        QVERIFY(asked.contains(u"org.mozilla.firefox"_s));
+        QCOMPARE(PackageAliases::packageNames(asked), QStringList{u"firefox"_s});
+        // An application without such a line names no package
+        QVERIFY(PackageAliases::packageNames(ResourcesProxyModel::sameApplicationIds(u"pinta.desktop"_s, pairs)).isEmpty());
+        QVERIFY(PackageAliases::packageNames({u"org.mozilla.firefox"_s, u"firefox.desktop"_s, u"firefox"_s}).isEmpty());
+
+        // The shipped file has the line, and the usual pairs still work next to it
+        QFile file(QStringLiteral(SAME_APPLICATIONS_FILE));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const auto shipped = ResourcesProxyModel::parseSameApplications(file.readAll());
+        QCOMPARE(PackageAliases::packageNames(ResourcesProxyModel::sameApplicationIds(u"org.mozilla.firefox"_s, shipped)), QStringList{u"firefox"_s});
+        QCOMPARE(PackageAliases::packageNames(ResourcesProxyModel::sameApplicationIds(u"org.mozilla.Thunderbird"_s, shipped)), QStringList{u"thunderbird"_s});
+        QVERIFY(ResourcesProxyModel::duplicateKey(u"org.mozilla.firefox"_s, shipped) != ResourcesProxyModel::duplicateKey(u"org.mozilla.Thunderbird"_s, shipped));
+    }
+
+    void testPackageAliasesBadInput()
+    {
+        // Not package names: empty, a space, a shell character, a path, too long
+        QVERIFY(PackageAliases::packageNames({u"package:"_s, u"package:two words"_s, u"package:a;rm"_s, u"package:../etc"_s, u"package:$(id)"_s}).isEmpty());
+        QVERIFY(PackageAliases::packageNames({u"package:"_s + QString(PackageAliases::maxNameLength + 1, u'a')}).isEmpty());
+        QCOMPARE(PackageAliases::packageNames({u"package:lib64qt6core6"_s, u"package:gtk+3.0"_s, u"package:lib64qt6core6"_s}), (QStringList{u"lib64qt6core6"_s, u"gtk+3.0"_s}));
+        // At most maxNames names
+        QStringList many;
+        for (int i = 0; i < 100; ++i) {
+            many += u"package:name%1"_s.arg(i);
+        }
+        QCOMPARE(PackageAliases::packageNames(many).size(), PackageAliases::maxNames);
     }
 };
 

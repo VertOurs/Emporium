@@ -8,3 +8,4 @@ singleton Navigation Navigation.qml
 DiscoverWindow DiscoverWindow.qml
 SoukWindow SoukWindow.qml
 singleton SoukCategories SoukCategories.qml
+singleton SoukSourceLabels SoukSourceLabels.qml

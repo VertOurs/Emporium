@@ -25,6 +25,15 @@ Item {
     property QtObject appRoot
 
     readonly property int settle: 700
+    property real widthBefore: 0
+    property Item indicator: null
+    property Item inlineMessage: null
+    property var installedTypes: []
+    property var otherResource: null
+    property Item pageBefore: null
+    // The categories of the dummy backend are translated ("factice 2.1" in
+    // French): the chips and the page show the translated name
+    readonly property string subCategory: i18ndc("libdiscover", "Category", "dummy 2.1")
 
     // --- helpers -------------------------------------------------------------
 
@@ -160,6 +169,31 @@ Item {
             ],
         },
         {
+            name: "Installed is in sections by type; Down goes from one section to the next",
+            steps: [
+                () => appRoot.currentTopLevel = appRoot.topInstalledComp,
+                () => {
+                    compare(typeName(page), "SoukInstalledPage", "page of the installed applications");
+                    verify(page.model.grouped, "the model is sorted by type first");
+                    const view = page.flickable;
+                    compare(view.section.property, "type", "the list has sections by type");
+                    const types = [];
+                    for (let row = 0; row < view.count; row++) {
+                        types.push(page.model.data(page.model.index(row, 0), Discover.ResourcesProxyModel.TypeRole));
+                    }
+                    verify(new Set(types).size >= 2, "the dummy backend has installed resources of several types: " + types.join(","));
+                    verify(types.every((type, row) => row === 0 || types[row - 1] <= type), "each section is in one piece: " + types.join(","));
+                    root.installedTypes = types;
+                    view.forceActiveFocus(Qt.TabFocusReason);
+                    view.currentIndex = 0;
+                    for (let presses = 0; presses < types.length && types[view.currentIndex] === types[0]; presses++) {
+                        key(Qt.Key_Down);
+                    }
+                },
+                () => verify(root.installedTypes[page.flickable.currentIndex] !== root.installedTypes[0], "Down reached the next section"),
+            ],
+        },
+        {
             name: "Alt+P opens the Plasma page, with the add-on tiles",
             steps: [
                 () => key(Qt.Key_P, Qt.AltModifier),
@@ -170,28 +204,37 @@ Item {
             ],
         },
         {
-            name: "Reviews are off by default; the menu entry turns them on and off",
+            name: "Reviews are off by default; Ctrl+Shift+, opens Preferences, whose switch turns them on and off",
             steps: [
                 () => {
                     verify(!appRoot.showReviewsAction.checked, "reviews are off on a new configuration");
+                    key(Qt.Key_Comma, Qt.ControlModifier | Qt.ShiftModifier);
+                },
+                () => {
+                    compare(typeName(page), "SoukPreferencesPage", "page opened by Ctrl+Shift+,");
+                    verify(page.generalTab, "the Preferences section");
+                    let reviews = null;
+                    for (let presses = 0; presses < 20 && !reviews; presses++) {
+                        key(Qt.Key_Tab);
+                        if (appRoot.activeFocusItem?.objectName === "showReviewsSwitch") {
+                            reviews = appRoot.activeFocusItem;
+                        }
+                    }
+                    verify(reviews !== null, "Tab reaches the switch of the reviews");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    verify(appRoot.showReviewsAction.checked, "Space turned the reviews on");
                     app.openApplication("dummy://dummy.1");
                 },
                 () => {
-                    compare(page.showReviews, false, "the application page hides the reviews");
-                    // The menu button is the last Tab stop of the header: Space opens the
-                    // menu, whose first entry is "Show Reviews"
-                    const button = findItem(appRoot.header, item => typeName(item) === "ToolButton" && item.icon.name === "application-menu");
-                    button.forceActiveFocus(Qt.TabFocusReason);
-                    key(Qt.Key_Space);
-                },
-                () => key(Qt.Key_Down),
-                () => key(Qt.Key_Return),
-                () => {
-                    verify(appRoot.showReviewsAction.checked, "the menu entry turned the reviews on");
                     compare(page.showReviews, true, "the application page shows the reviews");
                     appRoot.showReviewsAction.trigger();
                 },
-                () => verify(!appRoot.showReviewsAction.checked, "and off again"),
+                () => {
+                    verify(!appRoot.showReviewsAction.checked, "and off again");
+                    compare(page.showReviews, false, "the application page hides them");
+                },
             ],
         },
         {
@@ -202,7 +245,7 @@ Item {
                     compare(typeName(page), "SoukCategoryPage", "page opened by app.openCategory");
                     compare(appRoot.pageStack.depth, 2, "the category is on top of Explore");
                     compare(appRoot.currentTopLevel, appRoot.topBrowsingComp, "the Explore tab is the current one");
-                    verify(findItem(page, item => typeName(item) === "Chip" && item.text === "dummy 2.1") !== null, "the chip of the sub-category is there");
+                    verify(findItem(page, item => typeName(item) === "Chip" && item.text === root.subCategory) !== null, "the chip of the sub-category is there");
                 },
             ],
         },
@@ -219,7 +262,7 @@ Item {
                     for (let presses = 0; presses < 12 && !reached; presses++) {
                         key(Qt.Key_Tab);
                         const focused = appRoot.activeFocusItem;
-                        reached = typeName(focused) === "Chip" && focused.text === "dummy 2.1";
+                        reached = typeName(focused) === "Chip" && focused.text === root.subCategory;
                     }
                     verify(reached, "Tab reaches the chip of the sub-category");
                     key(Qt.Key_F, Qt.ControlModifier);
@@ -229,7 +272,7 @@ Item {
                 },
                 () => {
                     compare(typeName(page), "SoukCategoryPage", "page opened by the chip");
-                    compare(page.name, "dummy 2.1", "category opened by the chip");
+                    compare(page.name, root.subCategory, "category opened by the chip");
                     compare(page.search, "dummy", "search kept by the chip");
                     compare(searchField.text, "dummy", "text of the search field");
                 },
@@ -341,23 +384,135 @@ Item {
             ],
         },
         {
-            name: "Settings: Tab and Right open Repositories; Tab reaches a source and Space toggles it",
+            name: "A window between the two limits keeps its tabs; Ctrl+F shows the search field in their place, Escape brings them back",
+            steps: [
+                () => {
+                    root.widthBefore = appRoot.width;
+                    appRoot.width = appRoot.header.fullMinimumWidth - 20;
+                },
+                () => {
+                    verify(appRoot.tabsInHeader, "tabs still in the header");
+                    verify(appRoot.header.compact, "search folded into a button");
+                    verify(!searchField.visible, "search field hidden");
+                    key(Qt.Key_F, Qt.ControlModifier);
+                },
+                () => {
+                    verify(searchField.visible && searchField.activeFocus, "Ctrl+F shows the field and gives it the focus");
+                    verify(appRoot.header.searching, "the field is in place of the tabs");
+                    key(Qt.Key_Escape);
+                },
+                () => {
+                    verify(!appRoot.header.searching, "Escape brings the tabs back");
+                    verify(!searchField.visible, "and hides the field");
+                    search("dummy");
+                },
+                () => {
+                    compare(typeName(page), "ApplicationsListPage", "Ctrl+F, a word and Return search");
+                    verify(!appRoot.header.searching, "Return folds the field: the tabs are back");
+                    key(Qt.Key_E, Qt.AltModifier);
+                },
+                () => {
+                    compare(typeName(page), "SoukBrowsingPage", "Alt+E works after a search");
+                    appRoot.width = appRoot.header.fullMinimumWidth + appRoot.tabsHysteresis + 4;
+                },
+                () => {
+                    verify(!appRoot.header.compact, "wide enough again: the search field is back");
+                    verify(searchField.visible, "the field is shown");
+                    appRoot.width = root.widthBefore;
+                },
+            ],
+        },
+        {
+            name: "A running task shows a sign of life at 0 % and while its bar moves; a row that waits stays still",
+            steps: [
+                () => {
+                    const component = Qt.createComponent("qrc:/qt/qml/org/kde/discover/qml/TransactionProgressIndicator.qml");
+                    verify(component.status === Component.Ready, `the indicator loads: ${component.errorString()}`);
+                    root.indicator = component.createObject(appRoot.contentItem, { width: 200, busy: true, progress: 0, text: "test" });
+                    verify(root.indicator !== null, "the indicator is created");
+                },
+                () => {
+                    verify(root.indicator.background.visible, "busy at 0 %: the frame shows");
+                    verify(Kirigami.Units.longDuration === 0 || root.indicator.animate, "busy: the sign of life runs (unless animations are off)");
+                    root.indicator.progress = 0.4;
+                },
+                () => {
+                    verify(root.indicator.background.visible && (Kirigami.Units.longDuration === 0 || root.indicator.animate), "busy at 40 %: still alive");
+                    root.indicator.busy = false;
+                    root.indicator.progress = 0;
+                },
+                () => {
+                    verify(!root.indicator.background.visible, "not busy at 0 % (an update row that waits): nothing shown");
+                    verify(!root.indicator.animate, "and nothing moves");
+                    root.indicator.destroy();
+                    root.indicator = null;
+                },
+            ],
+        },
+        {
+            name: "The icon of an inline message can be found, so that a message about work in progress can turn it",
+            steps: [
+                () => {
+                    root.inlineMessage = Qt.createQmlObject('import org.kde.kirigami as Kirigami; Kirigami.InlineMessage { visible: true; text: "test"; icon.name: "view-refresh"; width: 300 }', appRoot.contentItem);
+                },
+                () => {
+                    const icons = Array.from(root.inlineMessage.contentItem?.children ?? []).filter(child => child instanceof Kirigami.Icon);
+                    compare(icons.length, 1, "Kirigami icons among the children of the content of an InlineMessage (DiscoverInlineMessage.qml relies on it)");
+                    root.inlineMessage.destroy();
+                    root.inlineMessage = null;
+                },
+            ],
+        },
+        {
+            // What preferInstalledSource() does with two real sources is checked on the real
+            // backends (docs/internal/STATE.md); here: the message it shows and its keyboard path
+            name: "An application installed from a plain package: the page says so, Tab and Space lead to that package",
+            steps: [
+                () => appRoot.currentTopLevel = appRoot.topInstalledComp,
+                () => {
+                    root.otherResource = page.model.data(page.model.index(0, 0), Discover.ResourcesProxyModel.ApplicationRole);
+                    verify(root.otherResource !== null && root.otherResource !== undefined, "a resource of the dummy backend to stand for the package");
+                    app.openApplication("dummy://dummy.1");
+                },
+                () => {
+                    compare(typeName(page), "SoukApplicationPage", "page of the application");
+                    const message = findItem(page, item => item.objectName === "installedPackageMessage");
+                    verify(message !== null, "the page has the message");
+                    verify(!message.visible, "hidden while no other source has the application installed");
+                    root.pageBefore = page;
+                    page.installedPackage = root.otherResource;
+                },
+                () => {
+                    const message = findItem(page, item => item.objectName === "installedPackageMessage");
+                    verify(message.visible, "the message shows");
+                    verify(message.text.indexOf(root.otherResource.packageName) >= 0, "it names the package: " + message.text);
+                    page.forceActiveFocus(Qt.TabFocusReason);
+                    let reached = false;
+                    for (let presses = 0; presses < 30 && !reached; presses++) {
+                        key(Qt.Key_Tab);
+                        for (let item = appRoot.activeFocusItem; item && !reached; item = item.parent) {
+                            reached = item === message;
+                        }
+                    }
+                    verify(reached, "Tab reaches the button of the message");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    verify(page !== root.pageBefore, "Space opened another page");
+                    compare(typeName(page), "SoukApplicationPage", "the page of the package");
+                    compare(page.application, root.otherResource, "resource of that page");
+                    root.pageBefore.installedPackage = null;
+                },
+            ],
+        },
+        {
+            name: "Sources: Tab reaches a source and Space toggles it",
             steps: [
                 () => appRoot.currentTopLevel = appRoot.topSourcesComp,
                 () => {
-                    compare(typeName(page), "SoukSourcesPage", "page of the settings");
-                    // The sources are in the second tab: Tab to the tab bar, then Right
+                    compare(typeName(page), "SoukSourcesPage", "page of the sources");
+                    verify(!page.generalTab, "the Sources section");
                     key(Qt.Key_F, Qt.ControlModifier);
-                    let onTabs = false;
-                    for (let presses = 0; presses < 12 && !onTabs; presses++) {
-                        key(Qt.Key_Tab);
-                        onTabs = appRoot.activeFocusItem?.objectName === "generalTab";
-                    }
-                    verify(onTabs, "Tab reaches the tab bar of the settings");
-                    key(Qt.Key_Right);
-                },
-                () => {
-                    verify(!page.generalTab, "Right opens the Repositories tab");
                     let source = null;
                     for (let presses = 0; presses < 20 && !source; presses++) {
                         key(Qt.Key_Tab);
@@ -379,13 +534,164 @@ Item {
             ],
         },
         {
+            // The dummy backend gets sources named like those of Mageia 10 and of fwupd
+            // (/etc/yum.repos.d of a mageia:10 image, /etc/fwupd/remotes.d): Mageia and the
+            // firmware remote "lvfs" on, the rest off, as on a new Mageia 10.
+            name: "Sources: one switch turns the four repositories of the non-free software and codecs on, one after the other, then off; a part alone is shown and aligned",
+            steps: [
+                () => {
+                    appRoot.currentTopLevel = appRoot.topSourcesComp;
+                    const backend = Discover.SourcesModel.sources[0];
+                    for (const id of root.mageiaSources) {
+                        verify(backend.addSource(id), "source added to the dummy backend: " + id);
+                    }
+                },
+                () => {
+                    for (const id of root.mageiaSources) {
+                        if (!/^(mageia|updates)-x86_64$|^lvfs$|^vendor-directory$/.test(id)) {
+                            setSource(id, false);
+                        }
+                    }
+                },
+                () => {
+                    compare(typeName(page), "SoukSourcesPage", "page of the sources");
+                    compare(page.shownSections.map(section => section.id).join(","), "distribution,32bit,firmware", "cards of the groups");
+                    compare(page.groupState("distribution"), "on", "Mageia and its updates");
+                    compare(page.groupState("nonfree"), "off", "non-free software and codecs on a new system");
+                    compare(page.groupState("32bit"), "off", "32-bit on a new system");
+                    compare(page.groupState("firmware"), "on", "firmware");
+                    compare(page.otherSourcesOn, 10, "sources of the advanced settings that are on (the ten DummySource)");
+                    const info = findItem(page, item => item.objectName === "groupInfo-distribution" && item.visible);
+                    verify(info !== null, "Mageia is shown as an information");
+                    verify(findItem(page, item => item.objectName === "groupRepair-distribution" && item.visible) === null, "without a button while it is all on");
+                    verify(findItem(page, item => item.objectName === "source-lvfs-testing" && item.visible) === null, "lvfs-testing is not on the main page");
+                    verify(findItem(page, item => item.objectName === "source-DummySource0" && item.visible) === null, "nor are the sources without a group");
+                    // count the refreshes the page asks for, instead of running one (15 s and a dialog on the dummy backend)
+                    root.refreshRequests = 0;
+                    page.refreshesLists = false;
+                    page.refreshWanted.connect(() => root.refreshRequests++);
+                    verify(tabTo("group-nonfree"), "Tab reaches the switch of the non-free software and codecs");
+                    verify(!appRoot.activeFocusItem.checked, "it is off");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    compare(page.groupState("nonfree"), "on", "the group after Space");
+                    for (const id of ["mageia-x86_64-nonfree", "updates-x86_64-nonfree", "mageia-x86_64-tainted", "updates-x86_64-tainted"]) {
+                        verify(page.sourceById(id).on, id + " is on");
+                    }
+                    compare(page.chainGroup, "", "the work is over");
+                    compare(page.groupState("32bit-nonfree"), "off", "the 32-bit group was not touched");
+                    compare(root.refreshRequests, 1, "refreshes asked for once the repositories are on");
+                    compare(appRoot.activeFocusItem?.objectName, "group-nonfree", "the switch kept the focus");
+                    verify(appRoot.activeFocusItem.checked, "and is checked");
+                    setSource("updates-x86_64-tainted", false);
+                },
+                () => {
+                    compare(page.groupState("nonfree"), "mixed", "one repository off: the group is mixed");
+                    const groupSwitch = findItem(page, item => item.objectName === "group-nonfree");
+                    verify(!groupSwitch.checked, "a mixed group is not shown as on");
+                    verify(groupSwitch.description.length > groupSwitch.parent.group.description.length, "and its description says so: " + groupSwitch.description);
+                    verify(tabTo("group-nonfree"), "Tab reaches the switch again");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    compare(page.groupState("nonfree"), "on", "Space on a mixed group turns all of it on");
+                    compare(root.refreshRequests, 2, "refreshes asked for");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    compare(page.groupState("nonfree"), "off", "Space on a group that is on turns all of it off");
+                    verify(!appRoot.activeFocusItem.checked, "the switch shows it");
+                    compare(root.refreshRequests, 2, "no refresh after turning repositories off");
+                    setSource("updates-x86_64", false);
+                },
+                () => {
+                    compare(page.groupState("distribution"), "mixed", "updates of Mageia off");
+                    verify(tabTo("groupRepair-distribution"), "a button shows, and Tab reaches it");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    compare(page.groupState("distribution"), "on", "the button turned the updates of Mageia back on");
+                },
+            ],
+        },
+        {
+            name: "Sources: the 32-bit section has two switches, off on a new system; each one turns on its own repositories",
+            steps: [
+                () => {
+                    compare(typeName(page), "SoukSourcesPage", "page of the sources");
+                    verify(tabTo("group-32bit"), "Tab reaches the 32-bit switch");
+                    verify(!appRoot.activeFocusItem.checked, "off");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    compare(page.groupState("32bit"), "on", "32-bit after Space");
+                    verify(page.sourceById("mageia-i686").on && page.sourceById("updates-i686").on, "the 32-bit repository and its updates");
+                    compare(page.groupState("32bit-nonfree"), "off", "the non-free 32-bit group is another switch");
+                    verify(tabTo("group-32bit-nonfree"), "Tab reaches the second 32-bit switch");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    compare(page.groupState("32bit-nonfree"), "on", "non-free 32-bit after Space");
+                },
+            ],
+        },
+        {
+            name: "Sources: Tab and Space open the advanced settings, which list every source with a plain name and its technical name; Space toggles one",
+            steps: [
+                () => {
+                    verify(tabTo("advancedSettings"), "Tab reaches the button of the advanced settings");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    compare(typeName(page), "SoukSourcesAdvancedPage", "page opened by the button");
+                    compare(appRoot.pageStack.depth, 2, "on top of the Sources page");
+                    const testing = findItem(page, item => item.objectName === "source-updates_testing-x86_64" && item.visible);
+                    verify(testing !== null, "the testing repository is listed");
+                    verify(testing.text !== "updates_testing-x86_64", "under a plain name: " + testing.text);
+                    verify(testing.description.indexOf("updates_testing-x86_64") >= 0, "with its technical name: " + testing.description);
+                    verify(findItem(page, item => item.objectName === "source-lvfs-testing" && item.visible) !== null, "and so is lvfs-testing");
+                    verify(findItem(page, item => item.objectName === "source-DummySource0" && item.visible) !== null, "and a source nobody described");
+                    verify(!testing.checked, "testing is off");
+                    verify(tabTo("source-updates_testing-x86_64"), "Tab reaches it");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    const testing = findItem(page, item => item.objectName === "source-updates_testing-x86_64");
+                    verify(testing.checked, "Space turned it on, alone");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    verify(!findItem(page, item => item.objectName === "source-updates_testing-x86_64").checked, "and off again");
+                    // back to the Sources page, then leave the dummy backend as it was
+                    appRoot.pageStack.goBack();
+                },
+                () => {
+                    compare(typeName(page), "SoukSourcesPage", "page after going back");
+                    const backend = Discover.SourcesModel.sources[0];
+                    for (const id of root.mageiaSources) {
+                        backend.removeSource(id);
+                    }
+                },
+                () => compare(page.shownSections.length, 0, "no group is left without their sources"),
+            ],
+        },
+        {
             // Last: the dummy backend answers a refresh with a message, shown in a dialog
-            name: "F5 refreshes from any page; the menu has Show Reviews, Settings and About",
+            name: "F5 refreshes from any page; the menu has Preferences, Sources, Keyboard Shortcuts and About; Ctrl+Alt+, lists the shortcuts",
             steps: [
                 () => {
                     appRoot.currentTopLevel = appRoot.topInstalledComp;
                     const entries = appRoot.header.menuActions.map(action => action.objectName);
-                    compare(entries.join(","), "showReviews,sources,about", "entries of the menu");
+                    compare(entries.join(","), "preferences,sources,shortcuts,about", "entries of the menu");
+                    key(Qt.Key_Comma, Qt.ControlModifier | Qt.AltModifier);
+                },
+                () => {
+                    verify(appRoot.shortcutsDialog.visible, "Ctrl+Alt+, opens the list of the shortcuts");
+                    key(Qt.Key_Escape);
+                },
+                () => {
+                    verify(!appRoot.shortcutsDialog.visible, "Escape closes it");
                 },
                 () => {
                     root.messages = [];
@@ -399,6 +705,32 @@ Item {
         },
     ]
 
+    // Sources named like those of Mageia 10 and of fwupd, for the dummy backend
+    readonly property var mageiaSources: [
+        "mageia-x86_64", "updates-x86_64", "mageia-x86_64-nonfree", "updates-x86_64-nonfree", "mageia-x86_64-tainted", "updates-x86_64-tainted",
+        "mageia-i686", "updates-i686", "mageia-i686-nonfree", "updates-i686-nonfree", "mageia-i686-tainted", "updates-i686-tainted",
+        "updates_testing-x86_64", "backports-x86_64", "mageia-x86_64-debuginfo", "lvfs", "lvfs-testing", "vendor-directory",
+    ]
+
+    // Turn a source of the Sources page on or off through the model, as its switch does
+    function setSource(id: string, on: bool): void {
+        const source = page.sourceById(id);
+        verify(source !== null, "the source exists: " + id);
+        Discover.SourcesModel.setData(Discover.SourcesModel.index(source.index, 0), on ? Qt.Checked : Qt.Unchecked, Qt.CheckStateRole);
+    }
+
+    // Press Tab until the item with this object name has the focus
+    function tabTo(objectName: string): bool {
+        for (let presses = 0; presses < 300; presses++) {
+            if (appRoot.activeFocusItem?.objectName === objectName) {
+                return true;
+            }
+            key(Qt.Key_Tab);
+        }
+        return appRoot.activeFocusItem?.objectName === objectName;
+    }
+
+    property int refreshRequests: 0
     property Item sourceSwitch: null
     property bool sourceWasChecked: false
 

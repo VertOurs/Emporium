@@ -372,8 +372,15 @@ void DiscoverObject::openApplication(const QUrl &url)
                         if (m_isDeleting) {
                             return false;
                         }
-                        auto idx = kIndexOf(res, [](auto res) {
-                            return res.resource->isInstalled();
+                        // Emporium (2026): a plain package named by emporium-same-applications.txt
+                        // (PackageAliases.h) is never opened in place of the application: its page
+                        // has no icon, screenshot or description. The page of the application
+                        // names it instead (SoukApplicationPage.qml, preferInstalledSource()).
+                        const auto isPlainPackage = [](const StreamResult &res) {
+                            return res.resource->type() == AbstractResource::System;
+                        };
+                        auto idx = kIndexOf(res, [isPlainPackage](auto res) {
+                            return res.resource->isInstalled() && !isPlainPackage(res);
                         });
                         if (idx < 0) {
                             bool oneBroken = kContains(res, [](auto res) {
@@ -383,7 +390,9 @@ void DiscoverObject::openApplication(const QUrl &url)
                                 return false;
                             }
 
-                            idx = 0;
+                            idx = std::max<int>(0, kIndexOf(res, [isPlainPackage](auto res) {
+                                return !isPlainPackage(res);
+                            }));
                         }
                         Q_EMIT openApplicationInternal(res[idx].resource);
                         return true;
@@ -502,7 +511,12 @@ void DiscoverObject::restore()
         m_sni.reset();
     }
     if (m_mainWindow) {
-        m_mainWindow->show();
+        // Not show(): on a desktop it calls showNormal(), which takes the
+        // maximised state away (qtbase v6.10.0, qwindow.cpp, QWindow::show).
+        // restore() runs each time a dialog opens, so a maximised window
+        // shrank when a removal asked for confirmation.
+        m_mainWindow->setWindowStates(m_mainWindow->windowStates() & ~Qt::WindowMinimized);
+        m_mainWindow->setVisible(true);
     }
 }
 

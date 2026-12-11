@@ -79,6 +79,8 @@ ConditionalLoader {
             Layout.fillWidth: true
             text: listener.statusText
             progress: listener.progress / 100
+            // Emporium: the bar always shows a sign of life while the task runs
+            busy: true
         }
 
         // Cancel button

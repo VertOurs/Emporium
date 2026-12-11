@@ -1,3 +1,25 @@
+discover/qml/ApplicationDelegate.qml | Discover.AbstractResource was not found. Did you add all imports and dependencies? [import] | required property Discover.AbstractResource application
+discover/qml/ApplicationDelegate.qml | No type found for property "application". This may be due to a missing import statement or incomplete qmltypes files. [missing-type] | application: root.application
+discover/qml/ApplicationDelegate.qml | Type "" of property "isActive" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: !root.compact && installButton.isActive
+discover/qml/ApplicationDelegate.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | Navigation.openApplication(application)
+discover/qml/ApplicationDelegate.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | application: root.application
+discover/qml/ApplicationDelegate.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | readonly property bool appIsFromNonDefaultBackend: Discover.ResourcesModel.currentApplicationBackend !== application.backend && application.backend.hasApplications
+discover/qml/ApplicationDelegate.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | readonly property bool appIsFromNonDefaultBackend: Discover.ResourcesModel.currentApplicationBackend !== application.backend && application.backend.hasApplications
+discover/qml/ApplicationDelegate.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | source: root.application.icon
+discover/qml/ApplicationDelegate.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | source: root.application.sourceIcon
+discover/qml/ApplicationDelegate.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | text: root.application.backend.displayName
+discover/qml/ApplicationDelegate.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | text: root.application.comment
+discover/qml/ApplicationDelegate.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | text: root.application.name
+discover/qml/ApplicationDelegate.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | text: root.application.rating.ratingCount > 0 ? i18np("%1 rating", "%1 ratings", root.application.rating.ratingCount) : i18n("No ratings yet")
+discover/qml/ApplicationDelegate.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | text: root.application.rating.ratingCount > 0 ? i18np("%1 rating", "%1 ratings", root.application.rating.ratingCount) : i18n("No ratings yet")
+discover/qml/ApplicationDelegate.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | text: visible ? root.application.sizeDescription : ""
+discover/qml/ApplicationDelegate.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | value: root.application.rating.sortableRating
+discover/qml/ApplicationDelegate.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: root.application.backend.reviewsBackend?.isResourceSupported(root.application) ?? false
+discover/qml/ApplicationDelegate.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: root.application.backend.reviewsBackend?.isResourceSupported(root.application) ?? false
+discover/qml/ApplicationDelegate.qml | Unqualified access [unqualified] | readonly property bool appIsFromNonDefaultBackend: Discover.ResourcesModel.currentApplicationBackend !== application.backend && application.backend.hasApplications
+discover/qml/ApplicationDelegate.qml | Unqualified access [unqualified] | text: root.application.rating.ratingCount > 0 ? i18np("%1 rating", "%1 ratings", root.application.rating.ratingCount) : i18n("No ratings yet")
+discover/qml/ApplicationDelegate.qml | Unqualified access [unqualified] | text: root.application.rating.ratingCount > 0 ? i18np("%1 rating", "%1 ratings", root.application.rating.ratingCount) : i18n("No ratings yet")
+discover/qml/ApplicationDelegate.qml | Warnings occurred while importing module "org.kde.discover": [import] | import org.kde.discover as Discover
 discover/qml/ApplicationsListPage.qml | Cannot resolve alias "allBackends" [unresolved-alias] | property alias allBackends: appsModel.allBackends
 discover/qml/ApplicationsListPage.qml | Cannot resolve alias "busy" [unresolved-alias] | property alias busy: appsModel.busy
 discover/qml/ApplicationsListPage.qml | Cannot resolve alias "category" [unresolved-alias] | property alias category: appsModel.filteredCategory
@@ -89,14 +111,82 @@ discover/qml/ApplicationsListPage.qml | Unqualified access [unqualified] | text:
 discover/qml/ApplicationsListPage.qml | Unqualified access [unqualified] | visible: appsModel.search.length > 0 && stateFilter !== Discover.AbstractResource.Installed
 discover/qml/ApplicationsListPage.qml | Unqualified access [unqualified] | visible: appsModel.search.length > 0 && stateFilter !== Discover.AbstractResource.Installed
 discover/qml/ApplicationsListPage.qml | Unqualified access [unqualified] | window.globalDrawer.resetMenu();
-discover/qml/ApplicationsListPage.qml | Warnings occurred while importing module "org.kde.discover": [import] | import org.kde.discover as Discover
-discover/qml/ApplicationsListPage.qml | Warnings occurred while importing module "org.kde.discover.app": [import] | import org.kde.discover.app as DiscoverApp
+discover/qml/DiscoverInlineMessage.qml | Discover.InlineMessage was not found. Did you add all imports and dependencies? [import] | property Discover.InlineMessage inlineMessage
+discover/qml/DiscoverInlineMessage.qml | Type "Discover.InlineMessage" of property "inlineMessage" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | active: inlineMessage !== null
+discover/qml/DiscoverInlineMessage.qml | Unqualified access [unqualified] | actions: root.inlineMessage.actions.map(action => component.createObject(this, { action }))
+discover/qml/DiscoverInlineMessage.qml | Unqualified access [unqualified] | icon.name: root.inlineMessage.iconName
+discover/qml/DiscoverInlineMessage.qml | Unqualified access [unqualified] | readonly property bool working: root.inlineMessage.iconName === "view-refresh" && Kirigami.Units.longDuration > 0
+discover/qml/DiscoverInlineMessage.qml | Unqualified access [unqualified] | text: root.inlineMessage.message
+discover/qml/DiscoverInlineMessage.qml | Unqualified access [unqualified] | type: root.inlineMessage.type
+discover/qml/InstallApplicationButton.qml | Cannot resolve alias "application" [unresolved-alias] | property alias application: listener.resource
+discover/qml/InstallApplicationButton.qml | Cannot resolve alias "isActive" [unresolved-alias] | readonly property alias isActive: listener.isActive
+discover/qml/InstallApplicationButton.qml | Discover.TransactionListener was not found. Did you add all imports and dependencies? [import] | Discover.TransactionListener {
+discover/qml/InstallApplicationButton.qml | Member "cancel" not found on type "Discover.TransactionListener" [missing-property] | listener.cancel()
+discover/qml/InstallApplicationButton.qml | Member "isCancellable" not found on type "Discover.TransactionListener" [missing-property] | enabled: listener.isCancellable
+discover/qml/InstallApplicationButton.qml | Member "progress" not found on type "Discover.TransactionListener" [missing-property] | progress: listener.progress / 100
+discover/qml/InstallApplicationButton.qml | Member "statusText" not found on type "Discover.TransactionListener" [missing-property] | text: listener.statusText
+discover/qml/InstallApplicationButton.qml | Member "statusText" not found on type "Discover.TransactionListener" [missing-property] | tooltip: listener.statusText
+discover/qml/InstallApplicationButton.qml | Type "" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | ? (root.application.isInstalled ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.positiveTextColor)
+discover/qml/InstallApplicationButton.qml | Type "" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | Discover.ResourcesModel.installApplication(root.application);
+discover/qml/InstallApplicationButton.qml | Type "" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | Discover.ResourcesModel.removeApplication(root.application);
+discover/qml/InstallApplicationButton.qml | Type "" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | console.warn("trying to un/install but resource still active", root.application.name);
+discover/qml/InstallApplicationButton.qml | Type "" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | enabled: root.application.state !== Discover.AbstractResource.Broken
+discover/qml/InstallApplicationButton.qml | Type "" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | if (!root.application.isInstalled) {
+discover/qml/InstallApplicationButton.qml | Type "" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | if (root.application.isInstalled) {
+discover/qml/InstallApplicationButton.qml | Type "" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | name: root.application.isInstalled ? "edit-delete" : "download"
+discover/qml/InstallApplicationButton.qml | Type "" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | readonly property bool isStateAvailable: application.state !== Discover.AbstractResource.Broken
+discover/qml/InstallApplicationButton.qml | Type "" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | return i18nc("@action:button %1 is the name of a software repository", "Install from %1", root.application.displayOrigin);
+discover/qml/InstallApplicationButton.qml | Type "" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: !root.application.isInstalled || root.application.isRemovable
+discover/qml/InstallApplicationButton.qml | Type "" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: !root.application.isInstalled || root.application.isRemovable
+discover/qml/InstallApplicationButton.qml | Type "" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: !root.isActive && (!root.application.isInstalled || root.application.isRemovable)
+discover/qml/InstallApplicationButton.qml | Type "" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: !root.isActive && (!root.application.isInstalled || root.application.isRemovable)
+discover/qml/InstallApplicationButton.qml | Type "" of property "isActive" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | color: !root.isActive && enabled
+discover/qml/InstallApplicationButton.qml | Type "" of property "isActive" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | condition: root.isActive
+discover/qml/InstallApplicationButton.qml | Type "" of property "isActive" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | enabled: !root.isActive && root.isStateAvailable
+discover/qml/InstallApplicationButton.qml | Type "" of property "isActive" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | if (!isActive) {
+discover/qml/InstallApplicationButton.qml | Type "" of property "isActive" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: !root.isActive && (!root.application.isInstalled || root.application.isRemovable)
+discover/qml/InstallApplicationButton.qml | Type "" of property "isActive" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: root.isActive
+discover/qml/InstallApplicationButton.qml | Unqualified access [unqualified] | Discover.ResourcesModel.installApplication(root.application);
+discover/qml/InstallApplicationButton.qml | Unqualified access [unqualified] | Discover.ResourcesModel.removeApplication(root.application);
+discover/qml/InstallApplicationButton.qml | Unqualified access [unqualified] | enabled: root.application.state !== Discover.AbstractResource.Broken
+discover/qml/InstallApplicationButton.qml | Unqualified access [unqualified] | readonly property bool isStateAvailable: application.state !== Discover.AbstractResource.Broken
+discover/qml/InstallApplicationButton.qml | Unqualified access [unqualified] | return i18n("Remove");
+discover/qml/InstallApplicationButton.qml | Unqualified access [unqualified] | return i18nc("@action:button %1 is the name of a software repository", "Install from %1", root.application.displayOrigin);
+discover/qml/InstallApplicationButton.qml | Unqualified access [unqualified] | return i18nc("@action:button", "Install");
+discover/qml/InstallApplicationButton.qml | Unqualified access [unqualified] | return i18nc("State being fetched", "Loading…")
+discover/qml/InstallApplicationButton.qml | Unqualified access [unqualified] | text: i18n("Cancel")
 discover/qml/Navigation.qml | "Discover.AbstractResource" was not found for the type of parameter "application" in method "openApplication". [unresolved-type] | function openApplication(application: Discover.AbstractResource) {
 discover/qml/Navigation.qml | Member "currentSubMenu" not found on type "OverlayDrawer" [missing-property] | if (window.globalDrawer.currentSubMenu) {
 discover/qml/Navigation.qml | Member "resetMenu" not found on type "OverlayDrawer" [missing-property] | window.globalDrawer.resetMenu();
 discover/qml/Navigation.qml | Unqualified access [unqualified] | props.showRating = DiscoverApp.DiscoverSettings.showReviews;
 discover/qml/Navigation.qml | Unqualified access [unqualified] | title: i18n("Addons for %1", appname),
 discover/qml/Navigation.qml | Unqualified access [unqualified] | title: i18n("Resources for '%1'", mime),
+discover/qml/ProgressView.qml | Discover.TransactionListener was not found. Did you add all imports and dependencies? [import] | Discover.TransactionListener {}
+discover/qml/ProgressView.qml | Discover.TransactionListener was not found. Did you add all imports and dependencies? [import] | readonly property Discover.TransactionListener listener: listenerComp.createObject(this,
+discover/qml/ProgressView.qml | Type "Discover.TransactionListener" of property "listener" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | const li = delegate.listener;
+discover/qml/ProgressView.qml | Type "Discover.TransactionListener" of property "listener" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | onClicked: delegate.listener.cancel()
+discover/qml/ProgressView.qml | Type "Discover.TransactionListener" of property "listener" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | value: delegate.listener.progress / 100
+discover/qml/ProgressView.qml | Type "Discover.TransactionListener" of property "listener" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: delegate.listener.isActive
+discover/qml/ProgressView.qml | Type "Discover.TransactionListener" of property "listener" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: delegate.listener.isCancellable
+discover/qml/ProgressView.qml | Type "Discover.TransactionListener" of property "listener" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: delegate.model.application !== undefined && delegate.model.application.isInstalled && !delegate.listener.isActive && delegate.model.application.canExecute
+discover/qml/ProgressView.qml | Unqualified access [unqualified] | delegate.model.remove(index)
+discover/qml/ProgressView.qml | Unqualified access [unqualified] | if (Discover.TransactionModel.count === 0) {
+discover/qml/ProgressView.qml | Unqualified access [unqualified] | indeterminate: Discover.TransactionModel.count > 0 && Discover.TransactionModel.progress <= 0
+discover/qml/ProgressView.qml | Unqualified access [unqualified] | indeterminate: Discover.TransactionModel.count > 0 && Discover.TransactionModel.progress <= 0
+discover/qml/ProgressView.qml | Unqualified access [unqualified] | model: Discover.TransactionModel
+discover/qml/ProgressView.qml | Unqualified access [unqualified] | return i18nc(
+discover/qml/ProgressView.qml | Unqualified access [unqualified] | return i18nc(
+discover/qml/ProgressView.qml | Unqualified access [unqualified] | return i18nc(
+discover/qml/ProgressView.qml | Unqualified access [unqualified] | sheetObject.close();
+discover/qml/ProgressView.qml | Unqualified access [unqualified] | sheetObject.destroy(100)
+discover/qml/ProgressView.qml | Unqualified access [unqualified] | target: Discover.TransactionModel
+discover/qml/ProgressView.qml | Unqualified access [unqualified] | text: Discover.TransactionModel.count ? i18n("Tasks (%1%)", Discover.TransactionModel.progress) : i18n("Tasks")
+discover/qml/ProgressView.qml | Unqualified access [unqualified] | text: Discover.TransactionModel.count ? i18n("Tasks (%1%)", Discover.TransactionModel.progress) : i18n("Tasks")
+discover/qml/ProgressView.qml | Unqualified access [unqualified] | text: Discover.TransactionModel.count ? i18n("Tasks (%1%)", Discover.TransactionModel.progress) : i18n("Tasks")
+discover/qml/ProgressView.qml | Unqualified access [unqualified] | text: Discover.TransactionModel.count ? i18n("Tasks (%1%)", Discover.TransactionModel.progress) : i18n("Tasks")
+discover/qml/ProgressView.qml | Unqualified access [unqualified] | text: i18n("Cancel")
+discover/qml/ProgressView.qml | Unqualified access [unqualified] | title: i18n("Tasks")
+discover/qml/ProgressView.qml | Unqualified access [unqualified] | value: Discover.TransactionModel.progress / 100
 discover/qml/SoukAboutPage.qml | Member "AboutData" not found on type "undefined" [missing-property] | readonly property var aboutData: Core.AboutData
 discover/qml/SoukAboutPage.qml | Type not found in namespace [unresolved-type] | readonly property var aboutData: Core.AboutData
 discover/qml/SoukAboutPage.qml | Unqualified access [unqualified] | text: i18nd("kirigami-addons6", "Copyright")
@@ -124,6 +214,7 @@ discover/qml/SoukApplicationPage.qml | Could not find property "preferredSortRol
 discover/qml/SoukApplicationPage.qml | Could not find property "resource". [missing-property] | resource: appInfo.application
 discover/qml/SoukApplicationPage.qml | Could not find property "resource". [missing-property] | resource: appInfo.application
 discover/qml/SoukApplicationPage.qml | Could not find property "resourcesUrl". [missing-property] | resourcesUrl: appInfo.application.url
+discover/qml/SoukApplicationPage.qml | Discover.AbstractResource was not found. Did you add all imports and dependencies? [import] | property Discover.AbstractResource installedPackage
 discover/qml/SoukApplicationPage.qml | Discover.AbstractResource was not found. Did you add all imports and dependencies? [import] | required property Discover.AbstractResource application
 discover/qml/SoukApplicationPage.qml | Discover.ResourcesProxyModel was not found. Did you add all imports and dependencies? [import] | model: Discover.ResourcesProxyModel {
 discover/qml/SoukApplicationPage.qml | Discover.ReviewsModel was not found. Did you add all imports and dependencies? [import] | model: Discover.ReviewsModel {
@@ -161,6 +252,8 @@ discover/qml/SoukApplicationPage.qml | No type found for property "reviewsModel"
 discover/qml/SoukApplicationPage.qml | Property "carouselModel" has incomplete type "Discover.ScreenshotsModel". You may be missing an import. [unresolved-type] | carouselModel: Discover.ScreenshotsModel {
 discover/qml/SoukApplicationPage.qml | Property "model" has incomplete type "Discover.ReviewsModel". You may be missing an import. [unresolved-type] | model: Discover.ReviewsModel {
 discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | "%1+", appInfo.application.contentRatingMinimumAge)
+discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | "- showing that source instead of", appInfo.application.displayOrigin);
+discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | && model.application.isInstalled && !appInfo.application.isInstalled
 discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | && reviewsLoader.item.model.backend.isResourceSupported(appInfo.application)
 discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | : appInfo.application.licenses.map(license => license.name).join(i18ndc("emporium", "Separator between license names e.g. 'GPL-3.0, Proprietary'", ", "))
 discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | Component.onCompleted: appInfo.application.fetchChangelog()
@@ -176,10 +269,13 @@ discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of prope
 discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | appInfo.application.name,
 discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | appInfo.application.name,
 discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | appInfo.application.name,
+discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | appInfo.application.name, appInfo.installedPackage.displayOrigin, appInfo.installedPackage.packageName)
 discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | application: appInfo.application
 discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | application: appInfo.application
 discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | application: appInfo.application
 discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | checked: appInfo.application === model.application
+discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | console.info("SoukApplicationPage:", appInfo.application.name, "is installed as the package", installedPlainPackage.packageName,
+discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | console.info("SoukApplicationPage:", appInfo.application.name, "is installed from", action.model.application.displayOrigin,
 discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | enabled: appInfo.application.isInstalled
 discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | enabled: appInfo.application.isInstalled
 discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | explanation: appInfo.application.isInstalled ? "" : i18nc("@info placeholder explanation", "Install to write a review")
@@ -192,6 +288,7 @@ discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of prope
 discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | model: appInfo.application.bottomObjects
 discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | model: appInfo.application.licenses
 discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | model: appInfo.application.topObjects
+discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | readonly property bool installedElsewhere: model.application !== appInfo.application
 discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | readonly property bool isOfflineUpgrade: application.packageName === "discover-offline-upgrade"
 discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | readonly property bool isTechnicalPackage: application.type == Discover.AbstractResource.ApplicationSupport
 discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | readonly property list<string> licenseTypes: appInfo.application.licenses.map(license => license.licenseType ?? "unclassified")
@@ -224,6 +321,12 @@ discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of prope
 discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: licenseExplanation.visible && appInfo.application.licenses.length > 0
 discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | || application.type == Discover.AbstractResource.System
 discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | } else if (appInfo.application.author.length > 0) {
+discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "installedPackage" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | appInfo.application.name, appInfo.installedPackage.displayOrigin, appInfo.installedPackage.packageName)
+discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "installedPackage" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | appInfo.application.name, appInfo.installedPackage.displayOrigin, appInfo.installedPackage.packageName)
+discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "installedPackage" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | if (installedPlainPackage && installedPlainPackage !== appInfo.installedPackage) {
+discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "installedPackage" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | onTriggered: Navigation.openApplication(appInfo.installedPackage)
+discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "installedPackage" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | text: appInfo.installedPackage
+discover/qml/SoukApplicationPage.qml | Type "Discover.AbstractResource" of property "installedPackage" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: appInfo.installedPackage !== null
 discover/qml/SoukApplicationPage.qml | Type "Discover.ScreenshotsModel" of property "carouselModel" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: carouselModel.count > 0 && !hasFailed && !appInfo.isTechnicalPackage
 discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | "title": i18nc("The subject line for an email. %1 is the name of an application", "Check out the %1 app!", application.name)
 discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | "title": i18nc("The subject line for an email. %1 is the name of an application", "Check out the %1 app!", application.name)
@@ -233,6 +336,7 @@ discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | : i18n
 discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | ? i18n("%1 - %2", model.displayOrigin, model.availableVersion)
 discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | ? i18nc("@item As in, the app is suitable for everyone", "Everyone")
 discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | ? i18nc("The app does not provide any licenses", "Unknown")
+discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | ? i18ndc("emporium", "@info %1 is the name of an application, %2 a source such as Mageia 10, %3 the name of a package",
 discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | Component.onCompleted: reviewsSheet.sortRole = reviewsModel.preferredSortRole
 discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | Navigation.openExtends(application.appstreamId, appInfo.application.name)
 discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | QQC2.ToolTip.visible: (Kirigami.Settings.tabletMode ? pressed : hovered) && QQC2.ToolTip.text !== ""
@@ -256,6 +360,7 @@ discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | onTrig
 discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | parent: applicationWindow().overlay
 discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | preferredSortRole: reviewsSheet.sortRole
 discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | readonly property bool isTechnicalPackage: application.type == Discover.AbstractResource.ApplicationSupport
+discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | readonly property bool plainPackage: model.application.type === Discover.AbstractResource.System
 discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | readonly property bool showReviews: DiscoverApp.DiscoverSettings.showReviews
 discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | resource: appInfo.application
 discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | return i18n("Unknown author");
@@ -283,6 +388,7 @@ discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | text: 
 discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | text: i18nc("@info placeholder message", "Screenshots not available for %1", appInfo.application.name)
 discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | text: i18nc("@item:inlistbox %1 is the name of an app source e.g. \"Flathub\" or \"Ubuntu\"", "From %1", appInfo.application.displayOrigin)
 discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | text: i18nc("@title", "External Links")
+discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@action:button", "Show the Installed Version")
 discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | title: i18n("Content Rating")
 discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | title: i18nc("@title:window", "License Information")
 discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | title: i18nc("@title:window", "Share Link to Application")
@@ -297,6 +403,7 @@ discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | websit
 discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | website: application.helpURL.toString()
 discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | website: application.homepage.toString()
 discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | || application.type == Discover.AbstractResource.System
+discover/qml/SoukApplicationPage.qml | Unqualified access [unqualified] | || model.application.type === Discover.AbstractResource.ApplicationSupport
 discover/qml/SoukBrowsingPage.qml | Could not find property "backendFilter". [missing-property] | backendFilter: Discover.ResourcesModel.currentApplicationBackend
 discover/qml/SoukBrowsingPage.qml | Could not find property "backendFilter". [missing-property] | backendFilter: Discover.ResourcesModel.currentApplicationBackend
 discover/qml/SoukBrowsingPage.qml | Could not find property "filteredCategoryName". [missing-property] | filteredCategoryName: "Development"
@@ -369,17 +476,20 @@ discover/qml/SoukFooter.qml | Unqualified access [unqualified] | (applicationWin
 discover/qml/SoukFooter.qml | Unqualified access [unqualified] | (applicationWindow().pageStack.currentItem instanceof SoukApplicationPage && applicationWindow().pageStack.currentItem.showsProgressInline)
 discover/qml/SoukFooter.qml | Unqualified access [unqualified] | readonly property int transactions: Discover.TransactionModel.count
 discover/qml/SoukFooter.qml | Unqualified access [unqualified] | || applicationWindow().pageStack.currentItem instanceof ApplicationsListPage
-discover/qml/SoukFooter.qml | Unqualified access [unqualified] | || applicationWindow().pageStack.currentItem instanceof UpdatesPage
 discover/qml/SoukHeader.qml | Member "categoryObject" not found on type "QQuickItem" [missing-property] | if (currentSearchText === "" && window.currentTopLevel === "" && target === window.leftPage && !target.categoryObject) {
 discover/qml/SoukHeader.qml | Member "name" not found on type "QQuickItem" [missing-property] | ? i18n("Search in '%1'…", root.searchTarget.name)
 discover/qml/SoukHeader.qml | Member "name" not found on type "QQuickItem" [missing-property] | placeholderText: root.searchTarget && (root.searchTarget.name ?? "").length > 0
 discover/qml/SoukHeader.qml | Member "search" not found on type "QQuickItem" [missing-property] | const search = searchTarget?.search ?? "";
 discover/qml/SoukHeader.qml | Unqualified access [unqualified] | : i18n("Search…")
 discover/qml/SoukHeader.qml | Unqualified access [unqualified] | ? i18n("Search in '%1'…", root.searchTarget.name)
+discover/qml/SoukHeader.qml | Unqualified access [unqualified] | applicationWindow().pageStack.currentItem?.forceActiveFocus();
+discover/qml/SoukHeader.qml | Unqualified access [unqualified] | applicationWindow().pageStack.currentItem?.forceActiveFocus();
 discover/qml/SoukHeader.qml | Unqualified access [unqualified] | const page = applicationWindow().pageStack.currentItem;
 discover/qml/SoukHeader.qml | Unqualified access [unqualified] | if (currentSearchText === "" && window.currentTopLevel === "" && target === window.leftPage && !target.categoryObject) {
 discover/qml/SoukHeader.qml | Unqualified access [unqualified] | if (currentSearchText === "" && window.currentTopLevel === "" && target === window.leftPage && !target.categoryObject) {
 discover/qml/SoukHeader.qml | Unqualified access [unqualified] | page: root.searchTarget ?? window.leftPage
+discover/qml/SoukHeader.qml | Unqualified access [unqualified] | target: applicationWindow()
+discover/qml/SoukHeader.qml | Unqualified access [unqualified] | text: i18n("Search")
 discover/qml/SoukHeader.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@action:button", "Menu")
 discover/qml/SoukHeader.qml | Unqualified access [unqualified] | window.currentTopLevel = window.topBrowsingComp;
 discover/qml/SoukHeader.qml | Unqualified access [unqualified] | window.currentTopLevel = window.topBrowsingComp;
@@ -398,9 +508,17 @@ discover/qml/SoukInstalledDelegate.qml | Type "Discover.AbstractResource" of pro
 discover/qml/SoukInstalledPage.qml | No type found for property "allBackends". This may be due to a missing import statement or incomplete qmltypes files. [missing-type] | allBackends: true
 discover/qml/SoukInstalledPage.qml | No type found for property "sortRole". This may be due to a missing import statement or incomplete qmltypes files. [missing-type] | sortRole: DiscoverApp.DiscoverSettings.installedPageSorting
 discover/qml/SoukInstalledPage.qml | No type found for property "stateFilter". This may be due to a missing import statement or incomplete qmltypes files. [missing-type] | stateFilter: Discover.AbstractResource.Installed
+discover/qml/SoukInstalledPage.qml | Unqualified access [unqualified] | case Discover.AbstractResource.Addon:
+discover/qml/SoukInstalledPage.qml | Unqualified access [unqualified] | case Discover.AbstractResource.Application:
+discover/qml/SoukInstalledPage.qml | Unqualified access [unqualified] | case Discover.AbstractResource.ApplicationSupport:
 discover/qml/SoukInstalledPage.qml | Unqualified access [unqualified] | name: i18n("Installed")
+discover/qml/SoukInstalledPage.qml | Unqualified access [unqualified] | return i18ndc("libdiscover", "@item:inlistbox", "Addons");
+discover/qml/SoukInstalledPage.qml | Unqualified access [unqualified] | return i18ndc("libdiscover", "@item:inlistbox", "Application Support");
+discover/qml/SoukInstalledPage.qml | Unqualified access [unqualified] | return i18ndc("libdiscover", "@item:inlistbox", "Applications");
+discover/qml/SoukInstalledPage.qml | Unqualified access [unqualified] | return i18ndc("libdiscover", "@item:inlistbox", "System Software");
 discover/qml/SoukInstalledPage.qml | Unqualified access [unqualified] | sortRole: DiscoverApp.DiscoverSettings.installedPageSorting
 discover/qml/SoukInstalledPage.qml | Unqualified access [unqualified] | stateFilter: Discover.AbstractResource.Installed
+discover/qml/SoukInstalledPage.qml | Unqualified access [unqualified] | text: page.sectionName(sectionItem.section)
 discover/qml/SoukPlasmaPage.qml | Unqualified access [unqualified] | explanation: i18ndc("emporium", "@info placeholder explanation", "The add-ons for Plasma come from the KDE Store. They are listed here once it has answered.")
 discover/qml/SoukPlasmaPage.qml | Unqualified access [unqualified] | subtitle: i18ndc("emporium", "@info", "Widgets, themes, wallpapers and other add-ons shared by the community on the KDE Store.")
 discover/qml/SoukPlasmaPage.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@info placeholder message", "No add-ons to show")
@@ -413,19 +531,116 @@ discover/qml/SoukSourceBadge.qml | Discover.AbstractResource was not found. Did 
 discover/qml/SoukSourceBadge.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | readonly property string backendName: application?.backend?.name ?? ""
 discover/qml/SoukSourceBadge.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | return application?.backend?.displayName ?? "";
 discover/qml/SoukSourceBadge.qml | Unqualified access [unqualified] | Accessible.name: i18ndc("emporium", "@info accessible name of the badge of an application, %1 is a package format such as 'Flatpak' or 'RPM'", "Source: %1", text)
+discover/qml/SoukSourceDelegate.qml | Discover.AbstractSourcesBackend was not found. Did you add all imports and dependencies? [import] | required property Discover.AbstractSourcesBackend backend
+discover/qml/SoukSourceDelegate.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | enabled: delegate.backend.firstSourceId !== delegate.sourceId
+discover/qml/SoukSourceDelegate.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | enabled: delegate.backend.lastSourceId !== delegate.sourceId
+discover/qml/SoukSourceDelegate.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | if (!delegate.backend.moveSource(delegate.sourceId, +1)) {
+discover/qml/SoukSourceDelegate.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | if (!delegate.backend.moveSource(delegate.sourceId, -1)) {
+discover/qml/SoukSourceDelegate.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | if (!delegate.backend.removeSource(delegate.sourceId)) {
+discover/qml/SoukSourceDelegate.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | readonly property bool mine: model.sourcesBackend === backend
+discover/qml/SoukSourceDelegate.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: !delegate.advanced && delegate.backend.canFilterSources
+discover/qml/SoukSourceDelegate.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: delegate.advanced && delegate.backend.canMoveSources
+discover/qml/SoukSourceDelegate.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: delegate.advanced && delegate.backend.canMoveSources
+discover/qml/SoukSourceDelegate.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: delegate.advanced && delegate.backend.supportsAdding
+discover/qml/SoukSourceDelegate.qml | Unqualified access [unqualified] | Discover.SourcesModel.setData(modelIndex, checked ? Qt.Checked : Qt.Unchecked, Qt.CheckStateRole);
+discover/qml/SoukSourceDelegate.qml | Unqualified access [unqualified] | applicationWindow().showPassiveNotification(i18n("Failed to decrease '%1' preference", delegate.model.display))
+discover/qml/SoukSourceDelegate.qml | Unqualified access [unqualified] | applicationWindow().showPassiveNotification(i18n("Failed to decrease '%1' preference", delegate.model.display))
+discover/qml/SoukSourceDelegate.qml | Unqualified access [unqualified] | applicationWindow().showPassiveNotification(i18n("Failed to increase '%1' preference", delegate.model.display))
+discover/qml/SoukSourceDelegate.qml | Unqualified access [unqualified] | applicationWindow().showPassiveNotification(i18n("Failed to increase '%1' preference", delegate.model.display))
+discover/qml/SoukSourceDelegate.qml | Unqualified access [unqualified] | enabled: model.enabled && (Discover.SourcesModel.flags(modelIndex) & Qt.ItemIsUserCheckable)
+discover/qml/SoukSourceDelegate.qml | Unqualified access [unqualified] | readonly property var modelIndex: Discover.SourcesModel.index(index, 0)
+discover/qml/SoukSourceDelegate.qml | Unqualified access [unqualified] | text: i18n("Decrease priority")
+discover/qml/SoukSourceDelegate.qml | Unqualified access [unqualified] | text: i18n("Increase priority")
+discover/qml/SoukSourceDelegate.qml | Unqualified access [unqualified] | text: i18n("Remove repository")
+discover/qml/SoukSourceDelegate.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@action:button lists the applications of one source", "View Applications")
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | "32bit": i18ndc("emporium", "@title:group", "32-bit Software"),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | "firmware": i18ndc("emporium", "@title:group the card of the firmware updates", "Hardware"),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | ? i18ndc("emporium", "@item %1 is a kind of repository such as Updates, %2 a list of qualifiers such as non-free, 32-bit", "%1 (%2)", channel.name, qualifiers.join(", "))
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | description = i18ndc("emporium", "@info", "Debugging symbols, for developers who analyse crashes.");
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | description = i18ndc("emporium", "@info", "Source code of the packages, for developers.");
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | description: i18ndc("emporium", "@info", "Backports that are not validated yet. For testers."),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | description: i18ndc("emporium", "@info", "Firmware files installed by packages of the distribution, without any download."),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | description: i18ndc("emporium", "@info", "Firmware the makers have not validated yet. For testers."),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | description: i18ndc("emporium", "@info", "For hardware makers only: it needs an account."),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | description: i18ndc("emporium", "@info", "NVIDIA drivers, firmware, Steam, audio and video codecs, DVD playback."),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | description: i18ndc("emporium", "@info", "Newer versions of some software, less tested than the release."),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | description: i18ndc("emporium", "@info", "Security and bug fixes."),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | description: i18ndc("emporium", "@info", "Test versions of the applications of Flathub."),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | description: i18ndc("emporium", "@info", "The 32-bit version of the free software of Mageia. For Steam, Wine and old games."),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | description: i18ndc("emporium", "@info", "The 32-bit version of the non-free software and of the codecs."),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | description: i18ndc("emporium", "@info", "The Linux Vendor Firmware Service, where makers publish firmware for Linux."),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | description: i18ndc("emporium", "@info", "The free software Mageia maintains, with its security and bug fixes. Always on."),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | description: i18ndc("emporium", "@info", "The main catalog of Flatpak applications, published by their developers."),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | description: i18ndc("emporium", "@info", "The software of the release, as it was published."),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | description: i18ndc("emporium", "@info", "Updates provided by the makers of your computer and of its devices."),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | description: i18ndc("emporium", "@info", "Updates that are not validated yet. For testers: they can break the system."),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | name: i18ndc("emporium", "@item kind of repository", "Backports being tested"),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | name: i18ndc("emporium", "@item kind of repository", "Newer versions (backports)"),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | name: i18ndc("emporium", "@item kind of repository", "Updates being tested"),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | name: i18ndc("emporium", "@item kind of repository", "Updates"),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | name: i18ndc("emporium", "@item source of firmware", "Firmware being tested"),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | name: i18ndc("emporium", "@item source of firmware", "Firmware from hardware makers (LVFS)"),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | name: i18ndc("emporium", "@item source of firmware", "Firmware shipped by the distribution"),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | name: i18ndc("emporium", "@item source of firmware", "Firmware under embargo"),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | name: i18ndc("emporium", "@item the repositories of the distribution; Mageia is its name", "Mageia"),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | name: i18ndc("emporium", "@item the repositories of the distribution; Mageia is its name", "Mageia"),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | name: i18ndc("emporium", "@option:check group of repositories", "32-bit non-free software and codecs"),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | name: i18ndc("emporium", "@option:check group of repositories", "32-bit"),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | name: i18ndc("emporium", "@option:check group of repositories", "Non-free software and codecs"),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | name: i18ndc("emporium", "@option:check", "Hardware updates (firmware)"),
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | qualifiers.push(i18ndc("emporium", "@item qualifier of a repository", "32-bit"));
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | qualifiers.push(i18ndc("emporium", "@item qualifier of a repository", "debugging"));
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | qualifiers.push(i18ndc("emporium", "@item qualifier of a repository", "non-free"));
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | qualifiers.push(i18ndc("emporium", "@item qualifier of a repository", "source code"));
+discover/qml/SoukSourceLabels.qml | Unqualified access [unqualified] | qualifiers.push(i18ndc("emporium", "@item qualifier of a repository: software that patents restrict in some countries", "patents"));
+discover/qml/SoukSourcesAdvancedPage.qml | Discover.AbstractResourcesBackend was not found. Did you add all imports and dependencies? [import] | readonly property Discover.AbstractResourcesBackend resourcesBackend: backend.resourcesBackend
+discover/qml/SoukSourcesAdvancedPage.qml | Discover.AbstractSourcesBackend was not found. Did you add all imports and dependencies? [import] | readonly property Discover.AbstractSourcesBackend backend: modelData
+discover/qml/SoukSourcesAdvancedPage.qml | Discover.AbstractSourcesBackend was not found. Did you add all imports and dependencies? [import] | readonly property list<Discover.AbstractSourcesBackend> sourcesBackends: {
+discover/qml/SoukSourcesAdvancedPage.qml | Discover.AbstractSourcesBackend was not found. Did you add all imports and dependencies? [import] | required property Discover.AbstractSourcesBackend modelData
+discover/qml/SoukSourcesAdvancedPage.qml | Member "open" not found on type "QObject" [missing-property] | }).open()
+discover/qml/SoukSourcesAdvancedPage.qml | No type found for property "backend". This may be due to a missing import statement or incomplete qmltypes files. [missing-type] | backend: backendItem.backend
+discover/qml/SoukSourcesAdvancedPage.qml | No type found for property "source". This may be due to a missing import statement or incomplete qmltypes files. [missing-type] | source: backendItem.backend
+discover/qml/SoukSourcesAdvancedPage.qml | Type "Discover.AbstractResourcesBackend" of property "resourcesBackend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | displayName: backendItem.resourcesBackend.displayName,
+discover/qml/SoukSourcesAdvancedPage.qml | Type "Discover.AbstractResourcesBackend" of property "resourcesBackend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | title: backendItem.resourcesBackend.displayName
+discover/qml/SoukSourcesAdvancedPage.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | backend: backendItem.backend
+discover/qml/SoukSourcesAdvancedPage.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | readonly property Discover.AbstractResourcesBackend resourcesBackend: backend.resourcesBackend
+discover/qml/SoukSourcesAdvancedPage.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | source: backendItem.backend
+discover/qml/SoukSourcesAdvancedPage.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: backendItem.backend.supportsAdding
+discover/qml/SoukSourcesAdvancedPage.qml | Type "Discover.AbstractSourcesBackend" of property "modelData" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | readonly property Discover.AbstractSourcesBackend backend: modelData
+discover/qml/SoukSourcesAdvancedPage.qml | Type "Discover.AbstractSourcesBackend" of property "sourcesBackends" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | model: page.sourcesBackends
+discover/qml/SoukSourcesAdvancedPage.qml | Unqualified access [unqualified] | Component.onCompleted: Qt.callLater(Discover.SourcesModel.showingNow)
+discover/qml/SoukSourcesAdvancedPage.qml | Unqualified access [unqualified] | const backends = Array.from(Discover.SourcesModel.sources);
+discover/qml/SoukSourcesAdvancedPage.qml | Unqualified access [unqualified] | description: i18ndc("emporium", "@info", "The Sources page turns the usual repositories on and off together with their updates. Here each one has its own switch.")
+discover/qml/SoukSourcesAdvancedPage.qml | Unqualified access [unqualified] | model: Discover.SourcesModel
+discover/qml/SoukSourcesAdvancedPage.qml | Unqualified access [unqualified] | onClicked: addSourceDialogComponent.createObject(applicationWindow(), {
+discover/qml/SoukSourcesAdvancedPage.qml | Unqualified access [unqualified] | text: i18n("Add Source…")
+discover/qml/SoukSourcesAdvancedPage.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@info", "For people who know what a repository is")
+discover/qml/SoukSourcesAdvancedPage.qml | Unqualified access [unqualified] | title: i18ndc("emporium", "@title:window", "Sources: Advanced Settings")
 discover/qml/SoukSourcesPage.qml | "Discover.AbstractResourcesBackend" was not found for the type of parameter "backend" in method "backendDescription". [unresolved-type] | function backendDescription(backend: Discover.AbstractResourcesBackend): string {
+discover/qml/SoukSourcesPage.qml | "Discover.AbstractSourcesBackend" was not found for the type of parameter "backend" in method "hasGroups". [unresolved-type] | function hasGroups(backend: Discover.AbstractSourcesBackend): bool {
 discover/qml/SoukSourcesPage.qml | Discover.AbstractResourcesBackend was not found. Did you add all imports and dependencies? [import] | readonly property Discover.AbstractResourcesBackend resourcesBackend: backend.resourcesBackend
 discover/qml/SoukSourcesPage.qml | Discover.AbstractResourcesBackend was not found. Did you add all imports and dependencies? [import] | readonly property list<Discover.AbstractResourcesBackend> applicationBackends:
 discover/qml/SoukSourcesPage.qml | Discover.AbstractResourcesBackend was not found. Did you add all imports and dependencies? [import] | required property Discover.AbstractResourcesBackend modelData
 discover/qml/SoukSourcesPage.qml | Discover.AbstractSourcesBackend was not found. Did you add all imports and dependencies? [import] | property Discover.AbstractSourcesBackend sourcesBackend
 discover/qml/SoukSourcesPage.qml | Discover.AbstractSourcesBackend was not found. Did you add all imports and dependencies? [import] | readonly property Discover.AbstractSourcesBackend backend: modelData
+discover/qml/SoukSourcesPage.qml | Discover.AbstractSourcesBackend was not found. Did you add all imports and dependencies? [import] | readonly property Discover.AbstractSourcesBackend sourcesBackend: model.sourcesBackend
 discover/qml/SoukSourcesPage.qml | Discover.AbstractSourcesBackend was not found. Did you add all imports and dependencies? [import] | readonly property list<Discover.AbstractSourcesBackend> sourcesBackends: {
 discover/qml/SoukSourcesPage.qml | Discover.AbstractSourcesBackend was not found. Did you add all imports and dependencies? [import] | required property Discover.AbstractSourcesBackend modelData
 discover/qml/SoukSourcesPage.qml | Discover.AbstractSourcesBackend was not found. Did you add all imports and dependencies? [import] | required property Discover.AbstractSourcesBackend modelData
+discover/qml/SoukSourcesPage.qml | Discover.AbstractSourcesBackend was not found. Did you add all imports and dependencies? [import] | required property Discover.AbstractSourcesBackend modelData
 discover/qml/SoukSourcesPage.qml | Discover.DiscoverAction was not found. Did you add all imports and dependencies? [import] | required property Discover.DiscoverAction modelData
+discover/qml/SoukSourcesPage.qml | Member "on" not found on type "QObject" [missing-property] | if (source && source.on && source.sourceId.length > 0 && SoukSourceLabels.groupOf(source.sourceId) === null
 discover/qml/SoukSourcesPage.qml | Member "open" not found on type "QObject" [missing-property] | dialog.open()
-discover/qml/SoukSourcesPage.qml | Member "open" not found on type "QObject" [missing-property] | }).open()
-discover/qml/SoukSourcesPage.qml | No type found for property "source". This may be due to a missing import statement or incomplete qmltypes files. [missing-type] | source: backendItem.backend
+discover/qml/SoukSourcesPage.qml | Member "sourceId" not found on type "QObject" [missing-property] | && SoukSourceLabels.quietSources.indexOf(source.sourceId) < 0
+discover/qml/SoukSourcesPage.qml | Member "sourceId" not found on type "QObject" [missing-property] | if (source && expression.test(source.sourceId)) {
+discover/qml/SoukSourcesPage.qml | Member "sourceId" not found on type "QObject" [missing-property] | if (source && source.on && source.sourceId.length > 0 && SoukSourceLabels.groupOf(source.sourceId) === null
+discover/qml/SoukSourcesPage.qml | Member "sourceId" not found on type "QObject" [missing-property] | if (source && source.on && source.sourceId.length > 0 && SoukSourceLabels.groupOf(source.sourceId) === null
+discover/qml/SoukSourcesPage.qml | Member "sourceId" not found on type "QObject" [missing-property] | if (source && source.sourceId === sourceId) {
+discover/qml/SoukSourcesPage.qml | Member "sourceId" not found on type "QObject" [missing-property] | if (source && source.sourcesBackend === backend && SoukSourceLabels.groupOf(source.sourceId) !== null) {
+discover/qml/SoukSourcesPage.qml | Member "sourcesBackend" not found on type "QObject" [missing-property] | && source.sourcesBackend?.resourcesBackend?.name !== "flatpak-backend" && hasGroups(source.sourcesBackend)) {
+discover/qml/SoukSourcesPage.qml | Member "sourcesBackend" not found on type "QObject" [missing-property] | && source.sourcesBackend?.resourcesBackend?.name !== "flatpak-backend" && hasGroups(source.sourcesBackend)) {
+discover/qml/SoukSourcesPage.qml | Member "sourcesBackend" not found on type "QObject" [missing-property] | if (source && source.sourcesBackend === backend && SoukSourceLabels.groupOf(source.sourceId) !== null) {
+discover/qml/SoukSourcesPage.qml | No type found for property "backend". This may be due to a missing import statement or incomplete qmltypes files. [missing-type] | backend: backendItem.backend
 discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractResourcesBackend" of property "applicationBackends" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | model: page.applicationBackends
 discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractResourcesBackend" of property "applicationBackends" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: page.applicationBackends.length > 1 && page.generalTab
 discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractResourcesBackend" of property "modelData" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | Discover.ResourcesModel.currentApplicationBackend = modelData;
@@ -433,28 +648,17 @@ discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractResourcesBackend" of p
 discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractResourcesBackend" of property "modelData" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | description: page.backendDescription(modelData)
 discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractResourcesBackend" of property "modelData" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | objectName: "preferredSource-" + modelData.name
 discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractResourcesBackend" of property "modelData" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | text: modelData.displayName
-discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractResourcesBackend" of property "resourcesBackend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | displayName: backendItem.resourcesBackend.displayName,
-discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractResourcesBackend" of property "resourcesBackend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | readonly property bool isDistribution: resourcesBackend.name === "packagekit-backend"
+discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractResourcesBackend" of property "resourcesBackend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | readonly property bool isFlatpak: resourcesBackend.name === "flatpak-backend"
 discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractResourcesBackend" of property "resourcesBackend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | title: backendItem.resourcesBackend.displayName
-discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | enabled: backendItem.backend.firstSourceId !== sourceDelegate.model.sourceId
-discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | enabled: backendItem.backend.lastSourceId !== sourceDelegate.model.sourceId
-discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | if (!backendItem.backend.moveSource(sourceDelegate.model.sourceId, +1)) {
-discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | if (!backendItem.backend.moveSource(sourceDelegate.model.sourceId, -1)) {
-discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | if (!backendItem.backend.removeSource(sourceDelegate.model.sourceId)) {
+discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | backend: backendItem.backend
 discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | model: backendItem.backend.actions
 discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | readonly property Discover.AbstractResourcesBackend resourcesBackend: backend.resourcesBackend
-discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | readonly property bool mine: model.sourcesBackend === backendItem.backend
-discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | source: backendItem.backend
-discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | sourcesBackend: backendItem.backend,
-discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | target: backendItem.backend
-discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: backendItem.backend.canFilterSources
-discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: backendItem.backend.canMoveSources
-discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: backendItem.backend.canMoveSources
-discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: backendItem.backend.supportsAdding
-discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: backendItem.backend.supportsAdding
+discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "backend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: !page.generalTab && (isFlatpak || !page.hasGroups(backend))
 discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "modelData" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | icon.name: inlineDelegate.modelData.inlineAction?.iconName ?? ""
 discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "modelData" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | onTriggered: inlineDelegate.modelData.inlineAction?.trigger()
 discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "modelData" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | readonly property Discover.AbstractSourcesBackend backend: modelData
+discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "modelData" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | sourcesBackend: modelData,
+discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "modelData" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | target: modelData
 discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "modelData" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | text: inlineDelegate.modelData.inlineAction?.text ?? ""
 discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "modelData" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | text: modelData.inlineAction?.toolTip ?? ""
 discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "modelData" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: modelData.inlineAction?.visible ?? false
@@ -462,65 +666,50 @@ discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of pro
 discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "sourcesBackend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | sheet.sourcesBackend.proceed()
 discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "sourcesBackend" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | sourcesBackend.cancel()
 discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "sourcesBackends" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | model: page.sourcesBackends
+discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "sourcesBackends" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | model: page.sourcesBackends
 discover/qml/SoukSourcesPage.qml | Type "Discover.AbstractSourcesBackend" of property "sourcesBackends" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | sourcesBackends.map(backend => backend.resourcesBackend).filter(backend => backend && backend.hasApplications)
 discover/qml/SoukSourcesPage.qml | Type "Discover.DiscoverAction" of property "modelData" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | enabled: modelData.enabled
 discover/qml/SoukSourcesPage.qml | Type "Discover.DiscoverAction" of property "modelData" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | icon.name: modelData.iconName
 discover/qml/SoukSourcesPage.qml | Type "Discover.DiscoverAction" of property "modelData" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | onClicked: modelData.trigger()
 discover/qml/SoukSourcesPage.qml | Type "Discover.DiscoverAction" of property "modelData" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | text: modelData.text
 discover/qml/SoukSourcesPage.qml | Type "Discover.DiscoverAction" of property "modelData" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | visible: modelData.visible
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | : { name: i18ndc("emporium", "@item a Mageia repository", "Mageia"), description: i18ndc("emporium", "@info", "The main repository: the free software Mageia maintains.") };
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | : { name: i18ndc("emporium", "@item a Mageia repository", "Mageia"), description: i18ndc("emporium", "@info", "The main repository: the free software Mageia maintains.") };
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | : { name: i18ndc("emporium", "@item a Mageia repository", "Non-free software"), description: i18ndc("emporium", "@info", "Software that is not free: NVIDIA drivers, firmware, Steam.") };
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | : { name: i18ndc("emporium", "@item a Mageia repository", "Non-free software"), description: i18ndc("emporium", "@info", "Software that is not free: NVIDIA drivers, firmware, Steam.") };
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | : { name: i18ndc("emporium", "@item a Mageia repository", "Patent-restricted software"), description: i18ndc("emporium", "@info", "Free software that patents restrict in some countries: some audio and video codecs, DVD playback.") };
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | : { name: i18ndc("emporium", "@item a Mageia repository", "Patent-restricted software"), description: i18ndc("emporium", "@info", "Free software that patents restrict in some countries: some audio and video codecs, DVD playback.") };
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | ? { name: i18ndc("emporium", "@item a Mageia repository", "Updates of Mageia"), description: i18ndc("emporium", "@info", "Security and bug fixes. Keep it on.") }
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | ? { name: i18ndc("emporium", "@item a Mageia repository", "Updates of Mageia"), description: i18ndc("emporium", "@info", "Security and bug fixes. Keep it on.") }
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | ? { name: i18ndc("emporium", "@item a Mageia repository", "Updates of the non-free software"), description: i18ndc("emporium", "@info", "Security and bug fixes for the non-free software.") }
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | ? { name: i18ndc("emporium", "@item a Mageia repository", "Updates of the non-free software"), description: i18ndc("emporium", "@info", "Security and bug fixes for the non-free software.") }
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | ? { name: i18ndc("emporium", "@item a Mageia repository", "Updates of the patent-restricted software"), description: i18ndc("emporium", "@info", "Security and bug fixes for the patent-restricted software.") }
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | ? { name: i18ndc("emporium", "@item a Mageia repository", "Updates of the patent-restricted software"), description: i18ndc("emporium", "@info", "Security and bug fixes for the patent-restricted software.") }
+discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | : i18ndc("emporium", "@info", "A part of it is off: software and updates may be missing.")
+discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | : i18ndc("emporium", "@info", "Every source, one by one: testing, backports, debugging, source code. Most people never need them.")
+discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | ? i18ndc("emporium", "@info %1 is the description of a group of repositories", "%1\nOnly a part of it is on: a click turns all of it on.", groupItem.group.description)
+discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | ? i18ndcp("emporium", "@info", "Every source, one by one. %1 other source is on.", "Every source, one by one. %1 other sources are on.", page.otherSourcesOn)
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | Component.onCompleted: Qt.callLater(Discover.SourcesModel.showingNow)
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | Discover.ResourcesModel.currentApplicationBackend = modelData;
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | Discover.SourcesModel.setData(modelIndex, checked ? Qt.Checked : Qt.Unchecked, Qt.CheckStateRole);
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | applicationWindow().showPassiveNotification(i18n("Failed to decrease '%1' preference", sourceDelegate.model.display))
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | applicationWindow().showPassiveNotification(i18n("Failed to decrease '%1' preference", sourceDelegate.model.display))
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | applicationWindow().showPassiveNotification(i18n("Failed to increase '%1' preference", sourceDelegate.model.display))
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | applicationWindow().showPassiveNotification(i18n("Failed to increase '%1' preference", sourceDelegate.model.display))
+discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | Discover.ResourcesModel.updateAction.trigger();
+discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | Discover.SourcesModel.setData(Discover.SourcesModel.index(source.index, 0), chainWanted ? Qt.Checked : Qt.Unchecked, Qt.CheckStateRole);
+discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | Discover.SourcesModel.setData(Discover.SourcesModel.index(source.index, 0), chainWanted ? Qt.Checked : Qt.Unchecked, Qt.CheckStateRole);
+discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | applicationWindow().pageStack.push(Qt.resolvedUrl("SoukSourcesAdvancedPage.qml"));
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | applicationWindow().showPassiveNotification(message)
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | checked: Discover.ResourcesModel.currentApplicationBackend === modelData
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | checked: DiscoverApp.DiscoverSettings.showReviews
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | const backends = Array.from(Discover.SourcesModel.sources);
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | const dialog = sourceProceedDialog.createObject(applicationWindow(), {
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | description: i18ndc("emporium", "@info", "32-bit, source, debug, testing and backports repositories. Most people never need them.")
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | description: i18ndc("emporium", "@info", "Emporium lists it once and installs it from the preferred source. The other sources stay available on the page of the application.")
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | description: i18ndc("emporium", "@info", "They come from the Open Desktop Ratings Service (odrs.gnome.org). While this is off, Emporium does not contact it.")
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | enabled: model.enabled && (Discover.SourcesModel.flags(modelIndex) & Qt.ItemIsUserCheckable)
+discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | model: Discover.SourcesModel
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | model: Discover.SourcesModel
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | model: Discover.SourcesModel.sources
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | onClicked: addSourceDialogComponent.createObject(applicationWindow(), {
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | onToggled: applicationWindow().showReviewsAction.trigger()
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | readonly property var modelIndex: Discover.SourcesModel.index(index, 0)
+discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | readonly property string workingText: i18ndc("emporium", "@info %1 and %2 are numbers", "Changing the repositories (%1 of %2)…",
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | return i18ndc("emporium", "@info description of a source of applications", "Applications published by their developers, most of them on Flathub. Often more recent; they run in a sandbox.");
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | return i18ndc("emporium", "@info description of a source of applications, %1 is the name of the distribution", "Packages prepared and tested by %1. They integrate best with the system.", Discover.ResourcesModel.distroName);
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | return i18ndc("emporium", "@info description of a source of applications, %1 is the name of the distribution", "Packages prepared and tested by %1. They integrate best with the system.", Discover.ResourcesModel.distroName);
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | text: i18n("Add Source…")
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | text: i18n("Cancel")
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | text: i18n("Configure Updates…")
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | text: i18n("Decrease priority")
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | text: i18n("Increase priority")
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | text: i18n("Proceed")
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | text: i18n("Remove repository")
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | text: i18n("Show contents")
+discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@action:button opens the list of every source", "Advanced Settings…")
+discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@action:button turns on the repositories of a group that are off", "Turn It Back On")
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@info", "When an application exists in several sources")
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@option:check", "Show all repositories")
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@option:check", "Show reviews and ratings")
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@title:tab", "General")
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@title:tab", "Repositories")
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | title: i18n("Reviews")
-discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | title: i18n("Settings")
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | title: i18nc("@info", "Updates")
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | title: i18ndc("emporium", "@title:group", "Preferred Source")
+discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | title: page.generalTab ? i18ndc("emporium", "@title:window", "Preferences") : i18ndc("emporium", "@title:window", "Sources")
+discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | title: page.generalTab ? i18ndc("emporium", "@title:window", "Preferences") : i18ndc("emporium", "@title:window", "Sources")
 discover/qml/SoukTileGrid.qml | Unqualified access [unqualified] | if (Discover.CategoryModel.get(ptr)?.visible) {
 discover/qml/SoukWindow.qml | Could not find property "launcherId". [missing-property] | launcherId: "io.github.vertours.Emporium.desktop"
 discover/qml/SoukWindow.qml | Could not find property "preventSleep". [missing-property] | preventSleep: Discover.TransactionModel.count > 0
@@ -537,7 +726,6 @@ discover/qml/SoukWindow.qml | Member "forceSearchFieldFocus" not found on type "
 discover/qml/SoukWindow.qml | Member "open" not found on type "QObject" [missing-property] | dialog.open()
 discover/qml/SoukWindow.qml | Member "open" not found on type "QObject" [missing-property] | dialog.open()
 discover/qml/SoukWindow.qml | Member "open" not found on type "QObject" [missing-property] | sheet.open()
-discover/qml/SoukWindow.qml | Member "title" not found on type "QQuickItem" [missing-property] | title: leftPage?.title ?? ""
 discover/qml/SoukWindow.qml | Type "Discover.DiscoverAction" of property "action" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | enabled: action.enabled
 discover/qml/SoukWindow.qml | Type "Discover.DiscoverAction" of property "action" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | onTriggered: action.trigger()
 discover/qml/SoukWindow.qml | Type "Discover.DiscoverAction" of property "action" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | text: action.text
@@ -587,6 +775,7 @@ discover/qml/SoukWindow.qml | Unqualified access [unqualified] | progress: Disco
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | progressVisible: Discover.TransactionModel.count > 0
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | readonly property Discover.DiscoverAction action: Discover.ResourcesModel.updateAction
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | reason: Discover.TransactionModel.mainTransactionText
+discover/qml/SoukWindow.qml | Unqualified access [unqualified] | return index >= 0 && index + 1 < text.length ? i18ndc("emporium", "@info %1 is a letter", "Alt+%1", text.charAt(index + 1).toUpperCase()) : "";
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | target: Discover.ResourcesModel
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | target: app
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: Discover.ResourcesModel.isFetching
@@ -595,7 +784,6 @@ discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18n("&Se
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18n("Cancel")
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18n("Copy to Clipboard")
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18n("Proceed")
-discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18n("S&ettings")
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18n("See Technical Details")
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18n("There was an issue during the update or installation process. Please try again later.")
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18nc("@action:button", "Show Next")
@@ -603,6 +791,9 @@ discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18nc("@a
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18nc("@info %1 is the name of the operating system", "Report this issue to %1", Discover.ResourcesModel.distroName())
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18nc("@info %1 is the name of the operating system", "Report this issue to %1", Discover.ResourcesModel.distroName())
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@action:inmenu a checkable menu entry", "Show &Reviews")
+discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@action:inmenu", "&Keyboard Shortcuts")
+discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@action:inmenu", "&Preferences")
+discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@action:inmenu", "&Sources")
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@title:tab the top-level page to discover applications", "&Explore")
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: i18ndc("emporium", "@title:tab the top-level page with the add-ons for the Plasma desktop", "&Plasma")
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | text: window.ownOrUpstream(i18ndc("emporium", "@title:tab the top-level page listing installed applications", "&Installed"), "&Installed", i18n("&Installed"))
@@ -617,15 +808,28 @@ discover/qml/SoukWindow.qml | Unqualified access [unqualified] | window.currentT
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | window.pageStack.push(errorPageComponent, { title: i18n("Error"), errorMessage, errorExplanation, buttonText, buttonIcon, buttonUrl })
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | window.returnToTabRoot(topBrowsingComp);
 discover/qml/SoukWindow.qml | Unqualified access [unqualified] | window.showPassiveNotification(i18ndc("emporium", "@info:status", "The ratings will be loaded the next time Emporium starts."));
+discover/qml/SoukWindow.qml | Unqualified access [unqualified] | { keys: "Ctrl+F", what: i18n("Search") },
+discover/qml/SoukWindow.qml | Unqualified access [unqualified] | { keys: "F5", what: i18n("Refresh") },
+discover/qml/SoukWindow.qml | Unqualified access [unqualified] | { keys: i18ndc("emporium", "@info name of a key", "Escape"), what: i18ndc("emporium", "@info what the Escape key does", "Close the search field when it took the place of the tabs") },
+discover/qml/SoukWindow.qml | Unqualified access [unqualified] | { keys: i18ndc("emporium", "@info name of a key", "Escape"), what: i18ndc("emporium", "@info what the Escape key does", "Close the search field when it took the place of the tabs") },
 tools/screenshots.qml | Member "footer" not found on type "QObject" [missing-property] | parts = [appRoot.header, appRoot.pageStack, appRoot.footer].filter(item => item && item.visible && item.height > 0);
 tools/screenshots.qml | Member "header" not found on type "QObject" [missing-property] | parts = [appRoot.header, appRoot.pageStack, appRoot.footer].filter(item => item && item.visible && item.height > 0);
+tools/screenshots.qml | Member "pageStack" not found on type "QObject" [missing-property] | const page = appRoot.pageStack.currentItem;
 tools/screenshots.qml | Member "pageStack" not found on type "QObject" [missing-property] | parent: root.appRoot?.pageStack ?? null
 tools/screenshots.qml | Member "pageStack" not found on type "QObject" [missing-property] | parts = [appRoot.header, appRoot.pageStack, appRoot.footer].filter(item => item && item.visible && item.height > 0);
 tools/screenshots.qml | Member "pageStack" not found on type "QObject" [missing-property] | readonly property Item themedItem: appRoot ? appRoot.pageStack : null
+tools/screenshots.qml | Unqualified access [unqualified] | Discover.SourcesModel.setData(Discover.SourcesModel.index(source.index, 0), Qt.Unchecked, Qt.CheckStateRole);
+tools/screenshots.qml | Unqualified access [unqualified] | Discover.SourcesModel.setData(Discover.SourcesModel.index(source.index, 0), Qt.Unchecked, Qt.CheckStateRole);
+tools/screenshots.qml | Unqualified access [unqualified] | const backend = Discover.SourcesModel.sources[0];
+tools/tests/interactions.qml | Member "activeFocusItem" not found on type "QObject" [missing-property] | if (appRoot.activeFocusItem?.objectName === objectName) {
+tools/tests/interactions.qml | Member "activeFocusItem" not found on type "QObject" [missing-property] | return appRoot.activeFocusItem?.objectName === objectName;
 tools/tests/interactions.qml | Member "contentItem" not found on type "QObject" [missing-property] | parent: root.appRoot?.contentItem ?? null
 tools/tests/interactions.qml | Member "header" not found on type "QObject" [missing-property] | readonly property Item searchField: appRoot ? findItem(appRoot.header, item => item.objectName === "searchField") : null
 tools/tests/interactions.qml | Member "pageStack" not found on type "QObject" [missing-property] | readonly property Item page: appRoot?.pageStack.currentItem ?? null
 tools/tests/interactions.qml | Member "requestActivate" not found on type "QObject" [missing-property] | root.appRoot.requestActivate();
+tools/tests/interactions.qml | Member "sourceById" not found on type "QQuickItem" [missing-property] | const source = page.sourceById(id);
 tools/tests/interactions.qml | Member "tabActions" not found on type "QObject" [missing-property] | target: root.appRoot?.tabActions[1] ?? null
+tools/tests/interactions.qml | Unqualified access [unqualified] | Discover.SourcesModel.setData(Discover.SourcesModel.index(source.index, 0), on ? Qt.Checked : Qt.Unchecked, Qt.CheckStateRole);
+tools/tests/interactions.qml | Unqualified access [unqualified] | Discover.SourcesModel.setData(Discover.SourcesModel.index(source.index, 0), on ? Qt.Checked : Qt.Unchecked, Qt.CheckStateRole);
+tools/tests/interactions.qml | Unqualified access [unqualified] | readonly property string subCategory: i18ndc("libdiscover", "Category", "dummy 2.1")
 tools/tests/interactions.qml | Unqualified access [unqualified] | target: Discover.ResourcesModel
-tools/tests/interactions.qml | Unused import [unused-imports] | import org.kde.kirigami as Kirigami

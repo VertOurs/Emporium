@@ -16,10 +16,29 @@ import org.kde.kirigami as Kirigami
 import org.kde.kirigamiaddons.formcard as FormCard
 
 /*
- * Settings of Emporium, in two tabs: "General" (the preferred source of
- * applications, reviews, updates) and "Repositories" (the Flatpak remotes,
- * then the repositories of the distribution, one switch each, with a name
- * and a description in plain words for the ones of Mageia).
+ * Settings of Emporium, in two sections that are two entries of the menu
+ * (owner's request, 2026-12-08: "Settings" only configured the sources):
+ * "Preferences" (section "general": the preferred source of applications,
+ * reviews, updates; SoukPreferencesPage.qml) and "Sources" (section
+ * "repositories").
+ *
+ * "Sources" in plain words (owner's request, 2026-12-10: "vendor-directory",
+ * "lvfs-testing", Nonfree and Tainted apart, a repository on without its
+ * updates: nobody understands). The main page only has lines an ordinary
+ * user understands:
+ *   - the Flatpak remotes, each with a "View Applications" button;
+ *   - the groups of SoukSourceLabels.qml: the distribution as an
+ *     information, one switch for the non-free software and the codecs, two
+ *     for the 32-bit software, one for the firmware;
+ *   - "Advanced Settings…", which opens SoukSourcesAdvancedPage.qml: every
+ *     source, one switch each, with the buttons to order, add and remove.
+ * A backend none of whose sources is in a group (another distribution) is
+ * listed whole, as before.
+ *
+ * A group switch changes its repositories one after the other: sent at
+ * once, each change makes polkit ask on its own (docs/POLKIT.md). Lot 9 does
+ * the same in C++ for "Enable for Emporium"; here it is done from the model,
+ * without touching the backends.
  *
  * It replaces SourcesPage.qml and uses the same models and the same calls:
  * Discover.SourcesModel, Discover.ResourcesModel.currentApplicationBackend
@@ -29,46 +48,222 @@ import org.kde.kirigamiaddons.formcard as FormCard
 FormCard.FormCardPage {
     id: page
 
-    // The header search field filters the sources, as in SourcesPage.qml
-    property string search
     readonly property string name: title
     readonly property bool isHome: true
 
-    title: i18n("Settings")
+    // "general" (Preferences) or "repositories" (Sources)
+    property string section: "repositories"
+    readonly property bool generalTab: section === "general"
+
+    title: page.generalTab ? i18ndc("emporium", "@title:window", "Preferences") : i18ndc("emporium", "@title:window", "Sources")
 
     Component.onCompleted: Qt.callLater(Discover.SourcesModel.showingNow)
 
-    // A search filters the repositories: show them
-    onSearchChanged: if (search.length > 0) { tabs.currentIndex = 1; }
+    // --- The sources, as objects the groups can look at ----------------------
 
-    readonly property bool generalTab: tabs.currentIndex === 0
+    // One object per row of Discover.SourcesModel
+    Instantiator {
+        id: registry
 
-    // The repositories of Mageia in plain words. The identifiers are those of
-    // /etc/yum.repos.d/mageia-*.repo (package mageia-repos): "mageia-x86_64",
-    // "updates-x86_64", then the same with "-nonfree" or "-tainted". The
-    // others (32-bit, sources, debug, testing, backports) keep the name dnf
-    // gives them and are only listed when "Show all repositories" is on.
-    // The list keeps the order PackageKit gives: no text may say "above".
-    function describeRepository(id: string): var {
-        const match = /^(mageia|updates)-(x86_64|aarch64)(?:-(nonfree|tainted))?$/.exec(id);
-        if (!match) {
-            return null;
+        model: Discover.SourcesModel
+        delegate: QtObject {
+            required property int index
+            required property var model
+
+            readonly property string sourceId: model.sourceId ?? ""
+            readonly property bool on: model.checkState !== Qt.Unchecked
+            readonly property Discover.AbstractSourcesBackend sourcesBackend: model.sourcesBackend
+
+            onOnChanged: page.sourcesTouched()
+            onSourceIdChanged: page.sourcesTouched()
         }
-        const updates = match[1] === "updates";
-        switch (match[3]) {
-        case "nonfree":
-            return updates
-                ? { name: i18ndc("emporium", "@item a Mageia repository", "Updates of the non-free software"), description: i18ndc("emporium", "@info", "Security and bug fixes for the non-free software.") }
-                : { name: i18ndc("emporium", "@item a Mageia repository", "Non-free software"), description: i18ndc("emporium", "@info", "Software that is not free: NVIDIA drivers, firmware, Steam.") };
-        case "tainted":
-            return updates
-                ? { name: i18ndc("emporium", "@item a Mageia repository", "Updates of the patent-restricted software"), description: i18ndc("emporium", "@info", "Security and bug fixes for the patent-restricted software.") }
-                : { name: i18ndc("emporium", "@item a Mageia repository", "Patent-restricted software"), description: i18ndc("emporium", "@info", "Free software that patents restrict in some countries: some audio and video codecs, DVD playback.") };
-        default:
-            return updates
-                ? { name: i18ndc("emporium", "@item a Mageia repository", "Updates of Mageia"), description: i18ndc("emporium", "@info", "Security and bug fixes. Keep it on.") }
-                : { name: i18ndc("emporium", "@item a Mageia repository", "Mageia"), description: i18ndc("emporium", "@info", "The main repository: the free software Mageia maintains.") };
+        onObjectAdded: page.sourcesTouched()
+        onObjectRemoved: page.sourcesTouched()
+    }
+
+    // Goes up at every change of the sources: what reads it is evaluated again
+    property int revision: 0
+
+    function sourcesTouched(): void {
+        revision++;
+        refreshSections();
+        if (chainGroup !== "") {
+            Qt.callLater(continueChain);
         }
+    }
+
+    function sourcesMatching(pattern: string): var {
+        revision;
+        const expression = new RegExp(pattern);
+        const found = [];
+        for (let row = 0; row < registry.count; row++) {
+            const source = registry.objectAt(row);
+            if (source && expression.test(source.sourceId)) {
+                found.push(source);
+            }
+        }
+        return found;
+    }
+
+    // "absent" (none of its sources exists here), "on", "off" or "mixed"
+    function groupState(groupId: string): string {
+        const members = sourcesMatching(SoukSourceLabels.group(groupId).match);
+        if (members.length === 0) {
+            return "absent";
+        }
+        const on = members.filter(source => source.on).length;
+        return on === members.length ? "on" : on === 0 ? "off" : "mixed";
+    }
+
+    // Whether the main page shows some of the sources of a backend as groups
+    function hasGroups(backend: Discover.AbstractSourcesBackend): bool {
+        revision;
+        for (let row = 0; row < registry.count; row++) {
+            const source = registry.objectAt(row);
+            if (source && source.sourcesBackend === backend && SoukSourceLabels.groupOf(source.sourceId) !== null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Sources that are on and that the main page does not show: those of the
+    // advanced settings. The count is told next to their button.
+    readonly property int otherSourcesOn: {
+        revision;
+        let count = 0;
+        for (let row = 0; row < registry.count; row++) {
+            const source = registry.objectAt(row);
+            if (source && source.on && source.sourceId.length > 0 && SoukSourceLabels.groupOf(source.sourceId) === null
+                    && SoukSourceLabels.quietSources.indexOf(source.sourceId) < 0
+                    && source.sourcesBackend?.resourcesBackend?.name !== "flatpak-backend" && hasGroups(source.sourcesBackend)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    // The cards of the groups: [{ id, title, groupIds }], only the groups that
+    // exist here. Only replaced when its shape changes: replacing it at
+    // every change of a source would take the keyboard focus away.
+    property var shownSections: []
+
+    function refreshSections(): void {
+        const sections = [];
+        for (const group of SoukSourceLabels.groups) {
+            const members = sourcesMatching(group.match);
+            if (members.length === 0) {
+                continue;
+            }
+            let section = sections.find(candidate => candidate.id === group.section);
+            if (!section) {
+                const title = SoukSourceLabels.sectionTitles[group.section] ?? members[0].sourcesBackend?.resourcesBackend?.displayName ?? "";
+                section = { id: group.section, title, groupIds: [] };
+                sections.push(section);
+            }
+            section.groupIds.push(group.id);
+        }
+        if (JSON.stringify(sections) !== JSON.stringify(shownSections)) {
+            shownSections = sections;
+        }
+    }
+
+    // --- One group, several repositories: one after the other -----------------
+
+    // The group being changed ("" when none), and how far it is
+    property string chainGroup: ""
+    property bool chainWanted: false
+    property var chainQueue: []
+    property int chainTotal: 0
+    readonly property int chainDone: chainTotal - chainQueue.length
+
+    function applyGroup(groupId: string, wanted: bool): void {
+        if (chainGroup !== "") {
+            // one group at a time; the switch that was clicked follows the model again
+            return;
+        }
+        const todo = sourcesMatching(SoukSourceLabels.group(groupId).match).filter(source => source.on !== wanted).map(source => source.sourceId);
+        if (todo.length === 0) {
+            return;
+        }
+        console.info("SoukSourcesPage: group", groupId, wanted ? "on:" : "off:", todo.length, "source(s) to change, one after the other:", todo.join(", "));
+        chainWanted = wanted;
+        chainQueue = todo;
+        chainTotal = todo.length;
+        chainGroup = groupId;
+        continueChain();
+    }
+
+    function sourceById(sourceId: string): var {
+        for (let row = 0; row < registry.count; row++) {
+            const source = registry.objectAt(row);
+            if (source && source.sourceId === sourceId) {
+                return source;
+            }
+        }
+        return null;
+    }
+
+    property string chainWaitingFor: ""
+
+    function continueChain(): void {
+        if (chainGroup === "") {
+            return;
+        }
+        // Drop what already has the wanted state, including the one just changed
+        let queue = chainQueue;
+        while (queue.length > 0) {
+            const source = sourceById(queue[0]);
+            if (source && source.on !== chainWanted) {
+                break;
+            }
+            queue = queue.slice(1);
+            chainWaitingFor = "";
+        }
+        chainQueue = queue;
+        if (queue.length === 0) {
+            endChain(true);
+            return;
+        }
+        if (chainWaitingFor === queue[0]) {
+            // already asked; the answer comes as a change of the model
+            return;
+        }
+        chainWaitingFor = queue[0];
+        chainTimeout.restart();
+        const source = sourceById(queue[0]);
+        Discover.SourcesModel.setData(Discover.SourcesModel.index(source.index, 0), chainWanted ? Qt.Checked : Qt.Unchecked, Qt.CheckStateRole);
+    }
+
+    function endChain(complete: bool): void {
+        const wanted = chainWanted;
+        console.info("SoukSourcesPage: group", chainGroup, complete ? "done" : "stopped before the end,", chainDone, "of", chainTotal, "changed");
+        chainTimeout.stop();
+        chainWaitingFor = "";
+        chainQueue = [];
+        chainTotal = 0;
+        chainGroup = "";
+        if (complete && wanted) {
+            // The lists of the new repositories: same action as F5
+            refreshWanted();
+            if (refreshesLists) {
+                Discover.ResourcesModel.updateAction.trigger();
+            }
+        }
+    }
+
+    // Emitted after repositories were turned on. The keyboard tests count it and turn
+    // refreshesLists off: a refresh of the dummy backend lasts 15 s and answers with a dialog.
+    signal refreshWanted()
+    property bool refreshesLists: true
+
+    // A change that is refused (wrong password, dialog closed) leaves the
+    // model as it was: nothing tells the page, except the message some
+    // backends send. Two minutes leave the time to type a password.
+    Timer {
+        id: chainTimeout
+        interval: 120000
+        onTriggered: page.endChain(false)
     }
 
     // The backends that have sources, Flatpak first
@@ -90,26 +285,6 @@ FormCard.FormCardPage {
             return i18ndc("emporium", "@info description of a source of applications, %1 is the name of the distribution", "Packages prepared and tested by %1. They integrate best with the system.", Discover.ResourcesModel.distroName);
         default:
             return "";
-        }
-    }
-
-    // The two tabs. First item of the page content, not its header: the Tab
-    // key reaches a page header after the content.
-    QQC2.TabBar {
-        id: tabs
-
-        Layout.topMargin: Kirigami.Units.largeSpacing
-        Layout.alignment: Qt.AlignHCenter
-
-        QQC2.TabButton {
-            objectName: "generalTab"
-            text: i18ndc("emporium", "@title:tab", "General")
-            width: Math.max(implicitWidth, Kirigami.Units.gridUnit * 8)
-        }
-        QQC2.TabButton {
-            objectName: "repositoriesTab"
-            text: i18ndc("emporium", "@title:tab", "Repositories")
-            width: Math.max(implicitWidth, Kirigami.Units.gridUnit * 8)
         }
     }
 
@@ -212,8 +387,39 @@ FormCard.FormCardPage {
         }
     }
 
-    // --- Sources, one card per backend --------------------------------------------
+    function openAdvancedSettings(): void {
+        applicationWindow().pageStack.push(Qt.resolvedUrl("SoukSourcesAdvancedPage.qml"));
+    }
 
+    // --- Sources -------------------------------------------------------------
+
+    // What the backends say or ask while a source changes (SourcesPage.qml)
+    Instantiator {
+        model: page.sourcesBackends
+
+        delegate: Connections {
+            required property Discover.AbstractSourcesBackend modelData
+
+            target: modelData
+            function onPassiveMessage(message) {
+                applicationWindow().showPassiveNotification(message)
+                // PackageKit reports a refused change this way: stop a group there
+                if (page.chainGroup !== "") {
+                    page.endChain(false);
+                }
+            }
+            function onProceedRequest(title, description) {
+                const dialog = sourceProceedDialog.createObject(applicationWindow(), {
+                    sourcesBackend: modelData,
+                    title,
+                    description,
+                })
+                dialog.open()
+            }
+        }
+    }
+
+    // Flatpak remotes, and the backends the table has no group for: one switch per source
     Repeater {
         model: page.sourcesBackends
 
@@ -223,37 +429,11 @@ FormCard.FormCardPage {
             required property Discover.AbstractSourcesBackend modelData
             readonly property Discover.AbstractSourcesBackend backend: modelData
             readonly property Discover.AbstractResourcesBackend resourcesBackend: backend.resourcesBackend
-
-            // Whether the repositories without a description are listed too
-            property bool showAll: false
-            readonly property bool isDistribution: resourcesBackend.name === "packagekit-backend"
+            readonly property bool isFlatpak: resourcesBackend.name === "flatpak-backend"
 
             Layout.fillWidth: true
             spacing: 0
-            visible: !page.generalTab
-
-            Connections {
-                target: backendItem.backend
-                function onPassiveMessage(message) {
-                    applicationWindow().showPassiveNotification(message)
-                }
-                function onProceedRequest(title, description) {
-                    const dialog = sourceProceedDialog.createObject(applicationWindow(), {
-                        sourcesBackend: backendItem.backend,
-                        title,
-                        description,
-                    })
-                    dialog.open()
-                }
-            }
-
-            Component {
-                id: addSourceDialogComponent
-                AddSourceDialog {
-                    source: backendItem.backend
-                    onClosed: destroy()
-                }
-            }
+            visible: !page.generalTab && (isFlatpak || !page.hasGroups(backend))
 
             FormCard.FormHeader {
                 title: backendItem.resourcesBackend.displayName
@@ -263,108 +443,9 @@ FormCard.FormCardPage {
                 Repeater {
                     model: Discover.SourcesModel
 
-                    delegate: FormCard.FormSwitchDelegate {
-                        id: sourceDelegate
-
-                        required property int index
-                        required property var model
-                        readonly property var modelIndex: Discover.SourcesModel.index(index, 0)
-                        readonly property bool mine: model.sourcesBackend === backendItem.backend
-                        // Plain words for the main repositories of the distribution
-                        readonly property var described: backendItem.isDistribution ? page.describeRepository(model.sourceId) : null
-                        readonly property bool shown: !backendItem.isDistribution || described !== null || backendItem.showAll || page.search.length > 0
-                            || model.checkState !== Qt.Unchecked
-
-                        objectName: "source-" + model.sourceId
-                        visible: mine && shown && model.display.length > 0 && (text + model.display).toLowerCase().indexOf(page.search.toLowerCase()) >= 0
-                        enabled: model.enabled && (Discover.SourcesModel.flags(modelIndex) & Qt.ItemIsUserCheckable)
-
-                        text: described?.name ?? model.display
-                        description: described?.description ?? model.toolTip ?? ""
-                        checked: model.checkState !== Qt.Unchecked
-                        onToggled: {
-                            Discover.SourcesModel.setData(modelIndex, checked ? Qt.Checked : Qt.Unchecked, Qt.CheckStateRole);
-                            // The model is the truth: the switch follows it again (the change may be refused)
-                            checked = Qt.binding(() => sourceDelegate.model.checkState !== Qt.Unchecked);
-                        }
-
-                        trailing: RowLayout {
-                            spacing: 0
-
-                            QQC2.ToolButton {
-                                visible: backendItem.backend.canMoveSources
-                                enabled: backendItem.backend.firstSourceId !== sourceDelegate.model.sourceId
-                                icon.name: "go-up"
-                                text: i18n("Increase priority")
-                                display: QQC2.AbstractButton.IconOnly
-                                onClicked: {
-                                    if (!backendItem.backend.moveSource(sourceDelegate.model.sourceId, -1)) {
-                                        applicationWindow().showPassiveNotification(i18n("Failed to increase '%1' preference", sourceDelegate.model.display))
-                                    }
-                                }
-                                QQC2.ToolTip.text: text
-                                QQC2.ToolTip.visible: hovered || visualFocus
-                                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                            }
-                            QQC2.ToolButton {
-                                visible: backendItem.backend.canMoveSources
-                                enabled: backendItem.backend.lastSourceId !== sourceDelegate.model.sourceId
-                                icon.name: "go-down"
-                                text: i18n("Decrease priority")
-                                display: QQC2.AbstractButton.IconOnly
-                                onClicked: {
-                                    if (!backendItem.backend.moveSource(sourceDelegate.model.sourceId, +1)) {
-                                        applicationWindow().showPassiveNotification(i18n("Failed to decrease '%1' preference", sourceDelegate.model.display))
-                                    }
-                                }
-                                QQC2.ToolTip.text: text
-                                QQC2.ToolTip.visible: hovered || visualFocus
-                                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                            }
-                            QQC2.ToolButton {
-                                visible: backendItem.backend.canFilterSources
-                                icon.name: sourceDelegate.mirrored ? "go-next-symbolic-rtl" : "go-next-symbolic"
-                                text: i18n("Show contents")
-                                display: QQC2.AbstractButton.IconOnly
-                                onClicked: Navigation.openApplicationListSource(sourceDelegate.model.sourceId)
-                                QQC2.ToolTip.text: text
-                                QQC2.ToolTip.visible: hovered || visualFocus
-                                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                            }
-                            QQC2.ToolButton {
-                                visible: backendItem.backend.supportsAdding
-                                icon.name: "edit-delete"
-                                text: i18n("Remove repository")
-                                display: QQC2.AbstractButton.IconOnly
-                                onClicked: {
-                                    if (!backendItem.backend.removeSource(sourceDelegate.model.sourceId)) {
-                                        console.warn("Failed to remove the source", sourceDelegate.model.display)
-                                    }
-                                }
-                                QQC2.ToolTip.text: text
-                                QQC2.ToolTip.visible: hovered || visualFocus
-                                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                            }
-                        }
+                    delegate: SoukSourceDelegate {
+                        backend: backendItem.backend
                     }
-                }
-
-                FormCard.FormSwitchDelegate {
-                    objectName: "showAllRepositories"
-                    visible: backendItem.isDistribution
-                    text: i18ndc("emporium", "@option:check", "Show all repositories")
-                    description: i18ndc("emporium", "@info", "32-bit, source, debug, testing and backports repositories. Most people never need them.")
-                    checked: backendItem.showAll
-                    onToggled: backendItem.showAll = checked
-                }
-
-                FormCard.FormButtonDelegate {
-                    visible: backendItem.backend.supportsAdding
-                    icon.name: "list-add"
-                    text: i18n("Add Source…")
-                    onClicked: addSourceDialogComponent.createObject(applicationWindow(), {
-                        displayName: backendItem.resourcesBackend.displayName,
-                    }).open()
                 }
 
                 // Other actions of the backend, e.g. "Add Flathub"
@@ -382,6 +463,102 @@ FormCard.FormCardPage {
                     }
                 }
             }
+        }
+    }
+
+    // The groups of SoukSourceLabels.qml, one card per section
+    Repeater {
+        model: page.generalTab ? [] : page.shownSections
+
+        delegate: ColumnLayout {
+            id: sectionItem
+
+            required property var modelData
+
+            Layout.fillWidth: true
+            spacing: 0
+
+            FormCard.FormHeader {
+                title: sectionItem.modelData.title
+            }
+
+            FormCard.FormCard {
+                Repeater {
+                    model: sectionItem.modelData.groupIds
+
+                    delegate: ColumnLayout {
+                        id: groupItem
+
+                        required property string modelData
+                        readonly property var group: SoukSourceLabels.group(modelData)
+                        readonly property string groupState: page.groupState(modelData)
+                        readonly property bool working: page.chainGroup === modelData
+                        readonly property string workingText: i18ndc("emporium", "@info %1 and %2 are numbers", "Changing the repositories (%1 of %2)…",
+                                                                    Math.min(page.chainDone + 1, page.chainTotal), page.chainTotal)
+
+                        Layout.fillWidth: true
+                        spacing: 0
+
+                        // kind "always": an information; a button only when a part of it is off
+                        FormCard.FormTextDelegate {
+                            objectName: "groupInfo-" + groupItem.modelData
+                            visible: groupItem.group.kind === "always"
+                            icon.name: groupItem.groupState === "on" ? "emblem-checked" : "dialog-warning"
+                            text: groupItem.group.name
+                            description: groupItem.working ? groupItem.workingText
+                                : groupItem.groupState === "on" ? groupItem.group.description
+                                : i18ndc("emporium", "@info", "A part of it is off: software and updates may be missing.")
+                            descriptionItem.wrapMode: Text.Wrap
+                        }
+                        FormCard.FormButtonDelegate {
+                            objectName: "groupRepair-" + groupItem.modelData
+                            visible: groupItem.group.kind === "always" && groupItem.groupState !== "on" && !groupItem.working
+                            icon.name: "emblem-checked"
+                            text: i18ndc("emporium", "@action:button turns on the repositories of a group that are off", "Turn It Back On")
+                            onClicked: page.applyGroup(groupItem.modelData, true)
+                        }
+
+                        // kind "switch": one switch for all the sources of the group
+                        FormCard.FormSwitchDelegate {
+                            id: groupSwitch
+
+                            objectName: "group-" + groupItem.modelData
+                            visible: groupItem.group.kind === "switch"
+                            text: groupItem.group.name
+                            description: groupItem.working ? groupItem.workingText
+                                : groupItem.groupState === "mixed"
+                                    ? i18ndc("emporium", "@info %1 is the description of a group of repositories", "%1\nOnly a part of it is on: a click turns all of it on.", groupItem.group.description)
+                                    : groupItem.group.description
+                            // No binding on "checked", see SoukSourceDelegate.qml
+                            readonly property bool on: groupItem.groupState === "on"
+                            onOnChanged: checked = on
+                            Component.onCompleted: checked = on
+                            onToggled: {
+                                // "mixed" and "off" lead to "on"; "on" leads to "off"
+                                page.applyGroup(groupItem.modelData, !on);
+                                // Back to what the model says: the switch moves when the repositories have changed
+                                checked = on;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Everything else: testing, backports, debug, sources, firmware for testers…
+    FormCard.FormCard {
+        visible: !page.generalTab
+        Layout.topMargin: Kirigami.Units.gridUnit
+
+        FormCard.FormButtonDelegate {
+            objectName: "advancedSettings"
+            icon.name: "configure"
+            text: i18ndc("emporium", "@action:button opens the list of every source", "Advanced Settings…")
+            description: page.otherSourcesOn > 0
+                ? i18ndcp("emporium", "@info", "Every source, one by one. %1 other source is on.", "Every source, one by one. %1 other sources are on.", page.otherSourcesOn)
+                : i18ndc("emporium", "@info", "Every source, one by one: testing, backports, debugging, source code. Most people never need them.")
+            onClicked: page.openAdvancedSettings()
         }
     }
 

@@ -8,6 +8,7 @@
  */
 
 #include "PackageKitBackend.h"
+#include "PackageAliases.h"
 #include "AppPackageKitResource.h"
 #include "LocalFilePKResource.h"
 #include "PKResolveTransaction.h"
@@ -947,6 +948,10 @@ PKResultsStream *PackageKitBackend::findResourceByPackageName(const QUrl &url)
                     for (const auto &resource : resources) {
                         toSend.insert(resource);
                     }
+                }
+                // Emporium (2026): applications packaged without AppStream metadata, see PackageAliases.h
+                if (PackageAliases::sendWithPackages(this, stream, appstreamIds, toSend)) {
+                    return;
                 }
                 stream->sendResources(QList(toSend.constBegin(), toSend.constEnd()));
             });
