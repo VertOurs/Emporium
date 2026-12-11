@@ -23,8 +23,8 @@ proves it, or says "not verified".
   (list at the end of `ROADMAP.md`), then their choices on `docs/POLKIT.md`
   and on the roadmap.
 - Pull request "Lot 11" (`claude/lot11-finishing` into `Main`), to merge
-  after "Lots 7 à 10": opened at the end of the night, see its link in the
-  last message of the session; not merged.
+  after "Lots 7 à 10": https://github.com/VertOurs/Emporium/pull/2, opened
+  on 11 Dec., not merged.
 - First thing a next session should do if it can reach a Mageia mirror:
   build in `mageia:10`, run `tools/check.sh` there and the checks listed
   as "not verified" under points 1, 2 and 4.
