@@ -24,3 +24,18 @@ Read `docs/internal/STATE.md` first ("Reprise" block), then:
 15. Never write an em dash in a French text.
 16. Never work on `master` or `Plasma/6.5`: they are KDE's branches.
 17. No new logic in a KDE file of `libdiscover`: the logic goes into a new file, and the KDE file only gets a one-line call.
+
+## Central state (control tower)
+
+The state of this repository is tracked in the private GitHub repository VertOurs/etats-projets,
+file `claude/etat-Emporium.md`. Rules: the `CLAUDE.md` of that repository.
+
+At the end of every big session, and when Raf says "synchro":
+1. If VertOurs/etats-projets is reachable, or can be added to the session
+   with write access: update the state following its rules, then commit
+   on its `main` with the message `etat(Emporium): synchro du YYYY-MM-DD`.
+   This commit only touches etats-projets, never this repository.
+2. Otherwise: give Raf the complete file in a code block.
+
+For details, point to this repository's `docs/internal/STATE.md` if it exists,
+without copying it.
