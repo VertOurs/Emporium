@@ -28,12 +28,12 @@ Read `docs/internal/STATE.md` first ("Reprise" block), then:
 ## Central state (control tower)
 
 The state of this repository is tracked in the private GitHub repository VertOurs/etats-projets,
-file `claude/etat-Emporium.md`. Rules: the `CLAUDE.md` of that repository.
+file `claude/etat-emporium.md`. Rules: the `CLAUDE.md` of that repository.
 
 At the end of every big session, and when Raf says "synchro":
 1. If VertOurs/etats-projets is reachable, or can be added to the session
    with write access: update the state following its rules, then commit
-   on its `main` with the message `etat(Emporium): synchro du YYYY-MM-DD`.
+   on its `main` with the message `etat(emporium): synchro du YYYY-MM-DD`.
    This commit only touches etats-projets, never this repository.
 2. Otherwise: give Raf the complete file in a code block.
 
