@@ -23,3 +23,18 @@ Read `docs/internal/STATE.md` first ("Reprise" block), then:
 14. As little C++ as possible. Internal names (plugins, libraries, QML module `org.kde.discover`, `Souk*.qml` files) are not renamed.
 15. Never write an em dash in a French text.
 16. Never work on `master` or `Plasma/6.5`: they are KDE's branches.
+
+## État central (Tour de contrôle)
+
+L'état de ce dépôt est suivi dans le dépôt GitHub privé VertOurs/etats-projets,
+fichier `claude/etat-Emporium.md`. Règles : le `CLAUDE.md` de ce dépôt-là.
+
+À la fin de chaque grosse séance, et quand je dis « synchro » :
+1. Si VertOurs/etats-projets est accessible, ou peut être ajouté à la session
+   avec accès en écriture : mets l'état à jour selon ses règles, puis committe
+   sur son `main` avec le message `etat(Emporium): synchro du AAAA-MM-JJ`.
+   Ce commit ne touche que etats-projets, jamais ce dépôt-ci.
+2. Sinon : donne-moi le fichier complet dans un bloc de code.
+
+Pour le détail, renvoie au `docs/internal/STATE.md` de ce dépôt s'il existe,
+sans le recopier.
