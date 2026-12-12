@@ -42,6 +42,19 @@ proves it, or says "not verified".
   changed on purpose), inside the `mageia:10` container described under
   "Test bench".
 
+## 12 Dec.: build dependencies through dnf
+
+- The owner ran `tools/build-mageia.sh deps` (through the acceptance script
+  `recette-vm.sh`) in a fresh, updated Mageia 10 VM (VirtualBox, Plasma
+  6.5.5, kernel 6.18.64): `urpmi --auto` answered "Pas de paquetage nommé"
+  for every name, `cmake` and `ninja` included (owner's screenshot).
+- Owner's rule: urpmi is banned, dnf only. `deps` now runs `dnf install -y`
+  with the same names; the hints of `tools/check.sh` say `dnf install`.
+- The names exist in Mageia 10: `urpmq NAME` and `urpmq --whatprovides`
+  in the `mageia:10` image (12 Dec., urpmi lists of the image, no network).
+  `dnf install` itself is not verified: the session could not reach a
+  Mageia mirror, so neither `deps` nor `tools/check.sh` ran in `mageia:10`.
+
 ## Night of 11 Dec. (lot 11)
 
 ### Bench of the night: Ubuntu 26.04, not mageia:10
