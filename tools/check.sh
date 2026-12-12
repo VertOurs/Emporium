@@ -97,7 +97,7 @@ for candidate in /usr/lib64/qt6/bin/qmllint /usr/lib/qt6/bin/qmllint qmllint-qt6
         break
     fi
 done
-[ -n "$QMLLINT" ] || fail "qmllint not found (Mageia: urpmi qtdeclarative6)"
+[ -n "$QMLLINT" ] || fail "qmllint not found (Mageia: dnf install qtdeclarative6)"
 
 cd "$ROOT"
 mapfile -t QML_FILES < <(
@@ -198,7 +198,7 @@ export XDG_DATA_HOME=$RUN_HOME/data
 export XDG_RUNTIME_DIR=$RUN_HOME/runtime
 export QT_LOGGING_RULES="qt.qpa.*=false;qml.debug=true"
 # Qt wants a UTF-8 locale. EMPORIUM_LOCALE picks the language of the interface,
-# e.g. EMPORIUM_LOCALE=fr_FR.UTF-8 (Mageia: urpmi locales-fr).
+# e.g. EMPORIUM_LOCALE=fr_FR.UTF-8 (Mageia: dnf install locales-fr).
 if [ -n "${EMPORIUM_LOCALE:-}" ]; then
     export LC_ALL=$EMPORIUM_LOCALE LANG=$EMPORIUM_LOCALE LANGUAGE=${EMPORIUM_LOCALE%%.*}
 elif ! locale charmap 2> /dev/null | grep -qi 'utf-8'; then
@@ -274,7 +274,7 @@ check_log() {
 color_scheme() {
     local scheme
     scheme=/usr/share/color-schemes/$1.colors
-    [ -f "$scheme" ] || fail "colour scheme $1 not found (Mageia: urpmi breeze)"
+    [ -f "$scheme" ] || fail "colour scheme $1 not found (Mageia: dnf install breeze)"
     cp "$scheme" "$XDG_CONFIG_HOME/kdeglobals"
     cp "$scheme" "$HOME/.qttest/config/kdeglobals"
 }
