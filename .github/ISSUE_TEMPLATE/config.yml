@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 Raphaël Perrin
+# SPDX-License-Identifier: CC0-1.0
+
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/VertOurs/Emporium/security/advisories/new
+    about: Report it privately, not in a public issue (see SECURITY.md).
