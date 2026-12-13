@@ -95,7 +95,7 @@ request and on `Main`:
 |---|---|
 | `lint` | `reuse lint-file` on the added files, `shellcheck tools/*.sh` |
 | `check` | `tools/check.sh` in a `mageia:10` container, as an unprivileged user, with the test backend |
-| `test` | passes only when `lint` and `check` passed; it is the check the branch rules of `Main` require |
+| `test` | passes only when `lint` and `check` passed: the one check for the ruleset of `Main` to require |
 
 It does not render the screenshots and never uses the real PackageKit or
 Flatpak: those stay manual (`docs/TESTING.md`).
@@ -142,13 +142,17 @@ in English.
 - Merge into `Main` through a pull request, never by a direct push.
 - Squash merge only, one commit per pull request: the title of the pull
   request becomes the commit message, so it follows Conventional Commits.
-  Merge commits and rebase merges are disabled in the repository settings.
+  Merge commits and rebase merges are disabled in the repository settings,
+  and the ruleset `default-branch` of `Main` requires a pull request, a
+  linear history and signed commits (GitHub signs the squash commit).
 - One exception: a pull request that brings a newer Discover tag of the
   same stable line (`git merge <tag>`, step 1a of "Moving to a newer
   Discover") must keep the tag in the history of `Main`, or the next
-  upstream merge replays all of its commits. It is merged with a merge
-  commit: allow merge commits in Settings, General, Pull Requests, merge,
-  then disallow them again. This exception has not been used yet.
+  upstream merge replays all of its commits. It needs a merge commit, so
+  for that merge only: allow merge commits (Settings, General, Pull
+  Requests), and in the ruleset allow the "Merge" method and turn off
+  "Require linear history"; merge, then restore both. This exception has
+  not been used yet.
 - The branch is deleted after the merge (automatic).
 
 ## Versions
