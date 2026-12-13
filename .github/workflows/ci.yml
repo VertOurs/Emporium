@@ -1,0 +1,110 @@
+# SPDX-FileCopyrightText: 2026 Raphaël Perrin
+# SPDX-License-Identifier: CC0-1.0
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [Main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lint:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The upstream tag is needed to know which files Emporium adds.
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - run: pip install -r .github/requirements-ci.txt
+      # Same base as tools/check.sh (the default of EMPORIUM_UPSTREAM_BASE).
+      - name: Find the upstream base
+        run: |
+          # shellcheck disable=SC2016  # the single quotes keep ${ literal
+          base=$(sed -n 's/^UPSTREAM_BASE=\${EMPORIUM_UPSTREAM_BASE:-\(.*\)}$/\1/p' tools/check.sh)
+          git rev-parse --verify --quiet "refs/tags/$base" > /dev/null
+          echo "UPSTREAM_BASE=$base" >> "$GITHUB_ENV"
+      # Only the files Emporium adds: many files inherited from KDE Discover
+      # carry no licence line, so "reuse lint" on the whole tree fails.
+      - name: REUSE on the files added since the upstream base
+        run: |
+          git diff -z --name-only --no-renames --diff-filter=A "$UPSTREAM_BASE" HEAD \
+            | xargs -0 --no-run-if-empty reuse lint-file
+      - run: shellcheck tools/*.sh
+
+  check:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    container:
+      # mageia:10 pinned by digest: the index published on 2026-12-01, read
+      # from registry-1.docker.io on 2026-12-13. Dependabot does not track
+      # it: bump it by hand.
+      image: docker.io/library/mageia:10@sha256:384eb924d1eea66f835e87aaed1463316da5e8c4b58fdf96831060e783b3db0c
+    steps:
+      # The image has no git: without it actions/checkout downloads an
+      # archive, and tools/check.sh needs the history (it compares with the
+      # upstream tag).
+      - name: Install git
+        run: dnf install -y git-core
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # The package lists of tools/build-mageia.sh, installed with dnf, never
+      # urpmi (owner's rule of 2026-12-12). Once "tools/build-mageia.sh deps"
+      # uses dnf, this step can call it instead.
+      - name: Install the build dependencies
+        run: |
+          eval "$(sed -n -e '/^TOOLS=(/,/)$/p' -e '/^BUILD_REQUIRES=(/,/^)$/p' -e '/^RUNTIME=(/p' tools/build-mageia.sh)"
+          dnf install -y "${TOOLS[@]}" "${BUILD_REQUIRES[@]}" "${RUNTIME[@]}"
+      # The image ships the locales package without its files, and Qt wants a
+      # UTF-8 locale ("Test bench" in docs/internal/STATE.md). English: the
+      # keyboard paths are written for the English interface.
+      - name: Restore the English locales
+        run: |
+          dnf upgrade -y locales locales-en
+          dnf reinstall -y locales locales-en
+          locale -a | grep -i -E '^en_US\.utf-?8$'
+      # As root, the keyboard paths that use a shortcut fail ("Test bench"
+      # in docs/internal/STATE.md).
+      - name: Run tools/check.sh as an unprivileged user
+        run: |
+          useradd --create-home ci
+          chown -R ci: "$GITHUB_WORKSPACE"
+          runuser -u ci -- env HOME=/home/ci EMPORIUM_LOCALE=en_US.UTF-8 tools/check.sh
+      - name: Keep the logs of tools/check.sh
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: check-logs
+          path: build-check/check-logs/
+          if-no-files-found: ignore
+
+  # The rules of Main require one check named "test". It passes only when
+  # every job above passed.
+  test:
+    needs: [lint, check]
+    if: always()
+    runs-on: ubuntu-26.04
+    steps:
+      - env:
+          LINT: ${{ needs.lint.result }}
+          CHECK: ${{ needs.check.result }}
+        run: |
+          echo "lint: $LINT, check: $CHECK"
+          test "$LINT" = success
+          test "$CHECK" = success
