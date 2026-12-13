@@ -5,6 +5,10 @@ SPDX-License-Identifier: CC0-1.0
 
 # Rules for agents working on Emporium
 
+Repository conventions (scope, checks before a pull request, commits,
+branches, merging, versions, releases): `CONTRIBUTING.md`. This file keeps
+the working rules of the code.
+
 Read `docs/internal/STATE.md` first ("Reprise" block), then:
 
 1. Run `tools/check.sh` before every commit; commit and push after every lot.
