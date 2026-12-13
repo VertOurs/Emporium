@@ -24,6 +24,10 @@ Read `docs/internal/STATE.md` first ("Reprise" block), then:
 15. Never write an em dash in a French text.
 16. Never work on `master` or `Plasma/6.5`: they are KDE's branches.
 17. No new logic in a KDE file of `libdiscover`: the logic goes into a new file, and the KDE file only gets a one-line call.
+18. Licences and reuse (Raf's safeguard, checked before every commit and in every review):
+    1. Never copy-paste, adapt or translate line by line the code of another project (other app stores such as Bazaar, GNOME Software or CachyOS packageinstaller, examples found online, any language). Take the idea, then write your own code. The only exception is KDE Discover, the upstream of this fork, under rule 9.
+    2. Outside code or data may enter only under a licence compatible with `GPL-2.0-only OR GPL-3.0-only`, the licence of the KDE files (for example `libdiscover/ScreenshotsModel.cpp`): GPL-2.0-or-later, LGPL-2.1, MIT, BSD, CC0. Never GPL-3.0 (only or or-later), AGPL, Apache-2.0, a licence you cannot identify, or no licence. Check the licence in the source repository on the day, before taking anything; if you cannot check it, take nothing. Keep the attribution and copyright lines, add the SPDX header, and declare in `REUSE.toml` any file that cannot carry one.
+    3. Every reuse is declared in the pull request description: source (URL and commit or tag), licence, and what was taken. A pull request without that section takes nothing from outside.
 
 ## Central state (control tower)
 
