@@ -41,7 +41,9 @@ Base: KDE Discover `v6.5.6`.
 - Repository: `CONTRIBUTING.md`, `SECURITY.md`, issue and pull request
   templates, Dependabot, and a GitHub CI (`.github/workflows/ci.yml`) that
   runs `reuse lint-file` on the files Emporium adds, `shellcheck` on
-  `tools/*.sh`, and `tools/check.sh` in a `mageia:10` container.
+  `tools/*.sh`, and `tools/check.sh` in a `mageia:10` container. First run
+  green on pull request 8 (13 Dec.): build, 5 unit tests, 9 headless
+  starts, 14 keyboard paths, in English, as an unprivileged user.
 - The launcher and the metainfo file carry the translations of Discover for
   the texts they share (`tools/sync-upstream-l10n.py`).
 
