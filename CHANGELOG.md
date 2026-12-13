@@ -9,7 +9,7 @@ Changes of Emporium compared to KDE Discover. Each line was checked by
 `tools/check.sh` or by the run named in `docs/internal/STATE.md`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## [Unreleased]
 
 Base: KDE Discover `v6.5.6`.
 
@@ -38,6 +38,10 @@ Base: KDE Discover `v6.5.6`.
 - `DESIGN.md`, `docs/TESTING.md`, `docs/internal/STATE.md`.
 - `README.md` of Emporium, `docs/PRIVACY.md` (the servers Emporium contacts),
   `COPYING`, `REUSE.toml`, `CLAUDE.md`.
+- Repository: `CONTRIBUTING.md`, `SECURITY.md`, issue and pull request
+  templates, Dependabot, and a GitHub CI (`.github/workflows/ci.yml`) that
+  runs `reuse lint-file` on the files Emporium adds, `shellcheck` on
+  `tools/*.sh`, and `tools/check.sh` in a `mageia:10` container.
 - The launcher and the metainfo file carry the translations of Discover for
   the texts they share (`tools/sync-upstream-l10n.py`).
 
@@ -172,3 +176,5 @@ table A; `tools/check.sh` fails when that table misses one.
   results list.
 - Command line options, and the names of everything internal (plugins,
   libraries, QML modules).
+
+[Unreleased]: https://github.com/VertOurs/Emporium/compare/v6.5.6...Main
