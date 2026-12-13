@@ -94,8 +94,8 @@ jobs:
           path: build-check/check-logs/
           if-no-files-found: ignore
 
-  # The rules of Main require one check named "test". It passes only when
-  # every job above passed.
+  # One stable check name for the ruleset of Main to require: "test". It
+  # passes only when every job above passed.
   test:
     needs: [lint, check]
     if: always()
