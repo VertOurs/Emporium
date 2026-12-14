@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- session du 14 déc., point en cours : 11 (points 1 à 10 faits)
+- session du 14 déc., point en cours : 12 (points 1 à 11 faits)
 - Branch: `claude/lot12-recette`, from `claude/lot11-finishing` at
   `82f0b3cc7` (which comes from `claude/lot10-finishing`,
   `claude/lot9-repo-alignment`, `claude/lot8-progress`,
@@ -629,6 +629,32 @@ exact address the installer writes for its media is taken from the format
 urpmi parses (`cdrom://…`), not from a real file; if that medium has no
 address at all, it is neither counted nor named.
 
+### Point 11: the password, measures of the owner's test
+
+Nothing installed was changed: the owner decides. `docs/POLKIT.md` (in
+French) has a new section, "Mesures de la recette du 12 déc. 2026":
+
+- The owner's counts: install an RPM 1 password, remove one right after 1
+  more, turn the 4 non-free repositories on 1 only, turn them off 0, Flatpak
+  1 per operation.
+- Why, read on 14 Dec. in the files Mageia installs
+  (`/usr/share/polkit-1/actions/org.freedesktop.packagekit.policy` and
+  `org.freedesktop.Flatpak.policy`, `awk` over the `imply` annotations) and
+  in polkit 127 (`polkit-127-3.1.mga10.src.rpm`: `docs/man/polkit.xml`,
+  `check_authorization_sync()`): an authorisation kept for one action also
+  holds for the actions it "implies". `package-remove` implies
+  `package-install`, not the other way round (upstream's comment on
+  `package-remove`: removing "can make the system unbootable"), so install
+  then remove asks twice and remove then install once (the second is
+  deduced, not measured). Flatpak's `app-install` implies `runtime-install`:
+  one prompt for an application and its runtime; lot 11 said "up to two",
+  which was wrong and is corrected in both documents.
+- For "install then remove", four options with their effect and risk: the
+  `wheel` rule with removal (0 prompt, highest risk), one authorisation for
+  both (needs the `.policy` file of the PackageKit package or a new one: not
+  a local rule), a longer expiration (2 prompts then none for an hour),
+  nothing.
+
 ## 12 Dec.: build dependencies through dnf
 
 - The owner ran `tools/build-mageia.sh deps` (through the acceptance script
@@ -976,6 +1002,10 @@ What belongs to Emporium:
   (`runtime-install`, `app-install`), hence up to two prompts for one click,
   and one more when the downloads last longer than 300 s. Deduced from the
   helper's source, not measured; not fixable in Emporium.
+  Corrected on 14 Dec.: one prompt, not two. `app-install` implies
+  `runtime-install` in `org.freedesktop.Flatpak.policy` (polkit's `imply`
+  annotation), and the owner counted one prompt per Flatpak operation on
+  12 Dec. See "Point 11" of the session of 14 Dec.
 
 Everything else is polkit's configuration: `docs/POLKIT.md` (in French, for
 the owner's decision) lists the options, what Fedora's family, openSUSE,

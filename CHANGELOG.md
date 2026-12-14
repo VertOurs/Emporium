@@ -15,6 +15,10 @@ Base: KDE Discover `v6.5.6`.
 
 ### Added
 
+- `docs/POLKIT.md`: the password counts of the owner's acceptance test of
+  12 Dec., why they are what they are (polkit's "imply" annotations in
+  Mageia's files), and the options for "install then remove". No installed
+  rule is changed.
 - `emporium --test SCRIPT.qml --backends NAMES` runs a test script on real
   backends; `tools/tests/real/` has the scripts used in the `mageia:10`
   bench (they really install and remove packages; `tools/check.sh` never

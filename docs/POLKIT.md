@@ -5,7 +5,8 @@ SPDX-License-Identifier: CC0-1.0
 
 # Le mot de passe demandé trop souvent : options
 
-Document de décision pour le propriétaire (11 déc. 2026). Rien de ce qui est
+Document de décision pour le propriétaire (11 déc. 2026, complété le 14 déc.
+par les mesures de la recette du 12 déc.). Rien de ce qui est
 décrit ici n'est installé par Emporium : les deux fichiers proposés sont dans
 `packaging/polkit/` et ne sont copiés nulle part par la construction.
 
@@ -76,10 +77,14 @@ Conséquences (déduites de ces fichiers, non mesurées sur un écran) :
 
 - Les mises à jour ne demandent rien. C'est ce que le propriétaire a vu le
   8 déc. (« Update All » sans mot de passe, STATE.md).
-- Installer puis supprimer dans les 5 minutes : deux demandes.
-- Une appli Flatpak qui amène un nouvel environnement d'exécution : jusqu'à
-  deux demandes pour un seul clic (`runtime-install` puis `app-install`), et
-  une de plus si les téléchargements durent plus de 5 minutes.
+- Installer puis supprimer dans les 5 minutes : deux demandes (mesuré par le
+  propriétaire le 12 déc., voir « Mesures de la recette »).
+- Une appli Flatpak qui amène un nouvel environnement d'exécution : une
+  seule demande. La première version de ce document en annonçait jusqu'à
+  deux (`runtime-install` puis `app-install`) : c'était faux, `app-install`
+  implique `runtime-install` dans le fichier de Flatpak (relu le 14 déc.), et
+  le propriétaire a compté 1 par opération. Une demande de plus reste
+  possible si les téléchargements durent plus de 5 minutes (non mesuré).
 - Activer 4 dépôts : une seule demande si les 4 appels se suivent ; plusieurs
   fenêtres si on les lance en même temps. Emporium les enchaîne (lot 9,
   « Activer pour Emporium », et les interrupteurs de la page Sources du
@@ -211,6 +216,96 @@ dépôts.
   compte de la machine installerait des logiciels.
 - Faire porter l'autorisation par Emporium (un assistant privilégié à lui) :
   du code de sécurité nouveau pour un problème que polkit sait régler.
+
+## Mesures de la recette du 12 déc. 2026
+
+Comptées par le propriétaire dans une VM Mageia 10 neuve (Plasma 6.5.5), sur
+la branche `claude/lot11-finishing` au commit `85cc19d`. Les explications
+viennent des fichiers de Mageia relus le 14 déc. dans un conteneur
+`mageia:10` (packagekit 1.3.5-1.1.mga10, flatpak 1.16.6-1.3.mga10, polkit
+127-3.1.mga10) ; « déduit » veut dire : expliqué par ces fichiers, pas
+mesuré une seconde fois.
+
+| Geste | Mots de passe demandés | Pourquoi |
+|---|---|---|
+| Installer un RPM | 1 | action `package-install`, `auth_admin_keep` |
+| Supprimer un RPM juste après | 1 de plus | autre action, `package-remove` : l'autorisation gardée 5 minutes vaut pour une action, pas pour sa voisine |
+| Activer les 4 dépôts non libres | 1 seul | quatre fois la même action, `system-sources-configure`, par le même programme, en moins de 5 minutes : la première autorisation sert aux trois suivantes. C'est ce que le lot 11 attendait sans avoir pu le compter |
+| Les désactiver | 0 | déduit : même action, autorisation encore gardée. Passé 5 minutes, il faut s'attendre à 1 |
+| Une opération Flatpak | 1 par opération | installer une appli demande une fois, même quand son environnement d'exécution vient avec : dans `org.freedesktop.Flatpak.policy`, `app-install` porte l'annotation `org.freedesktop.policykit.imply` vers `runtime-install`, `runtime-update` et `app-update` (le lot 11 annonçait « jusqu'à deux demandes » : c'était faux). Supprimer est une autre action, `app-uninstall` |
+
+Non mesuré : deux installations Flatpak à la suite, en moins de 5 minutes
+(attendu : 0 pour la seconde, même action) ; supprimer un RPM puis en
+installer un (attendu : 1 seul, voir ci-dessous).
+
+### Installer puis supprimer : pourquoi deux demandes, et les options
+
+L'annotation `imply` de polkit dit qu'être autorisé pour une action vaut
+aussi pour celles qu'elle nomme (`polkit(8)` ; dans le code,
+`check_authorization_sync`, « implied by another action that the subject is
+authorized for »). Le fichier de PackageKit s'en sert dans un seul sens :
+`package-remove` implique `package-install`, pas l'inverse
+(`/usr/share/polkit-1/actions/org.freedesktop.packagekit.policy`, identique
+à l'amont). Donc :
+
+- supprimer puis installer : 1 demande (déduit) ;
+- installer puis supprimer : 2 demandes (mesuré le 12 déc.).
+
+Ce sens unique est voulu par l'amont : le commentaire de l'action
+`package-remove` dit que supprimer des paquets « peut rendre le système
+impossible à démarrer ou empêcher d'autres applications de fonctionner », et
+recommande même de fermer l'outil après une suppression.
+
+Quatre façons de traiter ces deux demandes à la suite :
+
+1. **Règle `wheel` étendue à la suppression.** C'est l'option B avec la ligne
+   `package-remove` décommentée dans
+   `packaging/polkit/49-emporium-wheel.rules`.
+   Effet : 0 demande pour installer comme pour supprimer, pour un membre du
+   groupe, en session locale active.
+   Risque : le plus élevé des quatre. Tout programme lancé dans la session
+   peut supprimer n'importe quel paquet sans que rien ne s'affiche, y compris
+   ceux dont le système a besoin : c'est exactement ce contre quoi le
+   commentaire de l'amont met en garde. Emporium refuse de supprimer les
+   paquets marqués critiques, mais la règle vaut pour tous les programmes qui
+   parlent à PackageKit, pas seulement pour lui.
+
+2. **Une seule autorisation pour les deux (`auth_admin_keep` partagé).**
+   Il faudrait que `package-install` implique `package-remove`, ou qu'une
+   action commune implique les deux.
+   Effet : 1 demande, puis installer et supprimer pendant 5 minutes (ou une
+   heure avec l'option A) dans le même lancement d'Emporium.
+   Limite : polkit ne sait pas le faire par une règle. Une règle de
+   `/etc/polkit-1/rules.d/` répond pour une action à la fois et ne voit pas
+   les autorisations gardées ; l'annotation `imply` se trouve dans le fichier
+   `.policy`, qui appartient au paquet `packagekit` et n'a pas d'équivalent
+   dans `/etc`. Le modifier à la main tient jusqu'à la prochaine mise à jour
+   de ce paquet ; le faire durablement est une décision des empaqueteurs de
+   Mageia (ou un fichier `.policy` à part, livré par un paquet d'Emporium,
+   qui définirait une action commune : faisable, mais c'est élargir ce
+   qu'un mot de passe autorise sur toutes les machines où le paquet est
+   installé, donc pas un réglage par défaut).
+   Risque : moyen. Après un mot de passe tapé pour installer, le même
+   programme peut supprimer sans redemander tant que l'autorisation est
+   gardée. Personne ne peut le faire sans ce premier mot de passe.
+
+3. **Garder plus longtemps (option A), sans rien partager.**
+   Effet : toujours 2 demandes la première fois (une pour installer, une
+   pour supprimer), puis plus aucune pendant une heure dans le même
+   lancement d'Emporium.
+   Risque : faible, celui de l'option A.
+
+4. **Rien.**
+   Effet : 2 demandes pour installer puis supprimer à la suite, comme
+   aujourd'hui, comme en amont, sur Debian, Ubuntu et openSUSE.
+   Risque : aucun de plus.
+
+Aucune règle installée n'a été changée le 14 déc. : le propriétaire tranche.
+À noter pour ce choix : depuis le 14 déc., le bouton Annuler d'Emporium est
+grisé dès que dnf travaille (le backend dnf5 de PackageKit ne sait pas
+s'arrêter) ; une suppression lancée va donc à son terme. Cela pèse en faveur
+d'une demande de mot de passe qui reste propre à la suppression (options 3
+ou 4).
 
 ## Recommandation
 
