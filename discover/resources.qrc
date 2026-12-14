@@ -52,6 +52,7 @@
     <file>qml/SoukSourcesPage.qml</file>
     <file>qml/SoukSourcesAdvancedPage.qml</file>
     <file>qml/SoukSourceDelegate.qml</file>
+    <file>qml/SoukAddFlatpakRepoDialog.qml</file>
     <file>qml/SoukSourceLabels.qml</file>
     <file>qml/SoukSwitchRow.qml</file>
     <file>qml/SoukPreferencesPage.qml</file>

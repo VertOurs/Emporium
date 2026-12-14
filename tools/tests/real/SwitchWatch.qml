@@ -24,6 +24,8 @@ Item {
     property int clicks: 2
     property int pause: 4000
     property string tag: "switch:"
+    // The answer given when the line of Flathub asks where to install
+    property bool forAllUsers: false
 
     readonly property Item page: appRoot?.pageStack.currentItem ?? null
     property Item row: null
@@ -32,6 +34,7 @@ Item {
     property int done: 0
     property double idleSince: 0
     property int waited: 0
+    property bool answered: false
 
     function findItem(item: Item, accept: var): Item {
         if (!item) {
@@ -107,6 +110,16 @@ Item {
                 root.lastLine = line;
                 root.say(line);
             }
+            const question = root.page.flathubScopeDialog;
+            if (question && question.visible && !root.answered) {
+                root.answered = true;
+                const choice = root.findItem(root.appRoot.overlay, item => item.objectName === (root.forAllUsers ? "flatpakForAllUsers" : "flatpakForMeOnly"));
+                root.say(`asked where to install; answering "${choice.text}"`);
+                choice.checked = true;
+                question.accept();
+                root.idleSince = Date.now();
+                return;
+            }
             if (root.row.busy) {
                 root.idleSince = Date.now();
                 return;
@@ -120,6 +133,7 @@ Item {
                 return;
             }
             root.done++;
+            root.answered = false;
             root.idleSince = Date.now();
             root.say(`click ${root.done} on "${root.row.text}"`);
             root.row.clicked();

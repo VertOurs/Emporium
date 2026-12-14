@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- session du 14 déc., point en cours : 12 (points 1 à 11 faits)
+- session du 14 déc., point en cours : aucun (points 1 à 13 faits)
 - Branch: `claude/lot12-recette`, from `claude/lot11-finishing` at
   `82f0b3cc7` (which comes from `claude/lot10-finishing`,
   `claude/lot9-repo-alignment`, `claude/lot8-progress`,
@@ -24,14 +24,15 @@ proves it, or says "not verified".
   12 Dec. in a fresh Mageia 10 VM) and what was done for each: "Session of
   14 Dec. (lot 12)" below. Points are done in order; the first line of this
   block says where to resume.
-- Last point finished: 11. Sections A (bugs 1 to 6), B (7 to 10) and C (11)
-  are done, checked in `mageia:10` and pushed. Next: section D, points 12
-  (Flatpak for me only or for the whole computer) and 13 (another Flatpak
-  repository from a file or an address), which the brief allows only once A,
-  B and C are done.
+- Last point finished: 13. The thirteen points of the brief are done,
+  checked in `mageia:10` and pushed: sections A (bugs 1 to 6), B (7 to 10),
+  C (11) and D (12 and 13). Next: nothing planned; the owner's acceptance
+  test comes first ("Recette du 15 déc." below), then their choice in
+  `docs/POLKIT.md`.
 - Pull request "Lot 12 : corrections de la recette du 12 déc."
-  (`claude/lot12-recette` into `claude/lot11-finishing`), not merged: its
-  link is in "Recette du 15 déc." below.
+  (`claude/lot12-recette` into `claude/lot11-finishing`):
+  https://github.com/VertOurs/Emporium/pull/11, opened on 14 Dec., not
+  merged.
 - What the owner has to test: "Recette du 15 déc." below.
 - urpmi is banned (owner's rule, 12 Dec.): dnf (dnf5) only, in the code, the
   scripts, the documentation and the test commands.
@@ -100,6 +101,20 @@ dialogs, the look on a real screen) is what this list is for.
 - [ ] 11. Read "Mesures de la recette du 12 déc. 2026" in `docs/POLKIT.md`
       and choose one of the four options for "installer puis supprimer".
       Nothing was changed on the system.
+- [ ] 12. Sources: turn Flathub off, then on. A question shows, "Où
+      installer les applications Flatpak", with "Pour moi seulement
+      (recommandé)" chosen: accept. No password is asked;
+      `flatpak remotes --user` lists flathub. Install a Flatpak (for
+      instance KColorChooser): no password, and `flatpak list --user --app`
+      lists it. Its page says "Flathub (user)". To compare: turn Flathub
+      off, on, choose "Pour tout l'ordinateur": the password is asked, as
+      before.
+- [ ] 13. Sources, "Paramètres avancés…", card Flatpak, "Ajouter une
+      source…": the dialog asks for an address or a file. Type
+      `https://dl.flathub.org/beta-repo/flathub-beta.flatpakrepo`, "Ajouter":
+      "Flathub Beta" is listed. Remove it (the bin on its line), download
+      that file with a browser, "Ajouter une source…", "Choisir un fichier…",
+      pick it, "Ajouter": it is listed again.
 
 ### Bench
 
@@ -134,6 +149,12 @@ that container, on 14 Dec. Set up without urpmi:
 
 `tools/check.sh` on the unchanged `82f0b3cc7`: all checks passed (8 unit
 tests, 9 headless starts, 22 keyboard paths, identity).
+
+At the end of the session, with the thirteen points: `tools/check.sh
+--screenshots`, all checks passed (12 unit tests, 9 headless starts, 27
+keyboard paths, identity, screenshots in light and dark), and
+`EMPORIUM_LOCALE=fr_FR.UTF-8 tools/check.sh --no-build`: all checks passed,
+27 keyboard paths.
 
 New for the bench: `emporium --test SCRIPT.qml --backends NAMES` runs a
 script on the backends named (without `--backends` it is the dummy backend,
@@ -719,6 +740,111 @@ French) has a new section, "Mesures de la recette du 12 déc. 2026":
   both (needs the `.policy` file of the PackageKit package or a new one: not
   a local rule), a longer expiration (2 prompts then none for an hour),
   nothing.
+
+### Point 12: Flatpak for me only, or for the whole computer
+
+How Discover's Flatpak backend chooses (read in the code, then measured):
+
+- `setupFlatpakInstallations()` lists the installations of the system first
+  (`flatpak_get_system_installations()`), then the user's.
+- An application is installed where the remote it comes from is configured:
+  its resource is made for the installation of its source, and the
+  transaction runs on that installation
+  (`flatpak_transaction_new_for_installation()`). Nothing asks the user.
+- A remote that the program adds (Flathub, a `.flatpakrepo`) goes to
+  `preferredInstallation()`, which was the first of the list: the system
+  (`/var/lib/flatpak`). Hence the administrator password for every Flatpak
+  installed from a Flathub that Discover or Emporium added.
+
+So the choice is made where the remote is added, once:
+
+- `FlatpakScope.h` (the choice alone), `FlatpakScopeGlue.cpp` (reads
+  `[Emporium] flatpakForAllUsers` of `emporiumrc`, logs where new remotes
+  go): `preferredInstallation()` is the user's installation unless the
+  setting says "for the whole computer". "For me only" is the default
+  (owner: recommended, no password). Remotes that exist stay where they are.
+- `SoukSourcesPage.qml`: turning Flathub on when it is absent first opens
+  "Where to Install Flatpak Applications" with two choices, "For me only
+  (recommended)" chosen, each with a sentence; Up and Down move, Return
+  accepts. The answer is saved (`discoversettings.kcfg`) and the remote is
+  added.
+- Not done: asking at each installation. It would need Flathub in both
+  installations (its catalog downloaded twice, every application listed
+  under two sources); the question at the moment Flathub is added gives the
+  same result with one remote. To change later: turn Flathub off and on.
+
+Also fixed (from Discover): a remote added from a `.flatpakrepo` was given
+its comment as its title, so the page of an application said "Install from
+Central repository of Flatpak applications (user)" until the next start
+(seen in the first run below). It now gets its title: "Flathub (user)".
+
+Checked on the real Flatpak backend, no remote at the start, polkitd's log
+at 53 lines:
+
+- `emporium --test tools/tests/real/flathub-switch.qml --backends
+  flatpak-backend`: "asked where to install; answering "For me only
+  (recommended)"", "Flathub on: adding the remote, for this user only",
+  "FlatpakScope: new remotes go to "…/data/flatpak" (for this user only)",
+  the line busy for 6.5 s (the list of applications is downloaded), then
+  "switch ON". `flatpak remotes --user`: flathub; `flatpak remotes
+  --system`: nothing; polkitd's log still at 53 lines: nothing was asked.
+- `emporium --test tools/tests/real/install-flatpak.qml --backends
+  flatpak-backend`: KColorChooser installed; `flatpak list --user --app`:
+  org.kde.kcolorchooser; `flatpak list --system --app`: nothing. polkitd's
+  log: one line more, `com.endlessm.ParentalControls.AppFilter.ReadOwn`,
+  whose default is `yes` for everybody
+  (`/usr/share/polkit-1/actions/com.endlessm.ParentalControls.policy`): no
+  password. (The script ended before the installation did; it was changed
+  to wait for the task to have been at work, and not run again.)
+- `FlatpakScopeTest` (new); keyboard path "Sources: Flathub is one switch:
+  Space asks where to install (for me only by default) and Return adds it…".
+
+Not verified: "For the whole computer" chosen in the dialog (the remote
+then goes to the system, as before this point: that path is the one
+measured in point 4); a real session.
+
+### Point 13: another Flatpak repository, from a file or an address
+
+The advanced settings already had "Add Source…" (Discover's
+`AddSourceDialog.qml`: one text field, "Enter a Flatpak repository URI
+(*.flatpakrepo):"). Measured on the real backend before the fix below: an
+address works; a path (`/tmp/flathub-beta.flatpakrepo`, given as a
+`file://` address) is accepted and nothing is added. Cause, in Discover's
+`FlatpakSourcesBackend::addSource()`: for a local file the answer comes at
+once, and the code connected to it after asking.
+
+Done:
+
+- `SoukAddFlatpakRepoDialog.qml` (new), used by the advanced settings for
+  the Flatpak backend in place of `AddSourceDialog.qml` (kept for the other
+  backends): a sentence, the field, a "Choose a File…" button (file chooser,
+  `*.flatpakrepo`), a line about trust, Add and Cancel. A path typed or
+  chosen becomes a `file://` address. Behaviours of `AddSourceDialog.qml`
+  kept: title, Add, Cancel, Return in the field, the field in red when the
+  backend refuses, the same call. The line "Add Source…" has a description.
+- `FlatpakSourcesBackend.cpp`: the two statements swapped (table).
+- `docs/PRIVACY.md`: the host of an address typed there is contacted.
+- With point 12, the repository goes to the user's installation by default.
+
+Checked on the real backend, `emporium --test
+tools/tests/real/add-flatpak-repo.qml --backends flatpak-backend` (the
+dialog itself, driven by the script): the address
+`https://dl.flathub.org/beta-repo/flathub-beta.flatpakrepo`: "the dialog
+closed (the backend took it)", then the remotes are "flathub-beta ("Flathub
+Beta (user)"), flathub ("Flathub (user)")"; removed; the file
+`/tmp/flathub-beta.flatpakrepo` (the same, downloaded with curl): listed
+again; polkitd's log unchanged. Keyboard path "Advanced settings: "Add
+Source" for Flatpak asks for an address or a file…" (Tab, Space, typing,
+Return; a path becomes a file address).
+
+Not in the screenshots: the two dialogs of points 12 and 13
+(`tools/screenshots.qml` grabs the header, the page and the footer, not
+what is shown over them).
+
+Limits: a path that does not exist closes the dialog and adds nothing,
+without a message (Discover's backend answers "yes" to any well-formed
+address); the file chooser itself was not opened by a script; "~/" is not
+expanded (the field turns red).
 
 ## 12 Dec.: build dependencies through dnf
 
@@ -2116,15 +2242,16 @@ scratch tree; the other steps were never run as a whole.
 |---|---|
 | `CMakeLists.txt` (root) | `WITH_KCM` and `WITH_NOTIFIER` off by default |
 | `discover/CMakeLists.txt` | program name, desktop and metainfo files, icon, no `snap:` and `apt:` handlers; includes `EmporiumVersion.cmake` |
-| `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews` saved when changed; `restore()` keeps the maximised state; `openApplication()` does not open a plain package in place of the application |
+| `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews` and `flatpakForAllUsers` saved when changed; `restore()` keeps the maximised state; `openApplication()` does not open a plain package in place of the application |
 | `libdiscover/backends/PackageKitBackend/PKTransaction.cpp` | removal asks for confirmation only when other applications go too, with a text for beginners; raw status logged at debug level; four one-line calls into `CancelOutcome.h` (when Cancel is allowed, what a "cancelled" transaction really did) |
 | `libdiscover/DiscoverBackendsFactory.cpp` | `--test` with `--backends` uses the backends named instead of the dummy one (one condition) |
 | `libdiscover/backends/DummyBackend/DummyTransaction.cpp` | one call into `DummyHold.h`: transactions paced for the keyboard paths when `EMPORIUM_DUMMY_PHASE_MS` is set |
 | `libdiscover/backends/PackageKitBackend/PackageKitUpdater.cpp` | progress per package logged at debug level |
 | `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.h` | overall progress weighted by download size (`FlatpakProgress.h`); operations logged at debug level |
-| `libdiscover/backends/FlatpakBackend/FlatpakSourcesBackend.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakSourcesBackend.h` | `syncRemotes()` declared, its body in `FlatpakRemotesSync.h` (included at the end of the `.cpp`); the switch of a remote loads its applications when it is turned on and unloads them when it is turned off (Discover did the opposite: one `!`) |
+| `libdiscover/backends/FlatpakBackend/FlatpakSourcesBackend.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakSourcesBackend.h` | `syncRemotes()` declared, its body in `FlatpakRemotesSync.h` (included at the end of the `.cpp`); the switch of a remote loads its applications when it is turned on and unloads them when it is turned off (Discover did the opposite: one `!`); a local `.flatpakrepo` file: the answer is listened to before the file is read (two statements swapped) |
 | `libdiscover/backends/FlatpakBackend/qml/FlatpakRemoveData.qml` | the button that deletes the data left by a removed application is one verb, and the sentence above it names what is deleted (two strings of the `emporium` domain) |
-| `libdiscover/backends/FlatpakBackend/FlatpakBackend.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakBackend.h` | two one-line calls to `syncRemotes()` (constructor, `checkForUpdates()`); `FlatpakSourcesBackend` is a friend |
+| `libdiscover/backends/FlatpakBackend/FlatpakBackend.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakBackend.h` | two one-line calls to `syncRemotes()` (constructor, `checkForUpdates()`); `FlatpakSourcesBackend` is a friend; `preferredInstallation()` calls `preferredInstallationFor()` (`FlatpakScopeGlue.cpp`, `FlatpakScope.h`); a remote added from a `.flatpakrepo` gets its title, not its comment (one argument) |
+| `libdiscover/backends/FlatpakBackend/CMakeLists.txt` | `FlatpakScopeGlue.cpp` |
 | `discover/qml/TransactionProgressIndicator.qml` | `busy`: frame at 0 %, sliding segment, light over the bar |
 | `discover/qml/InstallApplicationButton.qml` | the indicator is `busy` while the task runs; Cancel follows `isCancellable` (no assignment to `enabled`), can be reached with Tab and keeps the keyboard focus of the button it replaces |
 | `discover/qml/ProgressView.qml` | the bar is indeterminate while a task runs at 0 % |
@@ -2134,7 +2261,7 @@ scratch tree; the other steps were never run as a whole.
 | `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.h` | same |
 | `discover/FeaturedModel.cpp`, `discover/FeaturedModel.h` | the featured applications are the local selection file; `selection` property; vendor file `emporium/featuredurlrc` |
 | `discover/autotests/CMakeLists.txt` | `SelectionParserTest` |
-| `discover/discoversettings.kcfg` | `showReviews` |
+| `discover/discoversettings.kcfg` | `showReviews`, `flatpakForAllUsers` |
 | `discover/qml/ApplicationsListPage.qml` | `listDelegate` alias |
 | `discover/main.cpp` | `KAboutData`: identity, version of Emporium (`EmporiumVersion.h`); "Based on KDE Discover" also as `otherText` |
 | `discover/qml/Navigation.qml` | window type, application page, category page, no stars in lists while reviews are off |
@@ -2151,7 +2278,7 @@ scratch tree; the other steps were never run as a whole.
 | `libdiscover/resources/ResourcesProxyModel.cpp` | applications merged by normalised identifier and by the list of pairs; one upstream condition corrected in `removeDuplicates()`; role `type` and property `grouped` (sorted by type first, for the sections of Installed); the two conditions that choose between two sources call `PreferredDuplicate.h`; `showInstalledDuplicate()` declared, its body in `InstalledDuplicate.h` (included at the end of the `.cpp`), one call in `refreshResource()` |
 | `libdiscover/resources/ResourcesProxyModel.h` | same |
 | `libdiscover/resources/ResourcesUpdatesModel.cpp` | `UseOfflineUpdates` read from `discoverrc` |
-| `libdiscover/tests/CMakeLists.txt` | `DuplicateKeyTest`, `RemovalConfirmationTest`, `FlatpakProgressTest`, `UrpmiMediaTest`, `CancelPolicyTest`, `FlatpakRemotesDiffTest` |
+| `libdiscover/tests/CMakeLists.txt` | `DuplicateKeyTest`, `RemovalConfirmationTest`, `FlatpakProgressTest`, `UrpmiMediaTest`, `CancelPolicyTest`, `FlatpakRemotesDiffTest`, `InstalledMetainfoTest`, `FlatpakScopeTest` |
 | `libdiscover/resources/discoverabstractnotifier.notifyrc` | icon and desktop entry of Emporium |
 
 `discover/org.kde.discover.desktop.cmake` and

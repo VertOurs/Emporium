@@ -115,6 +115,12 @@ Sources
       (a sign of work shows while the list of its applications is
       downloaded), off removes it, on adds it again. `flatpak remotes` in a
       terminal agrees each time.
+- [ ] (s) Turning Flathub on asks "Where to Install Flatpak Applications":
+      "For me only (recommended)" adds it without a password (`flatpak
+      remotes --user`), and applications installed from it ask no password.
+- [ ] (s) Advanced Settings, Flatpak, "Add Source…": an address ending in
+      `.flatpakrepo`, or a file chosen with "Choose a File…", adds the
+      repository.
 - [ ] `flatpak remote-delete flathub`, then `flatpak remote-add flathub
       https://dl.flathub.org/repo/flathub.flatpakrepo` in a terminal while
       Emporium runs: the switch follows within a few seconds, and the
@@ -164,6 +170,15 @@ a machine in use. Each one was run on 14 Dec. 2026 in that container.
 - `tools/tests/real/flatpak-remotes-watch.qml` with `--backends
   flatpak-backend`: prints for 100 seconds what Emporium knows of the
   remotes while they are changed from a terminal.
+- `tools/tests/real/install-flatpak.qml` with `--backends flatpak-backend`
+  (Flathub added "for me only"): installs KColorChooser, or removes it when
+  it is installed. Compare `flatpak list --user --app` and polkitd's log
+  before and after: no password.
+- `tools/tests/real/add-flatpak-repo.qml` with `--backends flatpak-backend`
+  (first `curl -o /tmp/flathub-beta.flatpakrepo
+  https://dl.flathub.org/beta-repo/flathub-beta.flatpakrepo`): adds Flathub
+  Beta by its address, removes it, adds it from the file, and prints the
+  remotes after each step.
 - `tools/tests/real/cancel-flatpak.qml` with `--backends flatpak-backend`
   (Flathub added): starts the installation of KColorChooser and cancels the
   download. Expected: "END: installed: false" and no "TypeError" in the log.

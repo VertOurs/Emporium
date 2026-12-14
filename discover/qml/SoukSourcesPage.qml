@@ -301,7 +301,7 @@ FormCard.FormCardPage {
         }
     }
 
-    function setFlathub(wanted: bool): void {
+    function setFlathub(wanted: bool, scopeChosen = false): void {
         if (flathubAdding || flathubBackend === null) {
             return;
         }
@@ -319,7 +319,13 @@ FormCard.FormCardPage {
             Discover.SourcesModel.setData(Discover.SourcesModel.index(flathubSource.index, 0), Qt.Checked, Qt.CheckStateRole);
             return;
         }
-        console.info("SoukSourcesPage: Flathub on: adding the remote");
+        // Where the remote goes is asked first (lot 12, point 12), unless the caller already knows
+        if (!scopeChosen) {
+            flathubScopeDialog.open();
+            return;
+        }
+        console.info("SoukSourcesPage: Flathub on: adding the remote,",
+                     DiscoverApp.DiscoverSettings.flatpakForAllUsers ? "for the whole computer" : "for this user only");
         flathubAdding = true;
         flathubTimeout.restart();
         // The backend of Flatpak has an action for it, which knows the address of Flathub
@@ -336,6 +342,92 @@ FormCard.FormCardPage {
             console.info("SoukSourcesPage: adding Flathub is over:", why);
             flathubTimeout.stop();
             flathubAdding = false;
+        }
+    }
+
+    // "For me only" or "for the whole computer" (owner, 2026-12-12). An application of Flatpak is
+    // installed where its remote is (FlatpakScope.h), so the question is asked once, when Flathub
+    // is added: the answer is the setting the Flatpak backend reads when it adds a remote.
+    // For the scripts of tools/tests/
+    readonly property alias flathubScopeDialog: flathubScopeDialog
+
+    Kirigami.PromptDialog {
+        id: flathubScopeDialog
+
+        objectName: "flathubScopeDialog"
+        parent: page.QQC2.Overlay.overlay
+        implicitWidth: Kirigami.Units.gridUnit * 26
+        title: i18ndc("emporium", "@title:window", "Where to Install Flatpak Applications")
+        standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+
+        onOpened: {
+            forAllUsers.checked = DiscoverApp.DiscoverSettings.flatpakForAllUsers;
+            forMeOnly.checked = !forAllUsers.checked;
+            (forAllUsers.checked ? forAllUsers : forMeOnly).forceActiveFocus(Qt.PopupFocusReason);
+        }
+        onAccepted: {
+            DiscoverApp.DiscoverSettings.flatpakForAllUsers = forAllUsers.checked;
+            page.setFlathub(true, true);
+        }
+
+        ColumnLayout {
+            spacing: Kirigami.Units.largeSpacing
+
+            Keys.onReturnPressed: flathubScopeDialog.accept()
+            Keys.onEnterPressed: flathubScopeDialog.accept()
+
+            QQC2.ButtonGroup {
+                id: scopeGroup
+            }
+
+            QQC2.RadioButton {
+                id: forMeOnly
+
+                objectName: "flatpakForMeOnly"
+                Layout.fillWidth: true
+                QQC2.ButtonGroup.group: scopeGroup
+                text: i18ndc("emporium", "@option:radio where Flatpak applications are installed", "For me only (recommended)")
+                // The arrows go from one choice to the other (the sentences between them are
+                // in the way of the navigation the two buttons would have side by side)
+                Keys.onDownPressed: {
+                    forAllUsers.checked = true;
+                    forAllUsers.forceActiveFocus(Qt.TabFocusReason);
+                }
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                Layout.leftMargin: Kirigami.Units.gridUnit * 1.5
+                wrapMode: Text.Wrap
+                color: Kirigami.Theme.disabledTextColor
+                text: i18ndc("emporium", "@info", "No password is asked. The other users of this computer do not get these applications.")
+            }
+
+            QQC2.RadioButton {
+                id: forAllUsers
+
+                objectName: "flatpakForAllUsers"
+                Layout.fillWidth: true
+                QQC2.ButtonGroup.group: scopeGroup
+                text: i18ndc("emporium", "@option:radio where Flatpak applications are installed", "For the whole computer")
+                Keys.onUpPressed: {
+                    forMeOnly.checked = true;
+                    forMeOnly.forceActiveFocus(Qt.TabFocusReason);
+                }
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                Layout.leftMargin: Kirigami.Units.gridUnit * 1.5
+                wrapMode: Text.Wrap
+                color: Kirigami.Theme.disabledTextColor
+                text: i18ndc("emporium", "@info", "Every user gets these applications. The administrator password is asked for each installation.")
+            }
+
+            QQC2.Label {
+                Layout.fillWidth: true
+                Layout.topMargin: Kirigami.Units.smallSpacing
+                wrapMode: Text.Wrap
+                text: i18ndc("emporium", "@info", "This is chosen once, when Flathub is added. To change it later, turn Flathub off and on again.")
+            }
         }
     }
 

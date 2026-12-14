@@ -20,6 +20,8 @@ Item {
     property string application: "appstream://org.kde.kmines"
     // Cancel is tried once the progress reaches this percentage
     property int cancelAt: 50
+    // false: the task is left to run to its end
+    property bool cancel: true
     // Prefix of the lines printed
     property string tag: "cancel-late:"
 
@@ -101,6 +103,10 @@ Item {
                 if (line !== root.lastLine) {
                     root.lastLine = line;
                     root.say(line);
+                }
+                // Left to run: the end is when the task has been seen at work, then stops
+                if (!root.cancel && listener.isActive && listener.progress > 0) {
+                    root.pressed = true;
                 }
                 if (!root.pressed && listener.isActive && listener.progress >= root.cancelAt) {
                     root.pressed = true;

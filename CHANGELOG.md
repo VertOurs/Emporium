@@ -15,6 +15,12 @@ Base: KDE Discover `v6.5.6`.
 
 ### Added
 
+- Flatpak "for me only" or "for the whole computer": when Flathub is added,
+  Emporium asks where its applications will be installed. "For me only", the
+  default, uses the user's Flatpak installation: no password, for the
+  remote and for every application installed from it.
+- Advanced settings, Flatpak, "Add Source…": a dialog of its own, with the
+  address or a `.flatpakrepo` file (a file chooser, or a path typed).
 - `docs/POLKIT.md`: the password counts of the owner's acceptance test of
   12 Dec., why they are what they are (polkit's "imply" annotations in
   Mageia's files), and the options for "install then remove". No installed
@@ -107,6 +113,11 @@ Base: KDE Discover `v6.5.6`.
   (`flatpak remote-add` in a terminal) was only seen at the next start. The
   remotes are now read again at every refresh and when Flatpak's
   installation changes on disk.
+- From Discover: adding a Flatpak repository from a `.flatpakrepo` file on
+  the disk did nothing (the answer was listened to after it had come); a
+  repository added by the program was named by its comment ("Central
+  repository of Flatpak applications") instead of its title ("Flathub")
+  until the next start.
 - From Discover: turning a Flatpak remote off and on again left Emporium
   without its applications until the next start (the two cases were
   swapped), and "Add Flathub" never came back once Flathub had been removed.

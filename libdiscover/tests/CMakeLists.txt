@@ -9,3 +9,4 @@ target_compile_definitions(UrpmiMediaTest PRIVATE URPMI_CFG="${CMAKE_CURRENT_SOU
 ecm_add_test(CancelPolicyTest.cpp TEST_NAME CancelPolicyTest LINK_LIBRARIES Qt::Test)
 ecm_add_test(FlatpakRemotesDiffTest.cpp TEST_NAME FlatpakRemotesDiffTest LINK_LIBRARIES Qt::Test)
 ecm_add_test(InstalledMetainfoTest.cpp TEST_NAME InstalledMetainfoTest LINK_LIBRARIES Qt::Test)
+ecm_add_test(FlatpakScopeTest.cpp TEST_NAME FlatpakScopeTest LINK_LIBRARIES Qt::Test)

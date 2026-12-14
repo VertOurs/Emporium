@@ -110,8 +110,9 @@ private:
     bool flatpakResourceLessThan(AbstractResource *left, AbstractResource *right) const;
     FlatpakInstallation *preferredInstallation() const
     {
-        return m_installations.constFirst();
+        return preferredInstallationFor(m_installations); // Emporium (lot 12): the user's installation unless the setting says otherwise, see FlatpakScope.h
     }
+    static FlatpakInstallation *preferredInstallationFor(const QVector<FlatpakInstallation *> &installations); // Emporium (lot 12), FlatpakScopeGlue.cpp
     QSharedPointer<FlatpakSource> integrateRemote(FlatpakInstallation *flatpakInstallation, FlatpakRemote *remote);
     FlatpakResource *getRuntimeForApp(FlatpakResource *resource) const;
     FlatpakResource *resourceForComponent(const AppStream::Component &component, const QSharedPointer<FlatpakSource> &source) const;

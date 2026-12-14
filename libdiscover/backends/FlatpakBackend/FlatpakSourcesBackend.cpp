@@ -177,10 +177,12 @@ bool FlatpakSourcesBackend::addSource(const QString &id)
 
     if (flatpakrepoUrl.isLocalFile()) {
         auto stream = new ResultsStream(QStringLiteral("FlatpakSource-") + flatpakrepoUrl.toDisplayString());
-        backend->addSourceFromFlatpakRepo(flatpakrepoUrl, stream);
+        // Emporium (lot 12): connected before the file is read. Discover connected after, and the
+        // answer, which comes at once for a local file, was lost: nothing was added.
         connect(stream, &ResultsStream::resourcesFound, this, [addSource](const QVector<StreamResult> &res) {
             addSource(res.constFirst());
         });
+        backend->addSourceFromFlatpakRepo(flatpakrepoUrl, stream);
     } else {
         AbstractResourcesBackend::Filters filter;
         filter.resourceUrl = flatpakrepoUrl;

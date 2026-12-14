@@ -7,6 +7,7 @@
 import QtQuick
 import QtTest
 import org.kde.discover as Discover
+import org.kde.discover.app as DiscoverApp
 import org.kde.kirigami as Kirigami
 
 /*
@@ -792,7 +793,7 @@ Item {
             // The line of Flathub belongs to the Flatpak backend; for this test it is pointed at the
             // dummy backend, which adds and removes a source named "flathub" at once. The real thing
             // (a password, a download) is checked with tools/tests/real/flathub-switch.qml.
-            name: "Sources: Flathub is one switch: Space adds it, Space removes it, Space adds it again; it is not listed a second time",
+            name: "Sources: Flathub is one switch: Space asks where to install (for me only by default) and Return adds it, Space removes it, Space and Return add it again; it is not listed a second time",
             steps: [
                 () => {
                     appRoot.currentTopLevel = appRoot.topSourcesComp;
@@ -810,8 +811,27 @@ Item {
                     key(Qt.Key_Space);
                 },
                 () => {
+                    // Lot 12, point 12: where to install is asked first
+                    const dialog = findItem(appRoot.overlay, item => item.objectName === "flatpakForMeOnly");
+                    verify(dialog !== null && dialog.visible, "Space opened the question about where to install");
+                    verify(dialog.checked, "\"For me only\" is chosen by default");
+                    verify(dialog.activeFocus, "and has the keyboard focus");
+                    verify(page.flathubSource === null, "nothing is added before the answer");
+                    key(Qt.Key_Down);
+                },
+                () => {
+                    const forAll = findItem(appRoot.overlay, item => item.objectName === "flatpakForAllUsers");
+                    verify(forAll.checked, "Down chooses \"For the whole computer\"");
+                    key(Qt.Key_Up);
+                },
+                () => {
+                    verify(findItem(appRoot.overlay, item => item.objectName === "flatpakForMeOnly").checked, "Up comes back to \"For me only\"");
+                    key(Qt.Key_Return);
+                },
+                () => {
                     const row = findItem(page, item => item.objectName === "flathub");
-                    verify(page.flathubSource !== null, "Space added the remote");
+                    verify(page.flathubSource !== null, "Return added the remote");
+                    verify(!DiscoverApp.DiscoverSettings.flatpakForAllUsers, "for this user only");
                     verify(row.checked && !page.flathubAdding, "the switch is on and the work is over");
                     verify(findItem(page, item => item.objectName === "source-flathub" && item.visible) === null, "Flathub is not listed a second time under its switch");
                     compare(appRoot.activeFocusItem?.objectName, "flathub", "the switch kept the focus");
@@ -822,11 +842,55 @@ Item {
                     verify(!findItem(page, item => item.objectName === "flathub").checked, "the switch is off");
                     key(Qt.Key_Space);
                 },
+                () => key(Qt.Key_Return),
                 () => {
-                    verify(page.flathubSource !== null && findItem(page, item => item.objectName === "flathub").checked, "Space put it back");
+                    verify(page.flathubSource !== null && findItem(page, item => item.objectName === "flathub").checked, "Space, then Return on the question, put it back");
                     // leave the dummy backend and the page as they were
                     Discover.SourcesModel.sources[0].removeSource("flathub");
                     page.flathubBackendName = "flatpak-backend";
+                },
+            ],
+        },
+        {
+            // Lot 12, point 13. The dialog belongs to the Flatpak backend; here the advanced settings
+            // are pointed at the dummy backend, which adds a source under the text it is given.
+            name: "Advanced settings: \"Add Source\" for Flatpak asks for an address or a file; Tab and Space open it, typing and Return add the repository; a path becomes a file address",
+            steps: [
+                () => appRoot.currentTopLevel = appRoot.topSourcesComp,
+                () => page.openAdvancedSettings(),
+                () => {
+                    compare(typeName(page), "SoukSourcesAdvancedPage", "the advanced settings");
+                    page.flatpakBackendName = "dummy-backend";
+                },
+                () => {
+                    verify(tabTo("addSource-dummy-backend"), "Tab reaches \"Add Source\"");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    const field = findItem(appRoot.overlay, item => item.objectName === "flatpakRepoAddress");
+                    verify(field !== null && field.visible, "the dialog shows, with a field for the address");
+                    verify(field.activeFocus, "which has the keyboard focus");
+                    const choose = findItem(appRoot.overlay, item => item.objectName === "flatpakRepoChooseFile");
+                    verify(choose !== null && choose.visible && choose.activeFocusOnTab, "and a button to choose a file, that Tab reaches");
+                    type("flathub-beta");
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    verify(findItem(appRoot.overlay, item => item.objectName === "flatpakRepoAddress" && item.visible) === null, "Return closed the dialog");
+                    const added = findItem(page, item => item.objectName === "source-flathub-beta" && item.visible);
+                    verify(added !== null, "and the repository is listed");
+                    // what the dialog gives to the backend
+                    const component = Qt.createComponent("qrc:/qt/qml/org/kde/discover/qml/SoukAddFlatpakRepoDialog.qml");
+                    verify(component.status === Component.Ready, `the dialog loads: ${component.errorString()}`);
+                    const dialog = component.createObject(appRoot, { displayName: "test", source: Discover.SourcesModel.sources[0] });
+                    compare(dialog.addressFor(" https://example.org/a.flatpakrepo "), "https://example.org/a.flatpakrepo", "an address is kept");
+                    compare(dialog.addressFor("/home/me/my repo.flatpakrepo"), "file:///home/me/my%20repo.flatpakrepo", "a path becomes a file address");
+                    compare(dialog.addressFor("file:///home/me/a.flatpakrepo"), "file:///home/me/a.flatpakrepo", "a file address is kept");
+                    compare(dialog.addressFor("   "), "", "nothing typed gives nothing");
+                    dialog.destroy();
+                    Discover.SourcesModel.sources[0].removeSource("flathub-beta");
+                    page.flatpakBackendName = "flatpak-backend";
+                    appRoot.pageStack.goBack();
                 },
             ],
         },

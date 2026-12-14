@@ -598,3 +598,79 @@ msgctxt ""
 "application left behind"
 msgid "Delete"
 msgstr "Supprimer"
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@title:window"
+msgid "Where to Install Flatpak Applications"
+msgstr "Où installer les applications Flatpak"
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@option:radio where Flatpak applications are installed"
+msgid "For me only (recommended)"
+msgstr "Pour moi seulement (recommandé)"
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@info"
+msgid ""
+"No password is asked. The other users of this computer do not get these "
+"applications."
+msgstr ""
+"Aucun mot de passe n'est demandé. Les autres utilisateurs de cet ordinateur "
+"n'ont pas ces applications."
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@option:radio where Flatpak applications are installed"
+msgid "For the whole computer"
+msgstr "Pour tout l'ordinateur"
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@info"
+msgid ""
+"Every user gets these applications. The administrator password is asked for "
+"each installation."
+msgstr ""
+"Tous les utilisateurs ont ces applications. Le mot de passe administrateur "
+"est demandé à chaque installation."
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@info"
+msgid ""
+"This is chosen once, when Flathub is added. To change it later, turn Flathub "
+"off and on again."
+msgstr ""
+"Ce choix se fait une fois, à l'ajout de Flathub. Pour le changer plus tard, "
+"désactivez puis réactivez Flathub."
+
+#: discover/qml/SoukAddFlatpakRepoDialog.qml
+msgctxt "@info"
+msgid ""
+"Type the address of a Flatpak repository (it ends with .flatpakrepo), or "
+"choose a .flatpakrepo file that you downloaded."
+msgstr ""
+"Saisissez l'adresse d'un dépôt Flatpak (elle se termine par .flatpakrepo), "
+"ou choisissez un fichier .flatpakrepo que vous avez téléchargé."
+
+#: discover/qml/SoukAddFlatpakRepoDialog.qml
+msgctxt "@action:button opens a file chooser"
+msgid "Choose a File…"
+msgstr "Choisir un fichier…"
+
+#: discover/qml/SoukAddFlatpakRepoDialog.qml
+msgctxt "@info"
+msgid ""
+"Only add a repository you trust: its applications are not checked by your "
+"distribution."
+msgstr ""
+"N'ajoutez qu'un dépôt en lequel vous avez confiance : ses applications ne "
+"sont pas vérifiées par votre distribution."
+
+#: discover/qml/SoukAddFlatpakRepoDialog.qml
+msgctxt "@item:inlistbox kind of file, keep the pattern as it is"
+msgid "Flatpak repository files (*.flatpakrepo)"
+msgstr "Fichiers de dépôt Flatpak (*.flatpakrepo)"
+
+#: discover/qml/SoukSourcesAdvancedPage.qml
+msgctxt "@info"
+msgid "Another Flatpak repository, from its address or from a .flatpakrepo file."
+msgstr ""
+"Un autre dépôt Flatpak, à partir de son adresse ou d'un fichier .flatpakrepo."

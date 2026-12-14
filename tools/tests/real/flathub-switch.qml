@@ -13,8 +13,10 @@
  * On the Sources page it clicks the switch of Flathub three times and prints
  * every change of the line and of the remotes. Starting with Flathub added:
  * off (the remote is removed), on (it is added again: the line is busy
- * while the list of its applications is downloaded), off. Compare with
- * "flatpak remotes" in a terminal. Lines start with "flathub-switch:".
+ * while the list of its applications is downloaded), off. When the page
+ * asks where to install, the script answers "For me only" (set forAllUsers
+ * below to answer the other way). Compare with "flatpak remotes" and
+ * "flatpak remotes --user" in a terminal. Lines start with "flathub-switch:".
  */
 SwitchWatch {
     line: "flathub"

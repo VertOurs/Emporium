@@ -26,6 +26,7 @@ set(flatpak-backend_SRCS
     FlatpakBackend.cpp
     FlatpakFetchDataJob.cpp
     FlatpakSourcesBackend.cpp
+    FlatpakScopeGlue.cpp
     FlatpakJobTransaction.cpp
     FlatpakTransactionThread.cpp
     FlatpakRefreshAppstreamMetadataJob.cpp

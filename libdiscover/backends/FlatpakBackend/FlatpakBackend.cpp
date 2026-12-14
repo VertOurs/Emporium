@@ -1996,7 +1996,7 @@ FlatpakRemote *FlatpakBackend::installSource(FlatpakResource *resource)
 
     auto remote = flatpak_remote_new(resource->flatpakName().toUtf8().constData());
     populateRemote(remote,
-                   resource->comment(),
+                   resource->name(), // Emporium (lot 12): the title of the repository ("Flathub"), Discover gave its comment ("Central repository of Flatpak applications")
                    resource->getMetadata(QLatin1StringView("repo-url")).toString(),
                    resource->getMetadata(QLatin1StringView("gpg-key")).toString());
     if (!resource->branch().isEmpty()) {
