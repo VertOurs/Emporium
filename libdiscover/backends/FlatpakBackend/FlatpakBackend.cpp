@@ -301,6 +301,7 @@ FlatpakBackend::FlatpakBackend(QObject *parent)
         loadAppsFromAppstreamData();
 
         SourcesModel::global()->addSourcesBackend(m_sources);
+        m_sources->syncRemotes(this); // Emporium (lot 12): starts watching the remotes, see FlatpakRemotesSync.h
     }
 
     connect(m_reviews.data(), &OdrsReviewsBackend::ratingsReady, this, [this] {
@@ -2094,6 +2095,7 @@ void FlatpakBackend::checkForUpdates()
             checkForRemoteUpdates(source->installation(), source->remote());
         }
     }
+    if (m_sources) m_sources->syncRemotes(this); // Emporium (lot 12): a refresh also reads the remotes again, see FlatpakRemotesSync.h
 }
 
 void FlatpakBackend::checkForRemoteUpdates(FlatpakInstallation *installation, FlatpakRemote *remote)

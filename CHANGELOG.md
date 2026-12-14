@@ -79,6 +79,17 @@ Base: KDE Discover `v6.5.6`.
 - The page of an application printed "Cannot read property 'isInstalled' of
   undefined" when one of its sources went away (after a Flatpak
   installation was cancelled).
+- Sources: the switch of a group of repositories ("Non-free software and
+  codecs") moved before the work was over, in both directions. It now moves
+  once, when the whole group has changed; a sign of work shows at the click,
+  with the count ("2 of 4") next to the switch.
+- Flatpak: a remote added, removed, enabled or disabled outside Emporium
+  (`flatpak remote-add` in a terminal) was only seen at the next start. The
+  remotes are now read again at every refresh and when Flatpak's
+  installation changes on disk.
+- From Discover: turning a Flatpak remote off and on again left Emporium
+  without its applications until the next start (the two cases were
+  swapped), and "Add Flathub" never came back once Flathub had been removed.
 - `tools/check.sh` failed two keyboard paths in a French session (the
   category chips): the test looked for the English name of a category that
   is translated. It now compares with the translated name; all paths pass
@@ -146,6 +157,9 @@ Base: KDE Discover `v6.5.6`.
   translations of Discover again; French keeps the wording of Emporium.
 
 ### Changed
+
+- Sources: Flathub is one switch (on: the remote is added, off: it is
+  removed), with the Flatpak logo; the "Add Flathub" button is gone.
 
 - Sources page in plain words (owner, 10 Dec.). The main page has the
   Flatpak remotes with a "View Applications" button, "Mageia" as an

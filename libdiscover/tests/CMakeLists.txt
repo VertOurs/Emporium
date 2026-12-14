@@ -7,3 +7,4 @@ ecm_add_test(FlatpakProgressTest.cpp TEST_NAME FlatpakProgressTest LINK_LIBRARIE
 ecm_add_test(UrpmiMediaTest.cpp TEST_NAME UrpmiMediaTest LINK_LIBRARIES Qt::Test)
 target_compile_definitions(UrpmiMediaTest PRIVATE URPMI_CFG="${CMAKE_CURRENT_SOURCE_DIR}/data/urpmi-mageia10.cfg")
 ecm_add_test(CancelPolicyTest.cpp TEST_NAME CancelPolicyTest LINK_LIBRARIES Qt::Test)
+ecm_add_test(FlatpakRemotesDiffTest.cpp TEST_NAME FlatpakRemotesDiffTest LINK_LIBRARIES Qt::Test)

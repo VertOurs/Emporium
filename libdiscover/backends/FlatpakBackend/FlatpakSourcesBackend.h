@@ -62,6 +62,7 @@ public:
 
     void save();
     void addRemote(FlatpakRemote *remote, FlatpakInstallation *installation);
+    void syncRemotes(class FlatpakBackend *backend); // Emporium (lot 12): the remotes read again, see FlatpakRemotesSync.h
 
 private:
     FlatpakInstallation *m_preferredInstallation;

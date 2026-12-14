@@ -64,7 +64,7 @@ public:
                     return;
                 }
 
-                setRemoteLoaded(requestedDisabled);
+                setRemoteLoaded(!requestedDisabled); // Emporium (lot 12): Discover had it the other way round, see STATE.md
             }
         }
         QStandardItem::setData(value, role);
@@ -448,5 +448,7 @@ void FlatpakSourcesBackend::proceed()
 {
     m_proceedFunctions.pop()();
 }
+
+#include "FlatpakRemotesSync.h" // Emporium (lot 12): FlatpakSourcesBackend::syncRemotes()
 
 #include "moc_FlatpakSourcesBackend.cpp"

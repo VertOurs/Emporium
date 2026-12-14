@@ -103,6 +103,7 @@ Q_SIGNALS: // for tests
 
 private:
     friend class FlatpakSource;
+    friend class FlatpakSourcesBackend; // Emporium (lot 12): FlatpakRemotesSync.h reads the installations and the remotes being loaded
 
     void metadataRefreshed(FlatpakRemote *remote);
     bool flatpakResourceLessThan(const StreamResult &left, const StreamResult &right) const;

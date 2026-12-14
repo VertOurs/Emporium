@@ -340,6 +340,18 @@ msgid "Changing the repositories (%1 of %2)…"
 msgstr "Modification des dépôts (%1 sur %2)…"
 
 #: discover/qml/SoukSourcesPage.qml
+msgctxt ""
+"@info:status next to a switch: which repository of a group is being changed, "
+"e.g. 2 of 4"
+msgid "%1 of %2"
+msgstr "%1 sur %2"
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@info shown while Flathub is being added"
+msgid "Adding Flathub: the list of its applications is being downloaded…"
+msgstr "Ajout de Flathub : téléchargement de la liste de ses applications…"
+
+#: discover/qml/SoukSourcesPage.qml
 msgctxt "@info %1 is the description of a group of repositories"
 msgid "%1\nOnly a part of it is on: a click turns all of it on."
 msgstr "%1\nUne partie seulement est activée : un clic active tout."

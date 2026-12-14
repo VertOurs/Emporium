@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- session du 14 déc., point en cours : 3 (points 1 et 2 faits)
+- session du 14 déc., point en cours : 5 (points 1 à 4 faits)
 - Branch: `claude/lot12-recette`, from `claude/lot11-finishing` at
   `82f0b3cc7` (which comes from `claude/lot10-finishing`,
   `claude/lot9-repo-alignment`, `claude/lot8-progress`,
@@ -212,6 +212,179 @@ fall back to an empty text.
 Checked: `tools/check.sh`, all checks passed (the page opens, the keyboard
 paths that use it pass). Not verified: the owner's case itself, see
 "Point 4" for the run with the real Flathub.
+
+### Point 3: the switch of the non-free repositories
+
+Owner's report: the switch moves at "4 of 4" when turned on and at "2 of 4"
+when turned off, before the real end; nothing shows at once that work has
+started (it lasts some seconds); "n of 4" is written far from the switch.
+
+Why: the switch showed "all four are on". Turning off, that stops being
+true after the first repository; turning on, it becomes true when the last
+one changes. The count was in the description, under the name, at the other
+end of the line.
+
+Fix, QML only:
+
+- `SoukSwitchRow.qml` (new): a line with a switch for something slow. `on`
+  is what the system says, `checked` what the switch shows; while `busy` the
+  switch keeps what it showed and moves once, when `busy` ends, to what the
+  system then says (a refused change therefore moves nothing). A busy
+  indicator and `busyText` sit right before the switch and show as soon as
+  `busy` is set. A click or Space only emits `toggled()`.
+- `SoukSourcesPage.qml`: the group switches use it; `busy` is "this group is
+  being changed" (set by the click itself, before the first answer of
+  PackageKit), `busyText` is "2 of 4" (new string, "%1 sur %2"; nothing for
+  a group of one repository). The description no longer changes while the
+  group is being changed.
+
+Checked:
+
+- Keyboard path "A switch for something slow…": the sign shows as soon as
+  the work starts, with the count; the switch does not move when the system
+  says "on" before the end, moves at the end, both ways; a refused change
+  moves nothing; Space asks once. The older paths of the groups pass
+  unchanged (Space on "group-nonfree", focus kept, mixed group).
+- Real dnf5 backend, `emporium --test tools/tests/real/group-switch.qml
+  --backends packagekit-backend` (two clicks on "Non-free software and
+  codecs", every change of the line printed with the time):
+  - click at 4.57 s; at 4.62 s "switch off, BUSY (sign shown, count 1 of
+    4)"; then "2 of 4" (7.94 s, 3 sources on), "3 of 4" (12.43 s), "4 of 4"
+    (14.97 s, 5 on) with the switch still off; at 18.18 s "switch ON, idle",
+    6 sources on.
+  - second click at 22.17 s; "switch ON, BUSY (sign shown, count 1 of 4)" at
+    22.22 s, the switch stays ON through "2 of 4", "3 of 4", "4 of 4" (3
+    sources on at 34.53 s); "switch off, idle" at 37.19 s, 2 sources on.
+  - `dnf5 repolist` before and after: `mageia-x86_64`, `updates-x86_64`;
+    polkitd's log has 8 checks of `system-sources-configure`.
+- Screenshots `sources-busy-*.png` and `sources-narrow-*.png` (a state set
+  by the script, see `docs/screenshots/README.md`).
+
+Also fixed on the way: `SoukSourcesPage.qml:77: Unable to assign
+[undefined] to AbstractSourcesBackend*`, printed when a row of the sources
+goes away (seen in the run above).
+
+Not verified: the real machine (the password dialog comes between the click
+and "1 of 4": the sign must already show behind it).
+
+### Point 4: Flathub
+
+Owner's report: the switch removes Flathub but does not put it back; a
+Flathub added from a terminal (`flatpak remote-add`) stays invisible, even
+after "Refresh", until Emporium is started again. Owner's idea, applied: one
+switch for Flathub (on: added, off: removed), no "Install" button, a
+Flatpak logo on the line.
+
+What Discover's Flatpak backend does, read in the code and measured with
+the real Flathub (remote added system-wide, 3866 applications):
+
+- It reads the remotes once, at its start (`loadAppsFromAppstreamData()`),
+  and never again: a refresh (`checkForUpdates()`) only refreshes the
+  remotes it already knows. It has no monitor (the one of
+  `FlatpakNotifier.cpp` belongs to the notifier, which Emporium does not
+  build). Hence the remote that stays invisible.
+- The switch of a remote (`FlatpakSourceItem::setData`) disables or enables
+  the remote on disk, which works (two checks of
+  `org.freedesktop.Flatpak.configure-remote` in polkitd's log, `flatpak
+  remotes --show-disabled` follows), then calls `setRemoteLoaded(
+  requestedDisabled)`: it loads the applications when the remote is turned
+  off and unloads them when it is turned on. Measured with a new query
+  after each step: 3866 applications at the start, 3866 after "off", 0
+  after "on", and still 0 twelve seconds later. So after an off and on the
+  applications of Flathub were gone until the next start: most likely what
+  the owner saw ("does not put it back"; also the "Rien n'a été trouvé" of
+  11 Dec.). Note that `flatpak remotes` hides a disabled remote unless
+  `--show-disabled` is given: turned off, Flathub looks removed there.
+- "Add Flathub" is hidden when a remote named flathub is added
+  (`addRemote()`) and nothing shows it again when that remote is removed.
+
+Fix:
+
+- `FlatpakSourcesBackend.cpp`: `setRemoteLoaded(!requestedDisabled)`.
+- `FlatpakRemotesSync.h` (new, the body of
+  `FlatpakSourcesBackend::syncRemotes()`): drops the caches of libflatpak
+  (`flatpak_installation_drop_caches()`, documented for exactly this), lists
+  the remotes of every installation again, loads the new ones, drops the
+  rows of those that are gone, follows a remote turned on or off elsewhere,
+  and shows "Add Flathub" again when no remote has that name. Called at the
+  start, at every refresh, and when an installation changes on disk
+  (`flatpak_installation_create_monitor()`: `flatpak_dir_modify_remote()`
+  and `flatpak_dir_remove_remote()` call `flatpak_dir_mark_changed()`,
+  `common/flatpak-dir.c` of Flatpak 1.16.6). Decisions logged at info level.
+  `FlatpakRemotesDiff.h` (new) is the comparison alone, with its bounds
+  (64 remotes, 255 characters) and `FlatpakRemotesDiffTest`.
+- KDE's files: one declaration, one include, two calls, one friend, one `!`
+  (table of "Moving to a newer Discover").
+- `SoukSourcesPage.qml`: the Flatpak card starts with one line "Flathub"
+  (`SoukSwitchRow`, icon `flatpak-discover`: the Flatpak logo that the
+  Flatpak backend of Discover installs,
+  `libdiscover/backends/FlatpakBackend/sc-apps-flatpak-discover.svg`). On:
+  the remote named flathub is there and enabled. Turning it on triggers the
+  backend's own "flathub" action (which holds the address) when the remote
+  is absent, or enables it when it is there but off; the line is busy
+  ("Adding Flathub: the list of its applications is being downloaded…")
+  until the remote shows, a message of the backend says it failed, or three
+  minutes pass. Turning it off calls `removeSource("flathub")`; when
+  applications were installed from Flathub the backend first asks, in the
+  dialog it already had, whether to uninstall them. "View Applications"
+  shows on the line while Flathub is on. The "Add Flathub" button is gone
+  from the page; other remotes keep their own switch (on or off) below.
+  The remote is not listed a second time under its switch.
+
+Checked on the real Flatpak backend (Flatpak 1.16.6, Flathub system-wide):
+
+- `emporium --test tools/tests/real/flatpak-remotes-watch.qml --backends
+  flatpak-backend`, with commands typed in another shell meanwhile:
+  - `flatpak remote-delete --force flathub`: two seconds later the log says
+    "an installation changed on disk - reading the remotes again", "gone:
+    ("flathub")"; no row, "Add Flathub" shows, a new query finds 0
+    applications.
+  - `flatpak remote-add flathub https://dl.flathub.org/repo/flathub.flatpakrepo`:
+    "new remote(s): ("flathub")"; the row is back and a new query finds
+    3866 applications, without a restart (the owner's case).
+  - `flatpak remote-modify --disable flathub`: "the remote "flathub" was
+    turned off elsewhere", row off, 0 applications; `--enable`: "turned on
+    elsewhere", row on, 3866 applications (this also proves the `!`).
+- `emporium --test tools/tests/real/flathub-switch.qml --backends
+  flatpak-backend` (three clicks on the switch, starting with Flathub
+  added), with `flatpak remotes --show-disabled` every 3 s in another shell:
+  click 1: "Flathub off: removing the remote", "switch off, idle" 0.7 s
+  later, `flatpak remotes` empty; click 2: "switch off, BUSY (sign shown)"
+  with the text "Adding Flathub…" 60 ms after the click, "adding Flathub is
+  over: Flathub is in the list of the remotes" and "switch ON" 2.3 s later
+  (the list of applications was still in the cache), `flatpak remotes`:
+  flathub; click 3: off, `flatpak remotes` empty. polkitd's log: checks of
+  `org.freedesktop.Flatpak.configure-remote` and `appstream-update`.
+- Keyboard path "Sources: Flathub is one switch…" (the line pointed at the
+  dummy backend): Space adds, Space removes, Space adds again, focus kept,
+  not listed twice. `tools/check.sh --screenshots`: all checks passed, 10
+  unit tests, 25 keyboard paths; `sources-*.png` show the line.
+- Point 2 again: `emporium --test tools/tests/real/cancel-flatpak.qml
+  --backends flatpak-backend`: Install pressed on KColorChooser (Flathub),
+  Cancel pressed when the download reached 55 %; the task stopped 0.3 s
+  later, "END: installed: false", `flatpak list` empty, and the log has no
+  "TypeError". The same run with the page of lot 11 was not made: whether
+  that run would have printed the owner's error is not verified.
+
+Limits and things not verified:
+
+- Adding Flathub blocks the window while polkit asks for the password
+  (`flatpak_installation_add_remote()` is called on the main thread by
+  Discover's `installSource()`); the sign of work is set before, so it is
+  on screen during the dialog. Not seen: no dialog in a container.
+- The first download of the list of Flathub's applications (several
+  megabytes) was not timed here: the cache was warm.
+- Turning Flathub off when applications are installed from it (the
+  question, then their removal) was not run.
+- A remote of the same name in the user's installation and in the system's
+  is two rows for Discover; the switch is on when one of them is on, and
+  "off" removes them one click at a time. Not run.
+- Remotes are added system-wide (`preferredInstallation()` is the first
+  system installation): see point 12.
+- The logo in a dark theme: the line draws it in the colour of the text
+  (`monochromeIcon`), but in the screenshots of the bench every one-colour
+  icon stays dark on the dark scheme (the icons of the header too, as in the
+  screenshots of the earlier lots): to look at on the real machine.
 
 ## 12 Dec.: build dependencies through dnf
 
@@ -1599,6 +1772,8 @@ scratch tree; the other steps were never run as a whole.
 | `libdiscover/backends/DummyBackend/DummyTransaction.cpp` | one call into `DummyHold.h`: transactions paced for the keyboard paths when `EMPORIUM_DUMMY_PHASE_MS` is set |
 | `libdiscover/backends/PackageKitBackend/PackageKitUpdater.cpp` | progress per package logged at debug level |
 | `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.h` | overall progress weighted by download size (`FlatpakProgress.h`); operations logged at debug level |
+| `libdiscover/backends/FlatpakBackend/FlatpakSourcesBackend.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakSourcesBackend.h` | `syncRemotes()` declared, its body in `FlatpakRemotesSync.h` (included at the end of the `.cpp`); the switch of a remote loads its applications when it is turned on and unloads them when it is turned off (Discover did the opposite: one `!`) |
+| `libdiscover/backends/FlatpakBackend/FlatpakBackend.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakBackend.h` | two one-line calls to `syncRemotes()` (constructor, `checkForUpdates()`); `FlatpakSourcesBackend` is a friend |
 | `discover/qml/TransactionProgressIndicator.qml` | `busy`: frame at 0 %, sliding segment, light over the bar |
 | `discover/qml/InstallApplicationButton.qml` | the indicator is `busy` while the task runs; Cancel follows `isCancellable` (no assignment to `enabled`), can be reached with Tab and keeps the keyboard focus of the button it replaces |
 | `discover/qml/ProgressView.qml` | the bar is indeterminate while a task runs at 0 % |
@@ -1623,7 +1798,7 @@ scratch tree; the other steps were never run as a whole.
 | `libdiscover/resources/ResourcesProxyModel.cpp` | applications merged by normalised identifier and by the list of pairs; one upstream condition corrected in `removeDuplicates()`; role `type` and property `grouped` (sorted by type first, for the sections of Installed) |
 | `libdiscover/resources/ResourcesProxyModel.h` | same |
 | `libdiscover/resources/ResourcesUpdatesModel.cpp` | `UseOfflineUpdates` read from `discoverrc` |
-| `libdiscover/tests/CMakeLists.txt` | `DuplicateKeyTest`, `RemovalConfirmationTest`, `FlatpakProgressTest`, `UrpmiMediaTest`, `CancelPolicyTest` |
+| `libdiscover/tests/CMakeLists.txt` | `DuplicateKeyTest`, `RemovalConfirmationTest`, `FlatpakProgressTest`, `UrpmiMediaTest`, `CancelPolicyTest`, `FlatpakRemotesDiffTest` |
 | `libdiscover/resources/discoverabstractnotifier.notifyrc` | icon and desktop entry of Emporium |
 
 `discover/org.kde.discover.desktop.cmake` and

@@ -14,4 +14,7 @@ change to the interface.
 
 For the Sources pages the script gives the dummy backend sources named like
 the repositories of Mageia 10 and the remotes of fwupd, in the state of a
-new system. `icon-compare.png` is made by `tools/icon-compare.sh`.
+new system; the line of Flathub, which belongs to the Flatpak backend, is
+pointed at the dummy backend, and `sources-busy` and `sources-narrow` show a
+group while its second repository is being changed (a state set by the
+script: the dummy backend changes a source at once). `icon-compare.png` is made by `tools/icon-compare.sh`.

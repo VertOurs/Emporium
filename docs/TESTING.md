@@ -107,7 +107,18 @@ Sources
 
 - [ ] Menu, Settings: the dnf repositories of Mageia (not the urpmi media:
       they are configured separately) and the Flatpak remotes are listed.
-- [ ] (s) Switch a source off then on again; add Flathub if it is missing.
+- [ ] (s) Switch a source off then on again.
+- [ ] (s) Flathub is one switch with the Flatpak logo: on adds the remote
+      (a sign of work shows while the list of its applications is
+      downloaded), off removes it, on adds it again. `flatpak remotes` in a
+      terminal agrees each time.
+- [ ] `flatpak remote-delete flathub`, then `flatpak remote-add flathub
+      https://dl.flathub.org/repo/flathub.flatpakrepo` in a terminal while
+      Emporium runs: the switch follows within a few seconds, and the
+      applications of Flathub are found again without a restart.
+- [ ] (s) "Non-free software and codecs": at the click a sign of work shows
+      next to the switch with "1 of 4", then "2 of 4"…; the switch moves
+      once, at the end, when turning on and when turning off.
 
 Command line (same options as Discover)
 
@@ -129,6 +140,20 @@ remove packages: run them in a throw-away `mageia:10` container (set up as
 `docs/internal/STATE.md` says, with a polkit rule that answers yes), never on
 a machine in use. Each one was run on 14 Dec. 2026 in that container.
 
+- `tools/tests/real/group-switch.qml` with `--backends packagekit-backend`:
+  clicks "Non-free software and codecs" twice and prints every change of
+  the line. Expected: "BUSY (sign shown, count 1 of 4)" right after the
+  click, the switch unchanged until the last repository, then "ON, idle";
+  the same the other way; `dnf5 repolist` as before at the end.
+- `tools/tests/real/flathub-switch.qml` with `--backends flatpak-backend`:
+  clicks the switch of Flathub three times (remove, add, remove when
+  Flathub was there). Compare with `flatpak remotes`.
+- `tools/tests/real/flatpak-remotes-watch.qml` with `--backends
+  flatpak-backend`: prints for 100 seconds what Emporium knows of the
+  remotes while they are changed from a terminal.
+- `tools/tests/real/cancel-flatpak.qml` with `--backends flatpak-backend`
+  (Flathub added): starts the installation of KColorChooser and cancels the
+  download. Expected: "END: installed: false" and no "TypeError" in the log.
 - `tools/tests/real/cancel-late.qml` with `--backends packagekit-backend`:
   presses Install or Remove on the page of KMines and tries Cancel once the
   package manager is at work. Expected on Mageia 10: "Cancel is off: nothing

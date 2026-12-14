@@ -38,6 +38,10 @@ FormCard.FormSwitchDelegate {
     property bool advanced: false
     // The main page hides the sources that are part of a group
     property bool hideGrouped: false
+    // Sources the page shows in another way (Flathub, as one switch)
+    property list<string> hiddenIds: []
+    // False hides the row whatever it is
+    property bool shown: true
 
     readonly property var modelIndex: Discover.SourcesModel.index(index, 0)
     readonly property string sourceId: model.sourceId ?? ""
@@ -50,8 +54,9 @@ FormCard.FormSwitchDelegate {
     }
 
     objectName: "source-" + sourceId
-    visible: mine && (model.display ?? "").length > 0
+    visible: shown && mine && (model.display ?? "").length > 0
         && !(hideGrouped && SoukSourceLabels.groupOf(sourceId) !== null)
+        && hiddenIds.indexOf(sourceId) < 0
         && (text + " " + sourceId + " " + plainDescription).toLowerCase().indexOf(filter.toLowerCase()) >= 0
     enabled: model.enabled && (Discover.SourcesModel.flags(modelIndex) & Qt.ItemIsUserCheckable)
 

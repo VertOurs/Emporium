@@ -32,6 +32,8 @@ Item {
     property var otherResource: null
     property Item pageBefore: null
     property bool wasInstalled: false
+    property Item switchRow: null
+    property int switchAsked: 0
     // The categories of the dummy backend are translated ("factice 2.1" in
     // French): the chips and the page show the translated name
     readonly property string subCategory: i18ndc("libdiscover", "Category", "dummy 2.1")
@@ -730,6 +732,93 @@ Item {
                     }
                 },
                 () => compare(page.shownSections.length, 0, "no group is left without their sources"),
+            ],
+        },
+        {
+            // Lot 12 (owner, 2026-12-12): the switch of the non-free repositories moved before the work
+            // was over and nothing showed that it had started. SoukSwitchRow.qml is the line used for
+            // the groups and for Flathub; the dummy backend changes its sources at once, so the line
+            // is driven here as a slow backend would drive it.
+            name: "A switch for something slow: it shows a sign of work at once, moves once at the end (both ways), stays put when the change is refused; Space asks",
+            steps: [
+                () => {
+                    const component = Qt.createComponent("qrc:/qt/qml/org/kde/discover/qml/SoukSwitchRow.qml");
+                    verify(component.status === Component.Ready, `the line loads: ${component.errorString()}`);
+                    root.switchRow = component.createObject(appRoot.contentItem, { width: 400, text: "test", busyText: "2 of 4" });
+                    verify(root.switchRow !== null, "the line is created");
+                    root.switchRow.toggled.connect(() => root.switchAsked++);
+                    root.switchAsked = 0;
+                    root.switchRow.forceActiveFocus(Qt.TabFocusReason);
+                },
+                () => {
+                    const sign = findItem(root.switchRow, item => item.objectName === "busySign");
+                    verify(!root.switchRow.checked && !sign.visible, "off and idle at first");
+                    key(Qt.Key_Space);
+                    compare(root.switchAsked, 1, "times Space asked for the other state");
+                    verify(!root.switchRow.checked, "asking moves nothing by itself");
+                    // turning on: 4 repositories, one after the other
+                    root.switchRow.busy = true;
+                    verify(sign.visible, "the sign of work shows as soon as the work starts");
+                    verify(findItem(sign, item => item.text === "2 of 4") !== null, "with the count next to it");
+                    root.switchRow.on = true;
+                    verify(!root.switchRow.checked, "the system says on before the end: the switch has not moved");
+                    root.switchRow.busy = false;
+                    verify(root.switchRow.checked && !sign.visible, "at the end it moves, and the sign goes");
+                    // turning off: the group is no longer all on after the first repository
+                    root.switchRow.busy = true;
+                    root.switchRow.on = false;
+                    verify(root.switchRow.checked, "turning off: still shown as on while the work lasts");
+                    root.switchRow.busy = false;
+                    verify(!root.switchRow.checked, "and off at the end");
+                    // a change that is refused: nothing changed in the system
+                    root.switchRow.busy = true;
+                    root.switchRow.busy = false;
+                    verify(!root.switchRow.checked, "a refused change leaves the switch where it was");
+                    root.switchRow.destroy();
+                    root.switchRow = null;
+                },
+            ],
+        },
+        {
+            // The line of Flathub belongs to the Flatpak backend; for this test it is pointed at the
+            // dummy backend, which adds and removes a source named "flathub" at once. The real thing
+            // (a password, a download) is checked with tools/tests/real/flathub-switch.qml.
+            name: "Sources: Flathub is one switch: Space adds it, Space removes it, Space adds it again; it is not listed a second time",
+            steps: [
+                () => {
+                    appRoot.currentTopLevel = appRoot.topSourcesComp;
+                },
+                () => {
+                    compare(typeName(page), "SoukSourcesPage", "page of the sources");
+                    verify(findItem(page, item => item.objectName === "flathub" && item.visible) === null, "no line of Flathub without the Flatpak backend");
+                    page.flathubBackendName = "dummy-backend";
+                },
+                () => {
+                    const row = findItem(page, item => item.objectName === "flathub" && item.visible);
+                    verify(row !== null, "the line of Flathub shows");
+                    verify(!row.checked, "off: there is no remote named flathub");
+                    verify(tabTo("flathub"), "Tab reaches it");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    const row = findItem(page, item => item.objectName === "flathub");
+                    verify(page.flathubSource !== null, "Space added the remote");
+                    verify(row.checked && !page.flathubAdding, "the switch is on and the work is over");
+                    verify(findItem(page, item => item.objectName === "source-flathub" && item.visible) === null, "Flathub is not listed a second time under its switch");
+                    compare(appRoot.activeFocusItem?.objectName, "flathub", "the switch kept the focus");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    verify(page.flathubSource === null, "Space removed the remote");
+                    verify(!findItem(page, item => item.objectName === "flathub").checked, "the switch is off");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    verify(page.flathubSource !== null && findItem(page, item => item.objectName === "flathub").checked, "Space put it back");
+                    // leave the dummy backend and the page as they were
+                    Discover.SourcesModel.sources[0].removeSource("flathub");
+                    page.flathubBackendName = "flatpak-backend";
+                },
             ],
         },
         {
