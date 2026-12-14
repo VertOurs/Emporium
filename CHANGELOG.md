@@ -79,6 +79,13 @@ Base: KDE Discover `v6.5.6`.
 - The page of an application printed "Cannot read property 'isInstalled' of
   undefined" when one of its sources went away (after a Flatpak
   installation was cancelled).
+- An application installed from a package that the AppStream catalog of the
+  distribution does not list (kcolorchooser on Mageia 10) was not known as
+  installed: only its Flatpak showed. The package that owns its metainfo
+  file is now looked up with PackageKit, and the application appears as
+  installed in the search, on its page and in Installed.
+- When an application has two sources, lists now show the installed one,
+  also when the preferred source is the other one.
 - Sources: the switch of a group of repositories ("Non-free software and
   codecs") moved before the work was over, in both directions. It now moves
   once, when the whole group has changed; a sign of work shows at the click,

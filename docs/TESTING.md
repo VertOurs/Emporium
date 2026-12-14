@@ -77,6 +77,9 @@ Install, remove (pick a small application, e.g. `kcalc`)
 - [ ] Mageia 10: Cancel is grey as soon as the download or the removal of an
       RPM has started (PackageKit's dnf5 backend cannot stop there), and the
       task ends as installed or removed, never as "cancelled".
+- [ ] `dnf install kcolorchooser`, with Flathub added: a search for
+      kcolorchooser gives one entry, marked as installed; its page says
+      "From Mageia" and offers Remove; it is listed in Installed.
 - [ ] An application available as RPM and as Flatpak (Pinta, Shotwell, with
       Flathub added): one entry in the search results; on its page the source
       button under Install lists both, and switching changes the page.
@@ -140,6 +143,11 @@ remove packages: run them in a throw-away `mageia:10` container (set up as
 `docs/internal/STATE.md` says, with a polkit rule that answers yes), never on
 a machine in use. Each one was run on 14 Dec. 2026 in that container.
 
+- `tools/tests/real/installed-source.qml` with `--backends
+  packagekit-backend,flatpak-backend` (kcolorchooser installed as an RPM,
+  Flathub added; changes nothing): prints what a search for kcolorchooser
+  lists and what its page shows. Expected: one entry, "from Mageia
+  (installed)", and a page with Remove.
 - `tools/tests/real/group-switch.qml` with `--backends packagekit-backend`:
   clicks "Non-free software and codecs" twice and prints every change of
   the line. Expected: "BUSY (sign shown, count 1 of 4)" right after the

@@ -190,6 +190,7 @@ public:
 private Q_SLOTS:
     void refreshBackend(AbstractResourcesBackend *backend, const QVector<QByteArray> &properties);
     void refreshResource(AbstractResource *resource, const QVector<QByteArray> &properties);
+    void showInstalledDuplicate(AbstractResource *resource); // Emporium (lot 12), see InstalledDuplicate.h
     void removeResource(AbstractResource *resource);
 
 private:

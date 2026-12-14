@@ -898,3 +898,17 @@ tools/tests/real/flatpak-remotes-watch.qml | Unqualified access [unqualified] | 
 tools/tests/real/flatpak-remotes-watch.qml | Unqualified access [unqualified] | const id = model.data(index, Discover.AbstractSourcesBackend.IdRole);
 tools/tests/real/flatpak-remotes-watch.qml | Unqualified access [unqualified] | const model = Discover.SourcesModel;
 tools/tests/real/flatpak-remotes-watch.qml | Unqualified access [unqualified] | for (const backend of Discover.SourcesModel.sources) {
+tools/tests/real/installed-source.qml | Could not find property "allBackends". [missing-property] | allBackends: true
+tools/tests/real/installed-source.qml | Could not find property "search". [missing-property] | search: root.searching ? root.words : ""
+tools/tests/real/installed-source.qml | Could not find property "search". [missing-property] | search: root.searching ? root.words : ""
+tools/tests/real/installed-source.qml | Could not find property "search". [missing-property] | search: root.searching ? root.words : ""
+tools/tests/real/installed-source.qml | Could not find property "stateFilter". [missing-property] | stateFilter: Discover.AbstractResource.Installed
+tools/tests/real/installed-source.qml | Discover.ResourcesProxyModel was not found. Did you add all imports and dependencies? [import] | Discover.ResourcesProxyModel {
+tools/tests/real/installed-source.qml | Discover.ResourcesProxyModel was not found. Did you add all imports and dependencies? [import] | Discover.ResourcesProxyModel {
+tools/tests/real/installed-source.qml | Discover.ResourcesProxyModel was not found. Did you add all imports and dependencies? [import] | Discover.ResourcesProxyModel {
+tools/tests/real/installed-source.qml | Member "application" not found on type "QQuickItem" [missing-property] | const resource = root.page?.application;
+tools/tests/real/installed-source.qml | Member "pageStack" not found on type "QObject" [missing-property] | readonly property Item page: appRoot?.pageStack.currentItem ?? null
+tools/tests/real/installed-source.qml | Member "text" not found on type "QQuickItem" [missing-property] | resource?.isInstalled ? "(installed)" : "(not installed)", "- main button:", button?.text ?? "none");
+tools/tests/real/installed-source.qml | Unqualified access [unqualified] | app.openApplication(root.application);
+tools/tests/real/installed-source.qml | Unqualified access [unqualified] | const resource = model.data(model.index(row, 0), Discover.ResourcesProxyModel.ApplicationRole);
+tools/tests/real/installed-source.qml | Unqualified access [unqualified] | stateFilter: Discover.AbstractResource.Installed

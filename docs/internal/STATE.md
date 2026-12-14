@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- session du 14 déc., point en cours : 5 (points 1 à 4 faits)
+- session du 14 déc., point en cours : 6 (points 1 à 5 faits)
 - Branch: `claude/lot12-recette`, from `claude/lot11-finishing` at
   `82f0b3cc7` (which comes from `claude/lot10-finishing`,
   `claude/lot9-repo-alignment`, `claude/lot8-progress`,
@@ -385,6 +385,91 @@ Limits and things not verified:
   (`monochromeIcon`), but in the screenshots of the bench every one-colour
   icon stays dark on the dark scheme (the icons of the header too, as in the
   screenshots of the earlier lots): to look at on the real machine.
+
+### Point 5: kcolorchooser installed as an RPM only shows as a Flatpak
+
+Owner's report: kcolorchooser, installed as an RPM, only shows as a Flatpak
+in the search and on its page ("the Firefox bug of lot 11, continued").
+
+Found in the container (`dnf install kcolorchooser`:
+kcolorchooser-25.12.1-1.mga10; Flathub added):
+
+- The identifiers are the same on both sides: the metainfo file of the RPM
+  (`/usr/share/metainfo/org.kde.kcolorchooser.appdata.xml`, `<id>`) and the
+  catalog of Flathub (`/var/lib/flatpak/appstream/flathub/x86_64/active/appstream.xml.gz`)
+  both say `org.kde.kcolorchooser.desktop`. `removeDuplicates()` and the
+  table of pairs have nothing to merge here.
+- Mageia's catalog does not list the application at all: `grep -c -i
+  kcolorchooser /var/cache/swcatalog/xml/*.xml` gives 0 for the six files
+  (957 components in `mageia-x86_64.xml`). The package provides
+  `metainfo(org.kde.kcolorchooser.appdata.xml)` and
+  `application(org.kde.kcolorchooser.desktop)` (`rpm -q --provides`), so
+  this is not the case of Firefox (no metainfo at all); why Mageia's
+  catalog leaves it out was not looked for.
+- Once installed, AppStream knows it from its metainfo file alone, and that
+  component names no package (`appstreamcli get
+  org.kde.kcolorchooser.desktop`: no "Package:" line). Discover's PackageKit
+  backend drops every component without a package name
+  (`resultsByComponents()` and four other places): the RPM was not an
+  application for Emporium, in the search, on the page or in Installed.
+
+Fix:
+
+- `InstalledMetainfoPolicy.h` and `InstalledMetainfo.h` (new, PackageKit
+  backend): once the AppStream pool is loaded, every component that names
+  no package, is not a bundle and has a desktop launchable is looked up:
+  PackageKit's `SearchFiles` on `/usr/share/applications/<launchable>`,
+  filter "installed" (`pkgcli -f installed search file …` answers
+  kcolorchooser in 40 ms on dnf5), one query after the other, at most 64.
+  The answer is kept (component identifier to package name) and used
+  wherever the backend read `component.packageNames()`; the lists are then
+  asked again. Each decision is logged at info level.
+- `PreferredDuplicate.h` (new): when a list keeps one entry for two sources
+  of the same application, an installed source takes the place of one that
+  is not; otherwise the preferred source wins, as before (owner's rule: the
+  installed source is told and offered first).
+- `InstalledDuplicate.h` (new): a search of the PackageKit backend sends its
+  applications before PackageKit has said which are installed; when the
+  state arrives for a source that was left out of the list, it now takes
+  the place of the entry that is not installed.
+- The page already showed the installed source first
+  (`preferInstalledSource()`, lot 11).
+
+Checked:
+
+- `InstalledMetainfoTest` (new): the real identifiers of kcolorchooser, what
+  is not a candidate, bad launchables (a path, shell characters, too long…),
+  bad answers. `DuplicateKeyTest`: `testKColorChooserIsOneApplication` (the
+  two real identifiers give one key) and `testInstalledSourceFirst`.
+  `tools/check.sh`: all checks passed, 11 unit tests, 25 keyboard paths.
+- Real backends, `emporium --test tools/tests/real/installed-source.qml
+  --backends packagekit-backend,flatpak-backend`, RPM installed, Flathub
+  added. The log: "InstalledMetainfo: 2 installed application(s) known from
+  a metainfo file only", ""org.kde.kcolorchooser.desktop" is installed by
+  the package "kcolorchooser"" (the other one is picom-conf),
+  "ResourcesProxyModel: "KColorChooser" is installed from "Mageia" - shown
+  instead of the entry from "Flathub""; then the script prints: search, one
+  entry per application: "KColorChooser from Mageia (installed)"; every
+  source: "KColorChooser from Flathub; KColorChooser from Mageia
+  (installed)"; installed applications: "KColorChooser from Mageia
+  (installed)"; "page of KColorChooser shows the source Mageia (installed) -
+  main button: Remove".
+- Before `InstalledDuplicate.h` the same run printed "one entry per
+  application: KColorChooser from Flathub"; before `InstalledMetainfo.h` the
+  RPM could not be listed at all (deduced from `resultsByComponents()`; the
+  unchanged program was not run on this case).
+
+Limits:
+
+- Only installed applications are found this way. kcolorchooser not
+  installed is still offered from Flathub only: Mageia's catalog does not
+  know it, and nothing on the system says the RPM exists. A line
+  `org.kde.kcolorchooser = package:kcolorchooser` in
+  `emporium-same-applications.txt` would add the RPM to the page (as for
+  Firefox); not added: the list of such applications is unknown.
+- An application installed after Emporium started is looked up at the next
+  load of the AppStream pool (the backend reloads it when the catalog
+  changes), not at once. Not measured.
 
 ## 12 Dec.: build dependencies through dnf
 
@@ -1789,13 +1874,14 @@ scratch tree; the other steps were never run as a whole.
 | `discover/qml/Navigation.qml` | window type, application page, category page, no stars in lists while reviews are off |
 | `discover/qml/qmldir` | `SoukWindow`, `SoukCategories`, `SoukSourceLabels` |
 | `discover/resources.qrc` | the `Souk*.qml` files |
-| `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists; one call into `PackageAliases.h` when an application is asked by its identifier |
+| `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists; one call into `PackageAliases.h` when an application is asked by its identifier; `InstalledMetainfo::packageNames(component)` in the five places that read `component.packageNames()`, and one call to `InstalledMetainfo::resolve()` once the pool is loaded |
 | `libdiscover/backends/PackageKitBackend/PackageKitBackend.h` | same |
+| `libdiscover/backends/PackageKitBackend/AppPackageKitResource.cpp` | one call into `InstalledMetainfo.h` (the package found for a metainfo file is among the packages of the application) |
 | `libdiscover/CMakeLists.txt` | installs `emporium-same-applications.txt` |
 | `libdiscover/appstream/OdrsReviewsBackend.cpp` | no ratings fetched while reviews are off |
 | `libdiscover/appstream/AppStreamUtils.cpp` | `appstreamIds()` also returns the other identifiers of the same application |
 | `libdiscover/resources/ResourcesModel.cpp` | Flatpak preferred by default; the choice is written at once |
-| `libdiscover/resources/ResourcesProxyModel.cpp` | applications merged by normalised identifier and by the list of pairs; one upstream condition corrected in `removeDuplicates()`; role `type` and property `grouped` (sorted by type first, for the sections of Installed) |
+| `libdiscover/resources/ResourcesProxyModel.cpp` | applications merged by normalised identifier and by the list of pairs; one upstream condition corrected in `removeDuplicates()`; role `type` and property `grouped` (sorted by type first, for the sections of Installed); the two conditions that choose between two sources call `PreferredDuplicate.h`; `showInstalledDuplicate()` declared, its body in `InstalledDuplicate.h` (included at the end of the `.cpp`), one call in `refreshResource()` |
 | `libdiscover/resources/ResourcesProxyModel.h` | same |
 | `libdiscover/resources/ResourcesUpdatesModel.cpp` | `UseOfflineUpdates` read from `discoverrc` |
 | `libdiscover/tests/CMakeLists.txt` | `DuplicateKeyTest`, `RemovalConfirmationTest`, `FlatpakProgressTest`, `UrpmiMediaTest`, `CancelPolicyTest`, `FlatpakRemotesDiffTest` |

@@ -7,6 +7,7 @@
  */
 
 #include "ResourcesProxyModel.h"
+#include "PreferredDuplicate.h"
 
 #include "libdiscover_debug.h"
 #include <QFile>
@@ -369,13 +370,13 @@ void ResourcesProxyModel::removeDuplicates(QVector<StreamResult> &resources)
                 }
                 ++it;
             } else {
-                if (it->resource->backend() == currentApplicationBackend && it->resource->backend() != (**at).resource->backend()) {
+                if (PreferredDuplicate::replaces(it->resource, (**at).resource, currentApplicationBackend)) { // Emporium (lot 12): the installed source first
                     qSwap(*it, **at);
                 }
                 it = resources.erase(it);
             }
         } else {
-            if (it->resource->backend() == currentApplicationBackend) {
+            if (PreferredDuplicate::replaces(it->resource, (**at).resource, currentApplicationBackend)) { // Emporium (lot 12): the installed source first
                 **at = *it;
                 auto pos = index(*at - m_displayedResources.begin(), 0);
                 Q_EMIT dataChanged(pos, pos);
@@ -816,6 +817,7 @@ void ResourcesProxyModel::refreshResource(AbstractResource *resource, const QVec
 {
     const auto row = indexOf(resource);
     if (row < 0) {
+        showInstalledDuplicate(resource); // Emporium (lot 12): the installed source first, see InstalledDuplicate.h
         return;
     }
 
@@ -952,5 +954,7 @@ ResourcesCount::ResourcesCount(int number, const QString &string)
     , m_string(string)
 {
 }
+
+#include "InstalledDuplicate.h" // Emporium (lot 12): ResourcesProxyModel::showInstalledDuplicate()
 
 #include "moc_ResourcesProxyModel.cpp"
