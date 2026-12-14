@@ -149,22 +149,31 @@ Item {
             ],
         },
         {
-            name: "A card of the selection opens its application with Tab and Return",
+            // Lot 12 (owner, 2026-12-12): the categories come first on the Explore page
+            name: "Explore: the categories are above the selection and Tab reaches them first; a card of the selection opens its application with Tab and Return",
             steps: [
                 () => appRoot.currentTopLevel = appRoot.topBrowsingComp,
                 () => {
                     const selection = findItem(page, item => typeName(item) === "SoukSelection");
                     verify(selection !== null && selection.visible, "the selection is shown");
                     verify(selection.found >= 4, "applications of the selection were found");
+                    const categories = findItem(page, item => typeName(item) === "SoukTileGrid");
+                    verify(categories !== null && categories.visible, "the category tiles are shown");
+                    verify(categories.mapToItem(page, 0, 0).y < selection.mapToItem(page, 0, 0).y, "the categories are above the selection");
                     key(Qt.Key_F, Qt.ControlModifier);
                     let card = null;
-                    for (let presses = 0; presses < 12 && !card; presses++) {
+                    let tilesBefore = 0;
+                    for (let presses = 0; presses < 60 && !card; presses++) {
                         key(Qt.Key_Tab);
+                        if (typeName(appRoot.activeFocusItem) === "SoukCategoryTile") {
+                            tilesBefore++;
+                        }
                         if (typeName(appRoot.activeFocusItem) === "SoukAppCard") {
                             card = appRoot.activeFocusItem;
                         }
                     }
                     verify(card !== null, "Tab reaches a card of the selection");
+                    verify(tilesBefore > 0, "after the category tiles: " + tilesBefore);
                     key(Qt.Key_Return);
                 },
                 () => compare(typeName(page), "SoukApplicationPage", "page opened by Return on a card"),
@@ -818,6 +827,22 @@ Item {
                     // leave the dummy backend and the page as they were
                     Discover.SourcesModel.sources[0].removeSource("flathub");
                     page.flathubBackendName = "flatpak-backend";
+                },
+            ],
+        },
+        {
+            // Lot 12 (owner, 2026-12-12: the version showed, "Based on KDE Discover" was not seen:
+            // it was only in the credits, at the bottom of the page)
+            name: "About: \"Based on KDE Discover\" and its version are at the top of the page, under the name of the program",
+            steps: [
+                () => app.openMode("About"),
+                () => {
+                    compare(typeName(page), "SoukAboutPage", "the About page");
+                    const basedOn = findItem(page, item => item.objectName === "basedOn");
+                    verify(basedOn !== null && basedOn.visible, "the line shows");
+                    verify(/KDE Discover \d+\.\d+/.test(basedOn.text), "it names KDE Discover and a version: " + basedOn.text);
+                    const top = basedOn.mapToItem(page, 0, 0).y;
+                    verify(top > 0 && top < page.height / 2, "in the upper half of the page, without scrolling: y = " + top);
                 },
             ],
         },

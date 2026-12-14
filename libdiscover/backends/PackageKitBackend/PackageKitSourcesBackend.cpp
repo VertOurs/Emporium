@@ -122,9 +122,10 @@ void PackageKitSourcesBackend::checkUrpmiAlignment()
         qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "urpmi alignment: cannot read" << file.fileName() << "or larger than" << UrpmiMedia::maxFileSize << "bytes, skipped";
         return;
     }
-    const auto wanted = UrpmiMedia::activeRepositories(file.read(UrpmiMedia::maxFileSize), QSysInfo::currentCpuArchitecture());
+    const auto scanned = UrpmiMedia::scan(file.read(UrpmiMedia::maxFileSize), QSysInfo::currentCpuArchitecture());
+    const auto wanted = scanned.repositories;
     if (wanted.isEmpty()) {
-        qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "urpmi alignment: urpmi uses no Tainted or Nonfree medium";
+        qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG).noquote() << "urpmi alignment:" << UrpmiMedia::nothingToAlign(scanned);
         showAlignmentMessage({}, {});
         return;
     }

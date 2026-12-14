@@ -146,6 +146,9 @@ int main(int argc, char **argv)
     // Emporium is KDE Discover with another interface: its authors, as Discover names them.
     // "version" is the version of Discover (DiscoverVersion.h).
     const QString basedOn = i18ndc("emporium", "@info:credit %1 is a version number such as 6.5.6", "Based on KDE Discover %1", version);
+    // Emporium (lot 12): also at the top of the About page (SoukAboutPage.qml reads otherText); the
+    // owner did not see it in the credits, at the bottom of the page (2026-12-12)
+    about.setOtherText(basedOn);
     about.addCredit(i18n("Aleix Pol Gonzalez"),
                     basedOn,
                     QStringLiteral("aleixpol@kde.org"),

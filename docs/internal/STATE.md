@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- session du 14 déc., point en cours : 7 (points 1 à 6 faits)
+- session du 14 déc., point en cours : 11 (points 1 à 10 faits)
 - Branch: `claude/lot12-recette`, from `claude/lot11-finishing` at
   `82f0b3cc7` (which comes from `claude/lot10-finishing`,
   `claude/lot9-repo-alignment`, `claude/lot8-progress`,
@@ -537,6 +537,97 @@ Limits: without Flathub, an application of the selection that is neither
 installed nor in Mageia's catalog shows its package name ("thunderbird")
 and the generic icon; nothing on the system describes it. With Flathub
 added, which the selection is written for, the four cards are complete.
+
+### Point 7: categories at the top of Explore
+
+`SoukBrowsingPage.qml`: the heading "Categories" and the grid of tiles come
+first, the selection after them; nothing else changed. Keyboard path
+"Explore: the categories are above the selection and Tab reaches them
+first…" (the grid is above the selection on the page, Tab crosses the tiles
+before the first card, Return on a card still opens its application).
+Screenshots `explore-*.png` and `explore-narrow-*.png`.
+
+### Point 8: "Based on KDE Discover" on the About page
+
+The owner saw "0.11.0" but not "Based on KDE Discover 6.5.6": it was only
+the task of the three credits, in the last card of the page (the page has
+no tabs; it has to be scrolled). `main.cpp` also sets it as the "other
+text" of `KAboutData`, and `SoukAboutPage.qml` shows that text in the first
+card, under the name and the description. Keyboard path "About: "Based on
+KDE Discover" and its version are at the top of the page…" (the line shows,
+names a version, and is in the upper half of the page). Screenshots
+`about-*.png`. In French: "Basé sur KDE Discover 6.5.6" (string of lot 11,
+unchanged); not looked at on a French screenshot.
+
+### Point 9: the label of the removal button of a Flatpak application
+
+The brief did not quote the label. What was read, French session, real
+Flatpak backend, KColorChooser installed from Flathub (`flatpak install
+--system flathub org.kde.kcolorchooser`), a script that prints every text of
+the page:
+
+- The main button of an installed Flatpak says "Supprimer", like the one of
+  an RPM (`InstallApplicationButton.qml`: one `i18n("Remove")` for every
+  source). Pressed, it removed the application (status "En attente", then
+  the button "Installer à partir de Flathub"); no dialog, no other label.
+- The only removal button that is particular to Flatpak applications is the
+  one of the message shown when a removed application left data behind
+  (`FlatpakRemoveData.qml`, Discover's): "KColorChooser n'est pas installé
+  mais des données associées sont présentes." with the button "Supprimer la
+  configuration et les données utilisateur". This is taken to be the label
+  the owner meant (53 characters in a message bar).
+
+Changed: the button is "Supprimer" ("Delete"), and the sentence now names
+what it deletes: "KColorChooser n'est plus installé, mais ses réglages et
+ses données sont encore sur cet ordinateur." Two strings of the `emporium`
+domain (`grep` in `po/fr/plasma-discover.po` and `libdiscover.po`: no
+"Delete" alone, no such sentence); `tools/check-po.py` now also reads the
+QML files of `libdiscover/`. Checked in French on the real backend with a
+directory `~/.var/app/org.kde.kcolorchooser` made by hand: the page shows
+the new sentence and "Supprimer". Not verified: the click (it deletes that
+directory; Discover's code, unchanged), a keyboard path (the message only
+exists with the Flatpak backend).
+
+If the owner meant another label, it is to be pointed at during the next
+acceptance test: no other one was found on the page.
+
+### Point 10: UrpmiMedia and the media of the installer
+
+The log said "urpmi uses no Tainted or Nonfree medium" on the owner's VM,
+where a medium "Nonfree Release (Installer)" exists. The code is read-only
+and never runs urpmi; it reads `/etc/urpmi/urpmi.cfg`.
+
+Read in urpmi 8.137 (`urpmi-8.137-1.1.mga10.src.rpm`):
+
+- `urpm/cfg.pm`, `load_config_raw()`: a medium is "NAME [URL] {". A medium
+  added with a mirror list has no URL and a `with-dir` line; one added with
+  an address has the URL and no `with-dir`. `UrpmiMedia.h` only read
+  `with-dir`: a medium written with its address was not seen at all (the
+  `urpmi.cfg` of the `mageia:10` image is written that way, with Nonfree and
+  Tainted ignored).
+- `urpm/media.pm`, `all_media_to_update()`: `urpmi.update` leaves out the
+  media that are `static`, on a cdrom (`cdrom:` URL) or an ISO image. The
+  media of the installer are of that kind.
+
+Decision: the media of the installer do not count. They hold the packages of
+the installation disc and never receive an update, so nothing that urpmi
+updates comes from them, and enabling dnf's online Nonfree repositories in
+their name would align nothing (the Sources page has its switch for that
+choice). But the log names them: "urpmi uses no online Tainted or Nonfree
+medium (left out: 1 medium/media of the installation disc, which urpmi
+never updates: Nonfree Release (Installer))".
+
+Fixed on the way: a Tainted or Nonfree medium written with its address
+(`…/<arch>/media/{tainted,nonfree}/{release,updates}`) now counts like one
+written with a mirror list.
+
+Checked: `UrpmiMediaTest`, three new cases (`testMediaWithAnAddress` with
+the lines of the image's file, `testInstallerMedia`, `testBadNames`); the
+file of the owner's machine of 8 Dec. gives the same four repositories as
+before. Not verified: the `urpmi.cfg` of the VM itself was not read, so the
+exact address the installer writes for its media is taken from the format
+urpmi parses (`cdrom://…`), not from a real file; if that medium has no
+address at all, it is neither counted nor named.
 
 ## 12 Dec.: build dependencies through dnf
 
@@ -1925,19 +2016,20 @@ scratch tree; the other steps were never run as a whole.
 | `libdiscover/backends/PackageKitBackend/PackageKitUpdater.cpp` | progress per package logged at debug level |
 | `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.h` | overall progress weighted by download size (`FlatpakProgress.h`); operations logged at debug level |
 | `libdiscover/backends/FlatpakBackend/FlatpakSourcesBackend.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakSourcesBackend.h` | `syncRemotes()` declared, its body in `FlatpakRemotesSync.h` (included at the end of the `.cpp`); the switch of a remote loads its applications when it is turned on and unloads them when it is turned off (Discover did the opposite: one `!`) |
+| `libdiscover/backends/FlatpakBackend/qml/FlatpakRemoveData.qml` | the button that deletes the data left by a removed application is one verb, and the sentence above it names what is deleted (two strings of the `emporium` domain) |
 | `libdiscover/backends/FlatpakBackend/FlatpakBackend.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakBackend.h` | two one-line calls to `syncRemotes()` (constructor, `checkForUpdates()`); `FlatpakSourcesBackend` is a friend |
 | `discover/qml/TransactionProgressIndicator.qml` | `busy`: frame at 0 %, sliding segment, light over the bar |
 | `discover/qml/InstallApplicationButton.qml` | the indicator is `busy` while the task runs; Cancel follows `isCancellable` (no assignment to `enabled`), can be reached with Tab and keeps the keyboard focus of the button it replaces |
 | `discover/qml/ProgressView.qml` | the bar is indeterminate while a task runs at 0 % |
 | `discover/qml/DiscoverInlineMessage.qml` | the icon of a message about work in progress (`view-refresh`) turns |
 | `discover/qml/ApplicationDelegate.qml` | no Install button in list rows, only the progress of a running task |
-| `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.cpp` | compares the Tainted and Nonfree media of urpmi with the dnf repositories, warning with "Enable for Emporium" (`UrpmiMedia.h`) |
+| `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.cpp` | compares the Tainted and Nonfree media of urpmi with the dnf repositories, warning with "Enable for Emporium" (`UrpmiMedia.h`); the log line when there is nothing to align comes from `UrpmiMedia::nothingToAlign()` |
 | `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.h` | same |
 | `discover/FeaturedModel.cpp`, `discover/FeaturedModel.h` | the featured applications are the local selection file; `selection` property; vendor file `emporium/featuredurlrc` |
 | `discover/autotests/CMakeLists.txt` | `SelectionParserTest` |
 | `discover/discoversettings.kcfg` | `showReviews` |
 | `discover/qml/ApplicationsListPage.qml` | `listDelegate` alias |
-| `discover/main.cpp` | `KAboutData`: identity, version of Emporium (`EmporiumVersion.h`) |
+| `discover/main.cpp` | `KAboutData`: identity, version of Emporium (`EmporiumVersion.h`); "Based on KDE Discover" also as `otherText` |
 | `discover/qml/Navigation.qml` | window type, application page, category page, no stars in lists while reviews are off |
 | `discover/qml/qmldir` | `SoukWindow`, `SoukCategories`, `SoukSourceLabels` |
 | `discover/resources.qrc` | the `Souk*.qml` files |

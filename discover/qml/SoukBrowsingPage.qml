@@ -16,7 +16,7 @@ import org.kde.discover as Discover
 import org.kde.discover.app as DiscoverApp
 
 /*
- * The "Explore" page: the selection of the distribution, the category tiles
+ * The "Explore" page: the category tiles, the selection of the distribution
  * and, when reviews are shown, the best-rated applications of two
  * categories. It replaces BrowsingPage.qml.
  *
@@ -102,12 +102,32 @@ DiscoverPage {
             }
         }
 
-        // The selection of the distribution
+        // Categories of applications, first (owner, 2026-12-12: "categories at the top", before
+        // the selection, which came first until lot 11)
         SoukSectionHeading {
             Layout.fillWidth: true
             Layout.maximumWidth: page.maximumContentWidth
             Layout.alignment: Qt.AlignHCenter
             Layout.topMargin: 0
+
+            visible: SoukCategories.applications.length > 0
+            title: i18ndc("emporium", "@title:group", "Categories")
+        }
+
+        SoukTileGrid {
+            Layout.fillWidth: true
+            Layout.maximumWidth: page.maximumContentWidth
+            Layout.alignment: Qt.AlignHCenter
+
+            visible: SoukCategories.applications.length > 0
+            model: SoukCategories.applications
+        }
+
+        // The selection of the distribution
+        SoukSectionHeading {
+            Layout.fillWidth: true
+            Layout.maximumWidth: page.maximumContentWidth
+            Layout.alignment: Qt.AlignHCenter
 
             visible: selectionGrid.found > 0
             title: i18ndc("emporium", "@title:group the applications chosen by the distribution, %1 is its name", "%1 Selection", Discover.ResourcesModel.distroName)
@@ -124,25 +144,6 @@ DiscoverPage {
             visible: found > 0
             selection: featuredModel.selection
             maximumColumns: page.rowSize
-        }
-
-        // Categories of applications
-        SoukSectionHeading {
-            Layout.fillWidth: true
-            Layout.maximumWidth: page.maximumContentWidth
-            Layout.alignment: Qt.AlignHCenter
-
-            visible: SoukCategories.applications.length > 0
-            title: i18ndc("emporium", "@title:group", "Categories")
-        }
-
-        SoukTileGrid {
-            Layout.fillWidth: true
-            Layout.maximumWidth: page.maximumContentWidth
-            Layout.alignment: Qt.AlignHCenter
-
-            visible: SoukCategories.applications.length > 0
-            model: SoukCategories.applications
         }
 
         // Best-rated applications, as on the home page of Discover: only

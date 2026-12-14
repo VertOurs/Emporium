@@ -91,6 +91,10 @@ Base: KDE Discover `v6.5.6`.
   bare package of the distribution instead of the application. A card now
   shows the application; a package without AppStream metadata gets the icon
   of the theme that has its name when there is one.
+- Mageia: the comparison with urpmi's media did not see a Tainted or
+  Nonfree medium written with its address instead of a mirror list. The
+  media of the installation disc still do not count (urpmi never updates
+  them), and the log now names them.
 - Sources: the switch of a group of repositories ("Non-free software and
   codecs") moved before the work was over, in both directions. It now moves
   once, when the whole group has changed; a sign of work shows at the click,
@@ -172,6 +176,13 @@ Base: KDE Discover `v6.5.6`.
 
 - Sources: Flathub is one switch (on: the remote is added, off: it is
   removed), with the Flatpak logo; the "Add Flathub" button is gone.
+- Explore: the categories come first, the selection of the distribution
+  after them (owner's request of 12 Dec.).
+- About: "Based on KDE Discover 6.5.6" is shown at the top of the page,
+  under the name of the program, and no longer only in the credits.
+- The button that deletes the data left by a removed Flatpak application
+  says "Delete" ("Supprimer") instead of "Delete settings and user data";
+  the sentence above it says what is deleted.
 
 - Sources page in plain words (owner, 10 Dec.). The main page has the
   Flatpak remotes with a "View Applications" button, "Mageia" as an

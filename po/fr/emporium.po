@@ -582,3 +582,19 @@ msgstr "Code source des paquets, pour les développeurs."
 msgctxt "@item %1 is a kind of repository such as Updates, %2 a list of qualifiers such as non-free, 32-bit"
 msgid "%1 (%2)"
 msgstr "%1 (%2)"
+
+#: libdiscover/backends/FlatpakBackend/qml/FlatpakRemoveData.qml
+msgctxt "@info %1 is the name of an application"
+msgid ""
+"%1 is no longer installed, but its settings and data are still on this "
+"computer."
+msgstr ""
+"%1 n'est plus installé, mais ses réglages et ses données sont encore sur cet "
+"ordinateur."
+
+#: libdiscover/backends/FlatpakBackend/qml/FlatpakRemoveData.qml
+msgctxt ""
+"@action:button deletes the settings and the data that a removed Flatpak "
+"application left behind"
+msgid "Delete"
+msgstr "Supprimer"
