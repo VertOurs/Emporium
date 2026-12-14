@@ -540,6 +540,9 @@ discover/qml/SoukPlasmaPage.qml | Unqualified access [unqualified] | title: i18n
 discover/qml/SoukSectionHeading.qml | Unqualified access [unqualified] | text: i18nc("@action:button", "See More")
 discover/qml/SoukSelection.qml | Could not find property "resourcesUrl". [missing-property] | resourcesUrl: entry.modelData
 discover/qml/SoukSelection.qml | Discover.ResourcesProxyModel was not found. Did you add all imports and dependencies? [import] | model: Discover.ResourcesProxyModel {
+discover/qml/SoukSelection.qml | Member "application" not found on type "QQuickItem" [missing-property] | if (card && card.application && card.application.type === Discover.AbstractResource.Application) {
+discover/qml/SoukSelection.qml | Member "application" not found on type "QQuickItem" [missing-property] | if (card && card.application && card.application.type === Discover.AbstractResource.Application) {
+discover/qml/SoukSelection.qml | Unqualified access [unqualified] | if (card && card.application && card.application.type === Discover.AbstractResource.Application) {
 discover/qml/SoukSourceBadge.qml | Discover.AbstractResource was not found. Did you add all imports and dependencies? [import] | required property Discover.AbstractResource application
 discover/qml/SoukSourceBadge.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | readonly property string backendName: application?.backend?.name ?? ""
 discover/qml/SoukSourceBadge.qml | Type "Discover.AbstractResource" of property "application" not found. This is likely due to a missing dependency entry or a type not being exposed declaratively. [unresolved-type] | return application?.backend?.displayName ?? "";
@@ -912,3 +915,4 @@ tools/tests/real/installed-source.qml | Member "text" not found on type "QQuickI
 tools/tests/real/installed-source.qml | Unqualified access [unqualified] | app.openApplication(root.application);
 tools/tests/real/installed-source.qml | Unqualified access [unqualified] | const resource = model.data(model.index(row, 0), Discover.ResourcesProxyModel.ApplicationRole);
 tools/tests/real/installed-source.qml | Unqualified access [unqualified] | stateFilter: Discover.AbstractResource.Installed
+tools/tests/real/selection-cards.qml | Member "pageStack" not found on type "QObject" [missing-property] | const page = root.appRoot.pageStack.currentItem;

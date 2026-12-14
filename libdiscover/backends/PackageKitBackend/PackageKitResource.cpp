@@ -8,6 +8,7 @@
 
 #include "PackageKitResource.h"
 #include "PackageKitBackend.h"
+#include "PackageAliases.h"
 #include "PackageKitMessages.h"
 #include "appstream/AppStreamUtils.h"
 #include "config-paths.h"
@@ -18,6 +19,7 @@
 #include <KShell>
 #include <PackageKit/Daemon>
 #include <QDebug>
+#include <QIcon>
 #include <QJsonArray>
 #include <QProcess>
 #include <appstream/AppStreamIntegration.h>
@@ -102,7 +104,8 @@ QUrl PackageKitResource::homepage()
 
 QVariant PackageKitResource::icon() const
 {
-    return QStringLiteral("applications-other");
+    // Emporium (lot 12): the icon of the theme named like the package when there is one, see PackageAliases.h
+    return PackageAliases::iconName(m_name, [](const QString &name) { return QIcon::hasThemeIcon(name); });
 }
 
 static QMap<QString, QString> s_translation = {

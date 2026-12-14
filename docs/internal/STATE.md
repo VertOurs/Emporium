@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- session du 14 déc., point en cours : 6 (points 1 à 5 faits)
+- session du 14 déc., point en cours : 7 (points 1 à 6 faits)
 - Branch: `claude/lot12-recette`, from `claude/lot11-finishing` at
   `82f0b3cc7` (which comes from `claude/lot10-finishing`,
   `claude/lot9-repo-alignment`, `claude/lot8-progress`,
@@ -382,9 +382,12 @@ Limits and things not verified:
 - Remotes are added system-wide (`preferredInstallation()` is the first
   system installation): see point 12.
 - The logo in a dark theme: the line draws it in the colour of the text
-  (`monochromeIcon`), but in the screenshots of the bench every one-colour
-  icon stays dark on the dark scheme (the icons of the header too, as in the
-  screenshots of the earlier lots): to look at on the real machine.
+  (`monochromeIcon`). In the first screenshots of this session every
+  one-colour icon stayed dark on the dark scheme (the icons of the header
+  too, as in the screenshots of the earlier lots): the bench had no KDE
+  platform theme. With `plasma-integration` installed (point 6) the
+  screenshots were made again: on `sources-dark.png` and
+  `sources-busy-dark.png` the logo and the other icons are light.
 
 ### Point 5: kcolorchooser installed as an RPM only shows as a Flatpak
 
@@ -470,6 +473,70 @@ Limits:
 - An application installed after Emporium started is looked up at the next
   load of the AppStream pool (the backend reloads it when the catalog
   changes), not at once. Not measured.
+
+### Point 6: cards of the selection without an icon
+
+Owner's report: on the Explore page, icons are missing in the selection for
+the applications resolved through `PackageAliases` (Firefox, Thunderbird,
+Krita, GIMP); some show, some do not.
+
+Where the icon comes from, measured with `emporium --test
+tools/tests/real/selection-cards.qml` (prints the cards of the selection)
+on the build of point 5, firefox RPM installed, Flathub added:
+
+- `--backends packagekit-backend,flatpak-backend`: 20 cards, 16 with the
+  icon of their catalog and 4 that read "firefox | from Mageia | icon
+  applications-other", "thunderbird", "gimp", "krita": the bare package,
+  under its package name, with the generic icon of Discover
+  (`PackageKitResource::icon()` returns "applications-other" for every
+  package).
+- Why the package: each card has its own list of the sources of one
+  application and shows the first row. For these four the list has two
+  rows, the package first, then the application of Flathub (a probe script
+  printed both rows: "[firefox | Mageia | type 3 | icon applications-other]
+  [Firefox | Flathub | type 0 | icon QIcon…]"): a package without metadata
+  has no AppStream identifier, so nothing merges it with the application.
+- `--backends packagekit-backend` (no Flathub): 19 cards, the same four
+  with the generic icon; the package is then the only row.
+
+Fix:
+
+- `SoukSelection.qml`: a card shows the row that is an application when
+  there is one, else the first row (the package alone still makes a card).
+- `PackageAliases.h`, `iconName()`, called by `PackageKitResource::icon()`
+  (one line): a package without metadata gets the icon of the theme that
+  has its name, when the theme has one, else the generic icon as before.
+  The RPMs of these applications name their icon after the package
+  (`rpm -ql firefox`: `/usr/share/icons/hicolor/48x48/apps/firefox.png`).
+  The AppStream catalog has nothing for them (point 2 of lot 11).
+
+Checked, same script after the fix:
+
+- With Flathub: 20 cards, all with a catalog icon; the four read "Firefox |
+  from Flathub", "Thunderbird | from Flathub", "GNU Image Manipulation
+  Program | from Flathub", "Krita | from Flathub". (The card of Firefox says
+  "not installed" although the RPM is: the page it opens says "Firefox is
+  already installed from Mageia", lot 11.)
+- Without Flathub: "firefox | from Mageia | icon firefox | installed";
+  thunderbird, gimp and krita, which are not installed, keep
+  "applications-other": no icon of theirs exists on the system (`find
+  /usr/share/icons -name "thunderbird.*"` and `"krita.*"`: nothing; gimp
+  only in the HighContrast theme).
+- `DuplicateKeyTest::testPackageIcon` (the icon of the theme, the generic
+  one, names that are never asked to the theme).
+
+The bench gained a package for this: `dnf install plasma-integration` (the
+KDE platform theme, 6.5.5-1.mga10). Without it `QIcon::hasThemeIcon()`
+answers no to everything in the container (the same run printed "icon
+applications-other" for the installed firefox), with it the answer follows
+the theme. A Plasma session has it; the bench of 11 Dec. did not
+(`build-mageia.sh deps` does not bring it). The screenshots of this
+session were made with it from this point on.
+
+Limits: without Flathub, an application of the selection that is neither
+installed nor in Mageia's catalog shows its package name ("thunderbird")
+and the generic icon; nothing on the system describes it. With Flathub
+added, which the selection is written for, the four cards are complete.
 
 ## 12 Dec.: build dependencies through dnf
 
@@ -1876,6 +1943,7 @@ scratch tree; the other steps were never run as a whole.
 | `discover/resources.qrc` | the `Souk*.qml` files |
 | `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists; one call into `PackageAliases.h` when an application is asked by its identifier; `InstalledMetainfo::packageNames(component)` in the five places that read `component.packageNames()`, and one call to `InstalledMetainfo::resolve()` once the pool is loaded |
 | `libdiscover/backends/PackageKitBackend/PackageKitBackend.h` | same |
+| `libdiscover/backends/PackageKitBackend/PackageKitResource.cpp` | the icon of a package without AppStream metadata is the icon of the theme named like the package when there is one (one call into `PackageAliases.h`) |
 | `libdiscover/backends/PackageKitBackend/AppPackageKitResource.cpp` | one call into `InstalledMetainfo.h` (the package found for a metainfo file is among the packages of the application) |
 | `libdiscover/CMakeLists.txt` | installs `emporium-same-applications.txt` |
 | `libdiscover/appstream/OdrsReviewsBackend.cpp` | no ratings fetched while reviews are off |

@@ -86,6 +86,11 @@ Base: KDE Discover `v6.5.6`.
   installed in the search, on its page and in Installed.
 - When an application has two sources, lists now show the installed one,
   also when the preferred source is the other one.
+- Explore: the cards of Firefox, Thunderbird, GIMP and Krita showed a
+  package name and a generic icon when Flathub was added: the card took the
+  bare package of the distribution instead of the application. A card now
+  shows the application; a package without AppStream metadata gets the icon
+  of the theme that has its name when there is one.
 - Sources: the switch of a group of repositories ("Non-free software and
   codecs") moved before the work was over, in both directions. It now moves
   once, when the whole group has changed; a sign of work shows at the click,

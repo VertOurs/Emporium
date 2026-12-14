@@ -148,6 +148,11 @@ a machine in use. Each one was run on 14 Dec. 2026 in that container.
   Flathub added; changes nothing): prints what a search for kcolorchooser
   lists and what its page shows. Expected: one entry, "from Mageia
   (installed)", and a page with Remove.
+- `tools/tests/real/selection-cards.qml` with `--backends
+  packagekit-backend,flatpak-backend`, then with `--backends
+  packagekit-backend` (changes nothing): prints the name, the source and
+  the icon of every card of the selection. Expected with Flathub: 20 cards,
+  none with "applications-other".
 - `tools/tests/real/group-switch.qml` with `--backends packagekit-backend`:
   clicks "Non-free software and codecs" twice and prints every change of
   the line. Expected: "BUSY (sign shown, count 1 of 4)" right after the

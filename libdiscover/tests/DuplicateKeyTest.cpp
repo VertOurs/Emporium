@@ -200,6 +200,27 @@ private Q_SLOTS:
         QCOMPARE(PreferredDuplicate::replaces(candidateInstalled, shownInstalled, candidatePreferred, sameSource), replaces);
     }
 
+    // Lot 12: the icon of a package without AppStream metadata (the cards of the selection)
+    void testPackageIcon()
+    {
+        const auto themeOfMageia = [](const QString &name) {
+            // firefox installed: /usr/share/icons/hicolor/48x48/apps/firefox.png
+            return name == u"firefox"_s;
+        };
+        QCOMPARE(PackageAliases::iconName(u"firefox"_s, themeOfMageia), u"firefox"_s);
+        // thunderbird is not installed and no theme has its icon: the generic one
+        QCOMPARE(PackageAliases::iconName(u"thunderbird"_s, themeOfMageia), u"applications-other"_s);
+        // Never asked to the theme: a path, a blank, nothing
+        const auto anything = [](const QString &) {
+            return true;
+        };
+        QCOMPARE(PackageAliases::iconName(u"/usr/share/icons/x.png"_s, anything), u"applications-other"_s);
+        QCOMPARE(PackageAliases::iconName(u"../x"_s, anything), u"applications-other"_s);
+        QCOMPARE(PackageAliases::iconName(u"a b"_s, anything), u"applications-other"_s);
+        QCOMPARE(PackageAliases::iconName(QString(), anything), u"applications-other"_s);
+        QCOMPARE(PackageAliases::iconName(QString(PackageAliases::maxNameLength + 1, u'a'), anything), u"applications-other"_s);
+    }
+
     void testPackageAliasesBadInput()
     {
         // Not package names: empty, a space, a shell character, a path, too long
