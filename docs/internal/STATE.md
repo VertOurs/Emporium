@@ -547,6 +547,17 @@ Checked:
   application: KColorChooser from Flathub"; before `InstalledMetainfo.h` the
   RPM could not be listed at all (deduced from `resultsByComponents()`; the
   unchanged program was not run on this case).
+- Review of 14 Dec. (PR 11, commit 95ca9ea7d): at the end of
+  `InstalledMetainfo::resolve()`, `work->next = nullptr` destroyed the
+  running lambda, then `changed()`, one of its captures, was called: a use
+  after free, reached whenever a package was found (the run above passed by
+  luck). `changed` is now copied before that line. Checked on the pattern
+  alone, outside Emporium (same captures, `g++ -std=c++20
+  -fsanitize=address`): before, "AddressSanitizer: heap-use-after-free" in
+  `std::function`; after, no error and the callback runs. `tools/check.sh`
+  was not run for this change: `dnf` could not resolve www.mageia.org in
+  the session's `mageia:10` container, so its build is not verified; the
+  owner's build in the VM (`tools/build-mageia.sh build`) is the first one.
 
 Limits:
 
