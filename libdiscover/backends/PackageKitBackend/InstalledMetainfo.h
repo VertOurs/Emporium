@@ -94,9 +94,12 @@ inline void resolve(QObject *context, const AppStream::ComponentBox &components,
         if (work->todo.isEmpty()) {
             qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "InstalledMetainfo: done," << work->learnt << "package(s) found";
             const int learnt = work->learnt;
+            // Copied first: clearing work->next destroys this lambda and what it captured, "changed"
+            // included. Nothing captured is read after that line.
+            const auto done = changed;
             work->next = nullptr; // the last reference to this function is the one running
             if (learnt > 0) {
-                changed();
+                done();
             }
             return;
         }
