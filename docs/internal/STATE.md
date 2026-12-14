@@ -22,8 +22,17 @@ proves it, or says "not verified".
   (https://github.com/VertOurs/Emporium/pull/2).
 - The brief of the session (13 points, from the owner's acceptance tests of
   12 Dec. in a fresh Mageia 10 VM) and what was done for each: "Session of
-  14 Dec. (lot 12)" below. Points are done in order; the block above says
-  where to resume.
+  14 Dec. (lot 12)" below. Points are done in order; the first line of this
+  block says where to resume.
+- Last point finished: 11. Sections A (bugs 1 to 6), B (7 to 10) and C (11)
+  are done, checked in `mageia:10` and pushed. Next: section D, points 12
+  (Flatpak for me only or for the whole computer) and 13 (another Flatpak
+  repository from a file or an address), which the brief allows only once A,
+  B and C are done.
+- Pull request "Lot 12 : corrections de la recette du 12 déc."
+  (`claude/lot12-recette` into `claude/lot11-finishing`), not merged: its
+  link is in "Recette du 15 déc." below.
+- What the owner has to test: "Recette du 15 déc." below.
 - urpmi is banned (owner's rule, 12 Dec.): dnf (dnf5) only, in the code, the
   scripts, the documentation and the test commands.
 - To check a change: `tools/check.sh` (add `--screenshots` when the interface
@@ -35,6 +44,62 @@ proves it, or says "not verified".
 The owner ran two acceptance tests on 12 Dec. in a fresh Mageia 10 VM
 (Plasma 6.5.5), on `claude/lot11-finishing` at `85cc19d`. This session works
 through what they found, alone, in the order of the brief.
+
+### Recette du 15 déc.
+
+Checklist for the owner, in the Mageia 10 VM, on `claude/lot12-recette`
+(`tools/build-mageia.sh`, then `tools/build-mageia.sh run`). One line per
+point done: the gesture, then what is expected. Everything was checked in a
+`mageia:10` container on 14 Dec.; what a container cannot show (password
+dialogs, the look on a real screen) is what this list is for.
+
+- [ ] 1. Remove an RPM (for instance kmines, installed just before): the
+      Cancel button turns grey as soon as the progress bar moves, and the
+      removal ends with the Install button back, never with "annulé". Same
+      for an installation. During the first second (before the password)
+      Cancel still works and nothing is removed.
+- [ ] 2. With Flathub on, start the installation of a Flatpak (KColorChooser)
+      and click Cancel during the download, with Emporium started from a
+      terminal (`QT_FORCE_STDERR_LOGGING=1 tools/build-mageia.sh run`): no
+      line "Cannot read property 'isInstalled' of undefined".
+- [ ] 3. Sources, "Logiciels non libres et codecs": at the click a turning
+      sign shows right next to the switch, with "1 sur 4", then "2 sur 4"…;
+      the switch only moves when the four are done. Click again: same thing
+      the other way, the switch stays on until the end. One password when
+      turning on.
+- [ ] 4. Sources, the line "Flathub" (Flatpak logo, one switch, no "Ajouter
+      Flathub" button): turn it off, `flatpak remotes` in a terminal no
+      longer lists flathub; turn it on, a turning sign shows while the list
+      of applications is downloaded, then `flatpak remotes` lists it again
+      and a search finds Flatpak applications. Then, with Emporium open:
+      `flatpak remote-delete flathub` in a terminal, the switch goes off by
+      itself within a few seconds; `flatpak remote-add flathub
+      https://dl.flathub.org/repo/flathub.flatpakrepo`, it comes back on,
+      without restarting Emporium.
+- [ ] 5. `dnf install kcolorchooser` (or from Emporium), Flathub on: search
+      "kcolorchooser": one entry, marked as installed; its page says "De
+      Mageia" with "Supprimer"; it is in "Installées".
+- [ ] 6. Explore, the selection: the cards of Firefox, Thunderbird, GIMP and
+      Krita have their name and their icon (with Flathub on). Without
+      Flathub, the card of Firefox has the Firefox icon; Thunderbird, GIMP
+      and Krita, not installed, keep a generic icon (known limit).
+- [ ] 7. Explore: the categories are at the top, the selection under them.
+- [ ] 8. Menu, "À propos": "Basé sur KDE Discover 6.5.6" is in the first
+      card, under "Emporium 0.11.0", without scrolling.
+- [ ] 9. Install a Flatpak, start it once, remove it (the button says
+      "Supprimer"): the page then shows "… n'est plus installé, mais ses
+      réglages et ses données sont encore sur cet ordinateur." with a button
+      "Supprimer". If the label that was "horrible" is another one, say
+      which.
+- [ ] 10. Start from a terminal with
+      `QT_LOGGING_RULES="org.kde.plasma.libdiscover.backend.packagekit.info=true"`:
+      the line "urpmi alignment: urpmi uses no online Tainted or Nonfree
+      medium" now ends with "(left out: 1 medium/media of the installation
+      disc…: Nonfree Release (Installer))". If it does not name that
+      medium, send `/etc/urpmi/urpmi.cfg`.
+- [ ] 11. Read "Mesures de la recette du 12 déc. 2026" in `docs/POLKIT.md`
+      and choose one of the four options for "installer puis supprimer".
+      Nothing was changed on the system.
 
 ### Bench
 
@@ -1923,6 +1988,18 @@ decisions; both were set to the most conservative choice.
   not reproduced).
 
 ## Things that cost time (do not rediscover)
+
+- `tools/check.sh` can fail once on a known warning cut in two (14 Dec.):
+  "…SoukApplicationPage: Created graphical object was not placed
+  dbus-daemon[88637]: in the graphics scene." The session bus of the run
+  wrote a line into the middle of a message of the program, so the accepted
+  pattern no longer matched. The same tree passed on the next run. The
+  commit `d7496ebae` (documentation only) was made on that failed run, by a
+  mistake in the command; the check passed on it right after.
+- `cmake --build … | tail` hides a failed build (the status is the one of
+  `tail`): the install step then ships the old plugins, and the program says
+  "Plugin … doesn't have the right IID" and loads no backend. Lost twenty
+  minutes on 14 Dec.
 
 - Mageia 10 has no `dnf config-manager` without the package
   `dnf5-command(config-manager)` ("Argument config-manager inconnu", owner's
