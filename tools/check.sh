@@ -214,7 +214,7 @@ export QT_FORCE_STDERR_LOGGING=1
 # The upstream tests that pass without services (PackageKit, Flatpak, a
 # network connection); the other ones fail or time out on a pristine Discover
 # too in a mageia:10 container.
-EMPORIUM_TESTS='^(CategoriesTest|DuplicateKeyTest|FlatpakProgressTest|RemovalConfirmationTest|SelectionParserTest|UrpmiMediaTest|listbackends|listmodes)$'
+EMPORIUM_TESTS='^(CancelPolicyTest|CategoriesTest|DuplicateKeyTest|FlatpakProgressTest|RemovalConfirmationTest|SelectionParserTest|UrpmiMediaTest|listbackends|listmodes)$'
 
 step "Unit tests of Emporium"
 TEST_LOG=$LOG_DIR/tests.log
@@ -322,7 +322,9 @@ done
 step "Keyboard paths (tools/tests/interactions.qml)"
 log=$LOG_DIR/interactions.log
 rc=0
-timeout 240 dbus-run-session -- \
+# EMPORIUM_DUMMY_PHASE_MS: the transactions of the dummy backend last long
+# enough for the path of the Cancel button (DummyHold.h)
+EMPORIUM_DUMMY_PHASE_MS=2800 timeout 300 dbus-run-session -- \
     "$PREFIX/bin/emporium" --test "$ROOT/tools/tests/interactions.qml" > "$log" 2>&1 || rc=$?
 # With --test the exit code is the number of QML warnings, known ones
 # included, so judge the run on its log instead.

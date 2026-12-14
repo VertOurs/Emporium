@@ -130,7 +130,8 @@ void DiscoverBackendsFactory::processCommandLine(QCommandLineParser *parser, boo
         return;
     }
 
-    QStringList backends = test //
+    // Emporium (lot 12): "--test" with "--backends" runs the script on the backends named, to check on the real ones
+    QStringList backends = test && !parser->isSet(QStringLiteral("backends")) //
         ? QStringList{QStringLiteral("dummy-backend")} //
         : parser->value(QStringLiteral("backends")).split(QLatin1Char(','), Qt::SkipEmptyParts);
     for (auto &backend : backends) {

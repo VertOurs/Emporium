@@ -15,6 +15,10 @@ Base: KDE Discover `v6.5.6`.
 
 ### Added
 
+- `emporium --test SCRIPT.qml --backends NAMES` runs a test script on real
+  backends; `tools/tests/real/` has the scripts used in the `mageia:10`
+  bench (they really install and remove packages; `tools/check.sh` never
+  runs them).
 - `ROADMAP.md` (in French): a proposal of scope for V1 and V2, to be
   validated by the owner.
 - Emporium has its own version, 0.11.0, defined in `EmporiumVersion.cmake`
@@ -62,6 +66,19 @@ Base: KDE Discover `v6.5.6`.
 
 ### Fixed
 
+- Cancel during the removal or the installation of an RPM (owner, Mageia 10,
+  12 Dec.): the click was accepted, rpm went on to the end, then the task was
+  reported as cancelled. The dnf5 backend of PackageKit 1.3.5 ignores a
+  cancel and never says that cancelling is no longer possible. The Cancel
+  button is now off as soon as dnf works (it stays on during the first step,
+  where stopping is real), and a task that PackageKit reports as cancelled
+  although the packages were removed or installed is reported as done.
+  From Discover: the Cancel button of an application did not follow the
+  transaction at all (an assignment removed its binding); it does now, and
+  it can be reached with the Tab key.
+- The page of an application printed "Cannot read property 'isInstalled' of
+  undefined" when one of its sources went away (after a Flatpak
+  installation was cancelled).
 - `tools/check.sh` failed two keyboard paths in a French session (the
   category chips): the test looked for the English name of a category that
   is translated. It now compares with the translated name; all paths pass

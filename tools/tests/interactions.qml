@@ -16,7 +16,7 @@ import org.kde.kirigami as Kirigami
  *
  * Each step runs, then the next one runs "wait" milliseconds later (the
  * interface works with queued signals and animations). A step that throws
- * fails its test. The log ends with "interactions: N passed, M failed".
+ * fails its test; a step that returns "again" runs once more after the pause. The log ends with "interactions: N passed, M failed".
  */
 Item {
     id: root
@@ -31,6 +31,7 @@ Item {
     property var installedTypes: []
     property var otherResource: null
     property Item pageBefore: null
+    property bool wasInstalled: false
     // The categories of the dummy backend are translated ("factice 2.1" in
     // French): the chips and the page show the translated name
     readonly property string subCategory: i18ndc("libdiscover", "Category", "dummy 2.1")
@@ -365,6 +366,61 @@ Item {
                 () => {
                     verify(!page.showsProgressInline, "scrolled down, the footer takes over");
                     page.flickable.contentY = 0;
+                },
+            ],
+        },
+        {
+            // Lot 12 (owner's test, 2026-12-12: Cancel clicked during a removal, the removal went on).
+            // For this run the dummy backend paces its transactions (EMPORIUM_DUMMY_PHASE_MS, set by
+            // tools/check.sh; DummyHold.h): a download that can be cancelled, then a commit that cannot.
+            // At the end the application is in the other state (installed or not) for the tests below.
+            name: "Cancel follows the transaction: Tab and Space cancel a task that allows it; once it cannot be cancelled the button is off, Space does nothing and the task ends as done",
+            steps: [
+                () => {
+                    // Still on the page of "dummy://dummy.1" that the tests above opened
+                    compare(typeName(page), "SoukApplicationPage", "page of the application");
+                    root.wasInstalled = page.application.isInstalled;
+                    const button = findItem(page, item => item.objectName === "installOrRemoveButton");
+                    verify(button !== null && button.visible, "the page has its Install or Remove button");
+                    page.forceActiveFocus(Qt.TabFocusReason);
+                    let reached = false;
+                    for (let presses = 0; presses < 30 && !reached; presses++) {
+                        key(Qt.Key_Tab);
+                        reached = appRoot.activeFocusItem === button;
+                    }
+                    verify(reached, "Tab reaches the button");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    const cancel = findItem(page, item => item.objectName === "cancelTransactionButton");
+                    verify(cancel !== null, "the progress and Cancel took the place of the button");
+                    verify(cancel.enabled, "Cancel is on while the task can be cancelled");
+                    compare(appRoot.activeFocusItem, cancel, "Cancel took over the keyboard focus of the button");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    const button = findItem(page, item => item.objectName === "installOrRemoveButton");
+                    verify(button !== null, "Space on Cancel stopped the task: the button is back");
+                    compare(page.application.isInstalled, root.wasInstalled, "state of the application after the cancel");
+                    compare(appRoot.activeFocusItem, button, "the button has the keyboard focus again");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    const cancel = findItem(page, item => item.objectName === "cancelTransactionButton");
+                    verify(cancel !== null, "the task runs again");
+                    if (cancel.enabled) {
+                        return "again";
+                    }
+                    verify(!cancel.enabled, "Cancel is off once the task cannot be cancelled");
+                    // Space on the button that is off: nothing may happen
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    if (findItem(page, item => item.objectName === "cancelTransactionButton") !== null) {
+                        return "again";
+                    }
+                    verify(findItem(page, item => item.objectName === "installOrRemoveButton") !== null, "the task ended: the button is back");
+                    compare(page.application.isInstalled, !root.wasInstalled, "the task went to its end, it was not cancelled");
                 },
             ],
         },
@@ -757,6 +813,8 @@ Item {
     property int stepIndex: 0
     property int passed: 0
     property int failed: 0
+    property int retries: 0
+    readonly property int maxRetries: 20
 
     function finishTest(error: string): void {
         const test = tests[testIndex];
@@ -779,12 +837,21 @@ Item {
         }
         const test = tests[testIndex];
         try {
-            test.steps[stepIndex]();
-            stepIndex++;
-            if (stepIndex >= test.steps.length) {
-                finishTest("");
+            // A step that returns "again" waits for something: it runs again
+            // after the next pause, at most maxRetries times
+            if (test.steps[stepIndex]() === "again") {
+                if (++retries > maxRetries) {
+                    throw new Error(`still waiting after ${maxRetries} tries`);
+                }
+            } else {
+                retries = 0;
+                stepIndex++;
+                if (stepIndex >= test.steps.length) {
+                    finishTest("");
+                }
             }
         } catch (error) {
+            retries = 0;
             finishTest(`step ${stepIndex + 1}: ${error.message}`);
         }
         stepTimer.restart();

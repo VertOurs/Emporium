@@ -72,6 +72,11 @@ Install, remove (pick a small application, e.g. `kcalc`)
 - [ ] The application is listed in Installed, next to the RPM applications
       that were already there (the page must not be empty).
 - [ ] Remove: the button comes back to Install.
+- [ ] (s) While a task runs, Tab reaches Cancel (it takes the place and the
+      keyboard focus of the Install or Remove button) and Space cancels.
+- [ ] Mageia 10: Cancel is grey as soon as the download or the removal of an
+      RPM has started (PackageKit's dnf5 backend cannot stop there), and the
+      task ends as installed or removed, never as "cancelled".
 - [ ] An application available as RPM and as Flatpak (Pinta, Shotwell, with
       Flathub added): one entry in the search results; on its page the source
       button under Install lists both, and switching changes the page.
@@ -115,6 +120,23 @@ Command line (same options as Discover)
       sub-category chips, on top of Explore.
 
 Report each failure with the page, the steps and the terminal output.
+
+## Scripts on the real backends (test bench only)
+
+`emporium --test SCRIPT.qml --backends NAMES` runs a script of
+`tools/tests/real/` on the backends named. These scripts really install and
+remove packages: run them in a throw-away `mageia:10` container (set up as
+`docs/internal/STATE.md` says, with a polkit rule that answers yes), never on
+a machine in use. Each one was run on 14 Dec. 2026 in that container.
+
+- `tools/tests/real/cancel-late.qml` with `--backends packagekit-backend`:
+  presses Install or Remove on the page of KMines and tries Cancel once the
+  package manager is at work. Expected on Mageia 10: "Cancel is off: nothing
+  to press", then "END: installed: …, reported as cancelled: false". With
+  `EMPORIUM_TRUST_ALLOW_CANCEL=1` in the environment (the behaviour of
+  Discover) the script presses Cancel, PackageKit answers "cancelled" after
+  the work is done, and the end line still says "reported as cancelled:
+  false".
 
 ## When Mageia's applet shows updates and Emporium says "Up to date"
 

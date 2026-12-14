@@ -10,37 +10,208 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- session de nuit du 11 déc., point en cours : aucun (points 1 à 5 faits,
-  puis vérifiés dans `mageia:10` le 11 déc. au matin)
-- Branch: `claude/lot11-finishing`, from `claude/lot10-finishing` at
-  `76276ffa4` (which comes from `claude/lot9-repo-alignment`,
-  `claude/lot8-progress`, `claude/lot7-bugs-real-machine` and `Main` at
-  `725819349`). Never work on `master` or `Plasma/6.5`: they are KDE's
-  branches. Nothing is merged into `Main`.
-- Pull request "Lots 7 à 10" (`claude/lot10-finishing` into `Main`):
-  https://github.com/VertOurs/Emporium/pull/1, opened on 10 Dec., not merged.
-- Last point finished: 5 (`ROADMAP.md`, rule 17 of `CLAUDE.md`). Next:
-  nothing planned by the brief of the night. The owner's tests come first
-  (list at the end of `ROADMAP.md`), then their choices on `docs/POLKIT.md`
-  and on the roadmap.
-- Pull request "Lot 11" (`claude/lot11-finishing` into `Main`), to merge
-  after "Lots 7 à 10": https://github.com/VertOurs/Emporium/pull/2, opened
-  on 11 Dec., not merged.
-- The night itself ran in Ubuntu 26.04 only (no Mageia mirror). A second
-  session, on 11 Dec. in the morning, after the owner opened the network,
-  built in `mageia:10`, ran `tools/check.sh --screenshots` there (all
-  passed) and the checks the night had left "not verified" for points 1, 2
-  and 4: read "Checks in mageia:10 (11 Dec., second session)" first. What
-  is still not verified needs the real machine (a password dialog, a title
-  bar).
-- The session reaches the web through a proxy that only allows the hosts
-  of the environment's network settings; the Mageia mirror
-  (`distrib-coffee.ipsl.jussieu.fr`), `dl.flathub.org`, `fwupd.org`,
-  `invent.kde.org` and `src.fedoraproject.org` answered on 11 Dec. from
-  about 05:50 UTC (`curl`).
+- session du 14 déc., point en cours : 3 (points 1 et 2 faits)
+- Branch: `claude/lot12-recette`, from `claude/lot11-finishing` at
+  `82f0b3cc7` (which comes from `claude/lot10-finishing`,
+  `claude/lot9-repo-alignment`, `claude/lot8-progress`,
+  `claude/lot7-bugs-real-machine` and `Main` at `725819349`). Never work on
+  `master` or `Plasma/6.5`: they are KDE's branches. Nothing is merged, and
+  nothing is pushed to `claude/lot10-finishing` or `claude/lot11-finishing`.
+- Pull requests open, not merged: "Lots 7 à 10"
+  (https://github.com/VertOurs/Emporium/pull/1) and "Lot 11"
+  (https://github.com/VertOurs/Emporium/pull/2).
+- The brief of the session (13 points, from the owner's acceptance tests of
+  12 Dec. in a fresh Mageia 10 VM) and what was done for each: "Session of
+  14 Dec. (lot 12)" below. Points are done in order; the block above says
+  where to resume.
+- urpmi is banned (owner's rule, 12 Dec.): dnf (dnf5) only, in the code, the
+  scripts, the documentation and the test commands.
 - To check a change: `tools/check.sh` (add `--screenshots` when the interface
   changed on purpose), inside the `mageia:10` container described under
-  "Test bench".
+  "Session of 14 Dec.", "Bench".
+
+## Session of 14 Dec. (lot 12, fixes of the acceptance test of 12 Dec.)
+
+The owner ran two acceptance tests on 12 Dec. in a fresh Mageia 10 VM
+(Plasma 6.5.5), on `claude/lot11-finishing` at `85cc19d`. This session works
+through what they found, alone, in the order of the brief.
+
+### Bench
+
+A `mageia:10` container (image `sha256:384eb924d1ee…`, the one of 11 Dec.).
+The Mageia mirror (`distrib-coffee.ipsl.jussieu.fr`) and `dl.flathub.org`
+answered (`curl`, 14 Dec. 05:16 UTC). "Checked" in this section means: in
+that container, on 14 Dec. Set up without urpmi:
+
+- `--network host`; the certificate of the session's proxy into
+  `/etc/pki/ca-trust/source/anchors` (`update-ca-trust`); `proxy=` in
+  `/etc/dnf/dnf.conf`; in `/etc/yum.repos.d/*.repo` the `mirrorlist=` lines
+  commented and `baseurl=` set to the HTTPS mirror.
+- `tools/build-mageia.sh deps` (dnf5 5.4.0.0: 1759 packages installed,
+  exit code 0; this is the first run of `deps` through dnf that is
+  verified, the point left open on 12 Dec.), then `dnf install -y
+  x11-server-xvfb imagemagick xdotool openbox flatpak rsync librsvg fwupd
+  locales-fr locales-en sudo which procps-ng diffutils` and `dnf reinstall -y
+  locales locales-fr locales-en` (in place of `urpmi --replacepkgs`;
+  `locale -a` then lists `fr_FR.UTF-8` and `en_US.UTF-8`).
+- `rpm -q`: packagekit 1.3.5-1.1.mga10 (`pkgcli backend`: dnf5), appstream
+  1.1.1, flatpak 1.16.6-1.3, fwupd 2.1.1, libdnf5-plugin-appstream
+  5.4.0.0-3, kirigami-addons 1.11.0.
+- `dbus-daemon --system --fork`; `/usr/lib/polkit-1/polkitd` with a rule in
+  `/etc/polkit-1/rules.d/` that logs every check and answers yes to the test
+  user (no logind session in a container: no password dialog can show).
+- An unprivileged user, `tester`; the tree is copied to its home and
+  `tools/check.sh` runs there.
+- Sources read: the source packages of Mageia 10 from the mirror
+  (`SRPMS/core/updates` and `release`): `packagekit-1.3.5-1.1.mga10`,
+  `packagekit-qt-1.1.4-1.mga10`, `flatpak-1.16.6-1.3.mga10`, unpacked with
+  `rpm2archive`.
+
+`tools/check.sh` on the unchanged `82f0b3cc7`: all checks passed (8 unit
+tests, 9 headless starts, 22 keyboard paths, identity).
+
+New for the bench: `emporium --test SCRIPT.qml --backends NAMES` runs a
+script on the backends named (without `--backends` it is the dummy backend,
+as before; one condition in `DiscoverBackendsFactory.cpp`). The scripts that
+really install or remove something are in `tools/tests/real/` and are never
+run by `tools/check.sh`.
+
+### Point 1: Cancel during the removal of an RPM
+
+Owner's report (12 Dec., twice): Cancel clicked while an RPM is removed; rpm
+removes everything, then PackageKit answers "cancelled" and Emporium says
+"cancelled".
+
+Cause, read in `packagekit-1.3.5-1.1.mga10.src.rpm`:
+
+- `backends/dnf5/pk-backend-dnf5.cpp`: `pk_backend_cancel()` has an empty
+  body. `grep -n -i cancel backends/dnf5/*` finds only that function and the
+  role `PK_ROLE_ENUM_CANCEL`: the backend never calls
+  `pk_backend_job_set_allow_cancel()` and never looks whether its job was
+  cancelled (`dnf5_transaction_thread` in `dnf5-backend-thread.cpp` runs
+  `goal.resolve()`, `trans.download()` and `trans.run()` in a row).
+- `src/pk-transaction.c`, `pk_transaction_cancel()`: a transaction that has
+  not started (`state <= PK_TRANSACTION_STATE_READY`: it waits for its turn
+  or for the password) is ended at once with "cancelled"; otherwise the
+  daemon sets the exit code to "cancelled" and calls the empty function.
+- So "allow-cancel" is true from the first second to the last on Mageia 10,
+  and following it alone, as the brief asked, cannot fix anything.
+
+Reproduced without Emporium (a Python script on the system bus, one
+connection, user `tester`): `RemovePackages` of kmines, `Cancel` sent when
+the status turns to "running". Output: "AllowCancel at creation True",
+"Cancel accepted by the daemon", "status cancel", "AllowCancel False" (set
+by the daemon itself), "status remove", 19 `Package` signals "removing",
+"FINISHED exit=cancelled"; then `rpm -q kmines`: "package kmines is not
+installed". The owner's case, exactly.
+
+A second defect, in the interface (from Discover):
+`InstallApplicationButton.qml` bound `enabled` of its Cancel action to
+`listener.isCancellable`, then wrote `enabled = true` each time the action
+showed and `enabled = false` after a click. The first assignment removes
+the binding: the button did not follow the transaction at all.
+
+Fix:
+
+- `CancelPolicy.h` (new, no dependency on PackageKit): Cancel is allowed
+  when PackageKit allows it and either the transaction is the simulation
+  (the first step of every install and removal; stopping there is
+  Emporium's own doing), or the backend has not started (status "wait" or
+  "waiting for authentication"), or the backend is not one that ignores
+  cancel. The only backend listed is `dnf5`, compared with the property
+  `BackendName` of the daemon. On Mageia 10 the button is therefore on
+  during the first second (simulation, question about other applications,
+  password) and off as soon as dnf works: grey, not hidden, so that the
+  progress bar does not change width.
+- `CancelOutcome.h` (new): the part that talks to PackageKit. When
+  PackageKit says "cancelled" for a real install or removal, the names of
+  the packages are resolved again (`Resolve`, filter "installed") and the
+  transaction ends as done when the removal left none of them installed, or
+  the installation all of them; otherwise as cancelled. The decision is
+  logged at info level ("CancelOutcome: PackageKit said cancelled for … -
+  it was done anyway: not reported as cancelled").
+- `PKTransaction.cpp` (KDE's file): four one-line calls (rule 17).
+- `InstallApplicationButton.qml`: `enabled: listener.isCancellable &&
+  !asked`, no assignment to `enabled`. The Cancel button can be reached with
+  Tab like the button it replaces, and the loader (a focus scope) keeps the
+  keyboard focus when one button replaces the other.
+- Installation: same code path, same checks below.
+
+Checked:
+
+- `CancelPolicyTest` (new): the table of cases, the names of the owner's
+  test, and bad input for the names sent back to PackageKit (a path, shell
+  characters, 257 characters, 600 names).
+- Keyboard path "Cancel follows the transaction…" in
+  `tools/tests/interactions.qml`: Tab reaches the button, Space starts the
+  task, Cancel has the focus and Space cancels; a second run: Cancel turns
+  off when the task can no longer be cancelled, Space does nothing, the task
+  ends as done and the focus is back on the button. The dummy backend paces
+  its transactions for that run (`DummyHold.h`, new; variable
+  `EMPORIUM_DUMMY_PHASE_MS` set by `tools/check.sh`; one line in
+  `DummyTransaction.cpp`). `tools/check.sh`: all checks passed, 9 unit
+  tests, 23 keyboard paths.
+- Real dnf5 backend, `emporium --test tools/tests/real/cancel-late.qml
+  --backends packagekit-backend` (the script presses Install or Remove on
+  the page of KMines, and Cancel once the progress is at 50 % or more if
+  the button is on):
+  1. kmines not installed: "Cancel on" for 0.2 s (simulation), then "Cancel
+     off" from the start of the download to the end; "the package manager
+     is at work and Cancel is off: nothing to press"; "END: installed: true,
+     reported as cancelled: false"; `rpm -q kmines`: installed.
+  2. The same with `EMPORIUM_TRUST_ALLOW_CANCEL=1` (a variable for the bench
+     that follows allow-cancel alone, as Discover does), kmines installed:
+     "pressing Cancel" at 75 % of the removal; the log of the backend says
+     "CancelOutcome: PackageKit said cancelled for ("kmines") - installed
+     now: () (a removal) - it was done anyway: not reported as cancelled";
+     "END: installed: false, reported as cancelled: false"; `rpm -q kmines`:
+     not installed. This is the owner's case, now reported as done.
+  3. The same variable, kmines not installed: Cancel pressed at 100 % of the
+     installation; "installed now: ("kmines") (an installation) - it was
+     done anyway"; "END: installed: true, reported as cancelled: false".
+
+Not verified: a transaction that PackageKit really stops (cancelled while it
+waits for the password: no password dialog in a container), which must stay
+"cancelled"; the look of the grey button on the real machine.
+
+Found, not fixed:
+
+- The Updates page has its own Cancel (`PackageKitUpdater`), which follows
+  allow-cancel alone: on Mageia 10 it has the same defect (deduced from the
+  source above, not run).
+- With `autoremove` off (as Emporium asks), the dnf5 backend still removed
+  18 packages with kmines ("Removal of KMines takes 18 other packages and 0
+  other applications: no question", `dnf install kmines` just before): dnf5
+  removes the dependencies nothing else needs
+  (`clean_requirements_on_remove` is its default).
+- Opening the page of an application at one point of the keyboard paths
+  (after the page of a plain package) prints "QML BorderGroup: Binding loop
+  detected for property "color"" from
+  `org/kde/kirigamiaddons/components/FloatingButton.qml:132` (the arrows of
+  the screenshots, Kirigami Addons 1.11.0), 24 times; the unchanged
+  `82f0b3cc7` prints it too when its script is given the same step. The new
+  path was placed so that no page is opened there. Why it happens was not
+  looked for.
+
+### Point 2: QML error after a Flatpak installation is cancelled
+
+Owner's report: `SoukApplicationPage.qml:246: TypeError: Cannot read
+property 'isInstalled' of undefined`, after cancelling the installation of
+a Flatpak.
+
+Line 246 was `model.application.isInstalled` in the delegate of the list of
+sources of the page: when a row of that model goes away, its delegate lives
+a moment longer with roles that are undefined. Fix: the delegate has one
+property `resource` (`model.application ?? null`) and everything reads it
+(`plainPackage`, `installedElsewhere`, `checked`, the click, and
+`preferInstalledSource()`, which also read `action.model.application`);
+`appInfo.application` is tested too. The other readings of
+`model.` in the page (`displayOrigin`, `sourceIcon`, `availableVersion`)
+fall back to an empty text.
+
+Checked: `tools/check.sh`, all checks passed (the page opens, the keyboard
+paths that use it pass). Not verified: the owner's case itself, see
+"Point 4" for the run with the real Flathub.
 
 ## 12 Dec.: build dependencies through dnf
 
@@ -1423,11 +1594,13 @@ scratch tree; the other steps were never run as a whole.
 | `CMakeLists.txt` (root) | `WITH_KCM` and `WITH_NOTIFIER` off by default |
 | `discover/CMakeLists.txt` | program name, desktop and metainfo files, icon, no `snap:` and `apt:` handlers; includes `EmporiumVersion.cmake` |
 | `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews` saved when changed; `restore()` keeps the maximised state; `openApplication()` does not open a plain package in place of the application |
-| `libdiscover/backends/PackageKitBackend/PKTransaction.cpp` | removal asks for confirmation only when other applications go too, with a text for beginners; raw status logged at debug level |
+| `libdiscover/backends/PackageKitBackend/PKTransaction.cpp` | removal asks for confirmation only when other applications go too, with a text for beginners; raw status logged at debug level; four one-line calls into `CancelOutcome.h` (when Cancel is allowed, what a "cancelled" transaction really did) |
+| `libdiscover/DiscoverBackendsFactory.cpp` | `--test` with `--backends` uses the backends named instead of the dummy one (one condition) |
+| `libdiscover/backends/DummyBackend/DummyTransaction.cpp` | one call into `DummyHold.h`: transactions paced for the keyboard paths when `EMPORIUM_DUMMY_PHASE_MS` is set |
 | `libdiscover/backends/PackageKitBackend/PackageKitUpdater.cpp` | progress per package logged at debug level |
 | `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.h` | overall progress weighted by download size (`FlatpakProgress.h`); operations logged at debug level |
 | `discover/qml/TransactionProgressIndicator.qml` | `busy`: frame at 0 %, sliding segment, light over the bar |
-| `discover/qml/InstallApplicationButton.qml` | the indicator is `busy` while the task runs |
+| `discover/qml/InstallApplicationButton.qml` | the indicator is `busy` while the task runs; Cancel follows `isCancellable` (no assignment to `enabled`), can be reached with Tab and keeps the keyboard focus of the button it replaces |
 | `discover/qml/ProgressView.qml` | the bar is indeterminate while a task runs at 0 % |
 | `discover/qml/DiscoverInlineMessage.qml` | the icon of a message about work in progress (`view-refresh`) turns |
 | `discover/qml/ApplicationDelegate.qml` | no Install button in list rows, only the progress of a running task |
@@ -1450,7 +1623,7 @@ scratch tree; the other steps were never run as a whole.
 | `libdiscover/resources/ResourcesProxyModel.cpp` | applications merged by normalised identifier and by the list of pairs; one upstream condition corrected in `removeDuplicates()`; role `type` and property `grouped` (sorted by type first, for the sections of Installed) |
 | `libdiscover/resources/ResourcesProxyModel.h` | same |
 | `libdiscover/resources/ResourcesUpdatesModel.cpp` | `UseOfflineUpdates` read from `discoverrc` |
-| `libdiscover/tests/CMakeLists.txt` | `DuplicateKeyTest` |
+| `libdiscover/tests/CMakeLists.txt` | `DuplicateKeyTest`, `RemovalConfirmationTest`, `FlatpakProgressTest`, `UrpmiMediaTest`, `CancelPolicyTest` |
 | `libdiscover/resources/discoverabstractnotifier.notifyrc` | icon and desktop entry of Emporium |
 
 `discover/org.kde.discover.desktop.cmake` and
