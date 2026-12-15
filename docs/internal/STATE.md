@@ -1,5 +1,5 @@
 <!--
-SPDX-FileCopyrightText: 2026 Raphaël Perrin
+SPDX-FileCopyrightText: 2026 VertOurs
 SPDX-License-Identifier: CC0-1.0
 -->
 
@@ -10,30 +10,28 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- session du 14 déc., point en cours : aucun (points 1 à 13 faits)
-- Branch: `claude/lot12-recette`, from `claude/lot11-finishing` at
-  `82f0b3cc7` (which comes from `claude/lot10-finishing`,
-  `claude/lot9-repo-alignment`, `claude/lot8-progress`,
-  `claude/lot7-bugs-real-machine` and `Main` at `725819349`). Never work on
-  `master` or `Plasma/6.5`: they are KDE's branches. Nothing is merged, and
-  nothing is pushed to `claude/lot10-finishing` or `claude/lot11-finishing`.
-- Pull requests open, not merged: "Lots 7 à 10"
-  (https://github.com/VertOurs/Emporium/pull/1) and "Lot 11"
-  (https://github.com/VertOurs/Emporium/pull/2).
-- The brief of the session (13 points, from the owner's acceptance tests of
-  12 Dec. in a fresh Mageia 10 VM) and what was done for each: "Session of
-  14 Dec. (lot 12)" below. Points are done in order; the first line of this
-  block says where to resume.
-- Last point finished: 13. The thirteen points of the brief are done,
-  checked in `mageia:10` and pushed: sections A (bugs 1 to 6), B (7 to 10),
-  C (11) and D (12 and 13). Next: nothing planned; the owner's acceptance
-  test comes first ("Recette du 15 déc." below), then their choice in
-  `docs/POLKIT.md`.
-- Pull request "Lot 12 : corrections de la recette du 12 déc."
-  (`claude/lot12-recette` into `claude/lot11-finishing`):
-  https://github.com/VertOurs/Emporium/pull/11, opened on 14 Dec., not
-  merged.
-- What the owner has to test: "Recette du 15 déc." below.
+- 15 Dec. 2026: lots 7 to 12 are in `Main`. Proof: on GitHub, pull
+  requests #11 (into `claude/lot11-finishing`), #10 and #2 (into `Main`)
+  merged by the owner with "Squash and merge" on 15 Dec.; `Main` at
+  `4ed713e` "Lot 7 à 12 (#2)". #1 ("Lots 7 à 10") was closed without a
+  merge: all its commits were in #2. The branches `claude/lot10-finishing`,
+  `claude/lot11-finishing` and `claude/lot12-recette` are deleted.
+- `Main` at `4ed713e` is the commit the owner tested in the VM on 15 Dec.
+  (`356df49`) plus rule 18 in `CLAUDE.md`: `git diff --stat 356df49
+  4ed713e` lists `CLAUDE.md` only (4 insertions).
+- Start every session from `Main`, on a new branch, and open a pull
+  request. `Main` only takes "Squash and merge" of signed commits (ruleset
+  "default-branch": pull request, linear history, signed commits): never
+  push to `Main`. Never work on `master` or `Plasma/6.5`: they are KDE's
+  branches.
+- Acceptance test of 15 Dec. (owner, fresh Mageia 10 VM, `356df49`): the 13
+  points of "Recette du 15 déc." below pass, and the build passes. What it
+  found is lot 13 in `ROADMAP.md`. The owner chose option 3 of
+  `docs/POLKIT.md` (keep the authorisation for 1 hour); how to offer it is
+  open.
+- Next: the quality lot, then lot 13 (`ROADMAP.md`), each in an
+  autonomous session; the owner is mostly away until the weekend of
+  19 Dec. and merges each pull request as time allows.
 - urpmi is banned (owner's rule, 12 Dec.): dnf (dnf5) only, in the code, the
   scripts, the documentation and the test commands.
 - To check a change: `tools/check.sh` (add `--screenshots` when the interface
