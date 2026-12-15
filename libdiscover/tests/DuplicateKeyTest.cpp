@@ -83,7 +83,8 @@ private Q_SLOTS:
         const QStringList flathubPinta = ResourcesProxyModel::sameApplicationIds(u"com.github.PintaProject.Pinta"_s, pairs);
         QVERIFY(flathubPinta.contains(u"pinta.desktop"_s));
         // Without a pair: the two spellings of the identifier
-        QCOMPARE(ResourcesProxyModel::sameApplicationIds(u"org.gnome.Shotwell"_s, pairs), (QStringList{u"org.gnome.shotwell"_s, u"org.gnome.shotwell.desktop"_s}));
+        QCOMPARE(ResourcesProxyModel::sameApplicationIds(u"org.gnome.Shotwell"_s, pairs),
+                 (QStringList{u"org.gnome.shotwell"_s, u"org.gnome.shotwell.desktop"_s}));
     }
 
     void testBadInput()
@@ -146,7 +147,8 @@ private Q_SLOTS:
         const auto shipped = ResourcesProxyModel::parseSameApplications(file.readAll());
         QCOMPARE(PackageAliases::packageNames(ResourcesProxyModel::sameApplicationIds(u"org.mozilla.firefox"_s, shipped)), QStringList{u"firefox"_s});
         QCOMPARE(PackageAliases::packageNames(ResourcesProxyModel::sameApplicationIds(u"org.mozilla.Thunderbird"_s, shipped)), QStringList{u"thunderbird"_s});
-        QVERIFY(ResourcesProxyModel::duplicateKey(u"org.mozilla.firefox"_s, shipped) != ResourcesProxyModel::duplicateKey(u"org.mozilla.Thunderbird"_s, shipped));
+        QVERIFY(ResourcesProxyModel::duplicateKey(u"org.mozilla.firefox"_s, shipped)
+                != ResourcesProxyModel::duplicateKey(u"org.mozilla.Thunderbird"_s, shipped));
     }
 
     // Lot 12: kcolorchooser installed as an RPM on Mageia 10 only showed as a Flatpak (owner,
@@ -226,7 +228,8 @@ private Q_SLOTS:
         // Not package names: empty, a space, a shell character, a path, too long
         QVERIFY(PackageAliases::packageNames({u"package:"_s, u"package:two words"_s, u"package:a;rm"_s, u"package:../etc"_s, u"package:$(id)"_s}).isEmpty());
         QVERIFY(PackageAliases::packageNames({u"package:"_s + QString(PackageAliases::maxNameLength + 1, u'a')}).isEmpty());
-        QCOMPARE(PackageAliases::packageNames({u"package:lib64qt6core6"_s, u"package:gtk+3.0"_s, u"package:lib64qt6core6"_s}), (QStringList{u"lib64qt6core6"_s, u"gtk+3.0"_s}));
+        QCOMPARE(PackageAliases::packageNames({u"package:lib64qt6core6"_s, u"package:gtk+3.0"_s, u"package:lib64qt6core6"_s}),
+                 (QStringList{u"lib64qt6core6"_s, u"gtk+3.0"_s}));
         // At most maxNames names
         QStringList many;
         for (int i = 0; i < 100; ++i) {

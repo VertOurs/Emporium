@@ -29,3 +29,12 @@ CMakeLists.txt.user*
 .idea
 .vscode
 /cmake-build*
+
+# Emporium: build directories of tools/build-mageia.sh and tools/check.sh are
+# covered by /build*/ above.
+# Python caches of tools/*.py and local virtual environments (the CI tools)
+__pycache__/
+*.pyc
+/.venv/
+# Local settings of the AI agent
+.claude/settings.local.json

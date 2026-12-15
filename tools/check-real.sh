@@ -1,0 +1,631 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Raphaël Perrin
+# SPDX-License-Identifier: BSD-3-Clause
+#
+# The acceptance test of Emporium that a machine can do, on the real
+# backends: PackageKit (dnf5) and Flatpak with Flathub. It
+#   1. sets up the bench: system bus, polkitd with a rule that logs every
+#      request and answers yes to the test user, an unprivileged user,
+#   2. for each scenario, prepares the starting state (package installed or
+#      not, Flathub present or not, for the user or the whole computer), runs
+#      a script of tools/tests/real/ as that user, and compares what the
+#      script and the system say with what docs/TESTING.md expects ("Scripts
+#      on the real backends"),
+#   3. counts what polkit was asked where docs/TESTING.md expects a number.
+#
+# It installs and removes packages, turns repositories on and off, and adds
+# and removes Flatpak remotes: it only runs as root inside a throw-away
+# container (mageia:10), and refuses anything else.
+#
+# Usage: tools/check-real.sh [--list] [SCENARIO...]
+#   no argument: every scenario, in order. Needs a build made by
+#   tools/check.sh (or any build with an install prefix, see below).
+#
+# Environment:
+#   EMPORIUM_BUILD_DIR   build directory (default: <repo>/build-check); the
+#                        program is $EMPORIUM_BUILD_DIR/prefix/bin/emporium
+#   EMPORIUM_REAL_USER   the unprivileged user (default: the owner of the
+#                        build, or "tester" when root owns it)
+# The file $EMPORIUM_BUILD_DIR/run-env, written by tools/check.sh, holds the
+# VARIABLE=value lines an instrumented build needs (the options of the
+# sanitizers): they are added to the environment of every run.
+
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+BUILD_DIR=${EMPORIUM_BUILD_DIR:-$ROOT/build-check}
+PREFIX=$BUILD_DIR/prefix
+LOG_DIR=$BUILD_DIR/real-logs
+RUN_HOME=$BUILD_DIR/real-home
+REAL=$ROOT/tools/tests/real
+FLATHUB=https://dl.flathub.org/repo/flathub.flatpakrepo
+FLATHUB_BETA=https://dl.flathub.org/beta-repo/flathub-beta.flatpakrepo
+KCOLORCHOOSER=org.kde.kcolorchooser
+
+SCENARIOS=(
+    pages
+    selection-without-flathub
+    group-switch
+    rpm-install
+    rpm-remove
+    rpm-install-cancel-pressed
+    rpm-remove-cancel-pressed
+    rpm-cancel-at-once
+    flathub-for-me
+    installed-source
+    selection-with-flathub
+    flatpak-cancel
+    flatpak-install
+    flatpak-remove-data
+    flatpak-add-repo
+    flathub-for-all
+    flathub-from-terminal
+)
+
+if [ "${1:-}" = "--list" ]; then
+    printf '%s\n' "${SCENARIOS[@]}"
+    exit 0
+fi
+if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
+    sed -n '4,/^$/{/^$/!p}' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    exit 0
+fi
+
+# --- Only in a throw-away container -------------------------------------------
+
+refuse() {
+    printf 'tools/check-real.sh: %s\n' "$*" >&2
+    echo "It installs and removes packages and changes the repositories: it only runs as root in a throw-away mageia:10 container (docs/TESTING.md)." >&2
+    exit 2
+}
+# /.dockerenv: written by Docker in every container (GitHub Actions included);
+# /run/.containerenv: the same for Podman.
+[ -e /.dockerenv ] || [ -e /run/.containerenv ] || refuse "this is not a container"
+[ "$(id -u)" = 0 ] || refuse "not run as root"
+command -v dnf > /dev/null || refuse "no dnf here"
+[ -x "$PREFIX/bin/emporium" ] || { echo "$PREFIX/bin/emporium not found: run tools/check.sh first" >&2; exit 2; }
+
+WANTED=("$@")
+[ "${#WANTED[@]}" -gt 0 ] || WANTED=("${SCENARIOS[@]}")
+for name in "${WANTED[@]}"; do
+    printf '%s\n' "${SCENARIOS[@]}" | grep -q -x -F -- "$name" || { echo "Unknown scenario: $name (see --list)" >&2; exit 2; }
+done
+
+# shellcheck source=tools/qml-log.sh
+source "$ROOT/tools/qml-log.sh"
+# Seen with the real backends only, on top of the warnings of tools/qml-log.sh
+REAL_KNOWN_WARNINGS=(
+)
+
+step() { printf '\n==> %s\n' "$*"; }
+
+# --- 1. The bench -------------------------------------------------------------
+
+step "Bench: packages, user, system bus, polkitd"
+
+BENCH_USER=${EMPORIUM_REAL_USER:-$(stat -c %U "$PREFIX/bin/emporium")}
+[ "$BENCH_USER" != root ] || BENCH_USER=tester
+id "$BENCH_USER" > /dev/null 2>&1 || useradd --create-home "$BENCH_USER"
+
+# What the scenarios need on top of the build dependencies. plasma-integration
+# is the KDE platform theme: without it no icon of the theme is found
+# (docs/internal/STATE.md, lot 12, point 6).
+BENCH_PACKAGES=(flatpak plasma-integration polkit dbus curl procps-ng locales-fr locales-en)
+rpm -q "${BENCH_PACKAGES[@]}" > /dev/null 2>&1 || dnf install -y "${BENCH_PACKAGES[@]}" > "$BUILD_DIR/real-dnf.log" 2>&1 \
+    || { tail -n 20 "$BUILD_DIR/real-dnf.log"; echo "could not install the packages of the bench" >&2; exit 1; }
+# The image ships the locales packages without their files
+for wanted_locale in fr_FR en_US; do
+    if ! locale -a 2> /dev/null | grep -q -i -E "^$wanted_locale\.utf-?8$"; then
+        dnf reinstall -y locales locales-fr locales-en >> "$BUILD_DIR/real-dnf.log" 2>&1 || true
+        break
+    fi
+done
+locale -a | grep -q -i -E '^fr_FR\.utf-?8$' || { echo "no fr_FR.UTF-8 locale (dnf reinstall locales locales-fr)" >&2; exit 1; }
+
+rm -rf "$LOG_DIR" "$RUN_HOME"
+mkdir -p "$LOG_DIR" "$RUN_HOME"/{config,cache,data,runtime,home/.qttest/config}
+chmod 700 "$RUN_HOME/runtime"
+# The runs write their own logs
+chown -R "$BENCH_USER": "$RUN_HOME" "$LOG_DIR"
+
+# The system bus. Services it starts (packagekitd, the system helper of
+# Flatpak) inherit its environment, a proxy included. packagekitd is left to
+# D-Bus activation: started by hand it crashed (docs/internal/STATE.md).
+system_bus_answers() {
+    dbus-send --system --dest=org.freedesktop.DBus --type=method_call --print-reply \
+        /org/freedesktop/DBus org.freedesktop.DBus.GetId > /dev/null 2>&1
+}
+if ! system_bus_answers; then
+    mkdir -p /run/dbus
+    # What a bus that is gone may have left (a container started again)
+    rm -f /run/dbus/system_bus_socket /run/dbus/pid /run/dbus/messagebus.pid
+    [ -s /etc/machine-id ] || dbus-uuidgen --ensure=/etc/machine-id
+    dbus-daemon --system --fork
+    system_bus_answers || { echo "the system bus did not start" >&2; exit 1; }
+fi
+
+# polkit: there is no logind session in a container, so polkit would ask a
+# password nobody can type. This rule answers yes to the test user and logs
+# every request, which is how the requests are counted.
+POLKIT_LOG=$LOG_DIR/polkitd.log
+cat > /etc/polkit-1/rules.d/00-emporium-bench.rules << EOF
+// Written by tools/check-real.sh of Emporium, for a throw-away test container.
+polkit.addRule(function(action, subject) {
+    polkit.log("emporium-bench check action=" + action.id + " user=" + subject.user);
+    if (subject.user == "$BENCH_USER") {
+        return polkit.Result.YES;
+    }
+});
+EOF
+chmod 644 /etc/polkit-1/rules.d/00-emporium-bench.rules
+# A polkitd started earlier writes somewhere else: this one takes its place
+/usr/lib/polkit-1/polkitd --replace > "$POLKIT_LOG" 2>&1 &
+POLKITD_PID=$!
+for _ in $(seq 1 50); do
+    grep -q 'Connected to the system bus' "$POLKIT_LOG" 2> /dev/null && break
+    sleep 0.2
+done
+grep -q 'Connected to the system bus' "$POLKIT_LOG" || { cat "$POLKIT_LOG"; echo "polkitd did not start" >&2; exit 1; }
+
+URPMI_CFG=/etc/urpmi/urpmi.cfg
+URPMI_BACKUP=$RUN_HOME/urpmi.cfg.before
+cleanup() {
+    kill "$POLKITD_PID" 2> /dev/null || true
+    rm -f /etc/polkit-1/rules.d/00-emporium-bench.rules
+    if [ -e "$URPMI_BACKUP" ]; then
+        cp "$URPMI_BACKUP" "$URPMI_CFG"
+        rm -f "$URPMI_BACKUP"
+    fi
+}
+trap cleanup EXIT
+
+# The environment of tools/check.sh: no display, its own home, logs on stderr.
+# The info lines of libdiscover are the decisions the scenarios read.
+RUN_ENV=(
+    "HOME=$RUN_HOME/home"
+    "XDG_CONFIG_HOME=$RUN_HOME/config"
+    "XDG_CACHE_HOME=$RUN_HOME/cache"
+    "XDG_DATA_HOME=$RUN_HOME/data"
+    "XDG_RUNTIME_DIR=$RUN_HOME/runtime"
+    QT_QPA_PLATFORM=offscreen
+    QT_QUICK_BACKEND=software
+    QT_QPA_PLATFORMTHEME=kde
+    QT_QUICK_CONTROLS_STYLE=org.kde.desktop
+    QT_FORCE_STDERR_LOGGING=1
+    "QT_LOGGING_RULES=qt.qpa.*=false;qml.debug=true;org.kde.plasma.libdiscover*.info=true"
+)
+if [ -s "$BUILD_DIR/run-env" ]; then
+    # Written by tools/check.sh in its build directory: VARIABLE=value lines,
+    # the options of the sanitizers. Anything else is left out.
+    while IFS= read -r line; do
+        if [[ $line =~ ^[A-Z_]+_OPTIONS=[A-Za-z0-9_=:./-]*$ ]] && [ "${#RUN_ENV[@]}" -lt 32 ]; then
+            RUN_ENV+=("$line")
+            echo "  from run-env: $line"
+        fi
+    done < "$BUILD_DIR/run-env"
+fi
+
+# as_user COMMAND...: run as the test user, in the environment of the runs
+# and with the variables of the install prefix (prefix.sh)
+as_user() {
+    # shellcheck disable=SC2016  # $0 and $@ are for the inner bash
+    runuser -u "$BENCH_USER" -- env "${RUN_ENV[@]}" "LC_ALL=${RUN_LOCALE:-en_US.UTF-8}" "LANG=${RUN_LOCALE:-en_US.UTF-8}" \
+        "LANGUAGE=${RUN_LOCALE_LANGUAGE:-en_US}" \
+        bash -c 'set +u; source "$0/prefix.sh"; exec "$@"' "$BUILD_DIR" "$@"
+}
+
+# --- Results --------------------------------------------------------------------
+
+CURRENT=
+FAILED=()
+PASSED=()
+SCENARIO_OK=1
+
+good() { printf '  ok: %s\n' "$*"; }
+bad() {
+    printf '  MISMATCH: %s\n' "$*"
+    SCENARIO_OK=0
+}
+# expect DESCRIPTION COMMAND...: the command must succeed
+expect() {
+    local what=$1
+    shift
+    if "$@" > /dev/null 2>&1; then good "$what"; else bad "$what"; fi
+}
+# expect_not DESCRIPTION COMMAND...: the command must fail
+expect_not() {
+    local what=$1
+    shift
+    if "$@" > /dev/null 2>&1; then bad "$what"; else good "$what"; fi
+}
+# expect_log DESCRIPTION FIXED-TEXT: the log of the last run has the text
+expect_log() { expect "$1" grep -a -q -F -- "$2" "$LAST_LOG"; }
+expect_no_log() { expect_not "$1" grep -a -q -F -- "$2" "$LAST_LOG"; }
+
+# --- polkit ---------------------------------------------------------------------
+
+POLKIT_MARK=0
+polkit_mark() { POLKIT_MARK=$(wc -l < "$POLKIT_LOG"); }
+# The actions polkit was asked about since the mark, one per line
+polkit_actions() {
+    tail -n +"$((POLKIT_MARK + 1))" "$POLKIT_LOG" | sed -n 's/^emporium-bench check action=\([A-Za-z0-9._-]*\) user=.*/\1/p'
+}
+# Those that ask for a password on a real session: the ones whose answer for
+# an active session is not a plain "yes" in the policy files of the system
+polkit_password_actions() {
+    local action
+    while IFS= read -r action; do
+        if ! pkaction --verbose --action-id "$action" 2> /dev/null | grep -q -E '^ *implicit active: +yes$'; then
+            echo "$action"
+        fi
+    done < <(polkit_actions)
+}
+# expect_polkit DESCRIPTION ACTION COUNT: polkit was asked COUNT times about ACTION
+expect_polkit() {
+    local count
+    count=$(polkit_actions | grep -c -x -F -- "$2" || true)
+    if [ "$count" = "$3" ]; then good "$1: $count"; else bad "$1: $count, expected $3 (asked: $(polkit_actions | sort | uniq -c | tr -s ' \n' ' '))"; fi
+}
+expect_no_password() {
+    local asked
+    asked=$(polkit_password_actions | sort | uniq -c | tr -s ' \n' ' ')
+    if [ -z "$asked" ]; then good "polkit was asked nothing that needs a password"; else bad "polkit was asked for a password:$asked"; fi
+}
+
+# --- Running a script -----------------------------------------------------------
+
+LAST_LOG=
+# run_script NAME SCRIPT.qml BACKENDS [VARIABLE=value...]
+# Runs the script and judges it: code 0, "RESULT: PASS" and no QML error.
+run_script() {
+    local name=$1 script=$2 backends=$3 rc=0
+    shift 3
+    LAST_LOG=$LOG_DIR/$name.log
+    as_user env "$@" timeout "${SCRIPT_TIMEOUT:-600}" dbus-run-session -- bash -c "$SESSION_SHELL" "$LAST_LOG" \
+        "$PREFIX/bin/emporium" --test "$REAL/$script" --backends "$backends" > "$LAST_LOG.session" 2>&1 || rc=$?
+    judge_script "$script" "$rc"
+}
+
+judge_script() {
+    local script=$1 rc=$2 known
+    grep -a -E '^qml: [a-z-]+: (RESULT|MISMATCH)' "$LAST_LOG" | sed 's/^qml: /    /' || true
+    if [ "$rc" = 0 ] && grep -a -q -E '^qml: [a-z-]+: RESULT: PASS' "$LAST_LOG"; then
+        good "$script checked itself: PASS"
+    else
+        bad "$script: exit code $rc, $(grep -a -c ' MISMATCH: ' "$LAST_LOG" || true) mismatch(es) (log: $LAST_LOG)"
+        tail -n 15 "$LAST_LOG" | sed 's/^/    | /'
+    fi
+    if sanitizer_reports "$LAST_LOG" > "$LAST_LOG.sanitizers"; then
+        bad "a sanitizer reported an error while running $script:"
+        head -n 30 "$LAST_LOG.sanitizers" | sed 's/^/    | /'
+    fi
+    known=$(printf '%s\n' "${KNOWN_WARNINGS[@]}" "${REAL_KNOWN_WARNINGS[@]}")
+    if grep -a -E "$QML_ERROR_PATTERN" "$LAST_LOG" | grep -v -E -f <(echo "$known") > "$LAST_LOG.errors"; then
+        bad "QML errors in the log of $script:"
+        head -n 10 "$LAST_LOG.errors" | sed 's/^/    | /'
+    else
+        good "no QML error in the log"
+    fi
+}
+
+# --- Starting states ------------------------------------------------------------
+
+# PackageKit keeps what it knows of the packages: after dnf changed them
+# behind its back, let D-Bus start a new daemon.
+restart_packagekit() {
+    pkill -x packagekitd 2> /dev/null || true
+    for _ in $(seq 1 20); do
+        pgrep -x packagekitd > /dev/null || return 0
+        sleep 0.5
+    done
+}
+rpm_installed() {
+    local changed=0 package
+    for package in "$@"; do
+        if ! rpm -q "$package" > /dev/null 2>&1; then
+            dnf install -y "$package" >> "$LOG_DIR/dnf.log" 2>&1 || { echo "dnf install $package failed (see $LOG_DIR/dnf.log)" >&2; exit 1; }
+            changed=1
+        fi
+    done
+    [ "$changed" = 0 ] || restart_packagekit
+}
+rpm_absent() {
+    local changed=0 package
+    for package in "$@"; do
+        if rpm -q "$package" > /dev/null 2>&1; then
+            dnf remove -y "$package" >> "$LOG_DIR/dnf.log" 2>&1 || { echo "dnf remove $package failed (see $LOG_DIR/dnf.log)" >&2; exit 1; }
+            changed=1
+        fi
+    done
+    [ "$changed" = 0 ] || restart_packagekit
+}
+user_flatpak() { as_user flatpak --user "$@"; }
+flathub_for_user() { user_flatpak remotes --columns=name 2> /dev/null | grep -q -x flathub; }
+flathub_for_system() { flatpak --system remotes --columns=name 2> /dev/null | grep -q -x flathub; }
+# flathub_state none|user|system
+flathub_state() {
+    case $1 in
+        none)
+            if flathub_for_user; then user_flatpak remote-delete --force flathub; fi
+            if flathub_for_system; then flatpak --system remote-delete --force flathub; fi
+            ;;
+        user)
+            if flathub_for_system; then flatpak --system remote-delete --force flathub; fi
+            flathub_for_user || user_flatpak remote-add flathub "$FLATHUB"
+            ;;
+        system)
+            if flathub_for_user; then user_flatpak remote-delete --force flathub; fi
+            flathub_for_system || flatpak --system remote-add flathub "$FLATHUB"
+            ;;
+    esac
+}
+kcolorchooser_flatpak_installed() { user_flatpak list --app --columns=application 2> /dev/null | grep -q -x "$KCOLORCHOOSER"; }
+kcolorchooser_flatpak_absent() {
+    if kcolorchooser_flatpak_installed; then user_flatpak uninstall -y --noninteractive "$KCOLORCHOOSER" >> "$LOG_DIR/flatpak.log" 2>&1; fi
+}
+
+# --- 2. The scenarios -----------------------------------------------------------
+# Each one says which points of the owner's acceptance tests of 12 and 15 Dec.
+# 2026 it stands for (docs/TESTING.md has the table).
+
+# Points 7, 8 and 10: Explore, About, and the line of the log about urpmi
+scenario_pages() {
+    flathub_state none
+    # The file a Mageia 10 installed from the ISO has: the media of the
+    # installation disc, Nonfree among them (UrpmiMediaTest::testInstallerMedia)
+    cp "$URPMI_CFG" "$URPMI_BACKUP"
+    cat > "$URPMI_CFG" << 'EOF'
+{
+}
+Core\ Release\ (Installer) cdrom://x86_64/media/core/release {
+  key-ids: 80420f66
+}
+Nonfree\ Release\ (Installer) cdrom://x86_64/media/nonfree/release {
+  key-ids: 80420f66
+}
+EOF
+    RUN_LOCALE=fr_FR.UTF-8 RUN_LOCALE_LANGUAGE=fr run_script pages pages.qml packagekit-backend,flatpak-backend
+    cp "$URPMI_BACKUP" "$URPMI_CFG"
+    rm -f "$URPMI_BACKUP"
+    expect_log 'About says "Basé sur KDE Discover 6.5.6"' 'pages: About says: Basé sur KDE Discover 6.5.6'
+    expect_log 'the log names the medium of the installation disc that urpmi never updates' \
+        'urpmi alignment: urpmi uses no online Tainted or Nonfree medium (left out: 1 medium/media of the installation disc, which urpmi never updates: Nonfree Release (Installer))'
+}
+
+# Point 6, without Flathub
+scenario_selection-without-flathub() {
+    rpm_installed firefox
+    run_script selection-without-flathub selection-cards.qml packagekit-backend
+}
+
+# Point 3: the switch of the non-free repositories
+scenario_group-switch() {
+    local before after
+    before=$(dnf5 repolist 2> /dev/null | sort)
+    polkit_mark
+    run_script group-switch group-switch.qml packagekit-backend
+    after=$(dnf5 repolist 2> /dev/null | sort)
+    if [ "$before" = "$after" ]; then good "dnf5 repolist is the same before and after"; else bad "dnf5 repolist changed: $(echo "$after" | tr '\n' ' ')"; fi
+    # 4 repositories turned on, then off: one request each. On a real session
+    # the answer is kept (auth_admin_keep): the owner typed 1 password.
+    expect_polkit "requests to polkit to configure the repositories" org.freedesktop.packagekit.system-sources-configure 8
+}
+
+# Points 1 and 11: an RPM installed, then removed, with Cancel as Mageia 10 has it
+scenario_rpm-install() {
+    rpm_absent kmines
+    polkit_mark
+    run_script rpm-install cancel-late.qml packagekit-backend
+    expect "rpm says kmines is installed" rpm -q kmines
+    expect_polkit "requests to polkit to install" org.freedesktop.packagekit.package-install 1
+}
+scenario_rpm-remove() {
+    rpm_installed kmines
+    polkit_mark
+    run_script rpm-remove cancel-late.qml packagekit-backend
+    expect_not "rpm says kmines is not installed" rpm -q kmines
+    expect_polkit "requests to polkit to remove" org.freedesktop.packagekit.package-remove 1
+}
+
+# Point 1, the owner's case of 12 Dec.: Cancel pressed while rpm works
+scenario_rpm-install-cancel-pressed() {
+    rpm_absent kmines
+    run_script rpm-install-cancel-pressed cancel-late-trusting.qml packagekit-backend EMPORIUM_TRUST_ALLOW_CANCEL=1
+    expect "rpm says kmines is installed" rpm -q kmines
+    expect_log 'the backend logged its decision' 'it was done anyway: not reported as cancelled'
+}
+scenario_rpm-remove-cancel-pressed() {
+    rpm_installed kmines
+    run_script rpm-remove-cancel-pressed cancel-late-trusting.qml packagekit-backend EMPORIUM_TRUST_ALLOW_CANCEL=1
+    expect_not "rpm says kmines is not installed" rpm -q kmines
+    expect_log 'the backend logged its decision' 'it was done anyway: not reported as cancelled'
+}
+
+# Point 1: before the package manager works, Cancel cancels
+scenario_rpm-cancel-at-once() {
+    rpm_absent kmines
+    run_script rpm-cancel-at-once cancel-early.qml packagekit-backend
+    expect_not "rpm says kmines is not installed" rpm -q kmines
+}
+
+# Points 4 and 12: Flathub is one switch; "for me only" asks no password
+scenario_flathub-for-me() {
+    flathub_state none
+    polkit_mark
+    run_script flathub-for-me flathub-switch.qml flatpak-backend
+    expect '"flatpak remotes --user" lists flathub' flathub_for_user
+    expect_not '"flatpak remotes --system" does not' flathub_for_system
+    expect_no_password
+}
+
+# Point 5: kcolorchooser installed as an RPM, Flathub added
+scenario_installed-source() {
+    rpm_installed kcolorchooser
+    kcolorchooser_flatpak_absent
+    flathub_state user
+    run_script installed-source installed-source.qml packagekit-backend,flatpak-backend
+}
+
+# Point 6, with Flathub
+scenario_selection-with-flathub() {
+    rpm_installed firefox
+    flathub_state user
+    run_script selection-with-flathub selection-cards.qml packagekit-backend,flatpak-backend
+}
+
+# Point 2: the installation of a Flatpak cancelled during the download
+scenario_flatpak-cancel() {
+    flathub_state user
+    kcolorchooser_flatpak_absent
+    run_script flatpak-cancel cancel-flatpak.qml flatpak-backend
+    expect_not '"flatpak list --user --app" does not list KColorChooser' kcolorchooser_flatpak_installed
+    expect_no_log 'no "TypeError" in the log' 'TypeError'
+    expect_no_log "no \"Cannot read property 'isInstalled' of undefined\"" "Cannot read property 'isInstalled'"
+}
+
+# Point 12: a Flatpak installed for the user, without a password
+scenario_flatpak-install() {
+    flathub_state user
+    kcolorchooser_flatpak_absent
+    polkit_mark
+    SCRIPT_TIMEOUT=1200 run_script flatpak-install install-flatpak.qml flatpak-backend
+    expect '"flatpak list --user --app" lists KColorChooser' kcolorchooser_flatpak_installed
+    expect_not '"flatpak list --system --app" does not' bash -c "flatpak --system list --app --columns=application | grep -q -x $KCOLORCHOOSER"
+    expect_no_password
+}
+
+# Point 9: what the page says once a Flatpak that left data is removed
+scenario_flatpak-remove-data() {
+    local data=$RUN_HOME/home/.var/app/$KCOLORCHOOSER
+    flathub_state user
+    if ! kcolorchooser_flatpak_installed; then
+        user_flatpak install -y --noninteractive flathub "$KCOLORCHOOSER" >> "$LOG_DIR/flatpak.log" 2>&1 \
+            || { bad "could not install KColorChooser to prepare the scenario (see $LOG_DIR/flatpak.log)"; return; }
+    fi
+    # What the application leaves once it was started (it cannot be started
+    # here: no display)
+    as_user mkdir -p "$data/config"
+    as_user touch "$data/config/kcolorchooserrc"
+    RUN_LOCALE=fr_FR.UTF-8 RUN_LOCALE_LANGUAGE=fr run_script flatpak-remove-data remove-flatpak-data.qml flatpak-backend
+    expect_log 'the message is the French sentence of the acceptance test' \
+        "remove-data: the message says: KColorChooser n'est plus installé, mais ses réglages et ses données sont encore sur cet ordinateur."
+    expect_log 'its button says "Supprimer"' 'remove-data: its button says: Supprimer'
+    expect_not "the directory of the settings is gone" test -e "$data"
+    expect_not '"flatpak list --user --app" no longer lists KColorChooser' kcolorchooser_flatpak_installed
+}
+
+# Point 13: another Flatpak repository, from an address or a file
+scenario_flatpak-add-repo() {
+    flathub_state user
+    if user_flatpak remotes --columns=name | grep -q -x flathub-beta; then user_flatpak remote-delete --force flathub-beta; fi
+    as_user curl --silent --show-error --fail --location --max-time 60 -o /tmp/flathub-beta.flatpakrepo "$FLATHUB_BETA" \
+        || { bad "could not download $FLATHUB_BETA"; return; }
+    polkit_mark
+    run_script flatpak-add-repo add-flatpak-repo.qml flatpak-backend
+    expect_no_password
+    rm -f /tmp/flathub-beta.flatpakrepo
+}
+
+# Point 12, to compare: "for the whole computer" asks for the password
+scenario_flathub-for-all() {
+    local rc=0 seen=0
+    flathub_state none
+    polkit_mark
+    LAST_LOG=$LOG_DIR/flathub-for-all.log
+    as_user touch "$LAST_LOG"
+    as_user timeout 600 dbus-run-session -- bash -c "$SESSION_SHELL" "$LAST_LOG" \
+        "$PREFIX/bin/emporium" --test "$REAL/flathub-switch-system.qml" --backends flatpak-backend > "$LAST_LOG.session" 2>&1 &
+    local pid=$!
+    # After its first click the script leaves Flathub on for 20 seconds
+    while kill -0 "$pid" 2> /dev/null; do
+        if [ "$seen" = 0 ] && grep -a -q 'flathub-switch-system: .* switch ON, idle' "$LAST_LOG"; then
+            seen=1
+            expect '"flatpak remotes --system" lists flathub while the switch is on' flathub_for_system
+            expect_not '"flatpak remotes --user" does not' flathub_for_user
+        fi
+        sleep 1
+    done
+    wait "$pid" || rc=$?
+    judge_script flathub-switch-system.qml "$rc"
+    [ "$seen" = 1 ] || bad "the switch was never seen on"
+    expect_not 'at the end "flatpak remotes --system" no longer lists flathub' flathub_for_system
+    if [ -n "$(polkit_password_actions)" ]; then
+        good "polkit was asked for an authorisation that is a password on a real session: $(polkit_password_actions | sort | uniq -c | tr -s ' \n' ' ')"
+    else
+        bad "polkit was asked for no password, although the remote went to the whole computer"
+    fi
+}
+
+# Point 4: Flathub removed and added from a terminal while Emporium runs
+scenario_flathub-from-terminal() {
+    local rc=0 typed=0 command
+    flathub_state system
+    LAST_LOG=$LOG_DIR/flathub-from-terminal.log
+    as_user touch "$LAST_LOG"
+    as_user timeout 600 dbus-run-session -- bash -c "$SESSION_SHELL" "$LAST_LOG" \
+        "$PREFIX/bin/emporium" --test "$REAL/flatpak-remotes-watch.qml" --backends flatpak-backend > "$LAST_LOG.session" 2>&1 &
+    local pid=$!
+    while kill -0 "$pid" 2> /dev/null; do
+        # The log is written by the program under test. Only the four commands
+        # the script may ask for are run, and each line once.
+        mapfile -t asked < <(grep -a 'remotes-watch: NOW: ' "$LAST_LOG" | sed 's/.*remotes-watch: NOW: //' | head -n 8)
+        while [ "$typed" -lt "${#asked[@]}" ]; do
+            command=${asked[$typed]}
+            typed=$((typed + 1))
+            case $command in
+                "flatpak remote-delete --force flathub") flatpak --system remote-delete --force flathub ;;
+                "flatpak remote-add flathub $FLATHUB") flatpak --system remote-add flathub "$FLATHUB" ;;
+                "flatpak remote-modify --disable flathub") flatpak --system remote-modify --disable flathub ;;
+                "flatpak remote-modify --enable flathub") flatpak --system remote-modify --enable flathub ;;
+                *) bad "the script asked for a command that is not one of its four: $command" ;;
+            esac
+            echo "    typed: $command"
+        done
+        sleep 1
+    done
+    wait "$pid" || rc=$?
+    judge_script flatpak-remotes-watch.qml "$rc"
+    [ "$typed" = 4 ] || bad "$typed of the 4 commands were asked for"
+    flathub_state none
+}
+
+# --- Run ------------------------------------------------------------------------
+
+# The package lists and the catalog of applications, before the first start
+step "Refreshing the package lists (pkgcli refresh)"
+# Without the proxy variables: pkgcli hands them to PackageKit, which wants a
+# logind session for that ("setting the proxy failed: failed to get the
+# session"); dnf has its own proxy setting.
+env -u http_proxy -u https_proxy -u ftp_proxy -u HTTP_PROXY -u HTTPS_PROXY -u FTP_PROXY -u no_proxy -u NO_PROXY \
+    pkgcli refresh > "$LOG_DIR/pkgcli-refresh.log" 2>&1 || { tail -n 5 "$LOG_DIR/pkgcli-refresh.log"; echo "pkgcli refresh failed" >&2; exit 1; }
+appstreamcli status 2> /dev/null | grep -E 'Catalog XML|Summary|components' | sed 's/^/  /' || true
+
+for CURRENT in "${WANTED[@]}"; do
+    step "Scenario: $CURRENT"
+    SCENARIO_OK=1
+    started=$SECONDS
+    "scenario_$CURRENT"
+    if [ "$SCENARIO_OK" = 1 ]; then
+        PASSED+=("$CURRENT")
+        echo "  PASS ($((SECONDS - started)) s)"
+    else
+        FAILED+=("$CURRENT")
+        echo "  FAIL ($((SECONDS - started)) s)"
+    fi
+done
+
+step "Scenarios on the real backends: ${#PASSED[@]} passed, ${#FAILED[@]} failed"
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    {
+        echo "### Scenarios on the real backends: ${#PASSED[@]} passed, ${#FAILED[@]} failed"
+        echo
+        for name in "${PASSED[@]}"; do echo "- $name: pass"; done
+        for name in "${FAILED[@]}"; do echo "- $name: **FAIL**"; done
+    } >> "$GITHUB_STEP_SUMMARY"
+fi
+if [ "${#FAILED[@]}" -gt 0 ]; then
+    printf '  failed: %s\n' "${FAILED[@]}"
+    echo "Logs: $LOG_DIR"
+    exit 1
+fi
+echo "All scenarios passed."

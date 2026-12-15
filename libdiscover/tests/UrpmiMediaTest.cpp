@@ -57,10 +57,14 @@ private Q_SLOTS:
     {
         const QByteArray image =
             "{\n}\n\n"
-            "Core\\ Release\\ (mageia-101) https://distrib-coffee.ipsl.jussieu.fr/pub/linux/Mageia/distrib/10/x86_64/media/core/release {\n  key-ids: 80420f66\n}\n\n"
-            "Nonfree\\ Release\\ (mageia-1011) https://distrib-coffee.ipsl.jussieu.fr/pub/linux/Mageia/distrib/10/x86_64/media/nonfree/release {\n  ignore\n}\n\n"
-            "Nonfree\\ Updates\\ (mageia-1013) https://distrib-coffee.ipsl.jussieu.fr/pub/linux/Mageia/distrib/10/x86_64/media/nonfree/updates {\n  ignore\n  update\n}\n\n"
-            "Nonfree\\ 32bit\\ Release\\ (mageia-1036) https://distrib-coffee.ipsl.jussieu.fr/pub/linux/Mageia/distrib/10/i686/media/nonfree/release {\n  ignore\n}\n";
+            "Core\\ Release\\ (mageia-101) https://distrib-coffee.ipsl.jussieu.fr/pub/linux/Mageia/distrib/10/x86_64/media/core/release {\n  key-ids: "
+            "80420f66\n}\n\n"
+            "Nonfree\\ Release\\ (mageia-1011) https://distrib-coffee.ipsl.jussieu.fr/pub/linux/Mageia/distrib/10/x86_64/media/nonfree/release {\n  "
+            "ignore\n}\n\n"
+            "Nonfree\\ Updates\\ (mageia-1013) https://distrib-coffee.ipsl.jussieu.fr/pub/linux/Mageia/distrib/10/x86_64/media/nonfree/updates {\n  ignore\n  "
+            "update\n}\n\n"
+            "Nonfree\\ 32bit\\ Release\\ (mageia-1036) https://distrib-coffee.ipsl.jussieu.fr/pub/linux/Mageia/distrib/10/i686/media/nonfree/release {\n  "
+            "ignore\n}\n";
         QVERIFY(UrpmiMedia::activeRepositories(image, u"x86_64"_s).isEmpty());
 
         QByteArray on = image;

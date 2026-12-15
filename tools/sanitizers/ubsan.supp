@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: 2026 Raphaël Perrin
+# SPDX-License-Identifier: CC0-1.0
+#
+# Suppressions of the undefined behaviour sanitizer for tools/check.sh
+# --sanitizers (UBSAN_OPTIONS=suppressions=…). Format: "CHECK:PATTERN", where
+# CHECK is the name of the check (alignment, vptr, null…) and PATTERN a
+# source file, a function or a library.
+#
+# Only for reports located in a file of KDE or of a library, never for a
+# file of Emporium: those are fixed. Every line comes with a comment that
+# says which report it hides, where it was seen and why it is not fixed.
+
+# libdiscover/backends/FlatpakBackend/FlatpakJobTransaction.cpp:47 (KDE's
+# file, unchanged since v6.5.6): "member call on address … which does not
+# point to an object of type 'QThreadPool'", in
+# FlatpakTransactionsMerger::~FlatpakTransactionsMerger(), from exit(). Seen
+# on 2026-12-15 at the end of every run that started a Flatpak task
+# (scenarios flatpak-cancel, flatpak-install, flatpak-remove-data). The
+# merger is a static object and asks FlatpakThreadPool::instance(), another
+# static object, for its threads after that pool was destroyed: a defect of
+# Discover at the very end of the program, for KDE to fix.
+vptr:FlatpakJobTransaction.cpp

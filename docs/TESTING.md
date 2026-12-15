@@ -7,8 +7,11 @@ SPDX-License-Identifier: CC0-1.0
 
 The automatic check (`tools/check.sh`) proves that the interface loads
 without QML errors on a fake catalogue, and runs the keyboard paths of
-`tools/tests/interactions.qml` on it. Everything below needs a real Plasma
-session and real backends, and has to be done by hand. Lines marked (s) were
+`tools/tests/interactions.qml` on it. `tools/check-real.sh` then plays the
+owner's acceptance test on the real PackageKit and Flatpak, in a throw-away
+container: see "Scripts on the real backends" and the table "Acceptance
+test: what is automatic" at the end of this file. The checklist below needs
+a real Plasma session and has to be done by hand. Lines marked (s) were
 run by a script on the fake catalogue; the others were not run by the author
 of this file and describe what is expected.
 
@@ -143,53 +146,91 @@ Report each failure with the page, the steps and the terminal output.
 
 ## Scripts on the real backends (test bench only)
 
-`emporium --test SCRIPT.qml --backends NAMES` runs a script of
-`tools/tests/real/` on the backends named. These scripts really install and
-remove packages: run them in a throw-away `mageia:10` container (set up as
-`docs/internal/STATE.md` says, with a polkit rule that answers yes), never on
-a machine in use. Each one was run on 14 Dec. 2026 in that container.
+`tools/check-real.sh` runs the scripts of `tools/tests/real/` on the real
+backends: PackageKit with dnf5, and Flatpak with Flathub. It really installs
+and removes packages, turns repositories on and off, and adds and removes
+Flatpak remotes: it only runs as root in a throw-away `mageia:10` container
+(it refuses anything else), never on a machine in use. The job `real` of the
+continuous integration runs it on every pull request.
 
-- `tools/tests/real/installed-source.qml` with `--backends
-  packagekit-backend,flatpak-backend` (kcolorchooser installed as an RPM,
-  Flathub added; changes nothing): prints what a search for kcolorchooser
-  lists and what its page shows. Expected: one entry, "from Mageia
-  (installed)", and a page with Remove.
-- `tools/tests/real/selection-cards.qml` with `--backends
-  packagekit-backend,flatpak-backend`, then with `--backends
-  packagekit-backend` (changes nothing): prints the name, the source and
-  the icon of every card of the selection. Expected with Flathub: 20 cards,
-  none with "applications-other".
-- `tools/tests/real/group-switch.qml` with `--backends packagekit-backend`:
-  clicks "Non-free software and codecs" twice and prints every change of
-  the line. Expected: "BUSY (sign shown, count 1 of 4)" right after the
-  click, the switch unchanged until the last repository, then "ON, idle";
-  the same the other way; `dnf5 repolist` as before at the end.
-- `tools/tests/real/flathub-switch.qml` with `--backends flatpak-backend`:
-  clicks the switch of Flathub three times (remove, add, remove when
-  Flathub was there). Compare with `flatpak remotes`.
-- `tools/tests/real/flatpak-remotes-watch.qml` with `--backends
-  flatpak-backend`: prints for 100 seconds what Emporium knows of the
-  remotes while they are changed from a terminal.
-- `tools/tests/real/install-flatpak.qml` with `--backends flatpak-backend`
-  (Flathub added "for me only"): installs KColorChooser, or removes it when
-  it is installed. Compare `flatpak list --user --app` and polkitd's log
-  before and after: no password.
-- `tools/tests/real/add-flatpak-repo.qml` with `--backends flatpak-backend`
-  (first `curl -o /tmp/flathub-beta.flatpakrepo
-  https://dl.flathub.org/beta-repo/flathub-beta.flatpakrepo`): adds Flathub
-  Beta by its address, removes it, adds it from the file, and prints the
-  remotes after each step.
-- `tools/tests/real/cancel-flatpak.qml` with `--backends flatpak-backend`
-  (Flathub added): starts the installation of KColorChooser and cancels the
-  download. Expected: "END: installed: false" and no "TypeError" in the log.
-- `tools/tests/real/cancel-late.qml` with `--backends packagekit-backend`:
-  presses Install or Remove on the page of KMines and tries Cancel once the
-  package manager is at work. Expected on Mageia 10: "Cancel is off: nothing
-  to press", then "END: installed: …, reported as cancelled: false". With
-  `EMPORIUM_TRUST_ALLOW_CANCEL=1` in the environment (the behaviour of
-  Discover) the script presses Cancel, PackageKit answers "cancelled" after
-  the work is done, and the end line still says "reported as cancelled:
-  false".
+```sh
+tools/check.sh                   # as an unprivileged user: the build
+tools/check-real.sh              # as root: every scenario, about 12 minutes
+tools/check-real.sh --list       # the names of the scenarios
+tools/check-real.sh rpm-install  # one scenario; it prepares its own state
+```
+
+What it does (run on 15 Dec. 2026 in the bench of
+`docs/internal/STATE.md`, "Bench of the quality lot": 17 scenarios passed):
+
+- The bench: the system bus, `polkitd` with a rule that logs every request
+  and answers yes to the test user (a container has no session, so no
+  password window can show), an unprivileged user with its own home.
+- For each scenario, the starting state (a package installed or not with
+  `dnf`, Flathub absent, added for the user or for the whole computer), then
+  `emporium --test SCRIPT.qml --backends NAMES` as that user.
+- Each script checks itself: every expectation below is one line "ok:" or
+  "MISMATCH:" in its log, and it ends with "RESULT: PASS" and code 0, or
+  "RESULT: FAIL" and code 1 (`tools/tests/real/Verdict.qml`).
+- `tools/check-real.sh` adds what a script cannot see: what `rpm`, `dnf5
+  repolist` and `flatpak` say afterwards, the lines of the log, the absence
+  of QML errors, and the requests made to polkit. A request "needs a
+  password" when the policy of its action does not say `yes` for an active
+  session (`pkaction --verbose`); on a real session the answer can be kept
+  for a while, so the number of password windows can be lower than the
+  number of requests.
+
+The scenarios, in order, and what each one expects:
+
+| Scenario | Script, backends, starting state | Expected |
+|---|---|---|
+| `pages` | `pages.qml`, PackageKit and Flatpak, in French, no Flathub, `/etc/urpmi/urpmi.cfg` with the media of an installation disc (put back afterwards) | Explore shows category tiles and the selection, the categories above; About shows "Basé sur KDE Discover 6.5.6" in the upper half of the page; the log has "urpmi alignment: urpmi uses no online Tainted or Nonfree medium (left out: 1 medium/media of the installation disc, which urpmi never updates: Nonfree Release (Installer))" |
+| `selection-without-flathub` | `selection-cards.qml`, PackageKit, firefox installed (RPM) | at least 17 cards; the card of firefox has the icon "firefox"; only thunderbird, gimp and krita keep the generic icon |
+| `group-switch` | `group-switch.qml`, PackageKit, the non-free repositories off | two clicks on "Non-free software and codecs": each time the sign of work shows, the count goes from "1 of 4" to "4 of 4", the switch moves once, at the end; `dnf5 repolist` is the same before and after; 8 requests to polkit (`system-sources-configure`) |
+| `rpm-install` | `cancel-late.qml`, PackageKit, kmines not installed | at 50 % Cancel is off; the task ends as done, not as cancelled; `rpm -q kmines`: installed; 1 request to polkit (`package-install`) |
+| `rpm-remove` | the same, kmines installed | Cancel is off; done, not cancelled; kmines is not installed; 1 request to polkit (`package-remove`) |
+| `rpm-install-cancel-pressed` | `cancel-late-trusting.qml` with `EMPORIUM_TRUST_ALLOW_CANCEL=1` (Cancel follows PackageKit alone, as in Discover), kmines not installed | Cancel is on and pressed at 50 %; the task still ends as done, not as cancelled; the log says "it was done anyway: not reported as cancelled"; kmines is installed |
+| `rpm-remove-cancel-pressed` | the same, kmines installed (the owner's case of 12 Dec.) | the same; kmines is not installed |
+| `rpm-cancel-at-once` | `cancel-early.qml`, PackageKit, kmines not installed | Cancel pressed as soon as the task starts: reported as cancelled, kmines is not installed |
+| `flathub-for-me` | `flathub-switch.qml`, Flatpak, no Flathub | three clicks on the switch of Flathub (on, off, on): the page asks where to install (answer: "For me only"), the sign of work shows while Flathub is added, the switch moves once per click; then a search finds an application of Flathub; `flatpak remotes --user` lists flathub, `--system` does not; no request to polkit that needs a password |
+| `installed-source` | `installed-source.qml`, PackageKit and Flatpak, kcolorchooser installed as an RPM, Flathub added | a search for kcolorchooser lists it once, "from Mageia (installed)"; both sources exist; Installed lists it once; its page shows Mageia and Remove |
+| `selection-with-flathub` | `selection-cards.qml`, PackageKit and Flatpak, firefox installed (RPM), Flathub added | 20 cards, none with the generic icon; Firefox, Thunderbird, GIMP and Krita are shown from Flathub |
+| `flatpak-cancel` | `cancel-flatpak.qml`, Flatpak, Flathub added, KColorChooser not installed | Cancel is on during the download and pressed; nothing is installed; no "TypeError" in the log |
+| `flatpak-install` | `install-flatpak.qml`, Flatpak, Flathub added for the user | the page says "Flathub (user)"; the task ends as done; `flatpak list --user --app` lists KColorChooser, `--system` does not; no request to polkit that needs a password |
+| `flatpak-remove-data` | `remove-flatpak-data.qml`, Flatpak, in French, KColorChooser installed, `~/.var/app/org.kde.kcolorchooser` made by hand | the button says "Supprimer"; once removed, the page says "KColorChooser n'est plus installé, mais ses réglages et ses données sont encore sur cet ordinateur." with one button, "Supprimer"; pressed, the message goes and the directory is deleted |
+| `flatpak-add-repo` | `add-flatpak-repo.qml`, Flatpak, the file of Flathub Beta downloaded to `/tmp` | the address adds "Flathub Beta"; removed; the file adds it again; a path that does not exist adds nothing; no request to polkit that needs a password |
+| `flathub-for-all` | `flathub-switch-system.qml`, Flatpak, no Flathub | the answer "For the whole computer" puts Flathub in `flatpak remotes --system`; polkit is asked for `org.freedesktop.Flatpak.configure-remote`, which is a password on a real session; the second click removes it |
+| `flathub-from-terminal` | `flatpak-remotes-watch.qml`, Flatpak, Flathub added for the whole computer | `flatpak remote-delete`, `remote-add`, `remote-modify --disable` and `--enable`, typed by `tools/check-real.sh` while Emporium runs: each time the row and the applications of Flathub follow (within 3 minutes at most), without a restart |
+
+## Acceptance test: what is automatic
+
+The points of the owner's acceptance tests of 12 and 15 Dec. 2026 ("Recette
+du 15 déc." in `docs/internal/STATE.md`), and what covers each one. A
+scenario is one of `tools/check-real.sh` (above); a keyboard path is one of
+`tools/tests/interactions.qml`, run by `tools/check.sh` on the fake
+catalogue. "Manual" comes with the reason a machine cannot do it.
+
+| Point | Covered by | Still manual, and why |
+|---|---|---|
+| 1. Cancel while an RPM is installed or removed | scenarios `rpm-install`, `rpm-remove`, `rpm-install-cancel-pressed`, `rpm-remove-cancel-pressed` (never "cancelled", the work is done), `rpm-cancel-at-once` (Cancel works before the package manager does); keyboard path "Cancel follows the transaction…" | Cancel while the password window is open: a container has no password window. The look of the grey button |
+| 2. No QML error after a Flatpak installation is cancelled | scenario `flatpak-cancel` | nothing |
+| 3. The switch of the non-free repositories | scenario `group-switch`; keyboard path "A switch for something slow…" | "one password when turning on": the scenario counts 8 requests to polkit; how many windows that makes depends on the session, which keeps the answer |
+| 4. Flathub is one switch; it follows a terminal | scenarios `flathub-for-me`, `flathub-from-terminal`; keyboard path "Sources: Flathub is one switch…" | the Flatpak logo on the line (on the screenshots `sources-*.png`, not judged by a machine) |
+| 5. kcolorchooser installed as an RPM | scenario `installed-source` | nothing |
+| 6. Cards of the selection | scenarios `selection-with-flathub`, `selection-without-flathub` | what the icons look like |
+| 7. Categories at the top of Explore | scenario `pages`; keyboard path "Explore: the categories are above the selection…" | nothing |
+| 8. "Basé sur KDE Discover 6.5.6" in About | scenario `pages` (in French); keyboard path "About: "Based on KDE Discover"…" | nothing |
+| 9. The message after a Flatpak that left data is removed | scenario `flatpak-remove-data` (in French) | starting the application once: the scenario makes its directory by hand, there is no display to start it on |
+| 10. The line "urpmi alignment" of the log | scenario `pages`, with a `urpmi.cfg` written for the test; `UrpmiMediaTest` | the `urpmi.cfg` of a machine installed from the ISO: the scenario writes the two media in the format urpmi parses, it does not have the file of a real installation |
+| 11. The password: choose an option of `docs/POLKIT.md` | the measure only: `rpm-install` and `rpm-remove` count one request each (`package-install`, then `package-remove`) | the choice is the owner's |
+| 12. Flatpak for me only, or for the whole computer | scenarios `flathub-for-me`, `flatpak-install`, `flathub-for-all`; keyboard path "Sources: Flathub is one switch: Space asks where to install…" | the password window of "for the whole computer" |
+| 13. Another Flatpak repository, from an address or a file | scenario `flatpak-add-repo`; keyboard path "Advanced settings: "Add Source" for Flatpak…" | the file chooser of "Choose a File…" and a file downloaded with a browser: the scenario types the path |
+
+What no script sees, on any point: the real password window and how many
+times it shows, the look on a real screen in the light and the dark theme,
+and the other programs of a real session (Mageia's own update applet).
+"Manual acceptance test of a version" in `docs/internal/STATE.md` is the
+short list for that.
 
 ## When Mageia's applet shows updates and Emporium says "Up to date"
 

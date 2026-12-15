@@ -17,11 +17,17 @@
  * at the end whether the application is installed and whether the task was
  * reported as cancelled. Lines start with "cancel-late:".
  *
- * With EMPORIUM_TRUST_ALLOW_CANCEL=1 in the environment Cancel follows
- * PackageKit's allow-cancel alone, as in Discover (CancelOutcome.h): on the
- * dnf5 backend the button is then on and the script presses it.
+ * Expected on Mageia 10 (the script checks it and ends with "RESULT: PASS"
+ * and code 0, or "RESULT: FAIL" and code 1): at 50 % Cancel is off, the task
+ * ends as done (installed becomes removed, or the reverse) and is not
+ * reported as cancelled.
+ *
+ * cancel-late-trusting.qml is the same with Cancel pressed: see there.
  */
 CancelTask {
     application: "appstream://org.kde.kmines"
     cancelAt: 50
+    // Mageia 10: the dnf5 backend of PackageKit cannot stop once it works
+    expectedCancelButton: "off"
+    expectedCancelled: false
 }

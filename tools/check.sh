@@ -14,10 +14,26 @@
 #   6. with --screenshots, also renders every page in Breeze light and dark
 #      into docs/screenshots/.
 #
-# Usage: tools/check.sh [--screenshots] [--no-build] [--update-qmllint-baseline]
+# With --sanitizers the build is made with the address and undefined
+# behaviour sanitizers (ECM_ENABLE_SANITIZERS, module ECMEnableSanitizers of
+# extra-cmake-modules; Mageia: dnf install libasan-devel libubsan-devel), into
+# build-asan, and every run above stops at the first report. The detection
+# of leaks is off (docs/internal/STATE.md, quality lot, point 4). The options
+# of the runs are written to <build directory>/run-env, which
+# tools/check-real.sh reads: EMPORIUM_BUILD_DIR=build-asan tools/check-real.sh
+# then plays the real scenarios on that build.
+#
+# With --coverage the build counts the lines that run (GCC's --coverage),
+# into build-cov. tools/coverage.sh then measures the files of Emporium,
+# after this script and, if wanted, EMPORIUM_BUILD_DIR=build-cov
+# tools/check-real.sh.
+#
+# Usage: tools/check.sh [--screenshots] [--no-build] [--sanitizers | --coverage] [--update-qmllint-baseline]
 #
 # Environment:
-#   EMPORIUM_BUILD_DIR      build directory (default: <repo>/build-check)
+#   EMPORIUM_BUILD_DIR      build directory (default: <repo>/build-check,
+#                           <repo>/build-asan with --sanitizers,
+#                           <repo>/build-cov with --coverage)
 #   EMPORIUM_UPSTREAM_BASE  upstream tag the fork is based on (default: v6.5.6)
 #   EMPORIUM_RUN_SECONDS    how long each headless run lasts (default: 12)
 #   EMPORIUM_LOCALE         locale of the headless runs, e.g. fr_FR.UTF-8
@@ -25,24 +41,45 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-BUILD_DIR=${EMPORIUM_BUILD_DIR:-$ROOT/build-check}
 UPSTREAM_BASE=${EMPORIUM_UPSTREAM_BASE:-v6.5.6}
 RUN_SECONDS=${EMPORIUM_RUN_SECONDS:-12}
-PREFIX=$BUILD_DIR/prefix
-LOG_DIR=$BUILD_DIR/check-logs
 
 DO_BUILD=1
 DO_SCREENSHOTS=0
 UPDATE_LINT_BASELINE=0
+SANITIZERS=0
+COVERAGE=0
 for arg in "$@"; do
     case $arg in
         --screenshots) DO_SCREENSHOTS=1 ;;
         --update-qmllint-baseline) UPDATE_LINT_BASELINE=1 ;;
         --no-build) DO_BUILD=0 ;;
-        -h|--help) sed -n '4,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --sanitizers) SANITIZERS=1 ;;
+        --coverage) COVERAGE=1 ;;
+        -h|--help) sed -n '4,/^$/{/^$/!p}' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "Unknown option: $arg" >&2; exit 2 ;;
     esac
 done
+
+DEFAULT_BUILD_DIR=$ROOT/build-check
+CMAKE_VARIANT=()
+# How long the keyboard paths may take; instrumented code is slower
+PATHS_TIMEOUT=300
+if [ "$SANITIZERS" = 1 ]; then
+    DEFAULT_BUILD_DIR=$ROOT/build-asan
+    CMAKE_VARIANT=('-DECM_ENABLE_SANITIZERS=address;undefined')
+    PATHS_TIMEOUT=900
+fi
+if [ "$COVERAGE" = 1 ]; then
+    [ "$SANITIZERS" = 0 ] || { echo "--sanitizers and --coverage are two builds: one at a time" >&2; exit 2; }
+    DEFAULT_BUILD_DIR=$ROOT/build-cov
+    # CMake gives CMAKE_CXX_FLAGS to the link too, which --coverage needs
+    CMAKE_VARIANT=('-DCMAKE_CXX_FLAGS=--coverage')
+    PATHS_TIMEOUT=600
+fi
+BUILD_DIR=${EMPORIUM_BUILD_DIR:-$DEFAULT_BUILD_DIR}
+PREFIX=$BUILD_DIR/prefix
+LOG_DIR=$BUILD_DIR/check-logs
 
 step() { printf '\n==> %s\n' "$*"; }
 fail() { printf '\nFAILED: %s\n' "$*" >&2; exit 1; }
@@ -60,6 +97,8 @@ if [ "$DO_BUILD" = 1 ]; then
         -DCMAKE_INSTALL_PREFIX="$PREFIX" \
         -DBUILD_TESTING=ON \
         -DBUILD_DummyBackend=ON \
+        -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+        "${CMAKE_VARIANT[@]}" \
         > "$LOG_DIR/configure.log" 2>&1 || { tail -n 30 "$LOG_DIR/configure.log"; fail "cmake configure (see $LOG_DIR/configure.log)"; }
     cmake --build "$BUILD_DIR" > "$LOG_DIR/build.log" 2>&1 || { tail -n 40 "$LOG_DIR/build.log"; fail "build (see $LOG_DIR/build.log)"; }
     # A prefix filled by an older build would keep files that are no longer installed
@@ -138,15 +177,37 @@ awk '
         }
         print file " | " message " | " code
     }' "$LINT_LOG" | LC_ALL=C sort > "$LINT_NOTES"
+# A line of the reference is a note, and since the quality lot (2026-12-15)
+# " #reason: " and why the note is accepted: a line added from then on must
+# have one. --update-qmllint-baseline keeps the reasons of the lines that
+# stay and marks the new ones "TODO", which fails the check until someone
+# writes the reason.
+LINT_REASON_MARK=' #reason: '
 if [ "$UPDATE_LINT_BASELINE" = 1 ]; then
-    cp "$LINT_NOTES" "$LINT_BASELINE"
-    echo "tools/qmllint-baseline.txt rewritten: $(wc -l < "$LINT_BASELINE") notes"
+    touch "$LINT_BASELINE"
+    awk -v mark="$LINT_REASON_MARK" '
+        NR == FNR {
+            at = index($0, mark)
+            note = at ? substr($0, 1, at - 1) : $0
+            known[note] = 1
+            if (at && !(note in reason)) reason[note] = substr($0, at)
+            next
+        }
+        ($0 in reason) { print $0 reason[$0]; next }
+        ($0 in known) { print; next }
+        { print $0 mark "TODO" }' "$LINT_BASELINE" "$LINT_NOTES" > "$LINT_BASELINE.new"
+    mv "$LINT_BASELINE.new" "$LINT_BASELINE"
+    echo "tools/qmllint-baseline.txt rewritten: $(wc -l < "$LINT_BASELINE") notes, $(grep -c -F "${LINT_REASON_MARK}TODO" "$LINT_BASELINE" || true) new ones marked TODO"
 fi
 [ -f "$LINT_BASELINE" ] || fail "tools/qmllint-baseline.txt is missing (run with --update-qmllint-baseline)"
-NEW_NOTES=$(LC_ALL=C comm -23 "$LINT_NOTES" <(LC_ALL=C sort "$LINT_BASELINE"))
+NEW_NOTES=$(LC_ALL=C comm -23 "$LINT_NOTES" <(sed "s/$LINT_REASON_MARK.*\$//" "$LINT_BASELINE" | LC_ALL=C sort))
 if [ -n "$NEW_NOTES" ]; then
     echo "$NEW_NOTES"
-    fail "qmllint has notes that are not in tools/qmllint-baseline.txt: fix them, or accept them with --update-qmllint-baseline"
+    fail "qmllint has notes that are not in tools/qmllint-baseline.txt: fix them, or accept them with --update-qmllint-baseline and write why"
+fi
+if grep -q -E "${LINT_REASON_MARK}(TODO)?\$" "$LINT_BASELINE"; then
+    grep -c -E "${LINT_REASON_MARK}(TODO)?\$" "$LINT_BASELINE"
+    fail "lines of tools/qmllint-baseline.txt end with \"#reason: TODO\": replace TODO with why the note is accepted"
 fi
 echo "qmllint OK: ${#QML_FILES[@]} files, $(wc -l < "$LINT_NOTES") notes, none new"
 
@@ -209,6 +270,25 @@ fi
 # checks below read the log, so force it to stderr.
 export QT_FORCE_STDERR_LOGGING=1
 
+# The options of an instrumented build, for every run below and, through the
+# file run-env, for the runs of tools/check-real.sh.
+: > "$BUILD_DIR/run-env"
+if [ "$SANITIZERS" = 1 ]; then
+    # detect_leaks=0: the detection of leaks is off for now (STATE.md, quality
+    # lot, point 4). halt_on_error=1: a report of undefined behaviour ends
+    # the program, as a report of the address sanitizer does, so that a run
+    # with a report fails. Reports located in files of KDE or of a library
+    # can be listed, with their reason, in tools/sanitizers/*.supp.
+    export ASAN_OPTIONS="detect_leaks=0:suppressions=$ROOT/tools/sanitizers/asan.supp"
+    export UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1:suppressions=$ROOT/tools/sanitizers/ubsan.supp"
+    printf '%s\n' "ASAN_OPTIONS=$ASAN_OPTIONS" "UBSAN_OPTIONS=$UBSAN_OPTIONS" > "$BUILD_DIR/run-env"
+fi
+
+# The counts of an earlier run would be added to the ones of this run
+if [ "$COVERAGE" = 1 ]; then
+    find "$BUILD_DIR" -name '*.gcda' -delete
+fi
+
 # Unit tests (they need the environment set above: no display, UTF-8 locale)
 
 # The upstream tests that pass without services (PackageKit, Flatpak, a
@@ -226,47 +306,20 @@ else
     fail "unit tests (see $TEST_LOG)"
 fi
 
-# Anything Qt reports about a QML file, or a failure to create the window.
-QML_ERROR_PATTERN='\.qml:[0-9]+|is not a type|is not installed|Failed to create main window|Failed to import|QQmlComponent|Component is not ready'
-
-# Accepted warnings. Each pattern names the file the message is located in, so
-# that the same message somewhere else is still an error.
-#
-# The ones located in upstream or Kirigami files are also printed by an
-# unmodified Discover 6.5.5 on Plasma 6.5 / KF 6.22 (checked by running a
-# pristine v6.5.5 build the same way). The ones located in Souk*.qml files
-# are the same Kirigami defects, raised by the same components where the
-# pages of Emporium use them; each line says which upstream location it
-# mirrors.
-KNOWN_WARNINGS=(
-    # Kirigami.Dialog and Kirigami.OverlaySheet position and size themselves
-    # with bindings that Qt reports as loops. The first line of the message is
-    # the place where the component is used, the second one a line of Kirigami.
-    #   upstream pages
-    'qml/(DiscoverWindow|UpdatesPage|ApplicationPage)\.qml:[0-9]+:[0-9]+: QML (Dialog|OverlaySheet|ReviewsPage|AddonsView): Binding loop detected for property "(y|implicitHeight)"'
-    #   SoukWindow.qml: the messages dialog, as in DiscoverWindow.qml
-    'qml/SoukWindow\.qml:[0-9]+:[0-9]+: QML Dialog: Binding loop detected for property "(y|implicitHeight)"'
-    #   SoukApplicationPage.qml: the reviews and add-ons sheets, as in
-    #   ApplicationPage.qml, and the license and content rating dialogs
-    'qml/SoukApplicationPage\.qml:[0-9]+:[0-9]+: QML (ReviewsPage|AddonsView|Dialog|PromptDialog): Binding loop detected for property "(y|implicitHeight)"'
-    #   SoukAboutPage.qml: the dialog that shows the text of the license
-    'qml/SoukAboutPage\.qml:[0-9]+:[0-9]+: QML Dialog: Binding loop detected for property "(y|implicitHeight)"'
-    'kirigami/private/PrivateActionToolButton\.qml:[0-9]+:[0-9]+: QML Binding: Binding loop detected for property "value"'
-    '^qrc:/qt/qml/org/kde/kirigami/(dialogs/Dialog|templates/OverlaySheet|private/PrivateActionToolButton)\.qml:[0-9]+(:[0-9]+)?$'
-    # Kirigami.PageRow says this about the root item (column 1) of a page that
-    # is replaced right after being pushed; Discover gets it for its pages too.
-    'qml/[A-Za-z]+Page\.qml:[0-9]+:1: QML [A-Za-z]+Page: Created graphical object was not placed in the graphics scene'
-    # Screenshots of the dummy applications are downloaded; there may be no network.
-    'qml/CarouselDelegate\.qml:[0-9]+:[0-9]+: QML QQuickImage'
-)
+# QML_ERROR_PATTERN, KNOWN_WARNINGS and unknown_qml_errors: shared with
+# tools/check-real.sh
+# shellcheck source=tools/qml-log.sh
+source "$ROOT/tools/qml-log.sh"
 
 # check_log <log file> <what was run>
 check_log() {
-    local known
-    known=$(printf '%s\n' "${KNOWN_WARNINGS[@]}")
-    if grep -E "$QML_ERROR_PATTERN" "$1" | grep -v -E -f <(echo "$known") > "$1.errors"; then
+    if unknown_qml_errors "$1" > "$1.errors"; then
         cat "$1.errors"
         fail "QML errors while running $2 (full log: $1)"
+    fi
+    if sanitizer_reports "$1" > "$1.sanitizers"; then
+        head -n 40 "$1.sanitizers"
+        fail "a sanitizer reported an error while running $2 (full log: $1)"
     fi
 }
 
@@ -277,6 +330,9 @@ color_scheme() {
     [ -f "$scheme" ] || fail "colour scheme $1 not found (Mageia: dnf install breeze)"
     cp "$scheme" "$XDG_CONFIG_HOME/kdeglobals"
     cp "$scheme" "$HOME/.qttest/config/kdeglobals"
+    # No blinking cursor: the search field has one, and it was on some
+    # screenshots and not on others from one run to the next
+    printf '\n[KDE]\nCursorBlinkRate=0\n' | tee -a "$XDG_CONFIG_HOME/kdeglobals" >> "$HOME/.qttest/config/kdeglobals"
 }
 
 color_scheme BreezeLight
@@ -312,8 +368,8 @@ for run in "${RUNS[@]}"; do
     log=$LOG_DIR/run-$name.log
     rc=0
     # shellcheck disable=SC2086  # the option and its value are two words; the value may hold spaces
-    timeout "$RUN_SECONDS" dbus-run-session -- \
-        "$PREFIX/bin/emporium" --backends dummy-backend ${option%% *} "${option#* }" > "$log" 2>&1 || rc=$?
+    timeout "$RUN_SECONDS" dbus-run-session -- bash -c "$SESSION_SHELL" "$log" \
+        "$PREFIX/bin/emporium" --backends dummy-backend ${option%% *} "${option#* }" > "$log.session" 2>&1 || rc=$?
     # 124: still running when the time was up, which is what we expect
     [ "$rc" = 124 ] || { tail -n 20 "$log"; fail "emporium $option exited with code $rc (log: $log)"; }
     check_log "$log" "$option"
@@ -324,8 +380,8 @@ log=$LOG_DIR/interactions.log
 rc=0
 # EMPORIUM_DUMMY_PHASE_MS: the transactions of the dummy backend last long
 # enough for the path of the Cancel button (DummyHold.h)
-EMPORIUM_DUMMY_PHASE_MS=2800 timeout 300 dbus-run-session -- \
-    "$PREFIX/bin/emporium" --test "$ROOT/tools/tests/interactions.qml" > "$log" 2>&1 || rc=$?
+EMPORIUM_DUMMY_PHASE_MS=2800 timeout "$PATHS_TIMEOUT" dbus-run-session -- bash -c "$SESSION_SHELL" "$log" \
+    "$PREFIX/bin/emporium" --test "$ROOT/tools/tests/interactions.qml" > "$log.session" 2>&1 || rc=$?
 # With --test the exit code is the number of QML warnings, known ones
 # included, so judge the run on its log instead.
 check_log "$log" "the keyboard paths"
@@ -367,12 +423,12 @@ if grep -r -l -E 'Icon(Name)?=plasmadiscover' "$PREFIX/share" > "$LOG_DIR/icon-u
     fail "these installed files still use the icon of Discover"
 fi
 log=$LOG_DIR/run-identity.log
-# shellcheck disable=SC2016
 # The names go to a file, not through $(...): on a machine with a Plasma
 # session the private bus starts xdg-desktop-portal and the kwallet portal,
 # which outlive the timeout and keep the output open, and $(...) then waited
 # forever (owner's machine, 2026-12-08). Not seen in the mageia:10 container.
 names_file=$LOG_DIR/run-identity-names.log
+# shellcheck disable=SC2016  # $0, $1 and $! are for the inner bash
 timeout 30 dbus-run-session -- bash -c '
     "$0" --backends dummy-backend > "$1" 2>&1 &
     sleep 8
@@ -401,14 +457,19 @@ echo "Identity OK: emporium, io.github.vertours.Emporium, D-Bus name io.github.v
 if [ "$DO_SCREENSHOTS" = 1 ]; then
     step "Screenshots in docs/screenshots/"
     mkdir -p "$ROOT/docs/screenshots"
+    # The same order from one run to the next: the test backend lists its
+    # applications in the order of a QHash, which Qt shuffles at each start
+    # unless this is set (QHash documentation, "Algorithmic complexity
+    # attacks")
+    export QT_HASH_SEED=0
     for scheme in BreezeLight BreezeDark; do
         suffix=light
         [ "$scheme" = BreezeDark ] && suffix=dark
         color_scheme "$scheme"
         log=$LOG_DIR/screenshots-$suffix.log
         rc=0
-        timeout 180 dbus-run-session -- \
-            "$PREFIX/bin/emporium" --test "$ROOT/tools/screenshots.qml" > "$log" 2>&1 || rc=$?
+        timeout 180 dbus-run-session -- bash -c "$SESSION_SHELL" "$log" \
+            "$PREFIX/bin/emporium" --test "$ROOT/tools/screenshots.qml" > "$log.session" 2>&1 || rc=$?
         # With --test the exit code is the number of QML warnings, known ones
         # included, so judge the run on its log instead.
         check_log "$log" "the screenshots ($suffix)"

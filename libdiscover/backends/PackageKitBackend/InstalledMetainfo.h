@@ -9,8 +9,8 @@
 #include "InstalledMetainfoPolicy.h"
 #include "libdiscover_backend_packagekit_debug.h"
 #include <AppStreamQt/bundle.h>
-#include <AppStreamQt/component.h>
 #include <AppStreamQt/component-box.h>
+#include <AppStreamQt/component.h>
 #include <AppStreamQt/launchable.h>
 #include <PackageKit/Daemon>
 #include <PackageKit/Transaction>
@@ -38,7 +38,7 @@ inline QHash<QString, QString> &table()
 /// The package names of a component: its own, or the one found for its metainfo file
 inline QStringList packageNames(const AppStream::Component &component)
 {
-    const QStringList names = component.packageNames();
+    QStringList names = component.packageNames();
     if (!names.isEmpty() || table().isEmpty()) {
         return names;
     }

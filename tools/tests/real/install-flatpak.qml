@@ -14,10 +14,15 @@
  * Remove when it is installed), then lets the task end. With Flathub added
  * "for me only", compare "flatpak list --user --app" and the log of polkitd
  * before and after: the application is in the user's installation and
- * polkit was asked nothing. Lines start with "install-flatpak:".
+ * polkit was asked nothing. The script checks that the page names the source
+ * "Flathub (user)" and that the task ends as done (code 1 otherwise);
+ * tools/check-real.sh checks the list of Flatpak and the log of polkitd.
+ * Lines start with "install-flatpak:".
  */
 CancelTask {
     application: "appstream://org.kde.kcolorchooser"
     cancel: false
     tag: "install-flatpak:"
+    expectedCancelled: false
+    expectedOrigin: "Flathub (user)"
 }

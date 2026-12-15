@@ -7,8 +7,9 @@
 import QtQuick
 
 /*
- * The work of cancel-late.qml and cancel-flatpak.qml, which only choose the
- * application and the moment (see cancel-late.qml).
+ * The work of cancel-late.qml, cancel-late-trusting.qml, cancel-early.qml,
+ * cancel-flatpak.qml and install-flatpak.qml, which only choose the
+ * application, the moment and what is expected (see cancel-late.qml).
  */
 Item {
     id: root
@@ -22,8 +23,22 @@ Item {
     property int cancelAt: 50
     // false: the task is left to run to its end
     property bool cancel: true
+    // true: Cancel is pressed as soon as it can be, before the backend is at work
+    property bool cancelAtOnce: false
     // Prefix of the lines printed
     property string tag: "cancel-late:"
+
+    // What the script expects (docs/TESTING.md, "Scripts on the real backends").
+    // "on" or "off": the state of the Cancel button when the script tries it; "": not checked
+    property string expectedCancelButton: ""
+    // true: the task ends as cancelled and changes nothing; false: it ends as
+    // done (installed becomes removed, or the reverse), never as cancelled
+    property bool expectedCancelled: false
+    // false: whether a cancelled task is also reported as cancelled is not checked
+    // (the Flatpak backend stops the task without that report)
+    property bool expectedCancelReport: true
+    // The source the page names, for instance "Flathub (user)"; "": not checked
+    property string expectedOrigin: ""
 
     readonly property Item page: appRoot?.pageStack.currentItem ?? null
     // The InstallApplicationButton of the page: a loader, with "listener" and "cancelAction"
@@ -32,6 +47,7 @@ Item {
     property double startedAt: 0
     property bool pressed: false
     property bool cancelledSeen: false
+    property bool installedAtStart: false
     property string lastLine: ""
     property int waited: 0
 
@@ -53,6 +69,11 @@ Item {
 
     function say(text: string): void {
         console.log(root.tag, ((Date.now() - startedAt) / 1000).toFixed(2), text);
+    }
+
+    Verdict {
+        id: verdict
+        tag: root.tag
     }
 
     Connections {
@@ -82,7 +103,9 @@ Item {
             root.waited++;
             if (root.waited > 20 * 240) {
                 root.say("GIVING UP after 4 minutes at stage " + root.stage);
-                Qt.quit();
+                verdict.check(false, "the task ended within 4 minutes (stopped at stage " + root.stage + ")");
+                tick.stop();
+                verdict.end();
                 return;
             }
             switch (root.stage) {
@@ -92,7 +115,12 @@ Item {
                     return;
                 }
                 root.control = button.parent;
+                root.installedAtStart = root.control.application.isInstalled;
                 root.say(`page of ${root.control.application.name} (${root.control.application.displayOrigin}), installed: ${root.control.application.isInstalled}; pressing "${button.text}"`);
+                if (root.expectedOrigin.length > 0) {
+                    verdict.check(root.control.application.displayOrigin === root.expectedOrigin,
+                                  `the page names the source "${root.expectedOrigin}": "${root.control.application.displayOrigin}"`);
+                }
                 root.control.click();
                 root.stage = 1;
                 return;
@@ -108,9 +136,20 @@ Item {
                 if (!root.cancel && listener.isActive && listener.progress > 0) {
                     root.pressed = true;
                 }
-                if (!root.pressed && listener.isActive && listener.progress >= root.cancelAt) {
+                if (!root.pressed && root.cancelAtOnce && listener.isActive && root.control.cancelAction.enabled) {
                     root.pressed = true;
-                    if (root.control.cancelAction.enabled) {
+                    root.say(`the task has just started (progress ${listener.progress} %) and Cancel is on: pressing Cancel`);
+                    verdict.check(true, "Cancel is on when the task starts");
+                    root.control.cancelAction.trigger();
+                }
+                if (!root.pressed && !root.cancelAtOnce && listener.isActive && listener.progress >= root.cancelAt) {
+                    root.pressed = true;
+                    const on = root.control.cancelAction.enabled;
+                    if (root.expectedCancelButton.length > 0) {
+                        verdict.check((root.expectedCancelButton === "on") === on,
+                                      `at ${listener.progress} % Cancel is ${root.expectedCancelButton}: it is ${on ? "on" : "off"}`);
+                    }
+                    if (on) {
                         root.say(`progress at ${listener.progress} % and Cancel is on: pressing Cancel`);
                         root.control.cancelAction.trigger();
                     } else {
@@ -133,8 +172,19 @@ Item {
         // The state of the package is asked again to PackageKit after the task
         interval: 5000
         onTriggered: {
-            root.say(`END: installed: ${root.control.application.isInstalled}, reported as cancelled: ${root.cancelledSeen}`);
-            Qt.quit();
+            tick.stop();
+            const installed = root.control.application.isInstalled;
+            root.say(`END: installed: ${installed}, reported as cancelled: ${root.cancelledSeen}`);
+            if (root.expectedCancelled) {
+                if (root.expectedCancelReport) {
+                    verdict.check(root.cancelledSeen, "the task is reported as cancelled");
+                }
+                verdict.check(installed === root.installedAtStart, `nothing changed: installed was ${root.installedAtStart}, is ${installed}`);
+            } else {
+                verdict.check(!root.cancelledSeen, "the task is not reported as cancelled");
+                verdict.check(installed !== root.installedAtStart, `the work was done: installed was ${root.installedAtStart}, is ${installed}`);
+            }
+            verdict.end();
         }
     }
 }

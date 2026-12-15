@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2026 Raphaël Perrin
+# SPDX-License-Identifier: CC0-1.0
+#
+# Suppressions of the address sanitizer for tools/check.sh --sanitizers
+# (ASAN_OPTIONS=suppressions=…). Format: "interceptor_via_fun:NAME",
+# "interceptor_via_lib:NAME" or "interceptor_name:NAME", one per line
+# (https://github.com/google/sanitizers/wiki/AddressSanitizer, "Suppressing
+# Reports in External Libraries").
+#
+# Only for reports located in a file of KDE or of a library, never for a
+# file of Emporium: those are fixed. Every line comes with a comment that
+# says which report it hides, where it was seen and why it is not fixed.
+#
+# None so far.

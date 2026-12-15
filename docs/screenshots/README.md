@@ -21,3 +21,12 @@ new system; the line of Flathub, which belongs to the Flatpak backend, is
 pointed at the dummy backend, and `sources-busy` and `sources-narrow` show a
 group while its second repository is being changed (a state set by the
 script: the dummy backend changes a source at once). `icon-compare.png` is made by `tools/icon-compare.sh`.
+
+The continuous integration renders them again on every pull request and
+compares them with the ones of `Main`: `tools/screenshot-report.sh` writes
+one HTML file with the pictures that changed (before, after, difference),
+kept as an artifact of the job `check` and linked in its summary. Since
+15 Dec. 2026 the runs have no blinking cursor and a fixed hash seed, so
+that two runs give the same pictures; the few that still vary by nature
+(the turning sign of work, the random order of the dummy backend) are
+listed, with the reason, in `tools/screenshot-variation.txt`.

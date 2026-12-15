@@ -10,6 +10,29 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
+- **Quality lot: last point done: 8, the last one; no point in progress.**
+  Next: lot 13 (`ROADMAP.md`), from `Main`, once pull request 13 is merged.
+  Left to the owner: merge pull request 13 ("Lot qualité : CI obligatoire,
+  recette automatique, sanitizers", branch `claude/lot-qualite`, never
+  merged by an agent), close pull request 8 without merging it (it is
+  inside 13), make the check `test` required in the ruleset of `Main`, and
+  run once the manual acceptance test of a version ("Point 8" below).
+- The quality lot, 15 Dec., started from `origin/Main` (`6e0ceff6a`) with
+  `origin/chore/github-quality` (pull request 8) merged in: `git merge`,
+  one conflict, in `README.md` (kept the structure of pull request 8; the
+  status paragraph and the "Explore" line now say what `Main` says: the
+  owner's tests in a VM, categories above the selection). Points done:
+  1 (CI green on the unchanged code), 2 (the acceptance test on the real
+  backends, `tools/check-real.sh`, job `real`), 3 (rule 19), 4 (sanitizers,
+  `tools/check.sh --sanitizers`, job `sanitizers`; leaks not detected yet),
+  5 (`tools/check-cpp.sh`: clang-format, compiler warnings, clang-tidy),
+  6 (line coverage of the C++ files, `tools/coverage.sh`, reference 93.0),
+  7 (the CI renders the screenshots and writes a before and after report),
+  8 (the manual acceptance test of a version, a proposal). One pass of the
+  CI: 5 jobs and `test`, 3 compilations, 36 minutes from the push to `test`
+  (on `1ddcb6169`, every job green: `check` 18 min, then `real` 18 min;
+  `sanitizers` 21 min and `coverage` 23 min beside them). Details: "Quality lot
+  (15 Dec.)" below.
 - 15 Dec. 2026: lots 7 to 12 are in `Main`. Proof: on GitHub, pull
   requests #11 (into `claude/lot11-finishing`), #10 and #2 (into `Main`)
   merged by the owner with "Squash and merge" on 15 Dec.; `Main` at
@@ -36,7 +59,471 @@ proves it, or says "not verified".
   scripts, the documentation and the test commands.
 - To check a change: `tools/check.sh` (add `--screenshots` when the interface
   changed on purpose), inside the `mageia:10` container described under
-  "Session of 14 Dec.", "Bench".
+  "Session of 14 Dec.", "Bench". Since the quality lot, also, in that
+  container: `tools/check-real.sh` as root (the real backends, 17
+  scenarios), `tools/check-cpp.sh` after a change of C++, and, as the CI
+  does, `tools/check.sh --sanitizers` and `--coverage` (`CONTRIBUTING.md`,
+  "Checks before a pull request").
+
+## Quality lot (15 Dec.)
+
+Brief of the owner (15 Dec.): a change must no longer break what exists
+without the CI saying so, and the manual acceptance test (13 points on
+15 Dec.) must become a short check, once per version. Eight points, in
+order; this section has one heading per point.
+
+### Bench of the quality lot
+
+Same bench as "Session of 14 Dec.", "Bench", made again on 15 Dec. in the
+session's machine:
+
+- Image: `public.ecr.aws/docker/library/mageia:10@sha256:384eb924d1ee…`
+  (`docker pull`; `registry-1.docker.io` answered "429 Too Many Requests"
+  for the same digest, the mirror of Amazon serves the same index: same
+  digest printed by `docker images --digests`).
+- The session started with the Mageia mirror and `dl.flathub.org` refused
+  by its network proxy (403); they answered 200 a minute later (`curl`,
+  15 Dec. 11:55 UTC), nothing changed in the repository for that.
+
+- Bench set-up, in the container: the certificate of the session's proxy,
+  `proxy=` in `dnf.conf` and `baseurl=` to the HTTPS mirror, as on
+  14 Dec.; `tools/build-mageia.sh deps` (dnf5: 1753 packages, exit code 0),
+  then the bench packages of 14 Dec. plus `plasma-integration`; user
+  `tester`; the tree copied to its home with `rsync`.
+
+### Point 1 of the quality lot: CI green on the unchanged code
+
+- First run of the CI of pull request 13 (commit `1c9d4ecba`): job `lint`
+  failed, `shellcheck tools/*.sh`: "SC2016 (info)" at `tools/check.sh` line
+  376. Cause: lot 12 put a comment between `# shellcheck disable=SC2016`
+  and the command it is for, so the directive applied to the assignment
+  above it. Fix: the directive is back right above the command, with its
+  reason. No other failure.
+- Checked: `shellcheck tools/*.sh` (shellcheck-py 0.11.0.1, the version of
+  `.github/requirements-ci.txt`, in a virtual environment of the session):
+  no output, code 0; `reuse lint-file` (reuse 6.3.0) on the files added
+  since `v6.5.6`: code 0.
+- `tools/check.sh` in the bench above, user `tester`, English, on
+  `59455f0cc`: "All checks passed" (qmllint 48 files and 977 notes, none
+  new; 12 unit tests; 9 headless starts; 27 keyboard paths; identity).
+- CI of pull request 13 on `59455f0cc` (`gh api
+  repos/VertOurs/Emporium/commits/59455f0cc…/check-runs`): `lint` success
+  (26 s), `check` success (10 min 40 s, of which 3 min 40 s to install the
+  dependencies), `test` success; the CodeQL jobs of the repository
+  ("Analyze (c-cpp)", "Analyze (python)") success too.
+
+### Point 2 of the quality lot: the acceptance test on the real backends, by a machine
+
+What was added (details and the table of the points in `docs/TESTING.md`,
+"Scripts on the real backends" and "Acceptance test: what is automatic"):
+
+- `tools/tests/real/Verdict.qml`: a script checks itself. Every expectation
+  is one `check()`, printed "ok:" or "MISMATCH:"; `end()` prints "RESULT:
+  PASS" and leaves with code 0, or "RESULT: FAIL" and code 1. Every script
+  of the directory now uses it.
+- `discover/DiscoverObject.cpp` (KDE's file, one line): `Qt.exit(code)` of a
+  test script ends the program with that code. Without it the first run
+  printed "Signal QQmlEngine::exit() emitted, but no receivers connected to
+  handle it" and the program never ended; `Qt.quit()` cannot be used for a
+  verdict, its code is the number of QML warnings of the run.
+- New scripts: `pages.qml` (Explore and About on the real catalog),
+  `remove-flatpak-data.qml` (the message after a Flatpak that left data is
+  removed, and its button), `cancel-early.qml` (Cancel before the package
+  manager works), `cancel-late-trusting.qml` (the owner's case of 12 Dec.,
+  with `EMPORIUM_TRUST_ALLOW_CANCEL=1`), `flathub-switch-system.qml` ("for
+  the whole computer"). `flatpak-remotes-watch.qml` now asks for each
+  terminal command in a line "NOW: …" and checks that Emporium follows.
+- `tools/check-real.sh`: the bench (system bus, polkitd with the rule that
+  logs and answers yes, the unprivileged user), the starting state of each
+  scenario, the 17 scenarios, the count of the requests to polkit. It
+  refuses to run outside a container or as another user than root: on the
+  session's machine (no `/.dockerenv`) it printed "this is not a container"
+  and left with code 2.
+- `tools/qml-log.sh`: the pattern of a QML error and the known warnings,
+  shared by `tools/check.sh` and `tools/check-real.sh` (moved, unchanged).
+- `tools/ci-setup.sh`: the first steps of every CI job (dependencies with
+  `tools/build-mageia.sh deps`, locale, user `ci`).
+- CI: job `real`, same image and digest, on the build of `check` (an
+  artifact: one compilation for the two jobs); `test` needs it.
+- `tools/qmllint-baseline.txt`: a line can end with " #reason: …"; a line
+  added from now on must (`tools/check.sh` fails on "#reason: TODO"). The 46
+  notes of the new and changed test scripts have theirs (two kinds: a
+  property read on an item found by walking the page; `i18n()`, `app` and
+  the types of `org.kde.discover`, which only exist in the running
+  program).
+
+Checked in the bench of the quality lot, 15 Dec., on the tree of this
+commit:
+
+- `tools/check-real.sh` (root; build of `tools/check.sh`; user `tester`):
+  "Scenarios on the real backends: 17 passed, 0 failed", in about 11
+  minutes. polkit: 8 requests `system-sources-configure` for the two clicks
+  of the non-free group; 1 `package-install` and 1 `package-remove`; no
+  request that needs a password for Flathub "for me only", the installation
+  of KColorChooser and the added repository; 2 requests
+  `org.freedesktop.Flatpak.configure-remote` for "for the whole computer".
+- A script that fails does fail the run: the first run of
+  `selection-without-flathub` expected 19 cards and found 17 ("RESULT: FAIL
+  (1 of 3 checks)", code 1, scenario "FAIL"), and the first run of
+  `flatpak-cancel` expected the report "cancelled" (same). Both
+  expectations were wrong, not the program:
+  - 19 cards was the count of 14 Dec.; a new Mageia 10 gives 17 (13
+    applications of the catalog, 4 packages known by their name). `appstreamcli
+    status` said "Catalog XML: 2" before the first `group-switch` and
+    "Catalog XML: 6" after it: turning the non-free and tainted repositories
+    on leaves their catalog files in `/var/cache/swcatalog/xml` once they
+    are off again, and Steam and HandBrake are then listed. Deduced, not
+    verified: that this is why 14 Dec. had 19. The script expects at least
+    17.
+  - The Flatpak backend stops a cancelled installation without the
+    "cancelled" report of the task (`TransactionListener.cancelled` is not
+    emitted; nothing is installed). The run of 14 Dec. had not looked at it;
+    the header of `cancel-flatpak.qml` claimed it. The script no longer
+    expects it.
+- `tools/check.sh --no-build` (user `tester`, English) on the build that
+  has the new line of `DiscoverObject.cpp`: all checks passed (qmllint 54
+  files and 1022 notes, none new; 12 unit tests; 27 keyboard paths).
+- `shellcheck tools/*.sh`: code 0.
+
+Things learnt for the bench:
+
+- `pkgcli refresh` as root with the proxy variables of the session fails
+  ("setting the proxy failed: failed to get the session"): PackageKit wants
+  a logind session to take a proxy. `tools/check-real.sh` calls it without
+  those variables; dnf has its own `proxy=`.
+- `polkit.log()` of a rule goes to the standard output of `polkitd` when it
+  is started without `--no-debug`: that file is the count.
+- Services started by the system bus (packagekitd, the system helper of
+  Flatpak) inherit its environment: the bus must be started with the proxy
+  variables for "for the whole computer" to download anything.
+
+The file `run-env` with bad lines (`LD_PRELOAD=…`, a command substitution,
+a lower-case name) next to a good one: only the good one is taken ("from
+run-env: UBSAN_OPTIONS=print_stacktrace=1"), nothing is run (bench, scenario
+`rpm-cancel-at-once`).
+
+Not verified: the branch of `tools/check-real.sh` that refuses a command
+other than the four `flatpak-remotes-watch.qml` may ask for (never
+reached); the scenarios under a French locale other than the two that are
+written for it (`pages`, `flatpak-remove-data`).
+
+CI of pull request 13 on `f50532da6` (`gh api
+repos/VertOurs/Emporium/commits/f50532da6…/check-runs`): `lint` success,
+`check` success (8 min 9 s), `real` success (15 min 5 s, of which 11 min
+40 s for `tools/check-real.sh`: Flatpak installs KColorChooser and its
+runtime in a container of GitHub without any option), `test` success. One
+pass of the CI: 23 minutes from the push to `test`.
+
+### Point 3 of the quality lot: rule 19, no regression
+
+`CLAUDE.md`: rule 19 (a defect found in an acceptance test first becomes an
+automatic test that fails, then it is fixed; the pull request names the
+test), and rule 1 now ends with "The CI of the pull request must be green
+before the owner merges". The pull request template has a line for the
+test, `CONTRIBUTING.md` a paragraph. Nothing to run.
+
+### Point 4 of the quality lot: address and undefined behaviour sanitizers
+
+- `tools/check.sh --sanitizers`: the same check on a second build, into
+  `build-asan`, configured with `-DECM_ENABLE_SANITIZERS='address;undefined'`
+  (module `ECMEnableSanitizers` of extra-cmake-modules 6.22.0, read in
+  `/usr/share/ECM/modules/ECMEnableSanitizers.cmake`: it is included by
+  `KDECompilerSettings`, which `CMakeLists.txt` already includes, and adds
+  `-fsanitize=address -fno-omit-frame-pointer` and `-fsanitize=undefined`).
+  GCC 15.2.0 with `libasan-devel` and `libubsan-devel` of Mageia; clang is
+  not needed. Checked on the build: `ldd` lists `libasan.so.8` and
+  `libubsan.so.1` for `bin/emporium`, `libDiscoverCommon.so` and
+  `packagekit-backend.so`; `build.ninja` has 171 compilations with
+  `-fsanitize=address`.
+- The options of the runs (`ASAN_OPTIONS`, `UBSAN_OPTIONS`) are set by the
+  script and written to `build-asan/run-env`, which `tools/check-real.sh`
+  reads: `EMPORIUM_BUILD_DIR=build-asan tools/check-real.sh` plays the real
+  scenarios on that build. `halt_on_error=1` for the undefined behaviour
+  sanitizer (GCC's default is to print and go on: a run with a report would
+  pass); both scripts also look for a report in every log
+  (`sanitizer_reports` in `tools/qml-log.sh`).
+- **The detection of leaks is off** (`detect_leaks=0`), as the brief says,
+  to start with. Not tried: how many leaks the leak sanitizer reports, and
+  where. Turning it on is a later step: it needs ptrace, which a container
+  of the CI may not allow (not verified).
+- CI: job `sanitizers` (same image), in `test`.
+- Suppressions: `tools/sanitizers/asan.supp` (empty) and
+  `tools/sanitizers/ubsan.supp` (one line, with its reason).
+
+Found by the sanitizers, 15 Dec., in the bench:
+
+- `libdiscover/backends/FlatpakBackend/FlatpakJobTransaction.cpp:47` (KDE's
+  file, unchanged since `v6.5.6`: `git diff --stat v6.5.6 HEAD` is empty for
+  it): "runtime error: member call on address … which does not point to an
+  object of type 'QThreadPool'", in
+  `FlatpakTransactionsMerger::~FlatpakTransactionsMerger()` called from
+  `exit()`, at the end of every run that had started a Flatpak task
+  (scenarios `flatpak-cancel`, `flatpak-install`, `flatpak-remove-data`).
+  The merger is a static object; its destructor asks
+  `FlatpakThreadPool::instance()`, another static object, which is already
+  destroyed. A defect of Discover at the very end of the program. Not
+  fixed (KDE's file, to report upstream); suppressed with
+  `vptr:FlatpakJobTransaction.cpp`. With the line, the three scenarios
+  pass.
+- Nothing in a file of Emporium: unit tests, 9 headless starts, 27
+  keyboard paths, 17 real scenarios.
+
+What the slower build showed about the test scripts (fixed in the scripts,
+nothing skipped):
+
+- `installed-source.qml`, `selection-cards.qml` and `pages.qml` read their
+  lists after a fixed time (10 to 40 s). Under the sanitizers the answer of
+  the backends came later once (`installed-source`: three empty lists, then
+  the right entry a moment after). They now wait until the lists are as
+  expected, at most 2 or 3 minutes, and judge what is there at that time.
+- `flatpak-remotes-watch.qml` asked every 4 seconds for every application
+  of Flathub (3866) and destroyed the query before its answer. Under the
+  sanitizers one such query takes from 20 to more than 180 seconds
+  (`gdb`, thread "Thread (pooled)": `AppStream::ConcurrentPool::components()`
+  → `as_pool_get_components()` → libxml2 → the quarantine of the address
+  sanitizer), and several at a time never ended. It now makes one search
+  at a time, for "kcolorchooser" in Flathub (the backend answers a search
+  with `m_pool->search()`, `FlatpakBackend.cpp`), which is what the owner's
+  checklist says ("a search finds Flatpak applications"). Same change in
+  `SwitchWatch.qml` for the last check of `flathub-for-me`.
+  `ASAN_OPTIONS=quarantine_size_mb=32` did not help (tried once, removed).
+
+Checked, 15 Dec., bench of the quality lot (the container was made again
+from `docker commit` with `--cap-add SYS_PTRACE` to use `gdb`):
+
+- `tools/check.sh --sanitizers` (user `tester`, English): all checks
+  passed (12 unit tests, 9 headless starts, 27 keyboard paths, identity).
+- `EMPORIUM_BUILD_DIR=build-asan tools/check-real.sh`: "17 passed, 0
+  failed" (about 13 minutes).
+- The normal build after the changes to the scripts: `tools/check.sh
+  --no-build`, all checks passed; `tools/check-real.sh`, "17 passed, 0
+  failed". (A run before the logs were separated failed on `pages`: the
+  line cut in two, see "Things that cost time".) The sanitizer build was
+  not run again after that last change of the two scripts: the CI does it.
+
+CI of pull request 13 on `00331e4e3` (`gh api …/check-runs`): `lint`,
+`check` (10 min 4 s), `real` (after `check`), `sanitizers` and `test`
+success. The job `sanitizers` (build, `tools/check.sh --sanitizers`, then
+the 17 real scenarios on that build) is the longest; the times are in the
+table of the pull request.
+
+Also for the bench: `tools/check-real.sh` asked the system bus
+`org.freedesktop.DBus.Peer.Ping` to know whether it runs; the bus refuses
+that call (AccessDenied). It now calls `GetId`, and removes the socket and
+the pid file a bus that is gone has left (a container started again).
+
+### Point 5 of the quality lot: static analysis and style of the C++ files
+
+`tools/check-cpp.sh`, on the C++ files Emporium adds since `v6.5.6` (25
+files: `tools/check-cpp.sh --list`; the files of KDE are not judged), after
+a build of `tools/check.sh`:
+
+1. clang-format (clang 20.1.8 of Mageia), with the style file of
+   extra-cmake-modules, `/usr/share/ECM/kde-modules/clang-format.cmake`: the
+   one `KDEClangFormat` copies to `.clang-format` at configure time when
+   clang-format is installed (read in `KDEClangFormat.cmake`).
+2. Compiler warnings: the log of the build has no warning located in these
+   files, or that GCC says comes from them ("inlined from … at FILE" or
+   "FILE: In function" above the warning). Only a full build proves it; the
+   CI always builds from nothing.
+3. clang-tidy 20.1.8 with `.clang-tidy`: `bugprone-*`, `clang-analyzer-*`,
+   `clang-diagnostic-*`, `performance-*` and eleven `modernize-` checks that
+   cannot change behaviour; one check off, with its reason
+   (`bugprone-easily-swappable-parameters`). The headers are analysed
+   through every source file that includes them, KDE's included (20 source
+   files); `--line-filter` keeps what is located in the 25 files. The
+   compilation database of CMake is written for GCC:
+   `-mno-direct-extern-access`, `-fno-direct-access-external-data` and
+   `-fconcepts-diagnostics-depth=2` are taken out for clang.
+   `tools/check.sh` now configures with `CMAKE_EXPORT_COMPILE_COMMANDS=ON`.
+
+Found and fixed, 15 Dec. (no change of behaviour; `tools/check.sh`, all
+checks passed afterwards, 12 unit tests):
+
+- clang-format: 10 files were not in the KDE style (long lines of `qCInfo`,
+  lambdas of `CancelOutcome.h`…). Formatted. One statement is kept out with
+  `// clang-format off`: the long translated sentence of
+  `RemovalConfirmation.h`, which clang-format cut into two literals;
+  `tools/check-po.py` reads one literal, and `tools/check.sh` failed
+  ("po/fr/emporium.po does not match the code") until it was put back.
+- clang-tidy, 7 findings: `bugprone-narrowing-conversions` (3: an `int`
+  given a `qsizetype` in `FlatpakScope.h`, `RemovalConfirmation.h`,
+  `InstalledDuplicate.h`), `bugprone-implicit-widening-of-multiplication-result`
+  (`UrpmiMedia.h`), `performance-implicit-conversion-in-loop`
+  (`SelectionParser.h`), `performance-no-automatic-move`
+  (`InstalledMetainfo.h`), `performance-enum-size` (`CancelPolicy.h`).
+- GCC, 1 warning: "'SR.…' may be used uninitialized" in `~QList()`, located
+  in `qlist.h` and "inlined from" the lambda of
+  `PackageAliases::sendWithPackages()`. The first version of the script
+  only looked at the location and missed it; the check now reads the
+  context, and failed on the log of the build before the fix. Fix: the
+  lambda has a name and is moved into `connect()`; the clean build after
+  that has no such warning. (KDE's own `PackageKitBackend.cpp:1333`,
+  "'packageKitAction' may be used uninitialized", is left: not our file.)
+
+Checked in the bench (user `tester`): build from nothing, `tools/check.sh`
+all checks passed, then `tools/check-cpp.sh`: "clang-format … OK",
+"Compiler warnings … OK: none in 141 compilations", "clang-tidy … OK: 20
+source files analysed, no finding in the 25 files of Emporium".
+
+CI: `tools/check-cpp.sh` is a step of the job `check` (the build is there).
+
+CI of pull request 13 on `91e63c91b`: `lint`, `check` (13 min 1 s, with
+`tools/check-cpp.sh`), `real`, `sanitizers` (24 min 54 s) and `test`
+success; 26 minutes from the push to `test`.
+
+### Point 6 of the quality lot: line coverage of the C++ files
+
+- `tools/check.sh --coverage`: a third build, into `build-cov`, with
+  `-DCMAKE_CXX_FLAGS=--coverage` (GCC; CMake gives the flag to the link
+  too). The counts of an earlier run are deleted first.
+- `tools/coverage.sh`: gcovr 8.9 (PyPI, BSD-3-Clause, a tool of the CI that
+  does not enter the repository; pinned in `.github/requirements-ci.txt`)
+  on the C++ files Emporium adds since `v6.5.6`, without the tests
+  themselves (`tests/`, `autotests/`): 16 files. It prints the table,
+  writes it to the summary of the job, and fails when the line coverage is
+  below `tools/coverage-baseline.txt` or when that file holds a lower
+  number than on `origin/Main` (the reference only goes up).
+  `--update-baseline` raises it.
+- What counts: every program that ran to its end on that build. The unit
+  tests and the keyboard paths (`tools/check.sh --coverage`), then the 17
+  real scenarios (`EMPORIUM_BUILD_DIR=build-cov tools/check-real.sh`). The
+  nine headless starts do not count: they are stopped by `timeout`, and a
+  program that is killed writes no count.
+- **Not measured**: the QML (no tool of the bench counts the lines of QML
+  that run; the keyboard paths and the scenarios are what exercises it);
+  the files of KDE, the modified ones included; a function of a header that
+  no program uses (the compiler does not emit it, so it is not in the
+  total).
+
+Measured in the bench, 15 Dec. (user `tester`):
+
+- After `tools/check.sh --coverage` alone (12 unit tests, 27 keyboard
+  paths): 60.9 % (358 of 587 lines). `CancelOutcome.h` and
+  `FlatpakScopeGlue.cpp` at 0 %, `InstalledMetainfo.h` at 1 %: code that
+  only runs with the real backends.
+- After the 17 real scenarios on the same build ("17 passed, 0 failed"):
+  **93.6 %** (550 of 587 lines). Lowest files: `InstalledDuplicate.h` 56 %,
+  `InstalledMetainfo.h` 89 %.
+- The reference was first set to 92.0, then, with the number of the CI, to
+  **93.0**. Two measures of the same code: 93.6 % in the bench (550 lines),
+  93.8 % in the CI on `1ddcb6169` (551 lines: line 83 of
+  `InstalledMetainfo.h` ran there and not in the bench). Which lines of
+  that file run depends on the order in which PackageKit answers, so the
+  reference keeps three lines of margin under the lowest measure. The
+  least covered file is `InstalledDuplicate.h` (56 %, 9 of 16 lines: the
+  block that replaces an entry by its installed source did not run in any
+  scenario): the first test to add.
+- The two refusals, tried in the bench: the reference at 99.9 gives
+  "FAILED: the coverage, 93.6 %, is below the reference, 99.9 %"; a
+  reference of 90.0 in the tree against 95.0 in the commit named by
+  `EMPORIUM_COVERAGE_REF` gives "FAILED: the reference went down".
+- A first version gave gcovr one `--filter` per file with an absolute path
+  and measured nothing ("All coverage data is filtered out"): the filters
+  are now relative to the root of the tree, where gcovr runs.
+
+CI: job `coverage` (same image; `pip install gcovr==8.9`), in `test`. On
+`1ddcb6169`: success in 23 min 6 s; "17 passed, 0 failed" on the build that
+counts the lines; "Line coverage of the C++ files of Emporium: 93.8 % (551
+of 587 lines, 16 files)"; the table is in the summary of the job.
+
+### Point 7 of the quality lot: before and after report of the screenshots
+
+- The job `check` of the CI now runs `tools/check.sh --screenshots` (it
+  needs `plasma-integration`, as the bench since 14 Dec.), then
+  `tools/screenshot-report.sh origin/Main`: one HTML file, the pictures in
+  it, that shows for each picture that differs from the one of `Main` the
+  old one, the new one and their difference (ImageMagick `compare -metric
+  AE -fuzz 2%`). Pictures that did not change are only counted. The file is
+  an artifact of the job (`actions/upload-artifact` with `archive: false`:
+  one file, not zipped, read in `action.yml` at the pinned commit), and
+  the summary of the job has the counts and a link to it. The report fails
+  nothing: a person reads it.
+- Two runs of the same build did not give the same pictures (bench, 15 Dec.:
+  16 of 33 differed from the ones of `Main`, which the same bench had made
+  on 14 Dec.). Causes, found by cutting out the difference:
+  - a column of 1 by 21 pixels at the left of the header: the cursor of the
+    search field, blinking. Fixed: `CursorBlinkRate=0` in the `kdeglobals`
+    of the runs of `tools/check.sh`. Five pictures of `Main` had caught the
+    cursor off; they are rendered again in this lot (`about-light`,
+    `explore-narrow-dark`, `installed-light`, `installed-narrow-light`,
+    `plasma-dark`: 18 or 19 pixels each).
+  - `sources-busy-*` and `sources-narrow-*`: a square of 16 to 18 pixels,
+    the sign of work, an animation caught at another angle.
+  - `category-*` and `search-*`: the list is in another order (the test
+    backend of Discover gives random ratings and icons,
+    `DummyResource.cpp`, `DummyReviewsBackend.cpp`; `QT_HASH_SEED=0`, now
+    set for the screenshots, did not change that).
+  The last two kinds are not fixed (an animation; random numbers in KDE's
+  test backend): `tools/screenshot-variation.txt` gives these pictures a
+  number of pixels that may differ (400 and 3000), each line with its
+  reason, and the report lists them apart ("not shown: … within their usual
+  variation"). After that, two runs in a row: the other 25 pictures are the
+  same byte for byte (`cmp`).
+- Checked in the bench: `tools/check.sh --no-build --screenshots`, all
+  checks passed, twice; `tools/screenshot-report.sh origin/Main`: "5
+  changed, 0 new, 0 removed, 20 unchanged, 8 within their usual variation"
+  (the 5 are the pictures with the cursor), report of 2.7 MB.
+- CI on `1ddcb6169`, job `check` (success, 17 min 49 s): the pictures
+  rendered in a container of GitHub are the ones of the bench. Its log says
+  "Screenshots: 5 changed, 0 new, 0 removed, 20 unchanged, 8 within their
+  usual variation (compared with origin/Main, 6e0ceff6a)": the same five
+  pictures (the cursor), 18 or 19 pixels each, and the same eight apart.
+  The report is the artifact `emporium-screenshots.html` of the run, linked
+  in the summary of the job. Once this pull request is merged the five
+  pictures are those of `Main`, and an unchanged tree gives "0 changed".
+
+### Point 8 of the quality lot: manual acceptance test of a version (proposal)
+
+For the owner. **Not run yet**: it enters `docs/TESTING.md` once the owner
+has done it (rule 3). It is what no CI can see; everything else is in the
+table "Acceptance test: what is automatic" of `docs/TESTING.md`. Once per
+version, in the Mageia 10 VM with a Plasma session, on the commit to be
+released (`tools/build-mageia.sh`, then `tools/build-mageia.sh run`). Ten
+minutes at most; one line per gesture, then what is expected.
+
+Password windows (4 minutes). The CI counts the requests to polkit; only a
+real session shows how many windows that makes.
+
+- [ ] 1. Install an RPM (kmines): one password window. Remove it right
+      after: one more window, or none once the option chosen in
+      `docs/POLKIT.md` is in place.
+- [ ] 2. Start another installation and close the password window with
+      its own "Annuler": nothing is installed, the Install button is back.
+      (Pressing the Cancel of Emporium while that window is open is point 1
+      of lot 13 in `ROADMAP.md`: a known defect, not part of this list
+      until it is fixed.)
+- [ ] 3. Sources, "Logiciels non libres et codecs" on: one window for the
+      four repositories, and the sign of work shows behind it. Off: no
+      window.
+- [ ] 4. Flathub off, then on with "Pour moi seulement": no window. Off,
+      then on with "Pour tout l'ordinateur": one window; while it is open
+      the window of Emporium may not answer (known limit, lot 12, point 4).
+
+The look on a real screen (4 minutes). Once in Breeze, once in Breeze Dark
+(System Settings, Colours); the CI only makes pictures with a software
+renderer.
+
+- [ ] 5. Explore, the page of an application, Installed, Sources, About:
+      every icon shows (the one-colour icons are light on the dark theme,
+      the Flatpak logo is on the line of Flathub), no text is cut or
+      overlaps in French, the grey Cancel button of point 1 can be told
+      from the active one.
+- [ ] 6. Maximise the window, remove an application from Installed: the
+      window stays maximised (D4, never checked on a real machine).
+      Un-maximise: the tabs stay at the top (D6).
+
+Next to the rest of Mageia (2 minutes).
+
+- [ ] 7. With Mageia's update applet in the panel showing updates: the
+      Updates tab of Emporium lists them after F5. If it does not, the
+      three commands of `docs/TESTING.md` ("When Mageia's applet shows
+      updates…") say which side is behind.
+- [ ] 8. Start Discover while Emporium is open: two windows, two entries
+      in the task bar with two icons; closing one leaves the other.
+
+A point that fails becomes an automatic test first when a machine can see
+it (rule 19); otherwise it stays on this list.
 
 ## Session of 14 Dec. (lot 12, fixes of the acceptance test of 12 Dec.)
 
@@ -2053,7 +2540,7 @@ Files a user or packager sees, and where they come from:
 
 | File | Source |
 |---|---|
-| `README.md`, `COPYING`, `docs/PRIVACY.md` | written for Emporium |
+| `README.md`, `COPYING`, `docs/PRIVACY.md`, `CONTRIBUTING.md`, `SECURITY.md`, `.github/ISSUE_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md` | written for Emporium (the last four in the pull request `chore/github-quality`, 13 Dec.) |
 | `share/applications/io.github.vertours.Emporium*.desktop` (3 files: launcher, `appstream:` links, `flatpak+https:` links) | `discover/io.github.vertours.Emporium.desktop.cmake`, generated by `tools/sync-upstream-l10n.py` from the file of Discover (translations kept) |
 | `share/metainfo/io.github.vertours.Emporium.metainfo.xml` | same script; summary translated as in Discover, description in English and French only |
 | `share/icons/hicolor/scalable/apps/io.github.vertours.Emporium.svg` | `branding/emporium.svg`. Redrawn in lot 11 (owner's request of 10 Dec.): the drawing fills the square, the bubbles are gone, the post sits on the left edge, the blue panel and its cube are as large as the square allows; same colours. Old and new at 16, 22, 32, 48 and 256 px, light and dark background: `docs/screenshots/icon-compare.png`, made by `tools/icon-compare.sh` (run in the Ubuntu bench, and again in `mageia:10` on 11 Dec.: same picture). Only the scalable size is installed. Not seen in a title bar or a panel |
@@ -2124,6 +2611,12 @@ decisions; both were set to the most conservative choice.
 
 ## Things that cost time (do not rediscover)
 
+- Fixed on 15 Dec. (quality lot): the program and its session bus no longer
+  write to the same log (`SESSION_SHELL` in `tools/qml-log.sh`; the bus
+  writes to `<log>.session`). It cut a line in two again in a run of
+  `tools/check-real.sh` ("…(left out: 1 medidbus-daemon[12160]: um/media
+  of the installation disc…"), which failed the scenario `pages`. What
+  follows is the note of 14 Dec.
 - `tools/check.sh` can fail once on a known warning cut in two (14 Dec.):
   "…SoukApplicationPage: Created graphical object was not placed
   dbus-daemon[88637]: in the graphics scene." The session bus of the run
@@ -2251,7 +2744,7 @@ scratch tree; the other steps were never run as a whole.
 |---|---|
 | `CMakeLists.txt` (root) | `WITH_KCM` and `WITH_NOTIFIER` off by default |
 | `discover/CMakeLists.txt` | program name, desktop and metainfo files, icon, no `snap:` and `apt:` handlers; includes `EmporiumVersion.cmake` |
-| `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews` and `flatpakForAllUsers` saved when changed; `restore()` keeps the maximised state; `openApplication()` does not open a plain package in place of the application |
+| `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews` and `flatpakForAllUsers` saved when changed; `restore()` keeps the maximised state; `openApplication()` does not open a plain package in place of the application; with `--test`, `Qt.exit(code)` of the script ends the program with that code (one `connect` in `DiscoverTestExecutor`, quality lot) |
 | `libdiscover/backends/PackageKitBackend/PKTransaction.cpp` | removal asks for confirmation only when other applications go too, with a text for beginners; raw status logged at debug level; four one-line calls into `CancelOutcome.h` (when Cancel is allowed, what a "cancelled" transaction really did) |
 | `libdiscover/DiscoverBackendsFactory.cpp` | `--test` with `--backends` uses the backends named instead of the dummy one (one condition) |
 | `libdiscover/backends/DummyBackend/DummyTransaction.cpp` | one call into `DummyHold.h`: transactions paced for the keyboard paths when `EMPORIUM_DUMMY_PHASE_MS` is set |

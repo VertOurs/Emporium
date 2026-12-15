@@ -3,6 +3,13 @@
 
 version = 1
 
+# Templates of GitHub issues and pull requests: their first lines are read
+# by GitHub, so they carry no licence header.
+[[annotations]]
+path = [".github/ISSUE_TEMPLATE/*.md", ".github/PULL_REQUEST_TEMPLATE.md"]
+SPDX-FileCopyrightText = "2026 Raphaël Perrin"
+SPDX-License-Identifier = "CC0-1.0"
+
 # Screenshots of Emporium, rendered by the program: same licence as the
 # program. They show icons of the Breeze theme (KDE).
 [[annotations]]

@@ -74,39 +74,47 @@ inline void settle(Transaction *transaction, const QVector<AbstractResource *> &
     const auto wanted = role == Transaction::RemoveRole ? CancelPolicy::Wanted::Removed : CancelPolicy::Wanted::Installed;
     auto installedNow = std::make_shared<QStringList>();
     auto resolve = PackageKit::Daemon::resolve(names, PackageKit::Transaction::FilterInstalled);
-    QObject::connect(resolve, &PackageKit::Transaction::package, transaction, [installedNow, names](PackageKit::Transaction::Info info, const QString &packageId) {
-        const QString name = PackageKit::Daemon::packageName(packageId);
-        if (info == PackageKit::Transaction::InfoInstalled && names.contains(name) && !installedNow->contains(name)) {
-            installedNow->append(name);
-        }
-    });
+    QObject::connect(resolve,
+                     &PackageKit::Transaction::package,
+                     transaction,
+                     [installedNow, names](PackageKit::Transaction::Info info, const QString &packageId) {
+                         const QString name = PackageKit::Daemon::packageName(packageId);
+                         if (info == PackageKit::Transaction::InfoInstalled && names.contains(name) && !installedNow->contains(name)) {
+                             installedNow->append(name);
+                         }
+                     });
     QPointer<Transaction> guard(transaction);
     QVector<QPointer<AbstractResource>> resources;
     for (auto app : apps) {
         resources += QPointer<AbstractResource>(app);
     }
-    QObject::connect(resolve, &PackageKit::Transaction::finished, transaction, [guard, resources, names, installedNow, wanted](PackageKit::Transaction::Exit resolveExit) {
-        if (!guard) {
-            return;
-        }
-        // An answer that failed proves nothing: the transaction stays "cancelled"
-        const bool happened = resolveExit == PackageKit::Transaction::ExitSuccess && CancelPolicy::happenedAnyway(wanted, names, *installedNow);
-        qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "CancelOutcome: PackageKit said cancelled for" << names << "- installed now:" << *installedNow
-                                                   << (wanted == CancelPolicy::Wanted::Removed ? "(a removal)" : "(an installation)") << "-"
-                                                   << (happened ? "it was done anyway: not reported as cancelled" : "reported as cancelled");
-        // What the pages show must follow the rpm database, whatever was said
-        PackageKitBackend *backend = nullptr;
-        for (const auto &app : resources) {
-            if (auto resource = qobject_cast<PackageKitResource *>(app.data())) {
-                resource->clearPackageIds();
-                Q_EMIT resource->stateChanged();
-                backend = qobject_cast<PackageKitBackend *>(resource->backend());
-            }
-        }
-        if (backend) {
-            backend->resolvePackages(names);
-        }
-        guard->setStatus(happened ? Transaction::DoneStatus : Transaction::CancelledStatus);
-    });
+    QObject::connect(resolve,
+                     &PackageKit::Transaction::finished,
+                     transaction,
+                     [guard, resources, names, installedNow, wanted](PackageKit::Transaction::Exit resolveExit) {
+                         if (!guard) {
+                             return;
+                         }
+                         // An answer that failed proves nothing: the transaction stays "cancelled"
+                         const bool happened =
+                             resolveExit == PackageKit::Transaction::ExitSuccess && CancelPolicy::happenedAnyway(wanted, names, *installedNow);
+                         qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG)
+                             << "CancelOutcome: PackageKit said cancelled for" << names << "- installed now:" << *installedNow
+                             << (wanted == CancelPolicy::Wanted::Removed ? "(a removal)" : "(an installation)") << "-"
+                             << (happened ? "it was done anyway: not reported as cancelled" : "reported as cancelled");
+                         // What the pages show must follow the rpm database, whatever was said
+                         PackageKitBackend *backend = nullptr;
+                         for (const auto &app : resources) {
+                             if (auto resource = qobject_cast<PackageKitResource *>(app.data())) {
+                                 resource->clearPackageIds();
+                                 Q_EMIT resource->stateChanged();
+                                 backend = qobject_cast<PackageKitBackend *>(resource->backend());
+                             }
+                         }
+                         if (backend) {
+                             backend->resolvePackages(names);
+                         }
+                         guard->setStatus(happened ? Transaction::DoneStatus : Transaction::CancelledStatus);
+                     });
 }
 }

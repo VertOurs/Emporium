@@ -54,7 +54,8 @@ inline int preferredIndex(const QList<bool> &isUser, bool forAllUsers)
     if (isUser.isEmpty()) {
         return -1;
     }
-    const int index = isUser.indexOf(!forAllUsers);
-    return index >= 0 ? index : 0;
+    // A machine has a handful of installations: the index fits an int
+    const qsizetype index = isUser.indexOf(!forAllUsers);
+    return index >= 0 ? static_cast<int>(index) : 0;
 }
 }

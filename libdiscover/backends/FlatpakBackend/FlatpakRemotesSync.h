@@ -55,8 +55,8 @@ public:
             g_autoptr(GError) error = nullptr;
             GFileMonitor *monitor = flatpak_installation_create_monitor(installation, nullptr, &error);
             if (!monitor) {
-                qCWarning(LIBDISCOVER_BACKEND_FLATPAK_LOG) << "FlatpakRemotesSync: no monitor for" << FlatpakResource::installationPath(installation)
-                                                           << (error ? error->message : "");
+                qCWarning(LIBDISCOVER_BACKEND_FLATPAK_LOG)
+                    << "FlatpakRemotesSync: no monitor for" << FlatpakResource::installationPath(installation) << (error ? error->message : "");
                 continue;
             }
             g_signal_connect(monitor, "changed", G_CALLBACK(changed), this);
@@ -105,14 +105,14 @@ void FlatpakSourcesBackend::syncRemotes(FlatpakBackend *backend)
     for (auto installation : installations) {
         g_autoptr(GError) error = nullptr;
         if (!flatpak_installation_drop_caches(installation, nullptr, &error)) {
-            qCWarning(LIBDISCOVER_BACKEND_FLATPAK_LOG) << "FlatpakRemotesSync: could not drop the caches of" << FlatpakResource::installationPath(installation)
-                                                       << error->message;
+            qCWarning(LIBDISCOVER_BACKEND_FLATPAK_LOG)
+                << "FlatpakRemotesSync: could not drop the caches of" << FlatpakResource::installationPath(installation) << error->message;
             continue;
         }
         g_autoptr(GPtrArray) remotes = flatpak_installation_list_remotes(installation, nullptr, &error);
         if (!remotes) {
-            qCWarning(LIBDISCOVER_BACKEND_FLATPAK_LOG) << "FlatpakRemotesSync: could not list the remotes of" << FlatpakResource::installationPath(installation)
-                                                       << error->message;
+            qCWarning(LIBDISCOVER_BACKEND_FLATPAK_LOG)
+                << "FlatpakRemotesSync: could not list the remotes of" << FlatpakResource::installationPath(installation) << error->message;
             continue;
         }
 
@@ -163,8 +163,8 @@ void FlatpakSourcesBackend::syncRemotes(FlatpakBackend *backend)
             auto item = itemByName.value(name);
             const bool disabled = flatpak_remote_get_disabled(remoteByName.value(name));
             if ((item->checkState() == Qt::Unchecked) != disabled) {
-                qCInfo(LIBDISCOVER_BACKEND_FLATPAK_LOG) << "FlatpakRemotesSync:" << where << "- the remote" << name << "was turned" << (disabled ? "off" : "on")
-                                                        << "elsewhere";
+                qCInfo(LIBDISCOVER_BACKEND_FLATPAK_LOG)
+                    << "FlatpakRemotesSync:" << where << "- the remote" << name << "was turned" << (disabled ? "off" : "on") << "elsewhere";
                 // Only what is shown and what is loaded: nothing to write, the configuration already says so
                 flatpak_remote_set_disabled(item->remote(), disabled);
                 item->QStandardItem::setData(disabled ? Qt::Unchecked : Qt::Checked, Qt::CheckStateRole);

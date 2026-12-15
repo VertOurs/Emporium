@@ -9,7 +9,7 @@ Changes of Emporium compared to KDE Discover. Each line was checked by
 `tools/check.sh` or by the run named in `docs/internal/STATE.md`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## [Unreleased]
 
 Base: KDE Discover `v6.5.6`.
 
@@ -71,6 +71,44 @@ Base: KDE Discover `v6.5.6`.
 - `DESIGN.md`, `docs/TESTING.md`, `docs/internal/STATE.md`.
 - `README.md` of Emporium, `docs/PRIVACY.md` (the servers Emporium contacts),
   `COPYING`, `REUSE.toml`, `CLAUDE.md`.
+- Repository: `CONTRIBUTING.md`, `SECURITY.md`, issue and pull request
+  templates, Dependabot, and a GitHub CI (`.github/workflows/ci.yml`) that
+  runs `reuse lint-file` on the files Emporium adds, `shellcheck` on
+  `tools/*.sh`, and `tools/check.sh` in a `mageia:10` container. First run
+  green on pull request 8 (13 Dec.): build, 5 unit tests, 9 headless
+  starts, 14 keyboard paths, in English, as an unprivileged user.
+- `tools/check-real.sh` and a `real` job in the CI: the owner's acceptance
+  test on the real PackageKit (dnf5) and the real Flatpak with Flathub, in a
+  throw-away `mageia:10` container. 17 scenarios; each script of
+  `tools/tests/real/` checks itself and ends with a non-zero code on a
+  mismatch (`docs/TESTING.md`, "Scripts on the real backends"; run in the
+  bench on 15 Dec.: 17 passed).
+- `tools/check.sh --sanitizers` and a `sanitizers` job in the CI: a build
+  with the address and undefined behaviour sanitizers
+  (`ECM_ENABLE_SANITIZERS`), on which the unit tests, the headless starts,
+  the keyboard paths and the real scenarios run; a report fails the run.
+  The detection of leaks is off for now.
+- `tools/check-cpp.sh`, run by the `check` job of the CI, for the C++ files
+  Emporium adds: clang-format with the KDE style, no compiler warning, no
+  clang-tidy finding (`.clang-tidy`: bugprone, clang-analyzer, performance
+  and some modernize checks). The files were formatted, and what the tools
+  found was fixed: seven clang-tidy findings (conversions between integer
+  types, a copy in a loop, a copy instead of a move, the size of an enum)
+  and one warning of GCC about a lambda of `PackageAliases.h`. No change of
+  behaviour.
+- `tools/check.sh --coverage`, `tools/coverage.sh` and a `coverage` job in
+  the CI: the line coverage of the C++ files Emporium adds (the tests
+  themselves left out), measured with gcovr during the unit tests, the
+  keyboard paths and the real scenarios, must not go below
+  `tools/coverage-baseline.txt`, which only goes up. The QML is not
+  measured.
+- The CI renders the screenshots and `tools/screenshot-report.sh` writes a
+  before and after report against the ones of `Main` (the pictures that
+  changed only), kept as an artifact and linked in the summary of the job.
+  The runs of `tools/check.sh` have no blinking cursor and, for the
+  screenshots, a fixed hash seed, so that two runs give the same pictures;
+  five pictures were rendered again for that (the cursor of the search
+  field).
 - The launcher and the metainfo file carry the translations of Discover for
   the texts they share (`tools/sync-upstream-l10n.py`).
 
@@ -351,3 +389,5 @@ table A; `tools/check.sh` fails when that table misses one.
   results list.
 - Command line options, and the names of everything internal (plugins,
   libraries, QML modules).
+
+[Unreleased]: https://github.com/VertOurs/Emporium/compare/v6.5.6...Main
