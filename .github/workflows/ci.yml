@@ -65,11 +65,33 @@ jobs:
         with:
           fetch-depth: 0
       # clang and clang-tools-extra: clang-format and clang-tidy, for
-      # tools/check-cpp.sh. The build itself uses GCC.
+      # tools/check-cpp.sh. The build itself uses GCC. plasma-integration
+      # (the KDE platform theme: fonts and icons as in a Plasma session) and
+      # imagemagick: for the screenshots and their report.
       - name: Install the build dependencies
-        run: tools/ci-setup.sh clang clang-tools-extra
-      - name: Run tools/check.sh as an unprivileged user
-        run: runuser -u ci -- env HOME=/home/ci EMPORIUM_LOCALE=en_US.UTF-8 tools/check.sh
+        run: tools/ci-setup.sh clang clang-tools-extra plasma-integration imagemagick
+      - name: Run tools/check.sh --screenshots as an unprivileged user
+        run: runuser -u ci -- env HOME=/home/ci EMPORIUM_LOCALE=en_US.UTF-8 tools/check.sh --screenshots
+      # The pictures just rendered against the ones of Main: one HTML file
+      # with the pictures that changed, for a person to look at. It fails
+      # nothing. The summary goes through a file of the build directory: the
+      # user "ci" cannot write the one of the runner.
+      - name: Before and after report of the screenshots
+        run: |
+          runuser -u ci -- env HOME=/home/ci GITHUB_STEP_SUMMARY="$PWD/build-check/screenshots-summary.md" \
+            tools/screenshot-report.sh origin/Main "$PWD/build-check/emporium-screenshots.html"
+          cat build-check/screenshots-summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the report
+        id: report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: build-check/emporium-screenshots.html
+          archive: false
+          retention-days: 30
+      - name: Link the report in the summary
+        env:
+          REPORT_URL: ${{ steps.report.outputs.artifact-url }}
+        run: echo "[Before and after report of the screenshots]($REPORT_URL)" >> "$GITHUB_STEP_SUMMARY"
       # Style, compiler warnings and static analysis of the C++ files of
       # Emporium, on the build above (a full one: its log has every warning)
       - name: Run tools/check-cpp.sh

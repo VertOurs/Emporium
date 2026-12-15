@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: 2026 Raphaël Perrin
+# SPDX-License-Identifier: CC0-1.0
+#
+# Pictures of docs/screenshots/ that are not the same from one run of
+# "tools/check.sh --screenshots" to the next although nothing changed, and
+# how many pixels may differ before tools/screenshot-report.sh shows them as
+# changed. One line per kind of picture:
+#   PATTERN PIXELS REASON
+# PATTERN is a shell pattern on the name of the picture; the first line that
+# matches wins. Every line says why the picture varies. Measured on
+# 2026-12-15: two runs in a row on the same build (docs/internal/STATE.md,
+# quality lot, point 7).
+
+# The sign of work is an animation: the picture catches it at an angle that
+# depends on the moment. It is 18 pixels wide at most (324 pixels).
+sources-busy-*.png 400 the sign of work turns: its angle depends on the moment of the picture
+sources-narrow-*.png 400 the sign of work turns: its angle depends on the moment of the picture
+
+# The test backend of Discover gives its applications random ratings and
+# icons (DummyResource.cpp, DummyReviewsBackend.cpp, files of KDE), and these
+# lists are sorted by rating: their order changes at each run. Up to 703
+# pixels were seen to differ; a change of the layout moves many more.
+category-*.png 3000 the test backend sorts its applications by a random rating: the order of the list changes
+search-*.png 3000 the test backend sorts its applications by a random rating: the order of the list changes

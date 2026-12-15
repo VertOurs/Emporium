@@ -129,7 +129,7 @@ request and on `Main`:
 | Job | What it runs |
 |---|---|
 | `lint` | `reuse lint-file` on the added files, `shellcheck tools/*.sh` |
-| `check` | `tools/check.sh` in a `mageia:10` container, as an unprivileged user, with the test backend; then `tools/check-cpp.sh` on that build: clang-format, compiler warnings and clang-tidy on the C++ files Emporium adds |
+| `check` | `tools/check.sh --screenshots` in a `mageia:10` container, as an unprivileged user, with the test backend; `tools/screenshot-report.sh`: an HTML report of the screenshots that differ from the ones of `Main`, as an artifact linked in the summary of the job (it fails nothing); then `tools/check-cpp.sh` on that build: clang-format, compiler warnings and clang-tidy on the C++ files Emporium adds |
 | `real` | `tools/check-real.sh` in the same container image, on the build of `check`: the scenarios of `docs/TESTING.md` ("Scripts on the real backends") on the real PackageKit and Flatpak |
 | `sanitizers` | a second build with the address and undefined behaviour sanitizers (`tools/check.sh --sanitizers`), then `tools/check-real.sh` on it: a report fails the job. The detection of leaks is off for now |
 | `coverage` | a third build that counts the lines that run (`tools/check.sh --coverage`), `tools/check-real.sh` on it, then `tools/coverage.sh`: the line coverage of the C++ files Emporium adds must not be below `tools/coverage-baseline.txt`, a number that only goes up. The summary of the job has the table. The QML is not measured |

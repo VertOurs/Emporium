@@ -102,6 +102,13 @@ Base: KDE Discover `v6.5.6`.
   keyboard paths and the real scenarios, must not go below
   `tools/coverage-baseline.txt`, which only goes up. The QML is not
   measured.
+- The CI renders the screenshots and `tools/screenshot-report.sh` writes a
+  before and after report against the ones of `Main` (the pictures that
+  changed only), kept as an artifact and linked in the summary of the job.
+  The runs of `tools/check.sh` have no blinking cursor and, for the
+  screenshots, a fixed hash seed, so that two runs give the same pictures;
+  five pictures were rendered again for that (the cursor of the search
+  field).
 - The launcher and the metainfo file carry the translations of Discover for
   the texts they share (`tools/sync-upstream-l10n.py`).
 

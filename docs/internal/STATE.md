@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Quality lot, point in progress: 7** (branch `claude/lot-qualite`, pull
+- **Quality lot, point in progress: 8** (branch `claude/lot-qualite`, pull
   request 13, "Lot qualité : CI obligatoire, recette automatique,
   sanitizers", into `Main`; never merged by an agent). Started on 15 Dec. from `origin/Main` (`6e0ceff6a`), with
   `origin/chore/github-quality` (pull request 8) merged in: `git merge`,
@@ -21,7 +21,8 @@ proves it, or says "not verified".
   backends, `tools/check-real.sh`, job `real`), 3 (rule 19), 4 (sanitizers,
   `tools/check.sh --sanitizers`, job `sanitizers`; leaks not detected yet),
   5 (`tools/check-cpp.sh`: clang-format, compiler warnings, clang-tidy),
-  6 (line coverage of the C++ files, `tools/coverage.sh`, reference 92.0).
+  6 (line coverage of the C++ files, `tools/coverage.sh`, reference 92.0),
+  7 (the CI renders the screenshots and writes a before and after report).
   Details:
   "Quality lot (15 Dec.)" below.
 - 15 Dec. 2026: lots 7 to 12 are in `Main`. Proof: on GitHub, pull
@@ -401,6 +402,47 @@ Measured in the bench, 15 Dec. (user `tester`):
   are now relative to the root of the tree, where gcovr runs.
 
 CI: job `coverage` (same image; `pip install gcovr==8.9`), in `test`.
+
+### Point 7 of the quality lot: before and after report of the screenshots
+
+- The job `check` of the CI now runs `tools/check.sh --screenshots` (it
+  needs `plasma-integration`, as the bench since 14 Dec.), then
+  `tools/screenshot-report.sh origin/Main`: one HTML file, the pictures in
+  it, that shows for each picture that differs from the one of `Main` the
+  old one, the new one and their difference (ImageMagick `compare -metric
+  AE -fuzz 2%`). Pictures that did not change are only counted. The file is
+  an artifact of the job (`actions/upload-artifact` with `archive: false`:
+  one file, not zipped, read in `action.yml` at the pinned commit), and
+  the summary of the job has the counts and a link to it. The report fails
+  nothing: a person reads it.
+- Two runs of the same build did not give the same pictures (bench, 15 Dec.:
+  16 of 33 differed from the ones of `Main`, which the same bench had made
+  on 14 Dec.). Causes, found by cutting out the difference:
+  - a column of 1 by 21 pixels at the left of the header: the cursor of the
+    search field, blinking. Fixed: `CursorBlinkRate=0` in the `kdeglobals`
+    of the runs of `tools/check.sh`. Five pictures of `Main` had caught the
+    cursor off; they are rendered again in this lot (`about-light`,
+    `explore-narrow-dark`, `installed-light`, `installed-narrow-light`,
+    `plasma-dark`: 18 or 19 pixels each).
+  - `sources-busy-*` and `sources-narrow-*`: a square of 16 to 18 pixels,
+    the sign of work, an animation caught at another angle.
+  - `category-*` and `search-*`: the list is in another order (the test
+    backend of Discover gives random ratings and icons,
+    `DummyResource.cpp`, `DummyReviewsBackend.cpp`; `QT_HASH_SEED=0`, now
+    set for the screenshots, did not change that).
+  The last two kinds are not fixed (an animation; random numbers in KDE's
+  test backend): `tools/screenshot-variation.txt` gives these pictures a
+  number of pixels that may differ (400 and 3000), each line with its
+  reason, and the report lists them apart ("not shown: … within their usual
+  variation"). After that, two runs in a row: the other 25 pictures are the
+  same byte for byte (`cmp`).
+- Checked in the bench: `tools/check.sh --no-build --screenshots`, all
+  checks passed, twice; `tools/screenshot-report.sh origin/Main`: "5
+  changed, 0 new, 0 removed, 20 unchanged, 8 within their usual variation"
+  (the 5 are the pictures with the cursor), report of 2.7 MB.
+- Not verified before the first run of the CI: that the pictures rendered
+  in a container of GitHub are the ones of the bench (same image and
+  packages, another machine). The summary of the job says.
 
 ### Point 8 of the quality lot: manual acceptance test of a version (proposal)
 
