@@ -328,6 +328,33 @@ Item {
             ],
         },
         {
+            // Lot 13, point 7 (owner, 2026-12-15): the rows of the results stretched to the edge
+            // of the window
+            name: "Search: on a wide window the rows of the results keep a maximal width and are centred; on a narrow one they take the width",
+            steps: [
+                () => {
+                    root.widthBefore = appRoot.width;
+                    appRoot.width = 1900;
+                    search("dummy");
+                },
+                () => {
+                    compare(typeName(page), "ApplicationsListPage", "the results");
+                    const row = findItem(page, item => typeName(item) === "ApplicationDelegate" && item.visible);
+                    verify(row !== null, "a row of the results");
+                    verify(row.width <= page.maximumRowWidth, `the row is not wider than the maximal width of the page: ${row.width} for ${page.maximumRowWidth}`);
+                    verify(page.maximumRowWidth > 0 && page.maximumRowWidth < page.width, "which is less than the width of this window");
+                    const middle = row.mapToItem(page, 0, 0).x + row.width / 2;
+                    verify(Math.abs(middle - page.width / 2) <= 16, `and it is centred: its middle is at ${middle} of ${page.width}`);
+                    appRoot.width = 500;
+                },
+                () => {
+                    const row = findItem(page, item => typeName(item) === "ApplicationDelegate" && item.visible);
+                    verify(row !== null && row.width >= page.width - 80, `on a narrow window the row takes the width: ${row?.width} of ${page.width}`);
+                    appRoot.width = root.widthBefore;
+                },
+            ],
+        },
+        {
             name: "Emptying the search field of a global search goes back to Explore (RUN-06)",
             steps: [
                 () => search(""),
