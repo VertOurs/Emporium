@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: 2026 Raphaël Perrin
+# SPDX-License-Identifier: CC0-1.0
+#
+# Monthly bumps of what the CI pins: the actions of .github/workflows (by
+# commit) and the tools of .github/requirements-ci.txt (exact versions).
+# The mageia:10 image of the "check" job, pinned by digest, is bumped by
+# hand. The C++ and QML dependencies come from Mageia's packages: no
+# ecosystem of Dependabot covers them.
+# Keys checked against the Dependabot schema of SchemaStore (2026-12-13).
+
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci
+
+  - package-ecosystem: pip
+    directory: /.github
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci

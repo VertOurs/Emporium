@@ -1,0 +1,213 @@
+<!--
+SPDX-FileCopyrightText: 2026 Raphaël Perrin
+SPDX-License-Identifier: CC0-1.0
+-->
+
+# Contributing to Emporium
+
+This file is the home of the repository conventions: scope, setup, checks,
+commits, branches, versions and releases. The working rules of the code
+(evidence, upstream files, translations, keyboard paths, privacy) are the
+numbered rules of [`CLAUDE.md`](CLAUDE.md); they apply to every
+contributor, human or agent. The state of the work is in
+[`docs/internal/STATE.md`](docs/internal/STATE.md).
+
+## Scope
+
+Emporium is a new interface on top of the engine of KDE Discover, for
+Mageia 10 with Plasma 6.5.
+
+- In scope: the interface (the `Souk*.qml` files), the integration with
+  Mageia (PackageKit with dnf5, the repositories of Mageia, Flatpak), and
+  the changes to the engine that Mageia needs.
+- Changes to the engine stay small: as little C++ as possible (rule 14), and
+  no new logic in a KDE file of `libdiscover` (rule 17): the logic goes into
+  a new file, and the KDE file only gets a one-line call.
+- Out of scope for now: other distributions (not tested), the backends
+  Mageia does not use (snap, apt), usage statistics.
+- A bug that KDE Discover has too belongs to KDE first:
+  <https://bugs.kde.org/enter_bug.cgi?format=guided&product=Discover>.
+
+Open an issue before a large change, so that it can be discussed first.
+
+## Relationship with KDE Discover
+
+- The branches `master` and `Plasma/6.5` are KDE's. Never commit to them
+  (rule 16).
+- The tags `v5.*` and `v6.*` are KDE's releases of Discover. Emporium's
+  own tags use another prefix (see "Versions").
+- Moving to a newer Discover follows "Moving to a newer Discover" in
+  `docs/internal/STATE.md`. Every upstream file that Emporium modifies or
+  copies is listed there (rule 9); `tools/check.sh` fails when a modified
+  one is missing.
+
+## Development setup
+
+On Mageia 10:
+
+```sh
+git clone https://github.com/VertOurs/Emporium.git
+cd Emporium
+tools/build-mageia.sh deps    # once, asks for the root password
+systemctl restart packagekit  # once, as root, after the line above
+tools/build-mageia.sh build   # configure, build, install into build-mageia/prefix
+tools/build-mageia.sh run     # start Emporium
+```
+
+Without a Mageia machine, the checks run in a `mageia:10` container: how
+to set it up is under "Test bench" in `docs/internal/STATE.md`. Anything
+that depends on timing (first start, empty cache, refresh) is checked with
+the real PackageKit in that container, not with the test backend (rule 5).
+
+## Checks before a pull request
+
+```sh
+tools/check.sh                # as an unprivileged user, not as root
+tools/check.sh --screenshots  # instead, when the interface changed on purpose
+```
+
+`tools/check.sh` builds into `build-check/`, runs qmllint, the unit tests,
+a headless start of every page, the keyboard paths of
+`tools/tests/interactions.qml` and the identity checks; its header lists
+every step. As root, the keyboard paths that use a shortcut fail (see
+"Test bench" in `docs/internal/STATE.md`).
+
+The lint of the continuous integration can be run locally with the
+versions it pins:
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r .github/requirements-ci.txt
+.venv/bin/shellcheck tools/*.sh
+git diff -z --name-only --no-renames --diff-filter=A v6.5.6 HEAD \
+  | xargs -0 .venv/bin/reuse lint-file
+```
+
+The REUSE check covers the files Emporium adds since the upstream tag
+(`v6.5.6`, the default of `EMPORIUM_UPSTREAM_BASE` in `tools/check.sh`):
+many files inherited from KDE Discover carry no licence line, so
+`reuse lint` on the whole tree fails.
+
+The continuous integration (`.github/workflows/ci.yml`) runs on every pull
+request and on `Main`:
+
+| Job | What it runs |
+|---|---|
+| `lint` | `reuse lint-file` on the added files, `shellcheck tools/*.sh` |
+| `check` | `tools/check.sh` in a `mageia:10` container, as an unprivileged user, with the test backend |
+| `test` | passes only when `lint` and `check` passed: the one check for the ruleset of `Main` to require |
+
+It does not render the screenshots and never uses the real PackageKit or
+Flatpak: those stay manual (`docs/TESTING.md`).
+
+## Commits
+
+[Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/),
+in English.
+
+```text
+<type>(<optional scope>): <imperative description>
+
+<optional body: the why, not the what; the command that proves it>
+```
+
+| Type | Use for |
+|---|---|
+| `feat` | a user-visible feature |
+| `fix` | a bug fix |
+| `refactor` | a behaviour-preserving rewrite |
+| `test` | adding or fixing tests (`tools/tests/`, unit tests) |
+| `docs` | documentation only |
+| `build` | CMake, packaging, dependencies |
+| `ci` | continuous integration |
+| `i18n` | translatable strings and catalogues |
+| `chore` | misc work with no effect on the program |
+| `release` | the version bump and its CHANGELOG entry, nothing else |
+
+- Imperative present, no leading capital, no trailing period, at most 72
+  characters in the description.
+- One intent per commit.
+- The body says why, and which command (with backend and starting state)
+  proves the change works, or says "not verified" (rule 2).
+- Scopes in use: `ui`, `sources`, `packagekit`, `flatpak`, `updates`,
+  `i18n`, `branding` for the program; `readme`, `changelog`, `state`,
+  `review`, `CLAUDE.md` for the documents of those names.
+
+## Branches and merging
+
+- One branch per task, prefixed with the commit type: `feat/`, `fix/`,
+  `refactor/`, `build/`, `ci/`, `docs/`, `test/`, `chore/`, `release/`.
+  The sessions of the AI agent use `claude/<name>` branches; the same rules
+  apply to them.
+- Merge into `Main` through a pull request, never by a direct push.
+- Squash merge only, one commit per pull request: the title of the pull
+  request becomes the commit message, so it follows Conventional Commits.
+  Merge commits and rebase merges are disabled in the repository settings,
+  and the ruleset `default-branch` of `Main` requires a pull request, a
+  linear history and signed commits (GitHub signs the squash commit).
+- One exception: a pull request that brings a newer Discover tag of the
+  same stable line (`git merge <tag>`, step 1a of "Moving to a newer
+  Discover") must keep the tag in the history of `Main`, or the next
+  upstream merge replays all of its commits. It needs a merge commit, so
+  for that merge only: allow merge commits (Settings, General, Pull
+  Requests), and in the ruleset allow the "Merge" method and turn off
+  "Require linear history"; merge, then restore both. This exception has
+  not been used yet.
+- The branch is deleted after the merge (automatic).
+
+## Versions
+
+**Proposal, not applied yet**: the owner decides.
+
+- Emporium has a version number of its own, separate from the one of
+  Discover. [Pull request 2](https://github.com/VertOurs/Emporium/pull/2)
+  (lot 11, not merged when this was written) brings it: `EMPORIUM_VERSION` in `EmporiumVersion.cmake`, `0.11.0`.
+  Until it is merged, the program shows the version of Discover (6.5.6).
+- [Semantic Versioning](https://semver.org/spec/v2.0.0.html): `fix` alone
+  is a patch, `feat` a minor version, a break (a setting or file that
+  moves without migration, a command line option that goes away) a major
+  version. Before 1.0, a break is a minor version. `1.0.0` is the "V1" of
+  the roadmap.
+- Tags: `emporium-v<version>`, for example `emporium-v0.11.0`. The prefix
+  never collides with the `v5.*` and `v6.*` tags of KDE, and
+  `git tag -l 'emporium-v*'` lists only Emporium's.
+- The notes of a release name the Discover base, for example "based on KDE
+  Discover 6.5.6".
+
+## Releases
+
+**Proposal, never run** (rule 3: a procedure is documented as done only
+after it was run once).
+
+1. On `Main`: the CI is green, `tools/check.sh --screenshots` passes in
+   `mageia:10`, and the checklist of `docs/TESTING.md` was run on a real
+   Mageia 10 machine.
+2. On a `release/<version>` branch: set `EMPORIUM_VERSION`; in
+   `CHANGELOG.md`, rename `[Unreleased]` to `[<version>] - <date>`, add an
+   empty `[Unreleased]` above it and update the links at the bottom.
+   Commit `release: emporium <version>`, open a pull request, squash merge.
+3. Tag the merge commit on `Main` and push the tag:
+   `git tag -a emporium-v<version> -m "Emporium <version>"`, then
+   `git push origin emporium-v<version>`.
+4. Create the GitHub release from that tag; its notes are the section of
+   `CHANGELOG.md`.
+
+## Translations
+
+Before adding a string, look for it in `po/*/plasma-discover.po` and
+`po/*/libdiscover.po`: if it exists, reuse it verbatim with `i18n()`, so it
+keeps its translations. A new string uses the `emporium` domain and goes
+into `po/fr/emporium.po` (rule 11). `tools/check.sh` checks the catalogue
+(`tools/check-po.py`, `msgfmt --check`). French texts never contain an em
+dash (rule 15).
+
+## License
+
+Contributions are licensed under the licence of the file they change. A
+new file carries `SPDX-FileCopyrightText` and `SPDX-License-Identifier`
+lines, with the licence of the files around it: `LGPL-2.0-or-later` for
+the QML of the interface, `GPL-2.0-only OR GPL-3.0-only OR
+LicenseRef-KDE-Accepted-GPL` for C++, `BSD-3-Clause` for the scripts of
+`tools/`, `CC0-1.0` for short documents. Code copied from KDE keeps its
+licence and copyright lines and names its source file and tag (rule 9).
+See [`COPYING`](COPYING).
