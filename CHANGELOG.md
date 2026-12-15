@@ -114,6 +114,16 @@ Base: KDE Discover `v6.5.6`.
 
 ### Fixed
 
+- Cancel while the password is asked (owner, Mageia 10, 15 Dec., twice): the
+  password window stayed open, then packagekitd crashed. PackageKit 1.3.5
+  ends a transaction that waits for polkit without withdrawing its
+  question, and aborts when polkit answers. The Cancel button is now grey
+  from the moment the request leaves until the password is given or
+  refused: cancel in the password window instead. Same rule for the Cancel
+  of the Updates page, which now also turns grey once dnf works, as the one
+  of an application does since lot 12. `CancelPolicyTest`, and the scenario
+  `rpm-cancel-password` of `tools/check-real.sh`, where polkit holds its
+  answer for 8 seconds.
 - Cancel during the removal or the installation of an RPM (owner, Mageia 10,
   12 Dec.): the click was accepted, rpm went on to the end, then the task was
   reported as cancelled. The dnf5 backend of PackageKit 1.3.5 ignores a

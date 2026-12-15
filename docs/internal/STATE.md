@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Lot 13: point in progress: 1.** Branch `claude/lot13-recette`, from
+- **Lot 13: last point done: 1; point in progress: 2.** Branch `claude/lot13-recette`, from
   `origin/Main` at `c2ee35e7b` (15 Dec. evening), pull request into `Main`
   titled "fix: correct the defects found in the 15 Dec. acceptance test
   (lot 13)", never merged by an agent. Ten points, in the order of the
@@ -84,7 +84,144 @@ heading per point.
 
 ### Bench of lot 13
 
-Not set up yet when this line was written; described here once it runs.
+Same bench as "Bench of the quality lot", made again on 15 Dec. evening in
+the session's machine ("checked" in this section means: in that container):
+
+- Image: `public.ecr.aws/docker/library/mageia:10`, digest
+  `sha256:384eb924d1ee…` (`docker images --digests`), started with
+  `--network host`. The Mageia mirror and `dl.flathub.org` answered 200
+  (`curl`, 15 Dec. 19:53 UTC).
+- Set-up without urpmi: the certificate of the session's proxy, `proxy=` in
+  `dnf.conf`, `baseurl=` to the HTTPS mirror; `tools/build-mageia.sh deps`
+  (dnf5: 1753 packages, exit code 0), then `dnf install -y x11-server-xvfb
+  imagemagick xdotool openbox flatpak rsync librsvg fwupd locales-fr
+  locales-en sudo which procps-ng diffutils plasma-integration clang
+  clang-tools-extra libasan-devel libubsan-devel git-core` and `dnf
+  reinstall -y locales locales-fr locales-en`.
+- `rpm -q`: packagekit 1.3.5-1.1.mga10, polkit 127-3.1.mga10, flatpak
+  1.16.6-1.3.mga10, appstream 1.1.1, kirigami-addons 1.11.0.
+- User `tester`; the tree copied to its home with `rsync`.
+- Sources read (source packages of Mageia 10, from the mirror, unpacked with
+  `rpm2archive`): `packagekit-1.3.5-1.1.mga10`, `packagekit-qt-1.1.4-1.mga10`,
+  `polkit-127-3.1.mga10`, `flatpak-1.16.6-1.3.mga10`.
+- `tools/check.sh` on the unchanged first commit of the branch
+  (`a05af5dab`, the code of `Main`): "All checks passed" (12 unit tests, 9
+  headless starts, 27 keyboard paths, identity).
+- The repositories of PackageKit upstream cannot be read from this session
+  (its GitHub access is limited to this repository): the two upstream
+  commits the brief names for point 1 were not read. Nothing was copied
+  from anywhere (rule 18).
+
+### Point 1 of lot 13: Cancel while the password is asked
+
+Owner's report (15 Dec., twice): Cancel clicked while the password window
+is open; the window stays open, then packagekitd aborts
+("pk-transaction.c:508: pk_transaction_finished_emit: assertion failed:
+(!transaction->emitted_finished)", from
+`pk_transaction_authorize_actions_finished_cb`); a second cancel shows "The
+PackageKit daemon has crashed".
+
+Cause, read in `packagekit-1.3.5-1.1.mga10.src.rpm` (`src/pk-transaction.c`)
+and `packagekit-qt-1.1.4` (`src/transactionprivate.cpp`):
+
+- `pk_transaction_authorize_actions()` sets the state "waiting for auth",
+  which emits the status "waiting for authentication" to the client, and
+  only then calls `polkit_authority_check_authorization()`.
+- `pk_transaction_cancel()`, for a transaction whose state is at most
+  "ready", emits the error "cancelled and was never run" and
+  `pk_transaction_finished_emit()`; it does not cancel the question to
+  polkit.
+- When polkit answers "not authorised" (or fails),
+  `pk_transaction_authorize_actions_finished_cb()` calls
+  `pk_transaction_finished_emit()` again: the assertion of line 508.
+- The moment the brief asked about exists, on the client side: a new
+  transaction has the status "wait" in the daemon (`pk_transaction_init`),
+  PackageKit-Qt asks all the properties (`GetAll`) and then sends the call
+  (`InstallPackages`…) in `TransactionPrivate::setup()`. The answer to
+  `GetAll` says "wait" and "AllowCancel: true"; the status "waiting for
+  authentication" arrives a moment later, when the daemon has handled the
+  call, that is when the question to polkit has left. A Cancel sent in
+  between reaches the daemon after the call (same connection, in order):
+  the same crash.
+- After polkit said yes, the state is "ready" and the status is "wait"
+  again until the transaction has its turn: there Cancel is safe (no
+  question is pending). So "wait" is safe only after "waiting for
+  authentication" was seen.
+- A simulation (the first step of every install, removal and update) asks
+  polkit nothing (`pk_transaction_obtain_authorization()`, flag
+  "simulate").
+
+Reproduced without Emporium (checked; a Python script on the system bus as
+`tester`, `InstallPackages` of kmines, `Cancel` 1.5 s later; a polkit rule
+that waits 5 s with `polkit.spawn(["/usr/bin/sleep", "5"])`, then answers):
+
+- polkit answers no: "status waiting-for-auth", "Cancel accepted by the
+  daemon", "ErrorCode 17 … was cancelled and was never run", "FINISHED
+  exit=3"; 3.5 s later "status finished", "ErrorCode 48 Failed to obtain
+  authentication.", and `pgrep -a packagekitd` says "[packagekitd]
+  <defunct>": the daemon is dead. The owner's crash.
+- polkit answers yes: one "FINISHED exit=3", the daemon lives, kmines is not
+  installed.
+
+Tests written first (rule 19), both failed on `86a685bb4` (checked):
+
+- `CancelPolicyTest`: "FAIL! : CancelPolicyTest::testCancellableByStage(dnf5,
+  password asked) Compared values are not the same / Actual … : 1 / Expected
+  (expected) : 0", 5 rows ("password asked" and "before the password"),
+  "Totals: 31 passed, 5 failed".
+- New scenario `rpm-cancel-password` of `tools/check-real.sh`
+  (`tools/tests/real/cancel-password.qml`): a second polkit rule makes
+  polkit hold its answer to `package-install` for 8 seconds, as an open
+  password window does; the script presses Install on KMines and presses
+  Cancel if it stays on for 3 seconds in a row. "MISMATCH: Cancel never
+  stayed on for 3 s while polkit held its answer: it did, and was pressed",
+  then "the task was reported as CANCELLED" and kmines not installed.
+
+Fix:
+
+- `CancelPolicy.h`: a transaction has a stage, deduced from the statuses
+  seen: "before the password" (status "unknown" or "wait", and "waiting for
+  authentication" not seen yet), "password asked", "waiting for its turn"
+  ("wait" after the password), "at work". Cancel is off in the first two, on
+  every backend; a simulation is never concerned. The rest is as in lot 12
+  (dnf5 at work: off).
+- `CancelOutcome.h`: remembers on the transaction that the password was
+  asked; reads the "simulate" flag once, at the first question (the answer
+  to `GetAll` replaces the flags of the client with "none" until the daemon
+  has handled the call); logs each change of its decision at info level
+  ("CancelOutcome: "/127_ccedceab" password asked - Cancel is off").
+- `PackageKitUpdater.cpp` (KDE's file, the Updates page): it followed
+  "allow-cancel" alone (lot 12, "Found, not fixed"). Four one-line calls
+  into `CancelOutcome.h`: the same answer as for an installation, asked
+  again at every change of status, and `cancel()` does nothing when the
+  answer is no. So on Mageia 10 the Cancel of the Updates page is now off
+  while polkit is asked and once dnf works.
+- Decision: if the two changes of status ("waiting for authentication",
+  then "wait") are read in one go, the password is never seen and Cancel
+  stays off until the backend works. The safe side: nothing can be
+  cancelled wrongly, and a queued transaction then cannot be cancelled from
+  Emporium.
+
+Checked, with the fix:
+
+- `CancelPolicyTest`: "100% tests passed".
+- `tools/check-real.sh rpm-cancel-password rpm-install rpm-remove
+  rpm-install-cancel-pressed rpm-remove-cancel-pressed rpm-cancel-at-once`
+  (as root): "6 passed, 0 failed". In `rpm-cancel-password`: Cancel on for
+  0.2 s (the simulation), then "CancelOutcome: … password asked - Cancel is
+  off" for the 8 seconds, "at work - Cancel is off", "END: installed: true,
+  reported as cancelled: false", "polkit held its answer once".
+- `tools/check.sh` (user `tester`): "All checks passed" (qmllint 55 files,
+  none new; 12 unit tests; 9 headless starts; 27 keyboard paths; identity).
+  `tools/check-cpp.sh`: "All C++ checks passed" (clang-format on 25 files,
+  no compiler warning, clang-tidy: no finding).
+
+Not verified: a real password window (no logind session in a container: the
+rule that waits stands for it); the Updates page on the real backend (no
+scenario has an update to install: the calls are the same function as for
+an installation); the stage "waiting for its turn" on the real daemon (it
+needs a second transaction running).
+
 
 ## Quality lot (15 Dec.)
 
@@ -509,11 +646,12 @@ real session shows how many windows that makes.
 - [ ] 1. Install an RPM (kmines): one password window. Remove it right
       after: one more window, or none once the option chosen in
       `docs/POLKIT.md` is in place.
-- [ ] 2. Start another installation and close the password window with
-      its own "Annuler": nothing is installed, the Install button is back.
-      (Pressing the Cancel of Emporium while that window is open is point 1
-      of lot 13 in `ROADMAP.md`: a known defect, not part of this list
-      until it is fixed.)
+- [ ] 2. Start another installation: while the password window is open,
+      the Cancel button of Emporium is grey and a click on it does nothing
+      (lot 13, point 1: before, that click made packagekitd crash). Close
+      the password window with its own "Annuler": nothing is installed, the
+      Install button is back, and `systemctl status packagekit` shows no
+      crash.
 - [ ] 3. Sources, "Logiciels non libres et codecs" on: one window for the
       four repositories, and the sign of work shows behind it. Off: no
       window.
@@ -2769,7 +2907,7 @@ scratch tree; the other steps were never run as a whole.
 | `libdiscover/backends/PackageKitBackend/PKTransaction.cpp` | removal asks for confirmation only when other applications go too, with a text for beginners; raw status logged at debug level; four one-line calls into `CancelOutcome.h` (when Cancel is allowed, what a "cancelled" transaction really did) |
 | `libdiscover/DiscoverBackendsFactory.cpp` | `--test` with `--backends` uses the backends named instead of the dummy one (one condition) |
 | `libdiscover/backends/DummyBackend/DummyTransaction.cpp` | one call into `DummyHold.h`: transactions paced for the keyboard paths when `EMPORIUM_DUMMY_PHASE_MS` is set |
-| `libdiscover/backends/PackageKitBackend/PackageKitUpdater.cpp` | progress per package logged at debug level |
+| `libdiscover/backends/PackageKitBackend/PackageKitUpdater.cpp` | progress per package logged at debug level; four one-line calls into `CancelOutcome.h` (when the Cancel of the Updates page is allowed, lot 13) |
 | `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.h` | overall progress weighted by download size (`FlatpakProgress.h`); operations logged at debug level |
 | `libdiscover/backends/FlatpakBackend/FlatpakSourcesBackend.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakSourcesBackend.h` | `syncRemotes()` declared, its body in `FlatpakRemotesSync.h` (included at the end of the `.cpp`); the switch of a remote loads its applications when it is turned on and unloads them when it is turned off (Discover did the opposite: one `!`); a local `.flatpakrepo` file: the answer is listened to before the file is read (two statements swapped) |
 | `libdiscover/backends/FlatpakBackend/qml/FlatpakRemoveData.qml` | the button that deletes the data left by a removed application is one verb, and the sentence above it names what is deleted (two strings of the `emporium` domain) |

@@ -4,6 +4,7 @@
  *   SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
 #include "PackageKitUpdater.h"
+#include "CancelOutcome.h"
 #include "PackageKitMessages.h"
 #include <AppStreamQt/release.h>
 #include <appstream/AppStreamIntegration.h>
@@ -395,7 +396,7 @@ void PackageKitUpdater::setupTransaction(PackageKit::Transaction::TransactionFla
         pkgs.sort();
         m_transaction = PackageKit::Daemon::updatePackages(pkgs, flags);
     }
-    m_isCancelable = m_transaction->allowCancel();
+    m_isCancelable = CancelOutcome::cancellable(m_transaction); // Emporium (lot 13): not "allowCancel" alone, see CancelPolicy.h
     cancellableChanged();
 
     connect(m_transaction.data(), &PackageKit::Transaction::finished, this, &PackageKitUpdater::finished);
@@ -405,6 +406,7 @@ void PackageKitUpdater::setupTransaction(PackageKit::Transaction::TransactionFla
     connect(m_transaction.data(), &PackageKit::Transaction::eulaRequired, this, &PackageKitUpdater::eulaRequired);
     connect(m_transaction.data(), &PackageKit::Transaction::repoSignatureRequired, this, &PackageKitUpdater::repoSignatureRequired);
     connect(m_transaction.data(), &PackageKit::Transaction::allowCancelChanged, this, &PackageKitUpdater::cancellableChanged);
+    connect(m_transaction.data(), &PackageKit::Transaction::statusChanged, this, &PackageKitUpdater::cancellableChanged); // Emporium (lot 13)
     connect(m_transaction.data(), &PackageKit::Transaction::itemProgress, this, &PackageKitUpdater::itemProgress);
     connect(m_transaction.data(), &PackageKit::Transaction::speedChanged, this, [this] {
         Q_EMIT downloadSpeedChanged(downloadSpeed());
@@ -652,8 +654,9 @@ void PackageKitUpdater::finished(PackageKit::Transaction::Exit exit, uint /*time
 
 void PackageKitUpdater::cancellableChanged()
 {
-    if (m_isCancelable != m_transaction->allowCancel()) {
-        m_isCancelable = m_transaction->allowCancel();
+    const bool cancellable = CancelOutcome::cancellable(m_transaction); // Emporium (lot 13), see CancelPolicy.h
+    if (m_isCancelable != cancellable) {
+        m_isCancelable = cancellable;
         Q_EMIT cancelableChanged(m_isCancelable);
     }
 }
@@ -720,7 +723,9 @@ bool PackageKitUpdater::isProgressing() const
 
 void PackageKitUpdater::cancel()
 {
-    if (m_transaction) {
+    if (m_transaction && !CancelOutcome::cancellable(m_transaction)) { // Emporium (lot 13): never while polkit is asked, see CancelPolicy.h
+        qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "PackageKitUpdater: Cancel asked while it cannot be used: ignored";
+    } else if (m_transaction) {
         m_transaction->cancel();
     } else {
         setProgressing(false);

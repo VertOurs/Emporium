@@ -77,9 +77,10 @@ Install, remove (pick a small application, e.g. `kcalc`)
 - [ ] Remove: the button comes back to Install.
 - [ ] (s) While a task runs, Tab reaches Cancel (it takes the place and the
       keyboard focus of the Install or Remove button) and Space cancels.
-- [ ] Mageia 10: Cancel is grey as soon as the download or the removal of an
-      RPM has started (PackageKit's dnf5 backend cannot stop there), and the
-      task ends as installed or removed, never as "cancelled".
+- [ ] Mageia 10: Cancel is grey while the password window is open, and as
+      soon as the download or the removal of an RPM has started
+      (PackageKit's dnf5 backend cannot stop there); the task ends as
+      installed or removed, never as "cancelled".
 - [ ] `dnf install kcolorchooser`, with Flathub added: a search for
       kcolorchooser gives one entry, marked as installed; its page says
       "From Mageia" and offers Remove; it is listed in Installed.
@@ -192,6 +193,7 @@ The scenarios, in order, and what each one expects:
 | `rpm-install-cancel-pressed` | `cancel-late-trusting.qml` with `EMPORIUM_TRUST_ALLOW_CANCEL=1` (Cancel follows PackageKit alone, as in Discover), kmines not installed | Cancel is on and pressed at 50 %; the task still ends as done, not as cancelled; the log says "it was done anyway: not reported as cancelled"; kmines is installed |
 | `rpm-remove-cancel-pressed` | the same, kmines installed (the owner's case of 12 Dec.) | the same; kmines is not installed |
 | `rpm-cancel-at-once` | `cancel-early.qml`, PackageKit, kmines not installed | Cancel pressed as soon as the task starts: reported as cancelled, kmines is not installed |
+| `rpm-cancel-password` | `cancel-password.qml`, PackageKit, kmines not installed, polkit made to hold its answer to `package-install` for 8 seconds (a second rule, as a password window that stays open) | Cancel never stays on for 3 seconds in a row (the script would press it); once polkit answers, the installation goes to its end, not reported as cancelled; polkit held its answer once; kmines is installed |
 | `flathub-for-me` | `flathub-switch.qml`, Flatpak, no Flathub | three clicks on the switch of Flathub (on, off, on): the page asks where to install (answer: "For me only"), the sign of work shows while Flathub is added, the switch moves once per click; then a search finds an application of Flathub; `flatpak remotes --user` lists flathub, `--system` does not; no request to polkit that needs a password |
 | `installed-source` | `installed-source.qml`, PackageKit and Flatpak, kcolorchooser installed as an RPM, Flathub added | a search for kcolorchooser lists it once, "from Mageia (installed)"; both sources exist; Installed lists it once; its page shows Mageia and Remove |
 | `selection-with-flathub` | `selection-cards.qml`, PackageKit and Flatpak, firefox installed (RPM), Flathub added | 20 cards, none with the generic icon; Firefox, Thunderbird, GIMP and Krita are shown from Flathub |
@@ -212,7 +214,7 @@ catalogue. "Manual" comes with the reason a machine cannot do it.
 
 | Point | Covered by | Still manual, and why |
 |---|---|---|
-| 1. Cancel while an RPM is installed or removed | scenarios `rpm-install`, `rpm-remove`, `rpm-install-cancel-pressed`, `rpm-remove-cancel-pressed` (never "cancelled", the work is done), `rpm-cancel-at-once` (Cancel works before the package manager does); keyboard path "Cancel follows the transaction…" | Cancel while the password window is open: a container has no password window. The look of the grey button |
+| 1. Cancel while an RPM is installed or removed | scenarios `rpm-install`, `rpm-remove`, `rpm-install-cancel-pressed`, `rpm-remove-cancel-pressed` (never "cancelled", the work is done), `rpm-cancel-at-once` (Cancel works before the package manager does), `rpm-cancel-password` (Cancel is off while polkit is asked; lot 13); keyboard path "Cancel follows the transaction…" | the real password window: in the scenario a polkit rule that waits stands for it. The look of the grey button |
 | 2. No QML error after a Flatpak installation is cancelled | scenario `flatpak-cancel` | nothing |
 | 3. The switch of the non-free repositories | scenario `group-switch`; keyboard path "A switch for something slow…" | "one password when turning on": the scenario counts 8 requests to polkit; how many windows that makes depends on the session, which keeps the answer |
 | 4. Flathub is one switch; it follows a terminal | scenarios `flathub-for-me`, `flathub-from-terminal`; keyboard path "Sources: Flathub is one switch…" | the Flatpak logo on the line (on the screenshots `sources-*.png`, not judged by a machine) |

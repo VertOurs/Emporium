@@ -75,6 +75,10 @@ Item {
         return null;
     }
 
+    function pressCancel(): void {
+        root.control.cancelAction.trigger();
+    }
+
     function say(text: string): void {
         console.log(root.tag, ((Date.now() - startedAt) / 1000).toFixed(2), text);
     }
@@ -135,12 +139,13 @@ Item {
             }
             case 1: {
                 const listener = root.control.listener;
+                const on = root.control.cancelAction.enabled;
                 const line = `active: ${listener.isActive}, Cancel ${root.control.cancelAction.enabled ? "on" : "off"}, progress ${listener.progress} %, "${listener.statusText}"`;
                 if (line !== root.lastLine) {
                     root.lastLine = line;
                     root.say(line);
                 }
-                if (listener.isActive && root.control.cancelAction.enabled) {
+                if (listener.isActive && on) {
                     if (root.onSince === 0) {
                         root.onSince = Date.now();
                     }
@@ -151,7 +156,7 @@ Item {
                     root.pressed = true;
                     root.pressedWhileHeld = true;
                     root.say(`Cancel has been on for ${((Date.now() - root.onSince) / 1000).toFixed(1)} s (progress ${listener.progress} %): pressing Cancel`);
-                    root.control.cancelAction.trigger();
+                    root.pressCancel();
                 }
                 // Left to run: the end is when the task has been seen at work, then stops
                 if (!root.cancel && listener.isActive && listener.progress > 0) {
@@ -161,18 +166,17 @@ Item {
                     root.pressed = true;
                     root.say(`the task has just started (progress ${listener.progress} %) and Cancel is on: pressing Cancel`);
                     verdict.check(true, "Cancel is on when the task starts");
-                    root.control.cancelAction.trigger();
+                    root.pressCancel();
                 }
                 if (!root.pressed && !root.cancelAtOnce && listener.isActive && listener.progress >= root.cancelAt) {
                     root.pressed = true;
-                    const on = root.control.cancelAction.enabled;
                     if (root.expectedCancelButton.length > 0) {
                         verdict.check((root.expectedCancelButton === "on") === on,
                                       `at ${listener.progress} % Cancel is ${root.expectedCancelButton}: it is ${on ? "on" : "off"}`);
                     }
                     if (on) {
                         root.say(`progress at ${listener.progress} % and Cancel is on: pressing Cancel`);
-                        root.control.cancelAction.trigger();
+                        root.pressCancel();
                     } else {
                         root.say(`progress at ${listener.progress} % and Cancel is off: nothing to press`);
                     }

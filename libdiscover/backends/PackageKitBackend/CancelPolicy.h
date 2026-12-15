@@ -32,6 +32,25 @@
  * So on this backend "allow-cancel" cannot be followed alone: it never turns
  * false.
  *
+ * Owner's acceptance test of 2026-12-15 (Mageia 10, twice): Cancel clicked
+ * while the password window was open; the window stayed open, then
+ * packagekitd aborted ("pk_transaction_finished_emit: assertion failed:
+ * (!transaction->emitted_finished)").
+ *
+ * Why, read in the same source (src/pk-transaction.c):
+ *   - pk_transaction_authorize_actions() sets the state "waiting for auth"
+ *     (the client sees the status "waiting for authentication"), then sends
+ *     the question to polkit;
+ *   - pk_transaction_cancel() ends a transaction in that state at once
+ *     ("Finished", cancelled) and does not withdraw the question;
+ *   - when polkit answers "no" (the window is closed, or times out),
+ *     pk_transaction_authorize_actions_finished_cb() emits "Finished" a
+ *     second time, which is the assertion.
+ * A new transaction says "wait" before that: the client reads its
+ * properties, then sends the call that makes the daemon ask polkit, and
+ * learns about "waiting for authentication" a moment later. So "wait" is
+ * only safe after "waiting for authentication" was seen: Stage below.
+ *
  * Nothing here talks to PackageKit: PKTransaction.cpp gives the facts
  * (CancelOutcome.h), CancelPolicyTest checks the answers.
  */
@@ -50,27 +69,6 @@ constexpr int maxNameLength = 256;
 inline bool backendIgnoresCancel(const QString &backendName)
 {
     return backendName == QLatin1String("dnf5");
-}
-
-/**
- * Whether Cancel can still stop the transaction.
- *
- * @p allowCancel   the property AllowCancel of the transaction
- * @p simulated     the transaction only computes what would change (the
- *                  first step of every install and removal): stopping there
- *                  is Emporium's own doing, it just does not go on
- * @p started       the backend has begun to work (the status is no longer
- *                  "wait" or "waiting for authentication")
- */
-inline bool cancellable(bool allowCancel, bool simulated, bool started, const QString &backendName)
-{
-    if (!allowCancel) {
-        return false;
-    }
-    if (simulated || !started) {
-        return true;
-    }
-    return !backendIgnoresCancel(backendName);
 }
 
 /**
@@ -107,10 +105,54 @@ inline Stage stage(bool waiting, bool waitingForPassword, bool passwordSeen)
     return Stage::Started;
 }
 
-/// The same question as cancellable() above, asked with a Stage
+/// For the log
+inline const char *stageName(Stage stage)
+{
+    switch (stage) {
+    case Stage::BeforePassword:
+        return "before the password";
+    case Stage::Password:
+        return "password asked";
+    case Stage::Queued:
+        return "waiting for its turn";
+    case Stage::Started:
+        break;
+    }
+    return "at work";
+}
+
+/**
+ * Whether Cancel can still stop the transaction, and safely.
+ *
+ * @p allowCancel   the property AllowCancel of the transaction
+ * @p simulated     the transaction only computes what would change (the
+ *                  first step of every install and removal): stopping there
+ *                  is Emporium's own doing, it just does not go on. The
+ *                  daemon asks polkit nothing for it
+ *                  (pk_transaction_obtain_authorization())
+ * @p stage         where the transaction is
+ *
+ * While polkit is asked, or may be, Cancel is off on every backend: the
+ * password window has its own Cancel, which the daemon handles well.
+ */
 inline bool cancellable(bool allowCancel, bool simulated, Stage stage, const QString &backendName)
 {
-    return cancellable(allowCancel, simulated, stage == Stage::Started, backendName);
+    if (!allowCancel) {
+        return false;
+    }
+    if (simulated) {
+        return true;
+    }
+    switch (stage) {
+    case Stage::BeforePassword:
+    case Stage::Password:
+        return false;
+    case Stage::Queued:
+        return true;
+    case Stage::Started:
+        break;
+    }
+    return !backendIgnoresCancel(backendName);
 }
 
 /**

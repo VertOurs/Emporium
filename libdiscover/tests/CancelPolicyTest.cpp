@@ -22,40 +22,6 @@ class CancelPolicyTest : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
-    void testCancellable_data()
-    {
-        QTest::addColumn<bool>("allowCancel");
-        QTest::addColumn<bool>("simulated");
-        QTest::addColumn<bool>("started");
-        QTest::addColumn<QString>("backend");
-        QTest::addColumn<bool>("expected");
-
-        // PackageKit says no: never, whatever the backend
-        QTest::newRow("allow-cancel false, dnf5") << false << false << true << u"dnf5"_s << false;
-        QTest::newRow("allow-cancel false, simulation") << false << true << true << u"dnf5"_s << false;
-        QTest::newRow("allow-cancel false, apt") << false << false << true << u"apt"_s << false;
-        // The simulation: Emporium just does not go on
-        QTest::newRow("dnf5, simulation") << true << true << true << u"dnf5"_s << true;
-        // Waiting for its turn or for the password: the daemon really drops it
-        QTest::newRow("dnf5, not started") << true << false << false << u"dnf5"_s << true;
-        // dnf5 at work: allow-cancel stays true and the cancel is ignored
-        QTest::newRow("dnf5, at work") << true << false << true << u"dnf5"_s << false;
-        // The other backends are believed
-        QTest::newRow("apt, at work") << true << false << true << u"apt"_s << true;
-        QTest::newRow("no backend name, at work") << true << false << true << QString() << true;
-        QTest::newRow("a name that only looks like it") << true << false << true << u"dnf5-evil"_s << true;
-    }
-
-    void testCancellable()
-    {
-        QFETCH(bool, allowCancel);
-        QFETCH(bool, simulated);
-        QFETCH(bool, started);
-        QFETCH(QString, backend);
-        QFETCH(bool, expected);
-        QCOMPARE(CancelPolicy::cancellable(allowCancel, simulated, started, backend), expected);
-    }
-
     // Owner's acceptance test of 2026-12-15 (lot 13, point 1): Cancel pressed
     // while the password window was open; the window stayed, then
     // packagekitd aborted (pk_transaction_finished_emit: assertion failed).
@@ -72,6 +38,9 @@ private Q_SLOTS:
         QCOMPARE(CancelPolicy::stage(false, false, false), Stage::Started);
         // Never both; if it happens, the password wins: the safe answer
         QCOMPARE(CancelPolicy::stage(true, true, false), Stage::Password);
+        for (auto stage : {Stage::BeforePassword, Stage::Password, Stage::Queued, Stage::Started}) {
+            QVERIFY(qstrlen(CancelPolicy::stageName(stage)) > 0);
+        }
     }
 
     void testCancellableByStage_data()
@@ -101,9 +70,14 @@ private Q_SLOTS:
         // At work: as before
         QTest::newRow("dnf5, at work") << true << false << Stage::Started << u"dnf5"_s << false;
         QTest::newRow("apt, at work") << true << false << Stage::Started << u"apt"_s << true;
-        // PackageKit says no: never
+        QTest::newRow("no backend name, at work") << true << false << Stage::Started << QString() << true;
+        QTest::newRow("a name that only looks like it") << true << false << Stage::Started << u"dnf5-evil"_s << true;
+        // PackageKit says no: never, whatever the backend
         QTest::newRow("allow-cancel false, queued") << false << false << Stage::Queued << u"dnf5"_s << false;
         QTest::newRow("allow-cancel false, simulation") << false << true << Stage::BeforePassword << u"dnf5"_s << false;
+        QTest::newRow("allow-cancel false, dnf5 at work") << false << false << Stage::Started << u"dnf5"_s << false;
+        QTest::newRow("allow-cancel false, simulation at work") << false << true << Stage::Started << u"dnf5"_s << false;
+        QTest::newRow("allow-cancel false, apt at work") << false << false << Stage::Started << u"apt"_s << false;
     }
 
     void testCancellableByStage()
