@@ -827,10 +827,12 @@ Item {
                 () => {
                     verify(page.flathubSource !== null, "Return added the remote");
                     verify(DiscoverApp.DiscoverSettings.flatpakForAllUsers, "for the whole computer");
+                    compare(appRoot.activeFocusItem?.objectName, "flathub", "the switch kept the focus");
                     key(Qt.Key_Space);
                 },
                 () => {
                     verify(page.flathubSource === null, "Space removed the remote");
+                    verify(!findItem(page, item => item.objectName === "flathub").checked, "the switch is off");
                     key(Qt.Key_Space);
                 },
                 () => {
@@ -857,17 +859,6 @@ Item {
                     verify(!DiscoverApp.DiscoverSettings.flatpakForAllUsers, "for this user only");
                     verify(row.checked && !page.flathubAdding, "the switch is on and the work is over");
                     verify(findItem(page, item => item.objectName === "source-flathub" && item.visible) === null, "Flathub is not listed a second time under its switch");
-                    compare(appRoot.activeFocusItem?.objectName, "flathub", "the switch kept the focus");
-                    key(Qt.Key_Space);
-                },
-                () => {
-                    verify(page.flathubSource === null, "Space removed the remote");
-                    verify(!findItem(page, item => item.objectName === "flathub").checked, "the switch is off");
-                    key(Qt.Key_Space);
-                },
-                () => key(Qt.Key_Return),
-                () => {
-                    verify(page.flathubSource !== null && findItem(page, item => item.objectName === "flathub").checked, "Space, then Return on the question, put it back");
                     // leave the dummy backend and the page as they were
                     Discover.SourcesModel.sources[0].removeSource("flathub");
                     page.flathubBackendName = "flatpak-backend";

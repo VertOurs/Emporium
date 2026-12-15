@@ -360,10 +360,13 @@ FormCard.FormCardPage {
         title: i18ndc("emporium", "@title:window", "Where to Install Flatpak Applications")
         standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
 
+        // Lot 13 (owner, 2026-12-15): always the recommended choice, not the last answer. The
+        // question is only asked when Flathub is added, and the last answer was shown under a
+        // text that recommends the other one.
         onOpened: {
-            forAllUsers.checked = DiscoverApp.DiscoverSettings.flatpakForAllUsers;
-            forMeOnly.checked = !forAllUsers.checked;
-            (forAllUsers.checked ? forAllUsers : forMeOnly).forceActiveFocus(Qt.PopupFocusReason);
+            forMeOnly.checked = true;
+            forAllUsers.checked = false;
+            forMeOnly.forceActiveFocus(Qt.PopupFocusReason);
         }
         onAccepted: {
             DiscoverApp.DiscoverSettings.flatpakForAllUsers = forAllUsers.checked;
