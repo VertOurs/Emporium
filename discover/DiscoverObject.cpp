@@ -123,6 +123,7 @@ DiscoverObject::DiscoverObject(const QVariantMap &initialProperties)
         connect(r, &DiscoverSettings::installedPageSortingChanged, r, &DiscoverSettings::save);
         connect(r, &DiscoverSettings::appsListPageSortingChanged, r, &DiscoverSettings::save);
         connect(r, &DiscoverSettings::showReviewsChanged, r, &DiscoverSettings::save); // Emporium (2026)
+        connect(r, &DiscoverSettings::flatpakForAllUsersChanged, r, &DiscoverSettings::save); // Emporium (lot 12)
         return r;
     });
     qmlRegisterAnonymousType<QQuickView>(uriApp, 1);

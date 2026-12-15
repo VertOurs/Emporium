@@ -50,6 +50,82 @@ private Q_SLOTS:
         QVERIFY(UrpmiMedia::activeRepositories(config, u"x86_64"_s).isEmpty());
     }
 
+    // Lot 12. A medium written with its address instead of a mirror list: the urpmi.cfg of the
+    // mageia:10 image (read on 2026-12-14), where Nonfree and Tainted are ignored; the same with
+    // the two Nonfree media turned on.
+    void testMediaWithAnAddress()
+    {
+        const QByteArray image =
+            "{\n}\n\n"
+            "Core\\ Release\\ (mageia-101) https://distrib-coffee.ipsl.jussieu.fr/pub/linux/Mageia/distrib/10/x86_64/media/core/release {\n  key-ids: 80420f66\n}\n\n"
+            "Nonfree\\ Release\\ (mageia-1011) https://distrib-coffee.ipsl.jussieu.fr/pub/linux/Mageia/distrib/10/x86_64/media/nonfree/release {\n  ignore\n}\n\n"
+            "Nonfree\\ Updates\\ (mageia-1013) https://distrib-coffee.ipsl.jussieu.fr/pub/linux/Mageia/distrib/10/x86_64/media/nonfree/updates {\n  ignore\n  update\n}\n\n"
+            "Nonfree\\ 32bit\\ Release\\ (mageia-1036) https://distrib-coffee.ipsl.jussieu.fr/pub/linux/Mageia/distrib/10/i686/media/nonfree/release {\n  ignore\n}\n";
+        QVERIFY(UrpmiMedia::activeRepositories(image, u"x86_64"_s).isEmpty());
+
+        QByteArray on = image;
+        on.replace("media/nonfree/release {\n  ignore\n}", "media/nonfree/release {\n}");
+        on.replace("media/nonfree/updates {\n  ignore\n", "media/nonfree/updates {\n");
+        const QList<Repository> expected{
+            {u"mageia-x86_64-nonfree"_s, u"nonfree"_s},
+            {u"updates-x86_64-nonfree"_s, u"nonfree"_s},
+        };
+        // the 32-bit medium, turned on by the same replacement, does not count
+        QCOMPARE(UrpmiMedia::activeRepositories(on, u"x86_64"_s), expected);
+        // debug, testing and backports media have another address
+        const QByteArray others =
+            "A https://m.example/distrib/10/x86_64/media/debug/nonfree/release {\n}\n"
+            "B https://m.example/distrib/10/x86_64/media/nonfree/updates_testing {\n}\n"
+            "C https://m.example/distrib/10/x86_64/media/nonfree/backports {\n}\n"
+            "D https://m.example/x86_64/media/nonfree/release/../../../../etc {\n}\n";
+        QVERIFY(UrpmiMedia::activeRepositories(others, u"x86_64"_s).isEmpty());
+    }
+
+    // Lot 12, owner's VM of 2026-12-12: "urpmi uses no Tainted or Nonfree medium" was logged
+    // while "Nonfree Release (Installer)" existed. The media of the installation disc do not
+    // count (urpmi never updates them) but the log names them. The address below follows the
+    // format urpm/cfg.pm reads and the cdrom: scheme urpm::is_cdrom_url() tests; the file of
+    // that VM was not read.
+    void testInstallerMedia()
+    {
+        const QByteArray config =
+            "{\n}\n"
+            "Core\\ Release\\ (Installer) cdrom://x86_64/media/core/release {\n  key-ids: 80420f66\n}\n"
+            "Nonfree\\ Release\\ (Installer) cdrom://x86_64/media/nonfree/release {\n  key-ids: 80420f66\n}\n";
+        const auto scanned = UrpmiMedia::scan(config, u"x86_64"_s);
+        QVERIFY(scanned.repositories.isEmpty());
+        QCOMPARE(scanned.installerMedia, QStringList{u"Nonfree Release (Installer)"_s});
+        const QString line = UrpmiMedia::nothingToAlign(scanned);
+        QVERIFY2(line.contains(u"no online Tainted or Nonfree medium"_s), qPrintable(line));
+        QVERIFY2(line.contains(u"Nonfree Release (Installer)"_s), qPrintable(line));
+
+        // An ISO image or a "static" medium is not updated either
+        const QByteArray iso = "Nonfree\\ ISO /mnt/iso/x86_64/media/nonfree/release {\n  static\n}\n";
+        QVERIFY(UrpmiMedia::scan(iso, u"x86_64"_s).repositories.isEmpty());
+        QCOMPARE(UrpmiMedia::scan(iso, u"x86_64"_s).installerMedia.size(), 1);
+
+        // Ignored, the medium of the installer is not even named (the owner's own machine, 8 Dec.)
+        QFile file(QStringLiteral(URPMI_CFG));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QVERIFY(UrpmiMedia::scan(file.readAll(), u"x86_64"_s).installerMedia.isEmpty());
+        // and without any, the line says nothing about them
+        QCOMPARE(UrpmiMedia::nothingToAlign({}), u"urpmi uses no online Tainted or Nonfree medium"_s);
+    }
+
+    void testBadNames()
+    {
+        // A very long name is cut, and at most a few names are kept for the log
+        QByteArray config;
+        for (int i = 0; i < 50; ++i) {
+            config += QByteArray(300, 'N') + QByteArray::number(i) + " cdrom://x86_64/media/nonfree/release {\n}\n";
+        }
+        const auto scanned = UrpmiMedia::scan(config, u"x86_64"_s);
+        QVERIFY(scanned.installerMedia.size() <= UrpmiMedia::maxNamesKept);
+        for (const QString &name : scanned.installerMedia) {
+            QVERIFY(name.size() <= UrpmiMedia::maxNameLength);
+        }
+    }
+
     void testBadInput()
     {
         QVERIFY(UrpmiMedia::activeRepositories({}, u"x86_64"_s).isEmpty());

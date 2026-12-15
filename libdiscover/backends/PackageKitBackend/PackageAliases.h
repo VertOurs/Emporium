@@ -56,6 +56,27 @@ inline bool isPackageName(QStringView name)
     return true;
 }
 
+/**
+ * The icon of a package that has no AppStream metadata (lot 12).
+ *
+ * Such a package showed "applications-other" everywhere: in the selection of the Explore page the
+ * cards of Firefox, Thunderbird, GIMP and Krita had no icon of their own (owner, 2026-12-12). The
+ * only icon the system can have for it is the one its desktop file names, and the RPMs of these
+ * applications name it after the package: firefox.desktop says Icon=firefox, and the package
+ * installs /usr/share/icons/hicolor/48x48/apps/firefox.png (rpm -ql firefox in mageia:10,
+ * 2026-12-14). So: the icon named like the package when the icon theme has one (@p themeHas,
+ * QIcon::hasThemeIcon in the program), else the generic icon of Discover. The name comes from
+ * PackageKit (the rpm database or the repositories) and is only used when it is a package name.
+ */
+template<typename ThemeHas>
+QString iconName(const QString &packageName, ThemeHas themeHas)
+{
+    if (isPackageName(packageName) && themeHas(packageName)) {
+        return packageName;
+    }
+    return QStringLiteral("applications-other");
+}
+
 /// The package names among identifiers: "package:firefox" gives "firefox". The table adds a
 /// ".desktop" spelling of every identifier: those are not package names.
 inline QStringList packageNames(const QStringList &identifiers)

@@ -10,37 +10,852 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- session de nuit du 11 déc., point en cours : aucun (points 1 à 5 faits,
-  puis vérifiés dans `mageia:10` le 11 déc. au matin)
-- Branch: `claude/lot11-finishing`, from `claude/lot10-finishing` at
-  `76276ffa4` (which comes from `claude/lot9-repo-alignment`,
-  `claude/lot8-progress`, `claude/lot7-bugs-real-machine` and `Main` at
-  `725819349`). Never work on `master` or `Plasma/6.5`: they are KDE's
-  branches. Nothing is merged into `Main`.
-- Pull request "Lots 7 à 10" (`claude/lot10-finishing` into `Main`):
-  https://github.com/VertOurs/Emporium/pull/1, opened on 10 Dec., not merged.
-- Last point finished: 5 (`ROADMAP.md`, rule 17 of `CLAUDE.md`). Next:
-  nothing planned by the brief of the night. The owner's tests come first
-  (list at the end of `ROADMAP.md`), then their choices on `docs/POLKIT.md`
-  and on the roadmap.
-- Pull request "Lot 11" (`claude/lot11-finishing` into `Main`), to merge
-  after "Lots 7 à 10": https://github.com/VertOurs/Emporium/pull/2, opened
-  on 11 Dec., not merged.
-- The night itself ran in Ubuntu 26.04 only (no Mageia mirror). A second
-  session, on 11 Dec. in the morning, after the owner opened the network,
-  built in `mageia:10`, ran `tools/check.sh --screenshots` there (all
-  passed) and the checks the night had left "not verified" for points 1, 2
-  and 4: read "Checks in mageia:10 (11 Dec., second session)" first. What
-  is still not verified needs the real machine (a password dialog, a title
-  bar).
-- The session reaches the web through a proxy that only allows the hosts
-  of the environment's network settings; the Mageia mirror
-  (`distrib-coffee.ipsl.jussieu.fr`), `dl.flathub.org`, `fwupd.org`,
-  `invent.kde.org` and `src.fedoraproject.org` answered on 11 Dec. from
-  about 05:50 UTC (`curl`).
+- session du 14 déc., point en cours : aucun (points 1 à 13 faits)
+- Branch: `claude/lot12-recette`, from `claude/lot11-finishing` at
+  `82f0b3cc7` (which comes from `claude/lot10-finishing`,
+  `claude/lot9-repo-alignment`, `claude/lot8-progress`,
+  `claude/lot7-bugs-real-machine` and `Main` at `725819349`). Never work on
+  `master` or `Plasma/6.5`: they are KDE's branches. Nothing is merged, and
+  nothing is pushed to `claude/lot10-finishing` or `claude/lot11-finishing`.
+- Pull requests open, not merged: "Lots 7 à 10"
+  (https://github.com/VertOurs/Emporium/pull/1) and "Lot 11"
+  (https://github.com/VertOurs/Emporium/pull/2).
+- The brief of the session (13 points, from the owner's acceptance tests of
+  12 Dec. in a fresh Mageia 10 VM) and what was done for each: "Session of
+  14 Dec. (lot 12)" below. Points are done in order; the first line of this
+  block says where to resume.
+- Last point finished: 13. The thirteen points of the brief are done,
+  checked in `mageia:10` and pushed: sections A (bugs 1 to 6), B (7 to 10),
+  C (11) and D (12 and 13). Next: nothing planned; the owner's acceptance
+  test comes first ("Recette du 15 déc." below), then their choice in
+  `docs/POLKIT.md`.
+- Pull request "Lot 12 : corrections de la recette du 12 déc."
+  (`claude/lot12-recette` into `claude/lot11-finishing`):
+  https://github.com/VertOurs/Emporium/pull/11, opened on 14 Dec., not
+  merged.
+- What the owner has to test: "Recette du 15 déc." below.
+- urpmi is banned (owner's rule, 12 Dec.): dnf (dnf5) only, in the code, the
+  scripts, the documentation and the test commands.
 - To check a change: `tools/check.sh` (add `--screenshots` when the interface
   changed on purpose), inside the `mageia:10` container described under
-  "Test bench".
+  "Session of 14 Dec.", "Bench".
+
+## Session of 14 Dec. (lot 12, fixes of the acceptance test of 12 Dec.)
+
+The owner ran two acceptance tests on 12 Dec. in a fresh Mageia 10 VM
+(Plasma 6.5.5), on `claude/lot11-finishing` at `85cc19d`. This session works
+through what they found, alone, in the order of the brief.
+
+### Recette du 15 déc.
+
+Checklist for the owner, in the Mageia 10 VM, on `claude/lot12-recette`
+(`tools/build-mageia.sh`, then `tools/build-mageia.sh run`). One line per
+point done: the gesture, then what is expected. Everything was checked in a
+`mageia:10` container on 14 Dec.; what a container cannot show (password
+dialogs, the look on a real screen) is what this list is for.
+
+- [ ] 1. Remove an RPM (for instance kmines, installed just before): the
+      Cancel button turns grey as soon as the progress bar moves, and the
+      removal ends with the Install button back, never with "annulé". Same
+      for an installation. During the first second (before the password)
+      Cancel still works and nothing is removed.
+- [ ] 2. With Flathub on, start the installation of a Flatpak (KColorChooser)
+      and click Cancel during the download, with Emporium started from a
+      terminal (`QT_FORCE_STDERR_LOGGING=1 tools/build-mageia.sh run`): no
+      line "Cannot read property 'isInstalled' of undefined".
+- [ ] 3. Sources, "Logiciels non libres et codecs": at the click a turning
+      sign shows right next to the switch, with "1 sur 4", then "2 sur 4"…;
+      the switch only moves when the four are done. Click again: same thing
+      the other way, the switch stays on until the end. One password when
+      turning on.
+- [ ] 4. Sources, the line "Flathub" (Flatpak logo, one switch, no "Ajouter
+      Flathub" button): turn it off, `flatpak remotes` in a terminal no
+      longer lists flathub; turn it on, a turning sign shows while the list
+      of applications is downloaded, then `flatpak remotes` lists it again
+      and a search finds Flatpak applications. Then, with Emporium open:
+      `flatpak remote-delete flathub` in a terminal, the switch goes off by
+      itself within a few seconds; `flatpak remote-add flathub
+      https://dl.flathub.org/repo/flathub.flatpakrepo`, it comes back on,
+      without restarting Emporium.
+- [ ] 5. `dnf install kcolorchooser` (or from Emporium), Flathub on: search
+      "kcolorchooser": one entry, marked as installed; its page says "De
+      Mageia" with "Supprimer"; it is in "Installées".
+- [ ] 6. Explore, the selection: the cards of Firefox, Thunderbird, GIMP and
+      Krita have their name and their icon (with Flathub on). Without
+      Flathub, the card of Firefox has the Firefox icon; Thunderbird, GIMP
+      and Krita, not installed, keep a generic icon (known limit).
+- [ ] 7. Explore: the categories are at the top, the selection under them.
+- [ ] 8. Menu, "À propos": "Basé sur KDE Discover 6.5.6" is in the first
+      card, under "Emporium 0.11.0", without scrolling.
+- [ ] 9. Install a Flatpak, start it once, remove it (the button says
+      "Supprimer"): the page then shows "… n'est plus installé, mais ses
+      réglages et ses données sont encore sur cet ordinateur." with a button
+      "Supprimer". If the label that was "horrible" is another one, say
+      which.
+- [ ] 10. Start from a terminal with
+      `QT_LOGGING_RULES="org.kde.plasma.libdiscover.backend.packagekit.info=true"`:
+      the line "urpmi alignment: urpmi uses no online Tainted or Nonfree
+      medium" now ends with "(left out: 1 medium/media of the installation
+      disc…: Nonfree Release (Installer))". If it does not name that
+      medium, send `/etc/urpmi/urpmi.cfg`.
+- [ ] 11. Read "Mesures de la recette du 12 déc. 2026" in `docs/POLKIT.md`
+      and choose one of the four options for "installer puis supprimer".
+      Nothing was changed on the system.
+- [ ] 12. Sources: turn Flathub off, then on. A question shows, "Où
+      installer les applications Flatpak", with "Pour moi seulement
+      (recommandé)" chosen: accept. No password is asked;
+      `flatpak remotes --user` lists flathub. Install a Flatpak (for
+      instance KColorChooser): no password, and `flatpak list --user --app`
+      lists it. Its page says "Flathub (user)". To compare: turn Flathub
+      off, on, choose "Pour tout l'ordinateur": the password is asked, as
+      before.
+- [ ] 13. Sources, "Paramètres avancés…", card Flatpak, "Ajouter une
+      source…": the dialog asks for an address or a file. Type
+      `https://dl.flathub.org/beta-repo/flathub-beta.flatpakrepo`, "Ajouter":
+      "Flathub Beta" is listed. Remove it (the bin on its line), download
+      that file with a browser, "Ajouter une source…", "Choisir un fichier…",
+      pick it, "Ajouter": it is listed again.
+
+### Bench
+
+A `mageia:10` container (image `sha256:384eb924d1ee…`, the one of 11 Dec.).
+The Mageia mirror (`distrib-coffee.ipsl.jussieu.fr`) and `dl.flathub.org`
+answered (`curl`, 14 Dec. 05:16 UTC). "Checked" in this section means: in
+that container, on 14 Dec. Set up without urpmi:
+
+- `--network host`; the certificate of the session's proxy into
+  `/etc/pki/ca-trust/source/anchors` (`update-ca-trust`); `proxy=` in
+  `/etc/dnf/dnf.conf`; in `/etc/yum.repos.d/*.repo` the `mirrorlist=` lines
+  commented and `baseurl=` set to the HTTPS mirror.
+- `tools/build-mageia.sh deps` (dnf5 5.4.0.0: 1759 packages installed,
+  exit code 0; this is the first run of `deps` through dnf that is
+  verified, the point left open on 12 Dec.), then `dnf install -y
+  x11-server-xvfb imagemagick xdotool openbox flatpak rsync librsvg fwupd
+  locales-fr locales-en sudo which procps-ng diffutils` and `dnf reinstall -y
+  locales locales-fr locales-en` (in place of `urpmi --replacepkgs`;
+  `locale -a` then lists `fr_FR.UTF-8` and `en_US.UTF-8`).
+- `rpm -q`: packagekit 1.3.5-1.1.mga10 (`pkgcli backend`: dnf5), appstream
+  1.1.1, flatpak 1.16.6-1.3, fwupd 2.1.1, libdnf5-plugin-appstream
+  5.4.0.0-3, kirigami-addons 1.11.0.
+- `dbus-daemon --system --fork`; `/usr/lib/polkit-1/polkitd` with a rule in
+  `/etc/polkit-1/rules.d/` that logs every check and answers yes to the test
+  user (no logind session in a container: no password dialog can show).
+- An unprivileged user, `tester`; the tree is copied to its home and
+  `tools/check.sh` runs there.
+- Sources read: the source packages of Mageia 10 from the mirror
+  (`SRPMS/core/updates` and `release`): `packagekit-1.3.5-1.1.mga10`,
+  `packagekit-qt-1.1.4-1.mga10`, `flatpak-1.16.6-1.3.mga10`, unpacked with
+  `rpm2archive`.
+
+`tools/check.sh` on the unchanged `82f0b3cc7`: all checks passed (8 unit
+tests, 9 headless starts, 22 keyboard paths, identity).
+
+At the end of the session, with the thirteen points: `tools/check.sh
+--screenshots`, all checks passed (12 unit tests, 9 headless starts, 27
+keyboard paths, identity, screenshots in light and dark), and
+`EMPORIUM_LOCALE=fr_FR.UTF-8 tools/check.sh --no-build`: all checks passed,
+27 keyboard paths.
+
+New for the bench: `emporium --test SCRIPT.qml --backends NAMES` runs a
+script on the backends named (without `--backends` it is the dummy backend,
+as before; one condition in `DiscoverBackendsFactory.cpp`). The scripts that
+really install or remove something are in `tools/tests/real/` and are never
+run by `tools/check.sh`.
+
+### Point 1: Cancel during the removal of an RPM
+
+Owner's report (12 Dec., twice): Cancel clicked while an RPM is removed; rpm
+removes everything, then PackageKit answers "cancelled" and Emporium says
+"cancelled".
+
+Cause, read in `packagekit-1.3.5-1.1.mga10.src.rpm`:
+
+- `backends/dnf5/pk-backend-dnf5.cpp`: `pk_backend_cancel()` has an empty
+  body. `grep -n -i cancel backends/dnf5/*` finds only that function and the
+  role `PK_ROLE_ENUM_CANCEL`: the backend never calls
+  `pk_backend_job_set_allow_cancel()` and never looks whether its job was
+  cancelled (`dnf5_transaction_thread` in `dnf5-backend-thread.cpp` runs
+  `goal.resolve()`, `trans.download()` and `trans.run()` in a row).
+- `src/pk-transaction.c`, `pk_transaction_cancel()`: a transaction that has
+  not started (`state <= PK_TRANSACTION_STATE_READY`: it waits for its turn
+  or for the password) is ended at once with "cancelled"; otherwise the
+  daemon sets the exit code to "cancelled" and calls the empty function.
+- So "allow-cancel" is true from the first second to the last on Mageia 10,
+  and following it alone, as the brief asked, cannot fix anything.
+
+Reproduced without Emporium (a Python script on the system bus, one
+connection, user `tester`): `RemovePackages` of kmines, `Cancel` sent when
+the status turns to "running". Output: "AllowCancel at creation True",
+"Cancel accepted by the daemon", "status cancel", "AllowCancel False" (set
+by the daemon itself), "status remove", 19 `Package` signals "removing",
+"FINISHED exit=cancelled"; then `rpm -q kmines`: "package kmines is not
+installed". The owner's case, exactly.
+
+A second defect, in the interface (from Discover):
+`InstallApplicationButton.qml` bound `enabled` of its Cancel action to
+`listener.isCancellable`, then wrote `enabled = true` each time the action
+showed and `enabled = false` after a click. The first assignment removes
+the binding: the button did not follow the transaction at all.
+
+Fix:
+
+- `CancelPolicy.h` (new, no dependency on PackageKit): Cancel is allowed
+  when PackageKit allows it and either the transaction is the simulation
+  (the first step of every install and removal; stopping there is
+  Emporium's own doing), or the backend has not started (status "wait" or
+  "waiting for authentication"), or the backend is not one that ignores
+  cancel. The only backend listed is `dnf5`, compared with the property
+  `BackendName` of the daemon. On Mageia 10 the button is therefore on
+  during the first second (simulation, question about other applications,
+  password) and off as soon as dnf works: grey, not hidden, so that the
+  progress bar does not change width.
+- `CancelOutcome.h` (new): the part that talks to PackageKit. When
+  PackageKit says "cancelled" for a real install or removal, the names of
+  the packages are resolved again (`Resolve`, filter "installed") and the
+  transaction ends as done when the removal left none of them installed, or
+  the installation all of them; otherwise as cancelled. The decision is
+  logged at info level ("CancelOutcome: PackageKit said cancelled for … -
+  it was done anyway: not reported as cancelled").
+- `PKTransaction.cpp` (KDE's file): four one-line calls (rule 17).
+- `InstallApplicationButton.qml`: `enabled: listener.isCancellable &&
+  !asked`, no assignment to `enabled`. The Cancel button can be reached with
+  Tab like the button it replaces, and the loader (a focus scope) keeps the
+  keyboard focus when one button replaces the other.
+- Installation: same code path, same checks below.
+
+Checked:
+
+- `CancelPolicyTest` (new): the table of cases, the names of the owner's
+  test, and bad input for the names sent back to PackageKit (a path, shell
+  characters, 257 characters, 600 names).
+- Keyboard path "Cancel follows the transaction…" in
+  `tools/tests/interactions.qml`: Tab reaches the button, Space starts the
+  task, Cancel has the focus and Space cancels; a second run: Cancel turns
+  off when the task can no longer be cancelled, Space does nothing, the task
+  ends as done and the focus is back on the button. The dummy backend paces
+  its transactions for that run (`DummyHold.h`, new; variable
+  `EMPORIUM_DUMMY_PHASE_MS` set by `tools/check.sh`; one line in
+  `DummyTransaction.cpp`). `tools/check.sh`: all checks passed, 9 unit
+  tests, 23 keyboard paths.
+- Real dnf5 backend, `emporium --test tools/tests/real/cancel-late.qml
+  --backends packagekit-backend` (the script presses Install or Remove on
+  the page of KMines, and Cancel once the progress is at 50 % or more if
+  the button is on):
+  1. kmines not installed: "Cancel on" for 0.2 s (simulation), then "Cancel
+     off" from the start of the download to the end; "the package manager
+     is at work and Cancel is off: nothing to press"; "END: installed: true,
+     reported as cancelled: false"; `rpm -q kmines`: installed.
+  2. The same with `EMPORIUM_TRUST_ALLOW_CANCEL=1` (a variable for the bench
+     that follows allow-cancel alone, as Discover does), kmines installed:
+     "pressing Cancel" at 75 % of the removal; the log of the backend says
+     "CancelOutcome: PackageKit said cancelled for ("kmines") - installed
+     now: () (a removal) - it was done anyway: not reported as cancelled";
+     "END: installed: false, reported as cancelled: false"; `rpm -q kmines`:
+     not installed. This is the owner's case, now reported as done.
+  3. The same variable, kmines not installed: Cancel pressed at 100 % of the
+     installation; "installed now: ("kmines") (an installation) - it was
+     done anyway"; "END: installed: true, reported as cancelled: false".
+
+Not verified: a transaction that PackageKit really stops (cancelled while it
+waits for the password: no password dialog in a container), which must stay
+"cancelled"; the look of the grey button on the real machine.
+
+Found, not fixed:
+
+- The Updates page has its own Cancel (`PackageKitUpdater`), which follows
+  allow-cancel alone: on Mageia 10 it has the same defect (deduced from the
+  source above, not run).
+- With `autoremove` off (as Emporium asks), the dnf5 backend still removed
+  18 packages with kmines ("Removal of KMines takes 18 other packages and 0
+  other applications: no question", `dnf install kmines` just before): dnf5
+  removes the dependencies nothing else needs
+  (`clean_requirements_on_remove` is its default).
+- Opening the page of an application at one point of the keyboard paths
+  (after the page of a plain package) prints "QML BorderGroup: Binding loop
+  detected for property "color"" from
+  `org/kde/kirigamiaddons/components/FloatingButton.qml:132` (the arrows of
+  the screenshots, Kirigami Addons 1.11.0), 24 times; the unchanged
+  `82f0b3cc7` prints it too when its script is given the same step. The new
+  path was placed so that no page is opened there. Why it happens was not
+  looked for.
+
+### Point 2: QML error after a Flatpak installation is cancelled
+
+Owner's report: `SoukApplicationPage.qml:246: TypeError: Cannot read
+property 'isInstalled' of undefined`, after cancelling the installation of
+a Flatpak.
+
+Line 246 was `model.application.isInstalled` in the delegate of the list of
+sources of the page: when a row of that model goes away, its delegate lives
+a moment longer with roles that are undefined. Fix: the delegate has one
+property `resource` (`model.application ?? null`) and everything reads it
+(`plainPackage`, `installedElsewhere`, `checked`, the click, and
+`preferInstalledSource()`, which also read `action.model.application`);
+`appInfo.application` is tested too. The other readings of
+`model.` in the page (`displayOrigin`, `sourceIcon`, `availableVersion`)
+fall back to an empty text.
+
+Checked: `tools/check.sh`, all checks passed (the page opens, the keyboard
+paths that use it pass). Not verified: the owner's case itself, see
+"Point 4" for the run with the real Flathub.
+
+### Point 3: the switch of the non-free repositories
+
+Owner's report: the switch moves at "4 of 4" when turned on and at "2 of 4"
+when turned off, before the real end; nothing shows at once that work has
+started (it lasts some seconds); "n of 4" is written far from the switch.
+
+Why: the switch showed "all four are on". Turning off, that stops being
+true after the first repository; turning on, it becomes true when the last
+one changes. The count was in the description, under the name, at the other
+end of the line.
+
+Fix, QML only:
+
+- `SoukSwitchRow.qml` (new): a line with a switch for something slow. `on`
+  is what the system says, `checked` what the switch shows; while `busy` the
+  switch keeps what it showed and moves once, when `busy` ends, to what the
+  system then says (a refused change therefore moves nothing). A busy
+  indicator and `busyText` sit right before the switch and show as soon as
+  `busy` is set. A click or Space only emits `toggled()`.
+- `SoukSourcesPage.qml`: the group switches use it; `busy` is "this group is
+  being changed" (set by the click itself, before the first answer of
+  PackageKit), `busyText` is "2 of 4" (new string, "%1 sur %2"; nothing for
+  a group of one repository). The description no longer changes while the
+  group is being changed.
+
+Checked:
+
+- Keyboard path "A switch for something slow…": the sign shows as soon as
+  the work starts, with the count; the switch does not move when the system
+  says "on" before the end, moves at the end, both ways; a refused change
+  moves nothing; Space asks once. The older paths of the groups pass
+  unchanged (Space on "group-nonfree", focus kept, mixed group).
+- Real dnf5 backend, `emporium --test tools/tests/real/group-switch.qml
+  --backends packagekit-backend` (two clicks on "Non-free software and
+  codecs", every change of the line printed with the time):
+  - click at 4.57 s; at 4.62 s "switch off, BUSY (sign shown, count 1 of
+    4)"; then "2 of 4" (7.94 s, 3 sources on), "3 of 4" (12.43 s), "4 of 4"
+    (14.97 s, 5 on) with the switch still off; at 18.18 s "switch ON, idle",
+    6 sources on.
+  - second click at 22.17 s; "switch ON, BUSY (sign shown, count 1 of 4)" at
+    22.22 s, the switch stays ON through "2 of 4", "3 of 4", "4 of 4" (3
+    sources on at 34.53 s); "switch off, idle" at 37.19 s, 2 sources on.
+  - `dnf5 repolist` before and after: `mageia-x86_64`, `updates-x86_64`;
+    polkitd's log has 8 checks of `system-sources-configure`.
+- Screenshots `sources-busy-*.png` and `sources-narrow-*.png` (a state set
+  by the script, see `docs/screenshots/README.md`).
+
+Also fixed on the way: `SoukSourcesPage.qml:77: Unable to assign
+[undefined] to AbstractSourcesBackend*`, printed when a row of the sources
+goes away (seen in the run above).
+
+Not verified: the real machine (the password dialog comes between the click
+and "1 of 4": the sign must already show behind it).
+
+### Point 4: Flathub
+
+Owner's report: the switch removes Flathub but does not put it back; a
+Flathub added from a terminal (`flatpak remote-add`) stays invisible, even
+after "Refresh", until Emporium is started again. Owner's idea, applied: one
+switch for Flathub (on: added, off: removed), no "Install" button, a
+Flatpak logo on the line.
+
+What Discover's Flatpak backend does, read in the code and measured with
+the real Flathub (remote added system-wide, 3866 applications):
+
+- It reads the remotes once, at its start (`loadAppsFromAppstreamData()`),
+  and never again: a refresh (`checkForUpdates()`) only refreshes the
+  remotes it already knows. It has no monitor (the one of
+  `FlatpakNotifier.cpp` belongs to the notifier, which Emporium does not
+  build). Hence the remote that stays invisible.
+- The switch of a remote (`FlatpakSourceItem::setData`) disables or enables
+  the remote on disk, which works (two checks of
+  `org.freedesktop.Flatpak.configure-remote` in polkitd's log, `flatpak
+  remotes --show-disabled` follows), then calls `setRemoteLoaded(
+  requestedDisabled)`: it loads the applications when the remote is turned
+  off and unloads them when it is turned on. Measured with a new query
+  after each step: 3866 applications at the start, 3866 after "off", 0
+  after "on", and still 0 twelve seconds later. So after an off and on the
+  applications of Flathub were gone until the next start: most likely what
+  the owner saw ("does not put it back"; also the "Rien n'a été trouvé" of
+  11 Dec.). Note that `flatpak remotes` hides a disabled remote unless
+  `--show-disabled` is given: turned off, Flathub looks removed there.
+- "Add Flathub" is hidden when a remote named flathub is added
+  (`addRemote()`) and nothing shows it again when that remote is removed.
+
+Fix:
+
+- `FlatpakSourcesBackend.cpp`: `setRemoteLoaded(!requestedDisabled)`.
+- `FlatpakRemotesSync.h` (new, the body of
+  `FlatpakSourcesBackend::syncRemotes()`): drops the caches of libflatpak
+  (`flatpak_installation_drop_caches()`, documented for exactly this), lists
+  the remotes of every installation again, loads the new ones, drops the
+  rows of those that are gone, follows a remote turned on or off elsewhere,
+  and shows "Add Flathub" again when no remote has that name. Called at the
+  start, at every refresh, and when an installation changes on disk
+  (`flatpak_installation_create_monitor()`: `flatpak_dir_modify_remote()`
+  and `flatpak_dir_remove_remote()` call `flatpak_dir_mark_changed()`,
+  `common/flatpak-dir.c` of Flatpak 1.16.6). Decisions logged at info level.
+  `FlatpakRemotesDiff.h` (new) is the comparison alone, with its bounds
+  (64 remotes, 255 characters) and `FlatpakRemotesDiffTest`.
+- KDE's files: one declaration, one include, two calls, one friend, one `!`
+  (table of "Moving to a newer Discover").
+- `SoukSourcesPage.qml`: the Flatpak card starts with one line "Flathub"
+  (`SoukSwitchRow`, icon `flatpak-discover`: the Flatpak logo that the
+  Flatpak backend of Discover installs,
+  `libdiscover/backends/FlatpakBackend/sc-apps-flatpak-discover.svg`). On:
+  the remote named flathub is there and enabled. Turning it on triggers the
+  backend's own "flathub" action (which holds the address) when the remote
+  is absent, or enables it when it is there but off; the line is busy
+  ("Adding Flathub: the list of its applications is being downloaded…")
+  until the remote shows, a message of the backend says it failed, or three
+  minutes pass. Turning it off calls `removeSource("flathub")`; when
+  applications were installed from Flathub the backend first asks, in the
+  dialog it already had, whether to uninstall them. "View Applications"
+  shows on the line while Flathub is on. The "Add Flathub" button is gone
+  from the page; other remotes keep their own switch (on or off) below.
+  The remote is not listed a second time under its switch.
+
+Checked on the real Flatpak backend (Flatpak 1.16.6, Flathub system-wide):
+
+- `emporium --test tools/tests/real/flatpak-remotes-watch.qml --backends
+  flatpak-backend`, with commands typed in another shell meanwhile:
+  - `flatpak remote-delete --force flathub`: two seconds later the log says
+    "an installation changed on disk - reading the remotes again", "gone:
+    ("flathub")"; no row, "Add Flathub" shows, a new query finds 0
+    applications.
+  - `flatpak remote-add flathub https://dl.flathub.org/repo/flathub.flatpakrepo`:
+    "new remote(s): ("flathub")"; the row is back and a new query finds
+    3866 applications, without a restart (the owner's case).
+  - `flatpak remote-modify --disable flathub`: "the remote "flathub" was
+    turned off elsewhere", row off, 0 applications; `--enable`: "turned on
+    elsewhere", row on, 3866 applications (this also proves the `!`).
+- `emporium --test tools/tests/real/flathub-switch.qml --backends
+  flatpak-backend` (three clicks on the switch, starting with Flathub
+  added), with `flatpak remotes --show-disabled` every 3 s in another shell:
+  click 1: "Flathub off: removing the remote", "switch off, idle" 0.7 s
+  later, `flatpak remotes` empty; click 2: "switch off, BUSY (sign shown)"
+  with the text "Adding Flathub…" 60 ms after the click, "adding Flathub is
+  over: Flathub is in the list of the remotes" and "switch ON" 2.3 s later
+  (the list of applications was still in the cache), `flatpak remotes`:
+  flathub; click 3: off, `flatpak remotes` empty. polkitd's log: checks of
+  `org.freedesktop.Flatpak.configure-remote` and `appstream-update`.
+- Keyboard path "Sources: Flathub is one switch…" (the line pointed at the
+  dummy backend): Space adds, Space removes, Space adds again, focus kept,
+  not listed twice. `tools/check.sh --screenshots`: all checks passed, 10
+  unit tests, 25 keyboard paths; `sources-*.png` show the line.
+- Point 2 again: `emporium --test tools/tests/real/cancel-flatpak.qml
+  --backends flatpak-backend`: Install pressed on KColorChooser (Flathub),
+  Cancel pressed when the download reached 55 %; the task stopped 0.3 s
+  later, "END: installed: false", `flatpak list` empty, and the log has no
+  "TypeError". The same run with the page of lot 11 was not made: whether
+  that run would have printed the owner's error is not verified.
+
+Limits and things not verified:
+
+- Adding Flathub blocks the window while polkit asks for the password
+  (`flatpak_installation_add_remote()` is called on the main thread by
+  Discover's `installSource()`); the sign of work is set before, so it is
+  on screen during the dialog. Not seen: no dialog in a container.
+- The first download of the list of Flathub's applications (several
+  megabytes) was not timed here: the cache was warm.
+- Turning Flathub off when applications are installed from it (the
+  question, then their removal) was not run.
+- A remote of the same name in the user's installation and in the system's
+  is two rows for Discover; the switch is on when one of them is on, and
+  "off" removes them one click at a time. Not run.
+- Remotes are added system-wide (`preferredInstallation()` is the first
+  system installation): see point 12.
+- The logo in a dark theme: the line draws it in the colour of the text
+  (`monochromeIcon`). In the first screenshots of this session every
+  one-colour icon stayed dark on the dark scheme (the icons of the header
+  too, as in the screenshots of the earlier lots): the bench had no KDE
+  platform theme. With `plasma-integration` installed (point 6) the
+  screenshots were made again: on `sources-dark.png` and
+  `sources-busy-dark.png` the logo and the other icons are light.
+
+### Point 5: kcolorchooser installed as an RPM only shows as a Flatpak
+
+Owner's report: kcolorchooser, installed as an RPM, only shows as a Flatpak
+in the search and on its page ("the Firefox bug of lot 11, continued").
+
+Found in the container (`dnf install kcolorchooser`:
+kcolorchooser-25.12.1-1.mga10; Flathub added):
+
+- The identifiers are the same on both sides: the metainfo file of the RPM
+  (`/usr/share/metainfo/org.kde.kcolorchooser.appdata.xml`, `<id>`) and the
+  catalog of Flathub (`/var/lib/flatpak/appstream/flathub/x86_64/active/appstream.xml.gz`)
+  both say `org.kde.kcolorchooser.desktop`. `removeDuplicates()` and the
+  table of pairs have nothing to merge here.
+- Mageia's catalog does not list the application at all: `grep -c -i
+  kcolorchooser /var/cache/swcatalog/xml/*.xml` gives 0 for the six files
+  (957 components in `mageia-x86_64.xml`). The package provides
+  `metainfo(org.kde.kcolorchooser.appdata.xml)` and
+  `application(org.kde.kcolorchooser.desktop)` (`rpm -q --provides`), so
+  this is not the case of Firefox (no metainfo at all); why Mageia's
+  catalog leaves it out was not looked for.
+- Once installed, AppStream knows it from its metainfo file alone, and that
+  component names no package (`appstreamcli get
+  org.kde.kcolorchooser.desktop`: no "Package:" line). Discover's PackageKit
+  backend drops every component without a package name
+  (`resultsByComponents()` and four other places): the RPM was not an
+  application for Emporium, in the search, on the page or in Installed.
+
+Fix:
+
+- `InstalledMetainfoPolicy.h` and `InstalledMetainfo.h` (new, PackageKit
+  backend): once the AppStream pool is loaded, every component that names
+  no package, is not a bundle and has a desktop launchable is looked up:
+  PackageKit's `SearchFiles` on `/usr/share/applications/<launchable>`,
+  filter "installed" (`pkgcli -f installed search file …` answers
+  kcolorchooser in 40 ms on dnf5), one query after the other, at most 64.
+  The answer is kept (component identifier to package name) and used
+  wherever the backend read `component.packageNames()`; the lists are then
+  asked again. Each decision is logged at info level.
+- `PreferredDuplicate.h` (new): when a list keeps one entry for two sources
+  of the same application, an installed source takes the place of one that
+  is not; otherwise the preferred source wins, as before (owner's rule: the
+  installed source is told and offered first).
+- `InstalledDuplicate.h` (new): a search of the PackageKit backend sends its
+  applications before PackageKit has said which are installed; when the
+  state arrives for a source that was left out of the list, it now takes
+  the place of the entry that is not installed.
+- The page already showed the installed source first
+  (`preferInstalledSource()`, lot 11).
+
+Checked:
+
+- `InstalledMetainfoTest` (new): the real identifiers of kcolorchooser, what
+  is not a candidate, bad launchables (a path, shell characters, too long…),
+  bad answers. `DuplicateKeyTest`: `testKColorChooserIsOneApplication` (the
+  two real identifiers give one key) and `testInstalledSourceFirst`.
+  `tools/check.sh`: all checks passed, 11 unit tests, 25 keyboard paths.
+- Real backends, `emporium --test tools/tests/real/installed-source.qml
+  --backends packagekit-backend,flatpak-backend`, RPM installed, Flathub
+  added. The log: "InstalledMetainfo: 2 installed application(s) known from
+  a metainfo file only", ""org.kde.kcolorchooser.desktop" is installed by
+  the package "kcolorchooser"" (the other one is picom-conf),
+  "ResourcesProxyModel: "KColorChooser" is installed from "Mageia" - shown
+  instead of the entry from "Flathub""; then the script prints: search, one
+  entry per application: "KColorChooser from Mageia (installed)"; every
+  source: "KColorChooser from Flathub; KColorChooser from Mageia
+  (installed)"; installed applications: "KColorChooser from Mageia
+  (installed)"; "page of KColorChooser shows the source Mageia (installed) -
+  main button: Remove".
+- Before `InstalledDuplicate.h` the same run printed "one entry per
+  application: KColorChooser from Flathub"; before `InstalledMetainfo.h` the
+  RPM could not be listed at all (deduced from `resultsByComponents()`; the
+  unchanged program was not run on this case).
+- Review of 14 Dec. (PR 11, commit 95ca9ea7d): at the end of
+  `InstalledMetainfo::resolve()`, `work->next = nullptr` destroyed the
+  running lambda, then `changed()`, one of its captures, was called: a use
+  after free, reached whenever a package was found (the run above passed by
+  luck). `changed` is now copied before that line. Checked on the pattern
+  alone, outside Emporium (same captures, `g++ -std=c++20
+  -fsanitize=address`): before, "AddressSanitizer: heap-use-after-free" in
+  `std::function`; after, no error and the callback runs. `tools/check.sh`
+  was not run for this change: `dnf` could not resolve www.mageia.org in
+  the session's `mageia:10` container, so its build is not verified; the
+  owner's build in the VM (`tools/build-mageia.sh build`) is the first one.
+
+Limits:
+
+- Only installed applications are found this way. kcolorchooser not
+  installed is still offered from Flathub only: Mageia's catalog does not
+  know it, and nothing on the system says the RPM exists. A line
+  `org.kde.kcolorchooser = package:kcolorchooser` in
+  `emporium-same-applications.txt` would add the RPM to the page (as for
+  Firefox); not added: the list of such applications is unknown.
+- An application installed after Emporium started is looked up at the next
+  load of the AppStream pool (the backend reloads it when the catalog
+  changes), not at once. Not measured.
+
+### Point 6: cards of the selection without an icon
+
+Owner's report: on the Explore page, icons are missing in the selection for
+the applications resolved through `PackageAliases` (Firefox, Thunderbird,
+Krita, GIMP); some show, some do not.
+
+Where the icon comes from, measured with `emporium --test
+tools/tests/real/selection-cards.qml` (prints the cards of the selection)
+on the build of point 5, firefox RPM installed, Flathub added:
+
+- `--backends packagekit-backend,flatpak-backend`: 20 cards, 16 with the
+  icon of their catalog and 4 that read "firefox | from Mageia | icon
+  applications-other", "thunderbird", "gimp", "krita": the bare package,
+  under its package name, with the generic icon of Discover
+  (`PackageKitResource::icon()` returns "applications-other" for every
+  package).
+- Why the package: each card has its own list of the sources of one
+  application and shows the first row. For these four the list has two
+  rows, the package first, then the application of Flathub (a probe script
+  printed both rows: "[firefox | Mageia | type 3 | icon applications-other]
+  [Firefox | Flathub | type 0 | icon QIcon…]"): a package without metadata
+  has no AppStream identifier, so nothing merges it with the application.
+- `--backends packagekit-backend` (no Flathub): 19 cards, the same four
+  with the generic icon; the package is then the only row.
+
+Fix:
+
+- `SoukSelection.qml`: a card shows the row that is an application when
+  there is one, else the first row (the package alone still makes a card).
+- `PackageAliases.h`, `iconName()`, called by `PackageKitResource::icon()`
+  (one line): a package without metadata gets the icon of the theme that
+  has its name, when the theme has one, else the generic icon as before.
+  The RPMs of these applications name their icon after the package
+  (`rpm -ql firefox`: `/usr/share/icons/hicolor/48x48/apps/firefox.png`).
+  The AppStream catalog has nothing for them (point 2 of lot 11).
+
+Checked, same script after the fix:
+
+- With Flathub: 20 cards, all with a catalog icon; the four read "Firefox |
+  from Flathub", "Thunderbird | from Flathub", "GNU Image Manipulation
+  Program | from Flathub", "Krita | from Flathub". (The card of Firefox says
+  "not installed" although the RPM is: the page it opens says "Firefox is
+  already installed from Mageia", lot 11.)
+- Without Flathub: "firefox | from Mageia | icon firefox | installed";
+  thunderbird, gimp and krita, which are not installed, keep
+  "applications-other": no icon of theirs exists on the system (`find
+  /usr/share/icons -name "thunderbird.*"` and `"krita.*"`: nothing; gimp
+  only in the HighContrast theme).
+- `DuplicateKeyTest::testPackageIcon` (the icon of the theme, the generic
+  one, names that are never asked to the theme).
+
+The bench gained a package for this: `dnf install plasma-integration` (the
+KDE platform theme, 6.5.5-1.mga10). Without it `QIcon::hasThemeIcon()`
+answers no to everything in the container (the same run printed "icon
+applications-other" for the installed firefox), with it the answer follows
+the theme. A Plasma session has it; the bench of 11 Dec. did not
+(`build-mageia.sh deps` does not bring it). The screenshots of this
+session were made with it from this point on.
+
+Limits: without Flathub, an application of the selection that is neither
+installed nor in Mageia's catalog shows its package name ("thunderbird")
+and the generic icon; nothing on the system describes it. With Flathub
+added, which the selection is written for, the four cards are complete.
+
+### Point 7: categories at the top of Explore
+
+`SoukBrowsingPage.qml`: the heading "Categories" and the grid of tiles come
+first, the selection after them; nothing else changed. Keyboard path
+"Explore: the categories are above the selection and Tab reaches them
+first…" (the grid is above the selection on the page, Tab crosses the tiles
+before the first card, Return on a card still opens its application).
+Screenshots `explore-*.png` and `explore-narrow-*.png`.
+
+### Point 8: "Based on KDE Discover" on the About page
+
+The owner saw "0.11.0" but not "Based on KDE Discover 6.5.6": it was only
+the task of the three credits, in the last card of the page (the page has
+no tabs; it has to be scrolled). `main.cpp` also sets it as the "other
+text" of `KAboutData`, and `SoukAboutPage.qml` shows that text in the first
+card, under the name and the description. Keyboard path "About: "Based on
+KDE Discover" and its version are at the top of the page…" (the line shows,
+names a version, and is in the upper half of the page). Screenshots
+`about-*.png`. In French: "Basé sur KDE Discover 6.5.6" (string of lot 11,
+unchanged); not looked at on a French screenshot.
+
+### Point 9: the label of the removal button of a Flatpak application
+
+The brief did not quote the label. What was read, French session, real
+Flatpak backend, KColorChooser installed from Flathub (`flatpak install
+--system flathub org.kde.kcolorchooser`), a script that prints every text of
+the page:
+
+- The main button of an installed Flatpak says "Supprimer", like the one of
+  an RPM (`InstallApplicationButton.qml`: one `i18n("Remove")` for every
+  source). Pressed, it removed the application (status "En attente", then
+  the button "Installer à partir de Flathub"); no dialog, no other label.
+- The only removal button that is particular to Flatpak applications is the
+  one of the message shown when a removed application left data behind
+  (`FlatpakRemoveData.qml`, Discover's): "KColorChooser n'est pas installé
+  mais des données associées sont présentes." with the button "Supprimer la
+  configuration et les données utilisateur". This is taken to be the label
+  the owner meant (53 characters in a message bar).
+
+Changed: the button is "Supprimer" ("Delete"), and the sentence now names
+what it deletes: "KColorChooser n'est plus installé, mais ses réglages et
+ses données sont encore sur cet ordinateur." Two strings of the `emporium`
+domain (`grep` in `po/fr/plasma-discover.po` and `libdiscover.po`: no
+"Delete" alone, no such sentence); `tools/check-po.py` now also reads the
+QML files of `libdiscover/`. Checked in French on the real backend with a
+directory `~/.var/app/org.kde.kcolorchooser` made by hand: the page shows
+the new sentence and "Supprimer". Not verified: the click (it deletes that
+directory; Discover's code, unchanged), a keyboard path (the message only
+exists with the Flatpak backend).
+
+If the owner meant another label, it is to be pointed at during the next
+acceptance test: no other one was found on the page.
+
+### Point 10: UrpmiMedia and the media of the installer
+
+The log said "urpmi uses no Tainted or Nonfree medium" on the owner's VM,
+where a medium "Nonfree Release (Installer)" exists. The code is read-only
+and never runs urpmi; it reads `/etc/urpmi/urpmi.cfg`.
+
+Read in urpmi 8.137 (`urpmi-8.137-1.1.mga10.src.rpm`):
+
+- `urpm/cfg.pm`, `load_config_raw()`: a medium is "NAME [URL] {". A medium
+  added with a mirror list has no URL and a `with-dir` line; one added with
+  an address has the URL and no `with-dir`. `UrpmiMedia.h` only read
+  `with-dir`: a medium written with its address was not seen at all (the
+  `urpmi.cfg` of the `mageia:10` image is written that way, with Nonfree and
+  Tainted ignored).
+- `urpm/media.pm`, `all_media_to_update()`: `urpmi.update` leaves out the
+  media that are `static`, on a cdrom (`cdrom:` URL) or an ISO image. The
+  media of the installer are of that kind.
+
+Decision: the media of the installer do not count. They hold the packages of
+the installation disc and never receive an update, so nothing that urpmi
+updates comes from them, and enabling dnf's online Nonfree repositories in
+their name would align nothing (the Sources page has its switch for that
+choice). But the log names them: "urpmi uses no online Tainted or Nonfree
+medium (left out: 1 medium/media of the installation disc, which urpmi
+never updates: Nonfree Release (Installer))".
+
+Fixed on the way: a Tainted or Nonfree medium written with its address
+(`…/<arch>/media/{tainted,nonfree}/{release,updates}`) now counts like one
+written with a mirror list.
+
+Checked: `UrpmiMediaTest`, three new cases (`testMediaWithAnAddress` with
+the lines of the image's file, `testInstallerMedia`, `testBadNames`); the
+file of the owner's machine of 8 Dec. gives the same four repositories as
+before. Not verified: the `urpmi.cfg` of the VM itself was not read, so the
+exact address the installer writes for its media is taken from the format
+urpmi parses (`cdrom://…`), not from a real file; if that medium has no
+address at all, it is neither counted nor named.
+
+### Point 11: the password, measures of the owner's test
+
+Nothing installed was changed: the owner decides. `docs/POLKIT.md` (in
+French) has a new section, "Mesures de la recette du 12 déc. 2026":
+
+- The owner's counts: install an RPM 1 password, remove one right after 1
+  more, turn the 4 non-free repositories on 1 only, turn them off 0, Flatpak
+  1 per operation.
+- Why, read on 14 Dec. in the files Mageia installs
+  (`/usr/share/polkit-1/actions/org.freedesktop.packagekit.policy` and
+  `org.freedesktop.Flatpak.policy`, `awk` over the `imply` annotations) and
+  in polkit 127 (`polkit-127-3.1.mga10.src.rpm`: `docs/man/polkit.xml`,
+  `check_authorization_sync()`): an authorisation kept for one action also
+  holds for the actions it "implies". `package-remove` implies
+  `package-install`, not the other way round (upstream's comment on
+  `package-remove`: removing "can make the system unbootable"), so install
+  then remove asks twice and remove then install once (the second is
+  deduced, not measured). Flatpak's `app-install` implies `runtime-install`:
+  one prompt for an application and its runtime; lot 11 said "up to two",
+  which was wrong and is corrected in both documents.
+- For "install then remove", four options with their effect and risk: the
+  `wheel` rule with removal (0 prompt, highest risk), one authorisation for
+  both (needs the `.policy` file of the PackageKit package or a new one: not
+  a local rule), a longer expiration (2 prompts then none for an hour),
+  nothing.
+
+### Point 12: Flatpak for me only, or for the whole computer
+
+How Discover's Flatpak backend chooses (read in the code, then measured):
+
+- `setupFlatpakInstallations()` lists the installations of the system first
+  (`flatpak_get_system_installations()`), then the user's.
+- An application is installed where the remote it comes from is configured:
+  its resource is made for the installation of its source, and the
+  transaction runs on that installation
+  (`flatpak_transaction_new_for_installation()`). Nothing asks the user.
+- A remote that the program adds (Flathub, a `.flatpakrepo`) goes to
+  `preferredInstallation()`, which was the first of the list: the system
+  (`/var/lib/flatpak`). Hence the administrator password for every Flatpak
+  installed from a Flathub that Discover or Emporium added.
+
+So the choice is made where the remote is added, once:
+
+- `FlatpakScope.h` (the choice alone), `FlatpakScopeGlue.cpp` (reads
+  `[Emporium] flatpakForAllUsers` of `emporiumrc`, logs where new remotes
+  go): `preferredInstallation()` is the user's installation unless the
+  setting says "for the whole computer". "For me only" is the default
+  (owner: recommended, no password). Remotes that exist stay where they are.
+- `SoukSourcesPage.qml`: turning Flathub on when it is absent first opens
+  "Where to Install Flatpak Applications" with two choices, "For me only
+  (recommended)" chosen, each with a sentence; Up and Down move, Return
+  accepts. The answer is saved (`discoversettings.kcfg`) and the remote is
+  added.
+- Not done: asking at each installation. It would need Flathub in both
+  installations (its catalog downloaded twice, every application listed
+  under two sources); the question at the moment Flathub is added gives the
+  same result with one remote. To change later: turn Flathub off and on.
+
+Also fixed (from Discover): a remote added from a `.flatpakrepo` was given
+its comment as its title, so the page of an application said "Install from
+Central repository of Flatpak applications (user)" until the next start
+(seen in the first run below). It now gets its title: "Flathub (user)".
+
+Checked on the real Flatpak backend, no remote at the start, polkitd's log
+at 53 lines:
+
+- `emporium --test tools/tests/real/flathub-switch.qml --backends
+  flatpak-backend`: "asked where to install; answering "For me only
+  (recommended)"", "Flathub on: adding the remote, for this user only",
+  "FlatpakScope: new remotes go to "…/data/flatpak" (for this user only)",
+  the line busy for 6.5 s (the list of applications is downloaded), then
+  "switch ON". `flatpak remotes --user`: flathub; `flatpak remotes
+  --system`: nothing; polkitd's log still at 53 lines: nothing was asked.
+- `emporium --test tools/tests/real/install-flatpak.qml --backends
+  flatpak-backend`: KColorChooser installed; `flatpak list --user --app`:
+  org.kde.kcolorchooser; `flatpak list --system --app`: nothing. polkitd's
+  log: one line more, `com.endlessm.ParentalControls.AppFilter.ReadOwn`,
+  whose default is `yes` for everybody
+  (`/usr/share/polkit-1/actions/com.endlessm.ParentalControls.policy`): no
+  password. (The script ended before the installation did; it was changed
+  to wait for the task to have been at work, and not run again.)
+- `FlatpakScopeTest` (new); keyboard path "Sources: Flathub is one switch:
+  Space asks where to install (for me only by default) and Return adds it…".
+
+Not verified: "For the whole computer" chosen in the dialog (the remote
+then goes to the system, as before this point: that path is the one
+measured in point 4); a real session.
+
+### Point 13: another Flatpak repository, from a file or an address
+
+The advanced settings already had "Add Source…" (Discover's
+`AddSourceDialog.qml`: one text field, "Enter a Flatpak repository URI
+(*.flatpakrepo):"). Measured on the real backend before the fix below: an
+address works; a path (`/tmp/flathub-beta.flatpakrepo`, given as a
+`file://` address) is accepted and nothing is added. Cause, in Discover's
+`FlatpakSourcesBackend::addSource()`: for a local file the answer comes at
+once, and the code connected to it after asking.
+
+Done:
+
+- `SoukAddFlatpakRepoDialog.qml` (new), used by the advanced settings for
+  the Flatpak backend in place of `AddSourceDialog.qml` (kept for the other
+  backends): a sentence, the field, a "Choose a File…" button (file chooser,
+  `*.flatpakrepo`), a line about trust, Add and Cancel. A path typed or
+  chosen becomes a `file://` address. Behaviours of `AddSourceDialog.qml`
+  kept: title, Add, Cancel, Return in the field, the field in red when the
+  backend refuses, the same call. The line "Add Source…" has a description.
+- `FlatpakSourcesBackend.cpp`: the two statements swapped (table).
+- `docs/PRIVACY.md`: the host of an address typed there is contacted.
+- With point 12, the repository goes to the user's installation by default.
+
+Checked on the real backend, `emporium --test
+tools/tests/real/add-flatpak-repo.qml --backends flatpak-backend` (the
+dialog itself, driven by the script): the address
+`https://dl.flathub.org/beta-repo/flathub-beta.flatpakrepo`: "the dialog
+closed (the backend took it)", then the remotes are "flathub-beta ("Flathub
+Beta (user)"), flathub ("Flathub (user)")"; removed; the file
+`/tmp/flathub-beta.flatpakrepo` (the same, downloaded with curl): listed
+again; polkitd's log unchanged. Keyboard path "Advanced settings: "Add
+Source" for Flatpak asks for an address or a file…" (Tab, Space, typing,
+Return; a path becomes a file address).
+
+Not in the screenshots: the two dialogs of points 12 and 13
+(`tools/screenshots.qml` grabs the header, the page and the footer, not
+what is shown over them).
+
+Limits: a path that does not exist closes the dialog and adds nothing,
+without a message (Discover's backend answers "yes" to any well-formed
+address); the file chooser itself was not opened by a script; "~/" is not
+expanded (the field turns red).
 
 ## 12 Dec.: build dependencies through dnf
 
@@ -389,6 +1204,10 @@ What belongs to Emporium:
   (`runtime-install`, `app-install`), hence up to two prompts for one click,
   and one more when the downloads last longer than 300 s. Deduced from the
   helper's source, not measured; not fixable in Emporium.
+  Corrected on 14 Dec.: one prompt, not two. `app-install` implies
+  `runtime-install` in `org.freedesktop.Flatpak.policy` (polkit's `imply`
+  annotation), and the owner counted one prompt per Flatpak operation on
+  12 Dec. See "Point 11" of the session of 14 Dec.
 
 Everything else is polkit's configuration: `docs/POLKIT.md` (in French, for
 the owner's decision) lists the options, what Fedora's family, openSUSE,
@@ -1307,6 +2126,18 @@ decisions; both were set to the most conservative choice.
 
 ## Things that cost time (do not rediscover)
 
+- `tools/check.sh` can fail once on a known warning cut in two (14 Dec.):
+  "…SoukApplicationPage: Created graphical object was not placed
+  dbus-daemon[88637]: in the graphics scene." The session bus of the run
+  wrote a line into the middle of a message of the program, so the accepted
+  pattern no longer matched. The same tree passed on the next run. The
+  commit `d7496ebae` (documentation only) was made on that failed run, by a
+  mistake in the command; the check passed on it right after.
+- `cmake --build … | tail` hides a failed build (the status is the one of
+  `tail`): the install step then ships the old plugins, and the program says
+  "Plugin … doesn't have the right IID" and loads no backend. Lost twenty
+  minutes on 14 Dec.
+
 - Mageia 10 has no `dnf config-manager` without the package
   `dnf5-command(config-manager)` ("Argument config-manager inconnu", owner's
   machine, 8 Dec.). To switch a repository from a terminal, `pkgcli
@@ -1422,35 +2253,43 @@ scratch tree; the other steps were never run as a whole.
 |---|---|
 | `CMakeLists.txt` (root) | `WITH_KCM` and `WITH_NOTIFIER` off by default |
 | `discover/CMakeLists.txt` | program name, desktop and metainfo files, icon, no `snap:` and `apt:` handlers; includes `EmporiumVersion.cmake` |
-| `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews` saved when changed; `restore()` keeps the maximised state; `openApplication()` does not open a plain package in place of the application |
-| `libdiscover/backends/PackageKitBackend/PKTransaction.cpp` | removal asks for confirmation only when other applications go too, with a text for beginners; raw status logged at debug level |
+| `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews` and `flatpakForAllUsers` saved when changed; `restore()` keeps the maximised state; `openApplication()` does not open a plain package in place of the application |
+| `libdiscover/backends/PackageKitBackend/PKTransaction.cpp` | removal asks for confirmation only when other applications go too, with a text for beginners; raw status logged at debug level; four one-line calls into `CancelOutcome.h` (when Cancel is allowed, what a "cancelled" transaction really did) |
+| `libdiscover/DiscoverBackendsFactory.cpp` | `--test` with `--backends` uses the backends named instead of the dummy one (one condition) |
+| `libdiscover/backends/DummyBackend/DummyTransaction.cpp` | one call into `DummyHold.h`: transactions paced for the keyboard paths when `EMPORIUM_DUMMY_PHASE_MS` is set |
 | `libdiscover/backends/PackageKitBackend/PackageKitUpdater.cpp` | progress per package logged at debug level |
 | `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.h` | overall progress weighted by download size (`FlatpakProgress.h`); operations logged at debug level |
+| `libdiscover/backends/FlatpakBackend/FlatpakSourcesBackend.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakSourcesBackend.h` | `syncRemotes()` declared, its body in `FlatpakRemotesSync.h` (included at the end of the `.cpp`); the switch of a remote loads its applications when it is turned on and unloads them when it is turned off (Discover did the opposite: one `!`); a local `.flatpakrepo` file: the answer is listened to before the file is read (two statements swapped) |
+| `libdiscover/backends/FlatpakBackend/qml/FlatpakRemoveData.qml` | the button that deletes the data left by a removed application is one verb, and the sentence above it names what is deleted (two strings of the `emporium` domain) |
+| `libdiscover/backends/FlatpakBackend/FlatpakBackend.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakBackend.h` | two one-line calls to `syncRemotes()` (constructor, `checkForUpdates()`); `FlatpakSourcesBackend` is a friend; `preferredInstallation()` calls `preferredInstallationFor()` (`FlatpakScopeGlue.cpp`, `FlatpakScope.h`); a remote added from a `.flatpakrepo` gets its title, not its comment (one argument) |
+| `libdiscover/backends/FlatpakBackend/CMakeLists.txt` | `FlatpakScopeGlue.cpp` |
 | `discover/qml/TransactionProgressIndicator.qml` | `busy`: frame at 0 %, sliding segment, light over the bar |
-| `discover/qml/InstallApplicationButton.qml` | the indicator is `busy` while the task runs |
+| `discover/qml/InstallApplicationButton.qml` | the indicator is `busy` while the task runs; Cancel follows `isCancellable` (no assignment to `enabled`), can be reached with Tab and keeps the keyboard focus of the button it replaces |
 | `discover/qml/ProgressView.qml` | the bar is indeterminate while a task runs at 0 % |
 | `discover/qml/DiscoverInlineMessage.qml` | the icon of a message about work in progress (`view-refresh`) turns |
 | `discover/qml/ApplicationDelegate.qml` | no Install button in list rows, only the progress of a running task |
-| `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.cpp` | compares the Tainted and Nonfree media of urpmi with the dnf repositories, warning with "Enable for Emporium" (`UrpmiMedia.h`) |
+| `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.cpp` | compares the Tainted and Nonfree media of urpmi with the dnf repositories, warning with "Enable for Emporium" (`UrpmiMedia.h`); the log line when there is nothing to align comes from `UrpmiMedia::nothingToAlign()` |
 | `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.h` | same |
 | `discover/FeaturedModel.cpp`, `discover/FeaturedModel.h` | the featured applications are the local selection file; `selection` property; vendor file `emporium/featuredurlrc` |
 | `discover/autotests/CMakeLists.txt` | `SelectionParserTest` |
-| `discover/discoversettings.kcfg` | `showReviews` |
+| `discover/discoversettings.kcfg` | `showReviews`, `flatpakForAllUsers` |
 | `discover/qml/ApplicationsListPage.qml` | `listDelegate` alias |
-| `discover/main.cpp` | `KAboutData`: identity, version of Emporium (`EmporiumVersion.h`) |
+| `discover/main.cpp` | `KAboutData`: identity, version of Emporium (`EmporiumVersion.h`); "Based on KDE Discover" also as `otherText` |
 | `discover/qml/Navigation.qml` | window type, application page, category page, no stars in lists while reviews are off |
 | `discover/qml/qmldir` | `SoukWindow`, `SoukCategories`, `SoukSourceLabels` |
 | `discover/resources.qrc` | the `Souk*.qml` files |
-| `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists; one call into `PackageAliases.h` when an application is asked by its identifier |
+| `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists; one call into `PackageAliases.h` when an application is asked by its identifier; `InstalledMetainfo::packageNames(component)` in the five places that read `component.packageNames()`, and one call to `InstalledMetainfo::resolve()` once the pool is loaded |
 | `libdiscover/backends/PackageKitBackend/PackageKitBackend.h` | same |
+| `libdiscover/backends/PackageKitBackend/PackageKitResource.cpp` | the icon of a package without AppStream metadata is the icon of the theme named like the package when there is one (one call into `PackageAliases.h`) |
+| `libdiscover/backends/PackageKitBackend/AppPackageKitResource.cpp` | one call into `InstalledMetainfo.h` (the package found for a metainfo file is among the packages of the application) |
 | `libdiscover/CMakeLists.txt` | installs `emporium-same-applications.txt` |
 | `libdiscover/appstream/OdrsReviewsBackend.cpp` | no ratings fetched while reviews are off |
 | `libdiscover/appstream/AppStreamUtils.cpp` | `appstreamIds()` also returns the other identifiers of the same application |
 | `libdiscover/resources/ResourcesModel.cpp` | Flatpak preferred by default; the choice is written at once |
-| `libdiscover/resources/ResourcesProxyModel.cpp` | applications merged by normalised identifier and by the list of pairs; one upstream condition corrected in `removeDuplicates()`; role `type` and property `grouped` (sorted by type first, for the sections of Installed) |
+| `libdiscover/resources/ResourcesProxyModel.cpp` | applications merged by normalised identifier and by the list of pairs; one upstream condition corrected in `removeDuplicates()`; role `type` and property `grouped` (sorted by type first, for the sections of Installed); the two conditions that choose between two sources call `PreferredDuplicate.h`; `showInstalledDuplicate()` declared, its body in `InstalledDuplicate.h` (included at the end of the `.cpp`), one call in `refreshResource()` |
 | `libdiscover/resources/ResourcesProxyModel.h` | same |
 | `libdiscover/resources/ResourcesUpdatesModel.cpp` | `UseOfflineUpdates` read from `discoverrc` |
-| `libdiscover/tests/CMakeLists.txt` | `DuplicateKeyTest` |
+| `libdiscover/tests/CMakeLists.txt` | `DuplicateKeyTest`, `RemovalConfirmationTest`, `FlatpakProgressTest`, `UrpmiMediaTest`, `CancelPolicyTest`, `FlatpakRemotesDiffTest`, `InstalledMetainfoTest`, `FlatpakScopeTest` |
 | `libdiscover/resources/discoverabstractnotifier.notifyrc` | icon and desktop entry of Emporium |
 
 `discover/org.kde.discover.desktop.cmake` and

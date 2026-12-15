@@ -5,6 +5,7 @@
  */
 
 #include "PKTransaction.h"
+#include "CancelOutcome.h"
 #include "LocalFilePKResource.h"
 #include "PackageKitBackend.h"
 #include "PackageKitMessages.h"
@@ -124,7 +125,7 @@ void PKTransaction::trigger(PackageKit::Transaction::TransactionFlags flags)
         setDownloadSpeed(m_trans->speed());
     });
 
-    setCancellable(m_trans->allowCancel());
+    setCancellable(CancelOutcome::cancellable(m_trans)); // Emporium (lot 12): not "allowCancel" alone, see CancelPolicy.h
 }
 
 void PKTransaction::statusChanged()
@@ -132,6 +133,7 @@ void PKTransaction::statusChanged()
     // Emporium: the raw status, to see where the bar stops moving (lot 8)
     qCDebug(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "transaction status" << m_trans->status() << "percentage" << m_trans->percentage();
     setStatus(m_trans->status() == PackageKit::Transaction::StatusDownload ? Transaction::DownloadingStatus : Transaction::CommittingStatus);
+    cancellableChanged(); // Emporium (lot 12): whether Cancel still stops anything depends on the status, see CancelPolicy.h
     progressChanged();
 }
 
@@ -154,14 +156,14 @@ void PKTransaction::progressChanged()
 
 void PKTransaction::cancellableChanged()
 {
-    setCancellable(m_trans->allowCancel());
+    setCancellable(CancelOutcome::cancellable(m_trans)); // Emporium (lot 12), see CancelPolicy.h
 }
 
 void PKTransaction::cancel()
 {
     if (!m_trans) {
         setStatus(CancelledStatus);
-    } else if (m_trans->allowCancel()) {
+    } else if (CancelOutcome::cancellable(m_trans)) { // Emporium (lot 12), see CancelPolicy.h
         m_trans->cancel();
     } else {
         qWarning() << "trying to cancel a non-cancellable transaction: " << resource()->name();
@@ -258,7 +260,7 @@ void PKTransaction::cleanup(PackageKit::Transaction::Exit exit, uint runtime)
     if (failed) {
         setStatus(Transaction::DoneWithErrorStatus);
     } else if (cancel) {
-        setStatus(Transaction::CancelledStatus);
+        CancelOutcome::settle(this, m_apps, simulate, exit); // Emporium (lot 12): "cancelled", unless the packages changed anyway
     } else {
         setStatus(Transaction::DoneStatus);
     }

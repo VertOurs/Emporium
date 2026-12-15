@@ -26,7 +26,9 @@ import org.kde.kirigamiaddons.formcard as FormCard
  * "lvfs-testing", Nonfree and Tainted apart, a repository on without its
  * updates: nobody understands). The main page only has lines an ordinary
  * user understands:
- *   - the Flatpak remotes, each with a "View Applications" button;
+ *   - Flathub as one switch (on: the remote is added, off: it is removed;
+ *     owner, 2026-12-12), then the other Flatpak remotes, each with a "View
+ *     Applications" button;
  *   - the groups of SoukSourceLabels.qml: the distribution as an
  *     information, one switch for the non-free software and the codecs, two
  *     for the 32-bit software, one for the firmware;
@@ -72,7 +74,7 @@ FormCard.FormCardPage {
 
             readonly property string sourceId: model.sourceId ?? ""
             readonly property bool on: model.checkState !== Qt.Unchecked
-            readonly property Discover.AbstractSourcesBackend sourcesBackend: model.sourcesBackend
+            readonly property Discover.AbstractSourcesBackend sourcesBackend: model.sourcesBackend ?? null
 
             onOnChanged: page.sourcesTouched()
             onSourceIdChanged: page.sourcesTouched()
@@ -266,6 +268,184 @@ FormCard.FormCardPage {
         onTriggered: page.endChain(false)
     }
 
+    // --- Flathub: one switch (owner, 2026-12-12) --------------------------------
+
+    // "On" means the remote named flathub is there and enabled; turning it on
+    // adds it (or enables it when it is there but off), turning it off removes
+    // it. There is no "Add Flathub" button any more. Adding takes time (a
+    // password, then the list of the applications of Flathub is downloaded):
+    // the line is busy until the remote shows in the model, a message of the
+    // backend says it failed, or three minutes have passed.
+    //
+    // The name of the backend is a property so that the keyboard tests can
+    // point the line at the dummy backend.
+    property string flathubBackendName: "flatpak-backend"
+    readonly property Discover.AbstractSourcesBackend flathubBackend:
+        sourcesBackends.find(backend => backend.resourcesBackend?.name === flathubBackendName) ?? null
+    readonly property var flathubSource: {
+        revision;
+        for (let row = 0; row < registry.count; row++) {
+            const source = registry.objectAt(row);
+            if (source && source.sourceId === "flathub" && source.sourcesBackend === flathubBackend) {
+                return source;
+            }
+        }
+        return null;
+    }
+    readonly property bool flathubOn: flathubSource !== null && flathubSource.on
+    property bool flathubAdding: false
+
+    onFlathubSourceChanged: {
+        if (flathubAdding && flathubSource !== null) {
+            endFlathubAdding("Flathub is in the list of the remotes");
+        }
+    }
+
+    function setFlathub(wanted: bool, scopeChosen = false): void {
+        if (flathubAdding || flathubBackend === null) {
+            return;
+        }
+        if (!wanted) {
+            if (flathubSource !== null) {
+                console.info("SoukSourcesPage: Flathub off: removing the remote");
+                // false: refused (the backend says why), or the backend first asks about the
+                // applications that were installed from it (sourceProceedDialog below)
+                flathubBackend.removeSource("flathub");
+            }
+            return;
+        }
+        if (flathubSource !== null) {
+            console.info("SoukSourcesPage: Flathub on: the remote is there, enabling it");
+            Discover.SourcesModel.setData(Discover.SourcesModel.index(flathubSource.index, 0), Qt.Checked, Qt.CheckStateRole);
+            return;
+        }
+        // Where the remote goes is asked first (lot 12, point 12), unless the caller already knows
+        if (!scopeChosen) {
+            flathubScopeDialog.open();
+            return;
+        }
+        console.info("SoukSourcesPage: Flathub on: adding the remote,",
+                     DiscoverApp.DiscoverSettings.flatpakForAllUsers ? "for the whole computer" : "for this user only");
+        flathubAdding = true;
+        flathubTimeout.restart();
+        // The backend of Flatpak has an action for it, which knows the address of Flathub
+        const action = Array.from(flathubBackend.actions).find(candidate => candidate.objectName === "flathub");
+        if (action) {
+            action.trigger();
+        } else if (!flathubBackend.addSource("flathub")) {
+            endFlathubAdding("the backend refused");
+        }
+    }
+
+    function endFlathubAdding(why: string): void {
+        if (flathubAdding) {
+            console.info("SoukSourcesPage: adding Flathub is over:", why);
+            flathubTimeout.stop();
+            flathubAdding = false;
+        }
+    }
+
+    // "For me only" or "for the whole computer" (owner, 2026-12-12). An application of Flatpak is
+    // installed where its remote is (FlatpakScope.h), so the question is asked once, when Flathub
+    // is added: the answer is the setting the Flatpak backend reads when it adds a remote.
+    // For the scripts of tools/tests/
+    readonly property alias flathubScopeDialog: flathubScopeDialog
+
+    Kirigami.PromptDialog {
+        id: flathubScopeDialog
+
+        objectName: "flathubScopeDialog"
+        parent: page.QQC2.Overlay.overlay
+        implicitWidth: Kirigami.Units.gridUnit * 26
+        title: i18ndc("emporium", "@title:window", "Where to Install Flatpak Applications")
+        standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+
+        onOpened: {
+            forAllUsers.checked = DiscoverApp.DiscoverSettings.flatpakForAllUsers;
+            forMeOnly.checked = !forAllUsers.checked;
+            (forAllUsers.checked ? forAllUsers : forMeOnly).forceActiveFocus(Qt.PopupFocusReason);
+        }
+        onAccepted: {
+            DiscoverApp.DiscoverSettings.flatpakForAllUsers = forAllUsers.checked;
+            page.setFlathub(true, true);
+        }
+
+        ColumnLayout {
+            spacing: Kirigami.Units.largeSpacing
+
+            Keys.onReturnPressed: flathubScopeDialog.accept()
+            Keys.onEnterPressed: flathubScopeDialog.accept()
+
+            QQC2.ButtonGroup {
+                id: scopeGroup
+            }
+
+            QQC2.RadioButton {
+                id: forMeOnly
+
+                objectName: "flatpakForMeOnly"
+                Layout.fillWidth: true
+                QQC2.ButtonGroup.group: scopeGroup
+                text: i18ndc("emporium", "@option:radio where Flatpak applications are installed", "For me only (recommended)")
+                // The arrows go from one choice to the other (the sentences between them are
+                // in the way of the navigation the two buttons would have side by side)
+                Keys.onDownPressed: {
+                    forAllUsers.checked = true;
+                    forAllUsers.forceActiveFocus(Qt.TabFocusReason);
+                }
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                Layout.leftMargin: Kirigami.Units.gridUnit * 1.5
+                wrapMode: Text.Wrap
+                color: Kirigami.Theme.disabledTextColor
+                text: i18ndc("emporium", "@info", "No password is asked. The other users of this computer do not get these applications.")
+            }
+
+            QQC2.RadioButton {
+                id: forAllUsers
+
+                objectName: "flatpakForAllUsers"
+                Layout.fillWidth: true
+                QQC2.ButtonGroup.group: scopeGroup
+                text: i18ndc("emporium", "@option:radio where Flatpak applications are installed", "For the whole computer")
+                Keys.onUpPressed: {
+                    forMeOnly.checked = true;
+                    forMeOnly.forceActiveFocus(Qt.TabFocusReason);
+                }
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                Layout.leftMargin: Kirigami.Units.gridUnit * 1.5
+                wrapMode: Text.Wrap
+                color: Kirigami.Theme.disabledTextColor
+                text: i18ndc("emporium", "@info", "Every user gets these applications. The administrator password is asked for each installation.")
+            }
+
+            QQC2.Label {
+                Layout.fillWidth: true
+                Layout.topMargin: Kirigami.Units.smallSpacing
+                wrapMode: Text.Wrap
+                text: i18ndc("emporium", "@info", "This is chosen once, when Flathub is added. To change it later, turn Flathub off and on again.")
+            }
+        }
+    }
+
+    Timer {
+        id: flathubTimeout
+        interval: 180000
+        onTriggered: page.endFlathubAdding("no answer after three minutes")
+    }
+
+    // A failure to add a source is told by the backend of the applications, as a message
+    Connections {
+        target: Discover.ResourcesModel
+        enabled: page.flathubAdding
+        function onPassiveMessage(message) {
+            page.endFlathubAdding("the backend said: " + message);
+        }
+    }
+
     // The backends that have sources, Flatpak first
     readonly property list<Discover.AbstractSourcesBackend> sourcesBackends: {
         const backends = Array.from(Discover.SourcesModel.sources);
@@ -430,32 +610,64 @@ FormCard.FormCardPage {
             readonly property Discover.AbstractSourcesBackend backend: modelData
             readonly property Discover.AbstractResourcesBackend resourcesBackend: backend.resourcesBackend
             readonly property bool isFlatpak: resourcesBackend.name === "flatpak-backend"
+            // The backend whose card starts with the switch of Flathub
+            readonly property bool hasFlathub: backend === page.flathubBackend
 
             Layout.fillWidth: true
             spacing: 0
-            visible: !page.generalTab && (isFlatpak || !page.hasGroups(backend))
+            visible: !page.generalTab && (isFlatpak || hasFlathub || !page.hasGroups(backend))
+
+            // Its other sources are listed under the switch, unless the main page shows this
+            // backend as groups (never the case of the Flatpak backend; the dummy backend of the
+            // tests and of the screenshots, when the line of Flathub is pointed at it)
+            readonly property bool listsSources: isFlatpak || !page.hasGroups(backend)
 
             FormCard.FormHeader {
-                title: backendItem.resourcesBackend.displayName
+                title: backendItem.hasFlathub ? "Flatpak" : backendItem.resourcesBackend.displayName
             }
 
             FormCard.FormCard {
+                SoukSwitchRow {
+                    objectName: "flathub"
+                    visible: backendItem.hasFlathub
+                    // The logo of Flatpak that the Flatpak backend of Discover installs
+                    icon.name: "flatpak-discover"
+                    monochromeIcon: true
+                    text: "Flathub"
+                    description: page.flathubAdding
+                        ? i18ndc("emporium", "@info shown while Flathub is being added", "Adding Flathub: the list of its applications is being downloaded…")
+                        : SoukSourceLabels.describe("flathub").description
+                    on: page.flathubOn
+                    busy: page.flathubAdding
+                    onToggled: page.setFlathub(!on)
+
+                    extras: QQC2.Button {
+                        objectName: "viewApplications-flathub"
+                        visible: page.flathubOn && backendItem.backend.canFilterSources
+                        text: i18ndc("emporium", "@action:button lists the applications of one source", "View Applications")
+                        onClicked: Navigation.openApplicationListSource("flathub")
+                    }
+                }
+
                 Repeater {
                     model: Discover.SourcesModel
 
                     delegate: SoukSourceDelegate {
                         backend: backendItem.backend
+                        // Flathub is the switch above
+                        hiddenIds: backendItem.hasFlathub ? ["flathub"] : []
+                        shown: backendItem.listsSources
                     }
                 }
 
-                // Other actions of the backend, e.g. "Add Flathub"
+                // Other actions of the backend ("Add Flathub" is the switch above)
                 Repeater {
                     model: backendItem.backend.actions
 
                     delegate: FormCard.FormButtonDelegate {
                         required property Discover.DiscoverAction modelData
 
-                        visible: modelData.visible
+                        visible: modelData.visible && backendItem.listsSources && !(backendItem.hasFlathub && modelData.objectName === "flathub")
                         enabled: modelData.enabled
                         icon.name: modelData.iconName
                         text: modelData.text
@@ -518,27 +730,26 @@ FormCard.FormCardPage {
                             onClicked: page.applyGroup(groupItem.modelData, true)
                         }
 
-                        // kind "switch": one switch for all the sources of the group
-                        FormCard.FormSwitchDelegate {
+                        // kind "switch": one switch for all the sources of the group. It moves once,
+                        // when the whole group has changed, and shows at once that work has started,
+                        // with the count next to it (SoukSwitchRow.qml; owner, 2026-12-12).
+                        SoukSwitchRow {
                             id: groupSwitch
 
                             objectName: "group-" + groupItem.modelData
                             visible: groupItem.group.kind === "switch"
                             text: groupItem.group.name
-                            description: groupItem.working ? groupItem.workingText
-                                : groupItem.groupState === "mixed"
-                                    ? i18ndc("emporium", "@info %1 is the description of a group of repositories", "%1\nOnly a part of it is on: a click turns all of it on.", groupItem.group.description)
-                                    : groupItem.group.description
-                            // No binding on "checked", see SoukSourceDelegate.qml
-                            readonly property bool on: groupItem.groupState === "on"
-                            onOnChanged: checked = on
-                            Component.onCompleted: checked = on
-                            onToggled: {
-                                // "mixed" and "off" lead to "on"; "on" leads to "off"
-                                page.applyGroup(groupItem.modelData, !on);
-                                // Back to what the model says: the switch moves when the repositories have changed
-                                checked = on;
-                            }
+                            description: groupItem.groupState === "mixed" && !groupItem.working
+                                ? i18ndc("emporium", "@info %1 is the description of a group of repositories", "%1\nOnly a part of it is on: a click turns all of it on.", groupItem.group.description)
+                                : groupItem.group.description
+                            on: groupItem.groupState === "on"
+                            busy: groupItem.working
+                            busyText: page.chainTotal > 1
+                                ? i18ndc("emporium", "@info:status next to a switch: which repository of a group is being changed, e.g. 2 of 4", "%1 of %2",
+                                         Math.min(page.chainDone + 1, page.chainTotal), page.chainTotal)
+                                : ""
+                            // "mixed" and "off" lead to "on"; "on" leads to "off"
+                            onToggled: page.applyGroup(groupItem.modelData, !on)
                         }
                     }
                 }

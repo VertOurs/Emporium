@@ -15,6 +15,20 @@ Base: KDE Discover `v6.5.6`.
 
 ### Added
 
+- Flatpak "for me only" or "for the whole computer": when Flathub is added,
+  Emporium asks where its applications will be installed. "For me only", the
+  default, uses the user's Flatpak installation: no password, for the
+  remote and for every application installed from it.
+- Advanced settings, Flatpak, "Add Source…": a dialog of its own, with the
+  address or a `.flatpakrepo` file (a file chooser, or a path typed).
+- `docs/POLKIT.md`: the password counts of the owner's acceptance test of
+  12 Dec., why they are what they are (polkit's "imply" annotations in
+  Mageia's files), and the options for "install then remove". No installed
+  rule is changed.
+- `emporium --test SCRIPT.qml --backends NAMES` runs a test script on real
+  backends; `tools/tests/real/` has the scripts used in the `mageia:10`
+  bench (they really install and remove packages; `tools/check.sh` never
+  runs them).
 - `ROADMAP.md` (in French): a proposal of scope for V1 and V2, to be
   validated by the owner.
 - Emporium has its own version, 0.11.0, defined in `EmporiumVersion.cmake`
@@ -62,6 +76,51 @@ Base: KDE Discover `v6.5.6`.
 
 ### Fixed
 
+- Cancel during the removal or the installation of an RPM (owner, Mageia 10,
+  12 Dec.): the click was accepted, rpm went on to the end, then the task was
+  reported as cancelled. The dnf5 backend of PackageKit 1.3.5 ignores a
+  cancel and never says that cancelling is no longer possible. The Cancel
+  button is now off as soon as dnf works (it stays on during the first step,
+  where stopping is real), and a task that PackageKit reports as cancelled
+  although the packages were removed or installed is reported as done.
+  From Discover: the Cancel button of an application did not follow the
+  transaction at all (an assignment removed its binding); it does now, and
+  it can be reached with the Tab key.
+- The page of an application printed "Cannot read property 'isInstalled' of
+  undefined" when one of its sources went away (after a Flatpak
+  installation was cancelled).
+- An application installed from a package that the AppStream catalog of the
+  distribution does not list (kcolorchooser on Mageia 10) was not known as
+  installed: only its Flatpak showed. The package that owns its metainfo
+  file is now looked up with PackageKit, and the application appears as
+  installed in the search, on its page and in Installed.
+- When an application has two sources, lists now show the installed one,
+  also when the preferred source is the other one.
+- Explore: the cards of Firefox, Thunderbird, GIMP and Krita showed a
+  package name and a generic icon when Flathub was added: the card took the
+  bare package of the distribution instead of the application. A card now
+  shows the application; a package without AppStream metadata gets the icon
+  of the theme that has its name when there is one.
+- Mageia: the comparison with urpmi's media did not see a Tainted or
+  Nonfree medium written with its address instead of a mirror list. The
+  media of the installation disc still do not count (urpmi never updates
+  them), and the log now names them.
+- Sources: the switch of a group of repositories ("Non-free software and
+  codecs") moved before the work was over, in both directions. It now moves
+  once, when the whole group has changed; a sign of work shows at the click,
+  with the count ("2 of 4") next to the switch.
+- Flatpak: a remote added, removed, enabled or disabled outside Emporium
+  (`flatpak remote-add` in a terminal) was only seen at the next start. The
+  remotes are now read again at every refresh and when Flatpak's
+  installation changes on disk.
+- From Discover: adding a Flatpak repository from a `.flatpakrepo` file on
+  the disk did nothing (the answer was listened to after it had come); a
+  repository added by the program was named by its comment ("Central
+  repository of Flatpak applications") instead of its title ("Flathub")
+  until the next start.
+- From Discover: turning a Flatpak remote off and on again left Emporium
+  without its applications until the next start (the two cases were
+  swapped), and "Add Flathub" never came back once Flathub had been removed.
 - `tools/check.sh` failed two keyboard paths in a French session (the
   category chips): the test looked for the English name of a category that
   is translated. It now compares with the translated name; all paths pass
@@ -129,6 +188,16 @@ Base: KDE Discover `v6.5.6`.
   translations of Discover again; French keeps the wording of Emporium.
 
 ### Changed
+
+- Sources: Flathub is one switch (on: the remote is added, off: it is
+  removed), with the Flatpak logo; the "Add Flathub" button is gone.
+- Explore: the categories come first, the selection of the distribution
+  after them (owner's request of 12 Dec.).
+- About: "Based on KDE Discover 6.5.6" is shown at the top of the page,
+  under the name of the program, and no longer only in the credits.
+- The button that deletes the data left by a removed Flatpak application
+  says "Delete" ("Supprimer") instead of "Delete settings and user data";
+  the sentence above it says what is deleted.
 
 - Sources page in plain words (owner, 10 Dec.). The main page has the
   Flatpak remotes with a "View Applications" button, "Mageia" as an

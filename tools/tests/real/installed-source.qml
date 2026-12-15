@@ -1,0 +1,107 @@
+/*
+ *   SPDX-FileCopyrightText: 2026 Raphaël Perrin
+ *
+ *   SPDX-License-Identifier: LGPL-2.0-or-later
+ */
+
+import QtQuick
+import org.kde.discover as Discover
+
+/*
+ * For a test bench with the real backends, never run by tools/check.sh. It
+ * changes nothing on the system.
+ *
+ *   emporium --test tools/tests/real/installed-source.qml --backends packagekit-backend,flatpak-backend
+ *
+ * With kcolorchooser installed as an RPM and Flathub added, it prints what a
+ * search for "kcolorchooser" lists (one entry per application, then every
+ * source, then the installed ones), then what the page of the application
+ * shows. Expected: one entry in the search, from Mageia and installed; the
+ * same in the installed ones; the page shows Mageia with a Remove button. Lines start with "installed-source:".
+ */
+Item {
+    id: root
+
+    // Set from C++ (DiscoverTestExecutor)
+    property QtObject appRoot
+
+    readonly property string words: "kcolorchooser"
+    readonly property string application: "appstream://org.kde.kcolorchooser"
+
+    readonly property Item page: appRoot?.pageStack.currentItem ?? null
+
+    function findItem(item: Item, accept: var): Item {
+        if (!item) {
+            return null;
+        }
+        if (accept(item)) {
+            return item;
+        }
+        for (const child of item.children) {
+            const found = findItem(child, accept);
+            if (found) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    function list(model: var, what: string): void {
+        const rows = [];
+        for (let row = 0; row < model.rowCount(); row++) {
+            const resource = model.data(model.index(row, 0), Discover.ResourcesProxyModel.ApplicationRole);
+            rows.push(`${resource.name} from ${resource.displayOrigin}${resource.isInstalled ? " (installed)" : ""}`);
+        }
+        console.log("installed-source:", what, rows.length, "->", rows.join("; "));
+    }
+
+    Discover.ResourcesProxyModel {
+        id: merged
+        search: root.searching ? root.words : ""
+    }
+    Discover.ResourcesProxyModel {
+        id: everySource
+        allBackends: true
+        search: root.searching ? root.words : ""
+    }
+    // What the Installed page asks for
+    Discover.ResourcesProxyModel {
+        id: installed
+        stateFilter: Discover.AbstractResource.Installed
+        search: root.searching ? root.words : ""
+    }
+    property bool searching: false
+
+    // The backends need a moment: PackageKit loads the catalog, then asks which package owns
+    // the metainfo files the catalog does not know
+    Timer {
+        interval: 20000
+        running: true
+        onTriggered: {
+            root.searching = true;
+            afterSearch.start();
+        }
+    }
+    Timer {
+        id: afterSearch
+        interval: 10000
+        onTriggered: {
+            root.list(merged, `search "${root.words}", one entry per application:`);
+            root.list(everySource, `search "${root.words}", every source:`);
+            root.list(installed, `installed applications matching "${root.words}":`);
+            app.openApplication(root.application);
+            afterPage.start();
+        }
+    }
+    Timer {
+        id: afterPage
+        interval: 10000
+        onTriggered: {
+            const button = root.findItem(root.page, item => item.objectName === "installOrRemoveButton");
+            const resource = root.page?.application;
+            console.log("installed-source: page of", resource?.name, "shows the source", resource?.displayOrigin,
+                        resource?.isInstalled ? "(installed)" : "(not installed)", "- main button:", button?.text ?? "none");
+            Qt.quit();
+        }
+    }
+}

@@ -237,32 +237,42 @@ DiscoverPage {
 
             required property var model
 
+            // Emporium (lot 12): the resource of this row, or null. A row that goes away (the Flatpak
+            // source after an installation is cancelled, owner's test of 2026-12-12) leaves this
+            // object alive for a moment with roles that are undefined: every reading goes through here.
+            readonly property Discover.AbstractResource resource: model.application ?? null
+
             // Emporium (2026): a package of the distribution that has no AppStream metadata
             // (PackageAliases.h): its own page has no icon, screenshots or description
-            readonly property bool plainPackage: model.application.type === Discover.AbstractResource.System
-                                              || model.application.type === Discover.AbstractResource.ApplicationSupport
+            readonly property bool plainPackage: resource !== null
+                                              && (resource.type === Discover.AbstractResource.System
+                                                  || resource.type === Discover.AbstractResource.ApplicationSupport)
             // Installed from this source while the page shows a source that is not
-            readonly property bool installedElsewhere: model.application !== appInfo.application
-                                                    && model.application.isInstalled && !appInfo.application.isInstalled
+            readonly property bool installedElsewhere: resource !== null && appInfo.application !== null
+                                                    && resource !== appInfo.application
+                                                    && resource.isInstalled && !appInfo.application.isInstalled
 
             onInstalledElsewhereChanged: Qt.callLater(appInfo.preferInstalledSource)
             Component.onCompleted: Qt.callLater(appInfo.preferInstalledSource)
 
             QQC2.ActionGroup.group: sourcesGroup
             text: model.availableVersion
-                ? i18n("%1 - %2", model.displayOrigin, model.availableVersion)
-                : model.displayOrigin
-            icon.name: model.sourceIcon
+                ? i18n("%1 - %2", model.displayOrigin ?? "", model.availableVersion)
+                : model.displayOrigin ?? ""
+            icon.name: model.sourceIcon ?? ""
             checkable: true
-            checked: appInfo.application === model.application
+            checked: resource !== null && appInfo.application === resource
             onTriggered: {
+                if (resource === null) {
+                    return;
+                }
                 appInfo.sourceChosenByUser = true;
                 if (plainPackage && !appInfo.isTechnicalPackage) {
                     // On a page of its own: from there, the "back" button returns to this page
-                    checked = Qt.binding(() => appInfo.application === sourceAction.model.application);
-                    Navigation.openApplication(model.application);
+                    checked = Qt.binding(() => sourceAction.resource !== null && appInfo.application === sourceAction.resource);
+                    Navigation.openApplication(resource);
                 } else {
-                    appInfo.application = model.application;
+                    appInfo.application = resource;
                 }
             }
         }
@@ -281,18 +291,19 @@ DiscoverPage {
     function preferInstalledSource(): void {
         let installedPlainPackage = null;
         for (const action of sourcesGroup.actions) {
-            if (!action.installedElsewhere) {
+            // "resource" is null for a row that is going away (see the delegate)
+            if (!action.installedElsewhere || !action.resource) {
                 continue;
             }
             if (!action.plainPackage) {
                 if (!appInfo.sourceChosenByUser) {
-                    console.info("SoukApplicationPage:", appInfo.application.name, "is installed from", action.model.application.displayOrigin,
+                    console.info("SoukApplicationPage:", appInfo.application.name, "is installed from", action.resource.displayOrigin,
                                  "- showing that source instead of", appInfo.application.displayOrigin);
-                    appInfo.application = action.model.application;
+                    appInfo.application = action.resource;
                     return;
                 }
             } else if (!appInfo.isTechnicalPackage) {
-                installedPlainPackage = action.model.application;
+                installedPlainPackage = action.resource;
             }
         }
         if (installedPlainPackage && installedPlainPackage !== appInfo.installedPackage) {

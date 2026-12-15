@@ -5,6 +5,7 @@
  */
 
 #include "AppPackageKitResource.h"
+#include "InstalledMetainfo.h"
 #include "utils.h"
 #include <AppStreamQt/component.h>
 #include <AppStreamQt/developer.h>
@@ -222,7 +223,7 @@ void AppPackageKitResource::fetchScreenshots()
 
 QStringList AppPackageKitResource::allPackageNames() const
 {
-    auto ret = m_appdata.packageNames();
+    auto ret = InstalledMetainfo::packageNames(m_appdata); // Emporium (lot 12): also the package found for a metainfo file
     if (ret.isEmpty()) {
         ret = QStringList{PackageKit::Daemon::packageName(availablePackageId())};
     }

@@ -31,6 +31,8 @@ FormCard.FormCardPage {
 
     // The header search field filters the sources, as in SourcesPage.qml
     property string search
+    // The backend whose "Add Source…" asks for an address or a .flatpakrepo file
+    property string flatpakBackendName: "flatpak-backend"
     readonly property string name: title
 
     title: i18ndc("emporium", "@title:window", "Sources: Advanced Settings")
@@ -74,6 +76,17 @@ FormCard.FormCardPage {
                     onClosed: destroy()
                 }
             }
+            // Flatpak: an address or a .flatpakrepo file (lot 12)
+            Component {
+                id: addFlatpakRepoDialogComponent
+                SoukAddFlatpakRepoDialog {
+                    source: backendItem.backend
+                    onClosed: destroy()
+                }
+            }
+            // The name of the backend is a property of the page so that the keyboard tests can
+            // open the Flatpak dialog on the dummy backend
+            readonly property bool addsFlatpakRepos: backendItem.resourcesBackend.name === page.flatpakBackendName
 
             FormCard.FormHeader {
                 title: backendItem.resourcesBackend.displayName
@@ -93,8 +106,12 @@ FormCard.FormCardPage {
                 FormCard.FormButtonDelegate {
                     visible: backendItem.backend.supportsAdding
                     icon.name: "list-add"
+                    objectName: "addSource-" + backendItem.resourcesBackend.name
                     text: i18n("Add Source…")
-                    onClicked: addSourceDialogComponent.createObject(applicationWindow(), {
+                    description: backendItem.addsFlatpakRepos
+                        ? i18ndc("emporium", "@info", "Another Flatpak repository, from its address or from a .flatpakrepo file.")
+                        : ""
+                    onClicked: (backendItem.addsFlatpakRepos ? addFlatpakRepoDialogComponent : addSourceDialogComponent).createObject(applicationWindow(), {
                         displayName: backendItem.resourcesBackend.displayName,
                     }).open()
                 }

@@ -48,16 +48,23 @@ ConditionalLoader {
     }
 
     readonly property Kirigami.Action cancelAction: Kirigami.Action {
+        // Emporium (lot 12): the button follows the transaction. Discover wrote
+        // "enabled = true" each time the action showed and "enabled = false"
+        // after a click: the first of these assignments removed the binding
+        // below, and Cancel stayed clickable when the transaction said it
+        // could no longer be cancelled (owner's test, 2026-12-12).
+        property bool asked: false
+
         text: i18n("Cancel")
         icon.name: "dialog-cancel"
-        enabled: listener.isCancellable
+        enabled: listener.isCancellable && !asked
         tooltip: listener.statusText
         onTriggered: {
+            asked = true
             listener.cancel()
-            enabled = false
         }
         visible: root.isActive
-        onVisibleChanged: enabled = true
+        onVisibleChanged: asked = false
     }
 
     function click() {
@@ -85,8 +92,14 @@ ConditionalLoader {
 
         // Cancel button
         QQC2.ToolButton {
+            objectName: "cancelTransactionButton"
             Layout.fillHeight: true
             action: root.cancelAction
+            // Emporium (lot 12): reachable with Tab like the button it replaces,
+            // and it takes over the keyboard focus that button had (the
+            // loader is a focus scope: see "focus" on the other button)
+            activeFocusOnTab: root.buttonActiveFocusOnTab
+            focus: true
 
             flat: root.flat
             display: QQC2.AbstractButton.IconOnly
@@ -105,6 +118,11 @@ ConditionalLoader {
         visible: !root.application.isInstalled || root.application.isRemovable
         enabled: root.application.state !== Discover.AbstractResource.Broken
         activeFocusOnTab: root.buttonActiveFocusOnTab
+        // Emporium (lot 12): the item of this loader that has the focus
+        // when the loader has it, so that the focus stays here when the
+        // button is replaced by the progress and Cancel, and back
+        focus: true
+        objectName: "installOrRemoveButton"
 
         display: root.installOrRemoveButtonDisplayStyle
         flat: root.flat

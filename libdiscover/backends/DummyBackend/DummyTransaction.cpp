@@ -6,6 +6,7 @@
 
 #include "DummyTransaction.h"
 #include "DummyBackend.h"
+#include "DummyHold.h"
 #include "DummyResource.h"
 #include <KRandom>
 #include <QDebug>
@@ -31,6 +32,8 @@ DummyTransaction::DummyTransaction(DummyResource *app, const AddonList &addons, 
 void DummyTransaction::iterateTransaction()
 {
     if (!m_iterate)
+        return;
+    if (DummyHold::takesOver(this, [this] { finishTransaction(); })) // Emporium (lot 12), keyboard tests only: see DummyHold.h
         return;
 
     if (progress() < 100) {

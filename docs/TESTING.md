@@ -72,6 +72,14 @@ Install, remove (pick a small application, e.g. `kcalc`)
 - [ ] The application is listed in Installed, next to the RPM applications
       that were already there (the page must not be empty).
 - [ ] Remove: the button comes back to Install.
+- [ ] (s) While a task runs, Tab reaches Cancel (it takes the place and the
+      keyboard focus of the Install or Remove button) and Space cancels.
+- [ ] Mageia 10: Cancel is grey as soon as the download or the removal of an
+      RPM has started (PackageKit's dnf5 backend cannot stop there), and the
+      task ends as installed or removed, never as "cancelled".
+- [ ] `dnf install kcolorchooser`, with Flathub added: a search for
+      kcolorchooser gives one entry, marked as installed; its page says
+      "From Mageia" and offers Remove; it is listed in Installed.
 - [ ] An application available as RPM and as Flatpak (Pinta, Shotwell, with
       Flathub added): one entry in the search results; on its page the source
       button under Install lists both, and switching changes the page.
@@ -102,7 +110,24 @@ Sources
 
 - [ ] Menu, Settings: the dnf repositories of Mageia (not the urpmi media:
       they are configured separately) and the Flatpak remotes are listed.
-- [ ] (s) Switch a source off then on again; add Flathub if it is missing.
+- [ ] (s) Switch a source off then on again.
+- [ ] (s) Flathub is one switch with the Flatpak logo: on adds the remote
+      (a sign of work shows while the list of its applications is
+      downloaded), off removes it, on adds it again. `flatpak remotes` in a
+      terminal agrees each time.
+- [ ] (s) Turning Flathub on asks "Where to Install Flatpak Applications":
+      "For me only (recommended)" adds it without a password (`flatpak
+      remotes --user`), and applications installed from it ask no password.
+- [ ] (s) Advanced Settings, Flatpak, "Add Source…": an address ending in
+      `.flatpakrepo`, or a file chosen with "Choose a File…", adds the
+      repository.
+- [ ] `flatpak remote-delete flathub`, then `flatpak remote-add flathub
+      https://dl.flathub.org/repo/flathub.flatpakrepo` in a terminal while
+      Emporium runs: the switch follows within a few seconds, and the
+      applications of Flathub are found again without a restart.
+- [ ] (s) "Non-free software and codecs": at the click a sign of work shows
+      next to the switch with "1 of 4", then "2 of 4"…; the switch moves
+      once, at the end, when turning on and when turning off.
 
 Command line (same options as Discover)
 
@@ -115,6 +140,56 @@ Command line (same options as Discover)
       sub-category chips, on top of Explore.
 
 Report each failure with the page, the steps and the terminal output.
+
+## Scripts on the real backends (test bench only)
+
+`emporium --test SCRIPT.qml --backends NAMES` runs a script of
+`tools/tests/real/` on the backends named. These scripts really install and
+remove packages: run them in a throw-away `mageia:10` container (set up as
+`docs/internal/STATE.md` says, with a polkit rule that answers yes), never on
+a machine in use. Each one was run on 14 Dec. 2026 in that container.
+
+- `tools/tests/real/installed-source.qml` with `--backends
+  packagekit-backend,flatpak-backend` (kcolorchooser installed as an RPM,
+  Flathub added; changes nothing): prints what a search for kcolorchooser
+  lists and what its page shows. Expected: one entry, "from Mageia
+  (installed)", and a page with Remove.
+- `tools/tests/real/selection-cards.qml` with `--backends
+  packagekit-backend,flatpak-backend`, then with `--backends
+  packagekit-backend` (changes nothing): prints the name, the source and
+  the icon of every card of the selection. Expected with Flathub: 20 cards,
+  none with "applications-other".
+- `tools/tests/real/group-switch.qml` with `--backends packagekit-backend`:
+  clicks "Non-free software and codecs" twice and prints every change of
+  the line. Expected: "BUSY (sign shown, count 1 of 4)" right after the
+  click, the switch unchanged until the last repository, then "ON, idle";
+  the same the other way; `dnf5 repolist` as before at the end.
+- `tools/tests/real/flathub-switch.qml` with `--backends flatpak-backend`:
+  clicks the switch of Flathub three times (remove, add, remove when
+  Flathub was there). Compare with `flatpak remotes`.
+- `tools/tests/real/flatpak-remotes-watch.qml` with `--backends
+  flatpak-backend`: prints for 100 seconds what Emporium knows of the
+  remotes while they are changed from a terminal.
+- `tools/tests/real/install-flatpak.qml` with `--backends flatpak-backend`
+  (Flathub added "for me only"): installs KColorChooser, or removes it when
+  it is installed. Compare `flatpak list --user --app` and polkitd's log
+  before and after: no password.
+- `tools/tests/real/add-flatpak-repo.qml` with `--backends flatpak-backend`
+  (first `curl -o /tmp/flathub-beta.flatpakrepo
+  https://dl.flathub.org/beta-repo/flathub-beta.flatpakrepo`): adds Flathub
+  Beta by its address, removes it, adds it from the file, and prints the
+  remotes after each step.
+- `tools/tests/real/cancel-flatpak.qml` with `--backends flatpak-backend`
+  (Flathub added): starts the installation of KColorChooser and cancels the
+  download. Expected: "END: installed: false" and no "TypeError" in the log.
+- `tools/tests/real/cancel-late.qml` with `--backends packagekit-backend`:
+  presses Install or Remove on the page of KMines and tries Cancel once the
+  package manager is at work. Expected on Mageia 10: "Cancel is off: nothing
+  to press", then "END: installed: …, reported as cancelled: false". With
+  `EMPORIUM_TRUST_ALLOW_CANCEL=1` in the environment (the behaviour of
+  Discover) the script presses Cancel, PackageKit answers "cancelled" after
+  the work is done, and the end line still says "reported as cancelled:
+  false".
 
 ## When Mageia's applet shows updates and Emporium says "Up to date"
 
