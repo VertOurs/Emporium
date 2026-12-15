@@ -55,6 +55,7 @@ SCENARIOS=(
     rpm-update
     flathub-for-me
     installed-source
+    installed-firefox
     selection-with-flathub
     flatpak-cancel
     flatpak-install
@@ -541,6 +542,14 @@ scenario_installed-source() {
     kcolorchooser_flatpak_absent
     flathub_state user
     run_script installed-source installed-source.qml packagekit-backend,flatpak-backend
+}
+
+# Lot 13, point 3 (acceptance test of 15 Dec.): Firefox, whose RPM has no
+# AppStream metadata, had two pages
+scenario_installed-firefox() {
+    rpm_installed firefox
+    flathub_state user
+    run_script installed-firefox installed-firefox.qml packagekit-backend,flatpak-backend
 }
 
 # Point 6, with Flathub
