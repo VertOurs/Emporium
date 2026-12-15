@@ -32,16 +32,17 @@ void ResourcesProxyModel::showInstalledDuplicate(AbstractResource *resource)
         return;
     }
     const QString key = installedKey(resource->appstreamId());
-    for (int row = 0, count = m_displayedResources.size(); row < count; ++row) {
+    for (qsizetype row = 0, count = m_displayedResources.size(); row < count; ++row) {
         AbstractResource *shown = m_displayedResources.at(row).resource;
         if (shown == resource || shown->appstreamId().isEmpty() || installedKey(shown->appstreamId()) != key) {
             continue;
         }
         if (PreferredDuplicate::replaces(resource, shown, ResourcesModel::global()->currentApplicationBackend())) {
-            qCInfo(LIBDISCOVER_LOG) << "ResourcesProxyModel:" << resource->name() << "is installed from" << resource->displayOrigin() << "- shown instead of the entry from"
-                                    << shown->displayOrigin();
+            qCInfo(LIBDISCOVER_LOG) << "ResourcesProxyModel:" << resource->name() << "is installed from" << resource->displayOrigin()
+                                    << "- shown instead of the entry from" << shown->displayOrigin();
             m_displayedResources[row].resource = resource;
-            const QModelIndex position = index(row, 0);
+            // The rows of a Qt model are counted with an int
+            const QModelIndex position = index(static_cast<int>(row), 0);
             Q_EMIT dataChanged(position, position);
         }
         return;

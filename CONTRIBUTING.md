@@ -72,6 +72,13 @@ a headless start of every page, the keyboard paths of
 every step. As root, the keyboard paths that use a shortcut fail (see
 "Test bench" in `docs/internal/STATE.md`).
 
+The C++ files Emporium adds (not the files of KDE) follow the KDE style and
+are free of compiler warnings and of clang-tidy findings (`.clang-tidy`):
+`tools/check-cpp.sh`, after `tools/check.sh` (Mageia: `dnf install clang
+clang-tools-extra`). To format a file: `clang-format
+--style=file:/usr/share/ECM/kde-modules/clang-format.cmake -i <file>`. A
+`NOLINT` comment or a check turned off in `.clang-tidy` says why.
+
 A change to C++ code is also run with the address and undefined behaviour
 sanitizers: `tools/check.sh --sanitizers` builds into `build-asan/` (Mageia:
 `dnf install libasan-devel libubsan-devel`) and stops at the first report;
@@ -113,7 +120,7 @@ request and on `Main`:
 | Job | What it runs |
 |---|---|
 | `lint` | `reuse lint-file` on the added files, `shellcheck tools/*.sh` |
-| `check` | `tools/check.sh` in a `mageia:10` container, as an unprivileged user, with the test backend |
+| `check` | `tools/check.sh` in a `mageia:10` container, as an unprivileged user, with the test backend; then `tools/check-cpp.sh` on that build: clang-format, compiler warnings and clang-tidy on the C++ files Emporium adds |
 | `real` | `tools/check-real.sh` in the same container image, on the build of `check`: the scenarios of `docs/TESTING.md` ("Scripts on the real backends") on the real PackageKit and Flatpak |
 | `sanitizers` | a second build with the address and undefined behaviour sanitizers (`tools/check.sh --sanitizers`), then `tools/check-real.sh` on it: a report fails the job. The detection of leaks is off for now |
 | `test` | passes only when every job above passed: the one check for the ruleset of `Main` to require |

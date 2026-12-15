@@ -88,6 +88,14 @@ Base: KDE Discover `v6.5.6`.
   (`ECM_ENABLE_SANITIZERS`), on which the unit tests, the headless starts,
   the keyboard paths and the real scenarios run; a report fails the run.
   The detection of leaks is off for now.
+- `tools/check-cpp.sh`, run by the `check` job of the CI, for the C++ files
+  Emporium adds: clang-format with the KDE style, no compiler warning, no
+  clang-tidy finding (`.clang-tidy`: bugprone, clang-analyzer, performance
+  and some modernize checks). The files were formatted, and what the tools
+  found was fixed: seven clang-tidy findings (conversions between integer
+  types, a copy in a loop, a copy instead of a move, the size of an enum)
+  and one warning of GCC about a lambda of `PackageAliases.h`. No change of
+  behaviour.
 - The launcher and the metainfo file carry the translations of Discover for
   the texts they share (`tools/sync-upstream-l10n.py`).
 

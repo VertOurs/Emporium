@@ -58,7 +58,7 @@
 namespace UrpmiMedia
 {
 // urpmi.cfg of Mageia 10 is about 7 KB with 50 media
-constexpr qsizetype maxFileSize = 1024 * 1024;
+constexpr qsizetype maxFileSize = qsizetype(1024) * 1024;
 constexpr int maxMedia = 2000;
 
 struct Repository {
@@ -132,7 +132,8 @@ inline Scan scan(const QByteArray &config, const QString &arch)
             const auto byDir = withDirPattern.match(withDir);
             const auto byUrl = urlPattern.match(url);
             if (onDisc) {
-                if ((byDir.hasMatch() || sectionInUrl.match(url).hasMatch()) && found.installerMedia.size() < maxNamesKept && !found.installerMedia.contains(name)) {
+                if ((byDir.hasMatch() || sectionInUrl.match(url).hasMatch()) && found.installerMedia.size() < maxNamesKept
+                    && !found.installerMedia.contains(name)) {
                     found.installerMedia << name;
                 }
             } else if (byDir.hasMatch()) {

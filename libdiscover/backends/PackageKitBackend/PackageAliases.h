@@ -48,7 +48,8 @@ inline bool isPackageName(QStringView name)
         return false;
     }
     for (const QChar c : name) {
-        const bool allowed = (c >= u'a' && c <= u'z') || (c >= u'A' && c <= u'Z') || (c >= u'0' && c <= u'9') || c == u'+' || c == u'-' || c == u'.' || c == u'_';
+        const bool allowed =
+            (c >= u'a' && c <= u'z') || (c >= u'A' && c <= u'Z') || (c >= u'0' && c <= u'9') || c == u'+' || c == u'-' || c == u'.' || c == u'_';
         if (!allowed) {
             return false;
         }
@@ -119,7 +120,7 @@ bool sendWithPackages(Backend *backend, Stream *stream, const QStringList &ident
     auto transaction = backend->resolvePackages(names);
     // The backend includes the resolved packages on the same signal, with a connection made before this one
     using Transaction = std::remove_pointer_t<decltype(transaction)>;
-    QObject::connect(transaction, &Transaction::allFinished, stream, [backend, stream, names, found] {
+    auto send = [backend, stream, names, found] {
         QSet<StreamResult> all = found;
         const auto resources = backend->template resourcesByPackageNames<QList<AbstractResource *>>(names);
         for (AbstractResource *resource : resources) {
@@ -127,7 +128,8 @@ bool sendWithPackages(Backend *backend, Stream *stream, const QStringList &ident
         }
         qInfo() << "PackageAliases:" << resources.size() << "resource(s) found for" << names;
         stream->sendResources(QList<StreamResult>(all.constBegin(), all.constEnd()));
-    });
+    };
+    QObject::connect(transaction, &Transaction::allFinished, stream, std::move(send));
     return true;
 }
 }

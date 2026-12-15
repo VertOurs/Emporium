@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Quality lot, point in progress: 5** (branch `claude/lot-qualite`, pull
+- **Quality lot, point in progress: 6** (branch `claude/lot-qualite`, pull
   request 13, "Lot qualité : CI obligatoire, recette automatique,
   sanitizers", into `Main`; never merged by an agent). Started on 15 Dec. from `origin/Main` (`6e0ceff6a`), with
   `origin/chore/github-quality` (pull request 8) merged in: `git merge`,
@@ -19,7 +19,8 @@ proves it, or says "not verified".
   owner's tests in a VM, categories above the selection). Points done:
   1 (CI green on the unchanged code), 2 (the acceptance test on the real
   backends, `tools/check-real.sh`, job `real`), 3 (rule 19), 4 (sanitizers,
-  `tools/check.sh --sanitizers`, job `sanitizers`; leaks not detected yet).
+  `tools/check.sh --sanitizers`, job `sanitizers`; leaks not detected yet),
+  5 (`tools/check-cpp.sh`: clang-format, compiler warnings, clang-tidy).
   Details:
   "Quality lot (15 Dec.)" below.
 - 15 Dec. 2026: lots 7 to 12 are in `Main`. Proof: on GitHub, pull
@@ -281,10 +282,72 @@ from `docker commit` with `--cap-add SYS_PTRACE` to use `gdb`):
   line cut in two, see "Things that cost time".) The sanitizer build was
   not run again after that last change of the two scripts: the CI does it.
 
+CI of pull request 13 on `00331e4e3` (`gh api …/check-runs`): `lint`,
+`check` (10 min 4 s), `real` (after `check`), `sanitizers` and `test`
+success. The job `sanitizers` (build, `tools/check.sh --sanitizers`, then
+the 17 real scenarios on that build) is the longest; the times are in the
+table of the pull request.
+
 Also for the bench: `tools/check-real.sh` asked the system bus
 `org.freedesktop.DBus.Peer.Ping` to know whether it runs; the bus refuses
 that call (AccessDenied). It now calls `GetId`, and removes the socket and
 the pid file a bus that is gone has left (a container started again).
+
+### Point 5 of the quality lot: static analysis and style of the C++ files
+
+`tools/check-cpp.sh`, on the C++ files Emporium adds since `v6.5.6` (25
+files: `tools/check-cpp.sh --list`; the files of KDE are not judged), after
+a build of `tools/check.sh`:
+
+1. clang-format (clang 20.1.8 of Mageia), with the style file of
+   extra-cmake-modules, `/usr/share/ECM/kde-modules/clang-format.cmake`: the
+   one `KDEClangFormat` copies to `.clang-format` at configure time when
+   clang-format is installed (read in `KDEClangFormat.cmake`).
+2. Compiler warnings: the log of the build has no warning located in these
+   files, or that GCC says comes from them ("inlined from … at FILE" or
+   "FILE: In function" above the warning). Only a full build proves it; the
+   CI always builds from nothing.
+3. clang-tidy 20.1.8 with `.clang-tidy`: `bugprone-*`, `clang-analyzer-*`,
+   `clang-diagnostic-*`, `performance-*` and eleven `modernize-` checks that
+   cannot change behaviour; one check off, with its reason
+   (`bugprone-easily-swappable-parameters`). The headers are analysed
+   through every source file that includes them, KDE's included (20 source
+   files); `--line-filter` keeps what is located in the 25 files. The
+   compilation database of CMake is written for GCC:
+   `-mno-direct-extern-access`, `-fno-direct-access-external-data` and
+   `-fconcepts-diagnostics-depth=2` are taken out for clang.
+   `tools/check.sh` now configures with `CMAKE_EXPORT_COMPILE_COMMANDS=ON`.
+
+Found and fixed, 15 Dec. (no change of behaviour; `tools/check.sh`, all
+checks passed afterwards, 12 unit tests):
+
+- clang-format: 10 files were not in the KDE style (long lines of `qCInfo`,
+  lambdas of `CancelOutcome.h`…). Formatted. One statement is kept out with
+  `// clang-format off`: the long translated sentence of
+  `RemovalConfirmation.h`, which clang-format cut into two literals;
+  `tools/check-po.py` reads one literal, and `tools/check.sh` failed
+  ("po/fr/emporium.po does not match the code") until it was put back.
+- clang-tidy, 7 findings: `bugprone-narrowing-conversions` (3: an `int`
+  given a `qsizetype` in `FlatpakScope.h`, `RemovalConfirmation.h`,
+  `InstalledDuplicate.h`), `bugprone-implicit-widening-of-multiplication-result`
+  (`UrpmiMedia.h`), `performance-implicit-conversion-in-loop`
+  (`SelectionParser.h`), `performance-no-automatic-move`
+  (`InstalledMetainfo.h`), `performance-enum-size` (`CancelPolicy.h`).
+- GCC, 1 warning: "'SR.…' may be used uninitialized" in `~QList()`, located
+  in `qlist.h` and "inlined from" the lambda of
+  `PackageAliases::sendWithPackages()`. The first version of the script
+  only looked at the location and missed it; the check now reads the
+  context, and failed on the log of the build before the fix. Fix: the
+  lambda has a name and is moved into `connect()`; the clean build after
+  that has no such warning. (KDE's own `PackageKitBackend.cpp:1333`,
+  "'packageKitAction' may be used uninitialized", is left: not our file.)
+
+Checked in the bench (user `tester`): build from nothing, `tools/check.sh`
+all checks passed, then `tools/check-cpp.sh`: "clang-format … OK",
+"Compiler warnings … OK: none in 141 compilations", "clang-tidy … OK: 20
+source files analysed, no finding in the 25 files of Emporium".
+
+CI: `tools/check-cpp.sh` is a step of the job `check` (the build is there).
 
 ### Point 8 of the quality lot: manual acceptance test of a version (proposal)
 

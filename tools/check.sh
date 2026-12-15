@@ -82,6 +82,7 @@ if [ "$DO_BUILD" = 1 ]; then
         -DCMAKE_INSTALL_PREFIX="$PREFIX" \
         -DBUILD_TESTING=ON \
         -DBUILD_DummyBackend=ON \
+        -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
         "${CMAKE_VARIANT[@]}" \
         > "$LOG_DIR/configure.log" 2>&1 || { tail -n 30 "$LOG_DIR/configure.log"; fail "cmake configure (see $LOG_DIR/configure.log)"; }
     cmake --build "$BUILD_DIR" > "$LOG_DIR/build.log" 2>&1 || { tail -n 40 "$LOG_DIR/build.log"; fail "build (see $LOG_DIR/build.log)"; }

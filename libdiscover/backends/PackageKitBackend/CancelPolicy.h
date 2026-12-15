@@ -94,7 +94,7 @@ inline QStringList packageNames(const QStringList &names)
     return ret;
 }
 
-enum class Wanted {
+enum class Wanted : quint8 {
     Installed,
     Removed,
 };

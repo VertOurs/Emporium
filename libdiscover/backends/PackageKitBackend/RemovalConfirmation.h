@@ -52,12 +52,13 @@ inline QString text(const QString &removedApplication, QStringList otherApplicat
         return QStringLiteral("<li>%1</li>").arg(shortName.toHtmlEscaped());
     };
     QString list = QStringLiteral("<ul>");
-    for (int i = 0; i < otherApplications.size() && i < maxShownApplications; ++i) {
+    for (qsizetype i = 0; i < otherApplications.size() && i < maxShownApplications; ++i) {
         list += item(otherApplications.at(i));
     }
     if (otherApplications.size() > maxShownApplications) {
-        const int more = otherApplications.size() - maxShownApplications;
-        list += QStringLiteral("<li>%1</li>").arg(i18ndcp("emporium", "@item:inlist at the end of a cut list of applications", "and %1 other", "and %1 others", more));
+        const qsizetype more = otherApplications.size() - maxShownApplications;
+        list += QStringLiteral("<li>%1</li>")
+                    .arg(i18ndcp("emporium", "@item:inlist at the end of a cut list of applications", "and %1 other", "and %1 others", more));
     }
     list += QStringLiteral("</ul>");
 
@@ -66,11 +67,14 @@ inline QString text(const QString &removedApplication, QStringList otherApplicat
         application = application.left(maxNameLength - 1) + QChar(0x2026);
     }
 
-    // One literal, between no comment: tools/check-po.py reads it that way
+    // One literal, between no comment: tools/check-po.py reads it that way. clang-format would
+    // cut it in two.
+    // clang-format off
     return i18ndc("emporium",
                   "@info %1 is the application being removed, %2 a list of applications",
                   "Removing <b>%1</b> also removes these applications, because they cannot work without it or were installed only for it:%2Your documents and settings are kept, and you can install these applications again at any time. If you still use one of them, choose Cancel.",
                   application.toHtmlEscaped(),
                   list);
+    // clang-format on
 }
 }

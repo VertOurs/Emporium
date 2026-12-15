@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: 2026 Raphaël Perrin
+# SPDX-License-Identifier: CC0-1.0
+#
+# clang-tidy for the C++ files of Emporium (the files added since the
+# upstream tag), run by tools/check-cpp.sh, which keeps only what is located
+# in those files. The files of KDE are not judged, to stay close to upstream.
+#
+# The checks: likely bugs, the static analyser of clang, performance, and
+# the modernize checks that cannot change behaviour. Every check that is
+# turned off inside a group has its reason below.
+#
+# - bugprone-easily-swappable-parameters: reports every function that takes
+#   two values of the same type; a matter of design, not a defect.
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  clang-analyzer-*,
+  clang-diagnostic-*,
+  performance-*,
+  modernize-use-nullptr,
+  modernize-use-override,
+  modernize-use-bool-literals,
+  modernize-redundant-void-arg,
+  modernize-deprecated-headers,
+  modernize-make-unique,
+  modernize-make-shared,
+  modernize-use-emplace,
+  modernize-use-equals-default,
+  modernize-use-equals-delete,
+  modernize-loop-convert
+WarningsAsErrors: '*'
+FormatStyle: none

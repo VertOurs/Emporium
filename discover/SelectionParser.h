@@ -41,7 +41,7 @@ inline QStringList parseSelection(const QByteArray &contents, int maximumEntries
     const QByteArray trimmed = contents.trimmed();
     if (trimmed.startsWith('[')) {
         const QJsonArray array = QJsonDocument::fromJson(trimmed).array();
-        for (const QJsonValue &value : array) {
+        for (const auto &value : array) {
             candidates += value.toString();
         }
     } else {

@@ -51,7 +51,8 @@ constexpr int maxPackageNameLength = 128;
 inline bool plainCharacters(QStringView text)
 {
     for (const QChar c : text) {
-        const bool allowed = (c >= u'a' && c <= u'z') || (c >= u'A' && c <= u'Z') || (c >= u'0' && c <= u'9') || c == u'+' || c == u'-' || c == u'.' || c == u'_';
+        const bool allowed =
+            (c >= u'a' && c <= u'z') || (c >= u'A' && c <= u'Z') || (c >= u'0' && c <= u'9') || c == u'+' || c == u'-' || c == u'.' || c == u'_';
         if (!allowed) {
             return false;
         }

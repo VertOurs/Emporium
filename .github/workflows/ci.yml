@@ -64,16 +64,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      # clang and clang-tools-extra: clang-format and clang-tidy, for
+      # tools/check-cpp.sh. The build itself uses GCC.
       - name: Install the build dependencies
-        run: tools/ci-setup.sh
+        run: tools/ci-setup.sh clang clang-tools-extra
       - name: Run tools/check.sh as an unprivileged user
         run: runuser -u ci -- env HOME=/home/ci EMPORIUM_LOCALE=en_US.UTF-8 tools/check.sh
+      # Style, compiler warnings and static analysis of the C++ files of
+      # Emporium, on the build above (a full one: its log has every warning)
+      - name: Run tools/check-cpp.sh
+        run: runuser -u ci -- env HOME=/home/ci tools/check-cpp.sh
       - name: Keep the logs of tools/check.sh
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: check-logs
-          path: build-check/check-logs/
+          path: |
+            build-check/check-logs/
+            build-check/cpp-logs/
           if-no-files-found: ignore
       # The "real" job runs this build: one compilation for both jobs. A tar
       # file, so that the programs stay executable.
