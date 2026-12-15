@@ -47,6 +47,7 @@ ColumnLayout {
     ProgressView {
         id: progressView
 
+        objectName: "tasksProgress"
         Layout.fillWidth: true
         visible: root.transactions > 1 || (root.transactions === 1 && !root.currentPageShowsTransactionProgressInline)
     }

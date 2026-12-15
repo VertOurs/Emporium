@@ -52,6 +52,7 @@ SCENARIOS=(
     rpm-remove-cancel-pressed
     rpm-cancel-at-once
     rpm-cancel-password
+    rpm-update
     flathub-for-me
     installed-source
     selection-with-flathub
@@ -197,11 +198,16 @@ polkit_holds() {
     tail -n +"$((POLKIT_MARK + 1))" "$POLKIT_LOG" | grep -c '^emporium-bench hold action=' || true
 }
 
+# For the scenario rpm-update: what dnf (hence PackageKit) sees of the
+# repository of updates is narrowed to one package (dnf5 reads
+# /etc/dnf/repos.override.d after the files of /etc/yum.repos.d).
+DNF_OVERRIDE=/etc/dnf/repos.override.d/99-emporium-bench.repo
+
 URPMI_CFG=/etc/urpmi/urpmi.cfg
 URPMI_BACKUP=$RUN_HOME/urpmi.cfg.before
 cleanup() {
     kill "$POLKITD_PID" 2> /dev/null || true
-    rm -f /etc/polkit-1/rules.d/00-emporium-bench.rules "$POLKIT_HOLD_RULES"
+    rm -f /etc/polkit-1/rules.d/00-emporium-bench.rules "$POLKIT_HOLD_RULES" "$DNF_OVERRIDE"
     if [ -e "$URPMI_BACKUP" ]; then
         cp "$URPMI_BACKUP" "$URPMI_CFG"
         rm -f "$URPMI_BACKUP"
@@ -491,6 +497,32 @@ scenario_rpm-cancel-password() {
     polkit_release
     if [ "$holds" = 1 ]; then good "polkit held its answer once"; else bad "polkit held its answer $holds time(s), expected 1"; fi
     expect "rpm says kmines is installed" rpm -q kmines
+}
+
+# Lot 13, point 2 (acceptance test of 15 Dec.): during an update of RPMs the
+# line of the tasks said "0 %" from the start to the end. One update is left
+# pending, always the same: rootcerts (the image has the version of the
+# release; without one, the package is put back to it).
+scenario_rpm-update() {
+    local pending=0
+    mkdir -p "$(dirname "$DNF_OVERRIDE")"
+    printf '[updates-x86_64]\nincludepkgs=rootcerts\n' > "$DNF_OVERRIDE"
+    # dnf5 check-upgrade: code 100 when an update is pending
+    dnf5 check-upgrade rootcerts > /dev/null 2>&1 || pending=$?
+    if [ "$pending" != 100 ]; then
+        dnf5 downgrade -y rootcerts >> "$LOG_DIR/dnf.log" 2>&1 || true
+        pending=0
+        dnf5 check-upgrade rootcerts > /dev/null 2>&1 || pending=$?
+    fi
+    restart_packagekit
+    if [ "$pending" != 100 ]; then
+        bad "could not prepare the scenario: no update of rootcerts is pending (see $LOG_DIR/dnf.log)"
+    else
+        run_script rpm-update update-rpm.qml packagekit-backend
+        expect "dnf5 says no update of rootcerts is pending" dnf5 check-upgrade rootcerts
+    fi
+    rm -f "$DNF_OVERRIDE"
+    restart_packagekit
 }
 
 # Points 4 and 12: Flathub is one switch; "for me only" asks no password
