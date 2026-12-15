@@ -584,6 +584,87 @@ DiscoverPage {
             }
         }
 
+        // Emporium (lot 13): the messages of the source of the application ("… is no longer
+        // installed, but its settings and data are still on this computer" for a removed Flatpak).
+        // Right under the header, like the message above: under the screenshots, where Discover
+        // has them, they were out of sight (owner, 2026-12-15).
+        ColumnLayout {
+            id: topObjectsLayout
+
+            objectName: "backendMessages"
+
+            // InlineMessage components are supposed to manage their spacing
+            // internally. However, at least for now they require some
+            // assistance from outside to stack them one after another.
+            spacing: 0
+
+            Layout.fillWidth: true
+
+            // Cancel out parent layout's spacing, making this component effectively zero-sized when empty.
+            // When non-empty, the very first top margin is provided by this layout, but bottom margins
+            // are implemented by Loaders that have visible loaded items.
+            Layout.topMargin: hasActiveObjects ? 0 : -pageLayout.spacing
+            Layout.bottomMargin: -pageLayout.spacing
+
+            property bool hasActiveObjects: false
+            visible: hasActiveObjects
+
+            function bindVisibility() {
+                hasActiveObjects = Qt.binding(() => {
+                    for (let i = 0; i < topObjectsRepeater.count; i++) {
+                        const loader = topObjectsRepeater.itemAt(i);
+                        const item = loader.item;
+                        if (item?.Discover.Activatable.active) {
+                            return true;
+                        }
+                    }
+                    return false;
+                });
+            }
+
+            Timer {
+                id: bindActiveTimer
+
+                running: false
+                repeat: false
+                interval: 0
+
+                onTriggered: topObjectsLayout.bindVisibility()
+            }
+
+            Repeater {
+                id: topObjectsRepeater
+
+                model: appInfo.application.topObjects
+
+                delegate: Loader {
+                    id: topObject
+                    required property string modelData
+
+                    Layout.fillWidth: (item as Item)?.Layout.fillWidth ?? false
+                    Layout.topMargin: 0
+                    Layout.bottomMargin: item?.Discover.Activatable.active ? appInfo.padding : 0
+                    Layout.preferredHeight: item?.Discover.Activatable.active ? item.implicitHeight : 0
+
+                    onModelDataChanged: {
+                        setSource(modelData, { resource: Qt.binding(() => appInfo.application) });
+                    }
+                    Connections {
+                        target: topObject.item?.Discover.Activatable
+                        function onActiveChanged() {
+                            bindActiveTimer.start();
+                        }
+                    }
+                }
+                onItemAdded: (index, item) => {
+                    bindActiveTimer.start();
+                }
+                onItemRemoved: (index, item) => {
+                    bindActiveTimer.start();
+                }
+            }
+        }
+
         // Information tiles
         GridLayout {
             objectName: "informationTiles"
@@ -667,83 +748,6 @@ DiscoverPage {
 
             carouselModel: Discover.ScreenshotsModel {
                 application: appInfo.application
-            }
-        }
-
-        ColumnLayout {
-            id: topObjectsLayout
-
-            objectName: "backendMessages"
-
-            // InlineMessage components are supposed to manage their spacing
-            // internally. However, at least for now they require some
-            // assistance from outside to stack them one after another.
-            spacing: 0
-
-            Layout.fillWidth: true
-
-            // Cancel out parent layout's spacing, making this component effectively zero-sized when empty.
-            // When non-empty, the very first top margin is provided by this layout, but bottom margins
-            // are implemented by Loaders that have visible loaded items.
-            Layout.topMargin: hasActiveObjects ? 0 : -pageLayout.spacing
-            Layout.bottomMargin: -pageLayout.spacing
-
-            property bool hasActiveObjects: false
-            visible: hasActiveObjects
-
-            function bindVisibility() {
-                hasActiveObjects = Qt.binding(() => {
-                    for (let i = 0; i < topObjectsRepeater.count; i++) {
-                        const loader = topObjectsRepeater.itemAt(i);
-                        const item = loader.item;
-                        if (item?.Discover.Activatable.active) {
-                            return true;
-                        }
-                    }
-                    return false;
-                });
-            }
-
-            Timer {
-                id: bindActiveTimer
-
-                running: false
-                repeat: false
-                interval: 0
-
-                onTriggered: topObjectsLayout.bindVisibility()
-            }
-
-            Repeater {
-                id: topObjectsRepeater
-
-                model: appInfo.application.topObjects
-
-                delegate: Loader {
-                    id: topObject
-                    required property string modelData
-
-                    Layout.fillWidth: (item as Item)?.Layout.fillWidth ?? false
-                    Layout.topMargin: 0
-                    Layout.bottomMargin: item?.Discover.Activatable.active ? appInfo.padding : 0
-                    Layout.preferredHeight: item?.Discover.Activatable.active ? item.implicitHeight : 0
-
-                    onModelDataChanged: {
-                        setSource(modelData, { resource: Qt.binding(() => appInfo.application) });
-                    }
-                    Connections {
-                        target: topObject.item?.Discover.Activatable
-                        function onActiveChanged() {
-                            bindActiveTimer.start();
-                        }
-                    }
-                }
-                onItemAdded: (index, item) => {
-                    bindActiveTimer.start();
-                }
-                onItemRemoved: (index, item) => {
-                    bindActiveTimer.start();
-                }
             }
         }
 

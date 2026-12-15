@@ -135,6 +135,9 @@ Item {
                 const name = root.control.application.name;
                 const sentence = i18ndc("emporium", "@info %1 is the name of an application", "%1 is no longer installed, but its settings and data are still on this computer.", name);
                 const verb = i18ndc("emporium", "@action:button deletes the settings and the data that a removed Flatpak application left behind", "Delete");
+                // Lot 13, point 5: right under the header, above the tiles (it was under the screenshots)
+                const tiles = root.findItem(root.page, item => item.objectName === "informationTiles");
+                verdict.check(tiles !== null && root.message.mapToItem(null, 0, 0).y < tiles.mapToItem(null, 0, 0).y, "the message is above the tiles (Version, License)");
                 console.log("remove-data: the message says:", root.message.text);
                 verdict.check(root.message.text === sentence, `the message is "${sentence}"`);
                 const actions = root.message.actions;
