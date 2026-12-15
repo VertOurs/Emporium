@@ -33,6 +33,7 @@ Read `docs/internal/STATE.md` first ("Reprise" block), then:
     2. Outside code or data may enter only under a licence compatible with `GPL-2.0-only OR GPL-3.0-only`, the licence of the KDE files (for example `libdiscover/ScreenshotsModel.cpp`): GPL-2.0-or-later, LGPL-2.1, MIT, BSD, CC0. Never GPL-3.0 (only or or-later), AGPL, Apache-2.0, a licence you cannot identify, or no licence. Check the licence in the source repository on the day, before taking anything; if you cannot check it, take nothing. Keep the attribution and copyright lines, add the SPDX header, and declare in `REUSE.toml` any file that cannot carry one.
     3. Every reuse is declared in the pull request description: source (URL and commit or tag), licence, and what was taken. A pull request without that section takes nothing from outside.
 19. No regression: a defect found in an acceptance test first becomes an automatic test that fails (a unit test, a keyboard path of `tools/tests/interactions.qml`, or a scenario of `tools/tests/real/` run by `tools/check-real.sh`); only then is it fixed. The pull request names that test.
+20. Language: pull request titles and descriptions, commit messages and documentation are written in English. A document that is in French today (`ROADMAP.md`, `docs/POLKIT.md`) keeps its language until the owner decides otherwise: do not translate it in passing. The texts shown by the program follow rule 11. Pull requests already merged are not rewritten.
 
 ## Central state (control tower)
 
