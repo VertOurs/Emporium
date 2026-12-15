@@ -544,6 +544,9 @@ scenario_installed-source() {
     kcolorchooser_flatpak_absent
     flathub_state user
     run_script installed-source installed-source.qml packagekit-backend,flatpak-backend
+    # Lot 13, point 8: the metainfo file of the RPM names no icon; the installed desktop file does
+    expect_log 'the icon is the one of the installed desktop file' \
+        'InstalledDesktopIcon: the metadata of "kcolorchooser" has no icon - using "kcolorchooser" of "org.kde.kcolorchooser.desktop"'
 }
 
 # Lot 13, point 3 (acceptance test of 15 Dec.): Firefox, whose RPM has no

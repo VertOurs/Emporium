@@ -439,6 +439,39 @@ Item {
             ],
         },
         {
+            // Lot 13, point 9 (owner's log of 2026-12-15). (a) The icon of Flathub is an address
+            // ("https://dl.flathub.org/repo/logo.svg"); given as the name of an icon it was looked
+            // for as a file of the current directory, dozens of times. (c) On the page of a plain
+            // package, "Binding loop detected for property "visible"": the section of the links
+            // counted its visible buttons, which are not visible while it is hidden. The loop
+            // itself is a line of the log: tools/check.sh fails on it.
+            name: "Application page: an icon given as an address stays an address; the page of a plain package hides its links",
+            steps: [
+                () => app.openApplication("dummy://dummy.1"),
+                () => {
+                    compare(typeName(page), "SoukApplicationPage", "page of the application");
+                    compare(page.iconName("flatpak-discover"), "flatpak-discover", "a name is given as a name");
+                    compare(page.iconAddress("flatpak-discover"), "", "and not as an address");
+                    compare(page.iconName("https://dl.flathub.org/repo/logo.svg"), "", "the address of the logo of Flathub is not given as a name");
+                    compare(page.iconAddress("https://dl.flathub.org/repo/logo.svg"), "https://dl.flathub.org/repo/logo.svg", "but as an address");
+                    compare(page.iconAddress("/usr/share/icons/a.svg"), "/usr/share/icons/a.svg", "a path too");
+                    compare(page.iconName(""), "", "no icon: no name");
+                    compare(page.iconAddress(""), "", "and no address");
+                    const links = findItem(page, item => item.objectName === "externalLinks");
+                    verify(links !== null && links.visible, "an application shows its links");
+                    compare(links.visibleButtons, 5, "the five links of the test backend");
+                    app.openApplication("dummy://techie0");
+                },
+                () => {
+                    compare(typeName(page), "SoukApplicationPage", "page of the package");
+                    verify(page.isTechnicalPackage, "a plain package");
+                    const links = findItem(page, item => item.objectName === "externalLinks");
+                    verify(links !== null && !links.visible, "the page of a plain package hides its links");
+                    compare(links.visibleButtons, 5, "which it still counts: the count does not depend on what is shown");
+                },
+            ],
+        },
+        {
             name: "The footer shows the progress once the header of the application page is scrolled away (CODE-08)",
             steps: [
                 () => {
