@@ -432,6 +432,8 @@ EOF
 # Point 6, without Flathub
 scenario_selection-without-flathub() {
     rpm_installed firefox
+    # No catalog of Flathub on the disk either: PackageKit would read it (lot 13, point 3)
+    flathub_state none
     run_script selection-without-flathub selection-cards.qml packagekit-backend
 }
 
@@ -549,6 +551,9 @@ scenario_installed-source() {
 scenario_installed-firefox() {
     rpm_installed firefox
     flathub_state user
+    # The catalog of Flathub must be on the disk when the program starts: PackageKit reads it
+    # once, at the start (docs/internal/STATE.md, lot 13, point 3, "Limits")
+    user_flatpak update --appstream flathub >> "$LOG_DIR/flatpak.log" 2>&1 || bad "could not download the catalog of Flathub (see $LOG_DIR/flatpak.log)"
     run_script installed-firefox installed-firefox.qml packagekit-backend,flatpak-backend
 }
 
@@ -556,6 +561,7 @@ scenario_installed-firefox() {
 scenario_selection-with-flathub() {
     rpm_installed firefox
     flathub_state user
+    user_flatpak update --appstream flathub >> "$LOG_DIR/flatpak.log" 2>&1 || bad "could not download the catalog of Flathub (see $LOG_DIR/flatpak.log)"
     run_script selection-with-flathub selection-cards.qml packagekit-backend,flatpak-backend
 }
 

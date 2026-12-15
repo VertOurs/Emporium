@@ -7,6 +7,7 @@
 #pragma once
 
 #include <QDebug>
+#include <QHash>
 #include <QObject>
 #include <QSet>
 #include <QStringList>
@@ -14,6 +15,8 @@
 
 #include <resources/AbstractResource.h>
 #include <resources/AbstractResourcesBackend.h>
+
+#include "InstalledMetainfoPolicy.h"
 
 /**
  * Emporium: applications that the distribution packages without AppStream metadata.
@@ -36,11 +39,109 @@
  * ~/.local/share). It only makes PackageKit resolve package names, which needs no
  * authorisation. Names are compared in lower case, as the whole table is. Bounded: at most maxNames names of at most maxNameLength characters, made of
  * the characters RPM and Debian allow in a package name.
+ *
+ * Lot 13 (owner's acceptance test of 2026-12-15): that gave two pages, "Firefox" from Flathub
+ * with a message saying it was installed from Mageia, and "firefox", the bare package (unknown
+ * author, no description); the search did not say that Firefox was installed. The owner's rule:
+ * one page per application, as for KColorChooser. Now, when another catalog describes the
+ * application (the AppStream pool of the PackageKit backend also reads the catalogs of the Flatpak
+ * remotes) and the distribution gives no package for it, adopt() gives that description to the
+ * package of the table: PackageKit then has a real application "Firefox", installed or not, from
+ * Mageia, which is merged with the one of Flathub like any other.
  */
 namespace PackageAliases
 {
 constexpr int maxNames = 16;
 constexpr int maxNameLength = 128;
+/// At most this many applications get their package from the table
+constexpr int maxAdopted = 64;
+
+inline QStringList packageNames(const QStringList &identifiers);
+
+/**
+ * For each component that has no package, in an AppStream pool where no component of the same
+ * identifier has one, and that the table links to exactly one package: writes "identifier (lower
+ * case) -> package" into @p table, the table InstalledMetainfo::packageNames() reads. Returns how
+ * many were written.
+ *
+ * @p components  anything with id() and packageNames(), as AppStream::Component
+ * @p sameIds     the identifiers the table gives for one identifier
+ *                (ResourcesProxyModel::sameApplicationIds)
+ *
+ * A component the distribution does package is left alone: its own catalog describes it. So is
+ * an identifier that is already in the table (an installed metainfo file, lot 12).
+ */
+template<typename Components, typename SameIds>
+int adopt(const Components &components, QHash<QString, QString> &table, SameIds sameIds)
+{
+    QSet<QString> packaged;
+    for (const auto &component : components) {
+        if (!component.packageNames().isEmpty()) {
+            packaged.insert(InstalledMetainfoPolicy::key(component.id()));
+        }
+    }
+    int adopted = 0;
+    for (const auto &component : components) {
+        const QString key = InstalledMetainfoPolicy::key(component.id());
+        if (key.isEmpty() || packaged.contains(key) || table.contains(key)) {
+            continue;
+        }
+        const QStringList names = packageNames(sameIds(component.id()));
+        if (names.isEmpty()) {
+            continue;
+        }
+        if (names.size() > 1) {
+            qInfo() << "PackageAliases:" << key << "is linked to several packages" << names << "- which one is the application is not known, none is used";
+            packaged.insert(key); // said once
+            continue;
+        }
+        if (adopted >= maxAdopted) {
+            qInfo() << "PackageAliases: more than" << maxAdopted << "applications get their package from the table, the rest is ignored";
+            break;
+        }
+        qInfo() << "PackageAliases:" << key << "has no package in the catalog of the distribution - the table gives it the package" << names.constFirst();
+        table.insert(key, names.constFirst());
+        ++adopted;
+    }
+    return adopted;
+}
+
+/**
+ * The desktop files that can start an application, in the order to try them: the ones its
+ * metadata names, then the one named like its package. The description adopt() borrows from
+ * another catalog names the desktop file of that catalog ("org.mozilla.firefox.desktop" on
+ * Flathub) while the RPM installs "firefox.desktop" (rpm -ql firefox in mageia:10, 2026-12-15).
+ * Only plain desktop file names are kept, each once.
+ */
+inline QStringList desktopIds(const QStringList &launchables, const QString &packageName)
+{
+    QStringList ids;
+    for (const QString &id : launchables) {
+        if (ids.size() < maxNames && InstalledMetainfoPolicy::isDesktopId(id) && !ids.contains(id)) {
+            ids += id;
+        }
+    }
+    const QString byPackage = packageName + QLatin1String(".desktop");
+    if (InstalledMetainfoPolicy::isPackageName(packageName) && InstalledMetainfoPolicy::isDesktopId(byPackage) && !ids.contains(byPackage)) {
+        ids += byPackage;
+    }
+    return ids;
+}
+
+/// The first of desktopIds() that @p lookup knows (KService::serviceByStorageId), or its null value
+template<typename Lookup>
+auto firstService(const QStringList &launchables, const QString &packageName, Lookup lookup)
+{
+    decltype(lookup(QString())) found{};
+    const QStringList ids = desktopIds(launchables, packageName);
+    for (const QString &id : ids) {
+        found = lookup(id);
+        if (found) {
+            break;
+        }
+    }
+    return found;
+}
 
 inline bool isPackageName(QStringView name)
 {

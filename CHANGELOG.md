@@ -114,6 +114,17 @@ Base: KDE Discover `v6.5.6`.
 
 ### Fixed
 
+- Firefox had two pages (owner, Mageia 10, 15 Dec.): "Firefox" from Flathub,
+  and "firefox", the bare package of Mageia, whose RPM has no AppStream
+  metadata; the search did not say that it was installed. With Flathub
+  added, the package of Mageia now takes the description of the
+  application from the catalog of Flathub: one entry, marked as installed,
+  one page with the choice of the source, Remove and Launch, as for
+  KColorChooser. Same for the other lines "package:" of
+  `emporium-same-applications.txt` (thunderbird, gimp, krita). Known
+  limit: after Flathub is added, it takes a restart of Emporium.
+  `DuplicateKeyTest`, `ForeignCatalogsTest`, and the scenario
+  `installed-firefox` of `tools/check-real.sh`.
 - Progress of an update of RPMs (owner, Mageia 10, 15 Dec.): the line of the
   tasks said "Tasks (0%)" from the start to the end. While PackageKit does
   not know the percentage (it says 101), the line now says "Tasks" and the

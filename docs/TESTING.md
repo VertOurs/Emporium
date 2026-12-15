@@ -84,6 +84,10 @@ Install, remove (pick a small application, e.g. `kcalc`)
 - [ ] `dnf install kcolorchooser`, with Flathub added: a search for
       kcolorchooser gives one entry, marked as installed; its page says
       "From Mageia" and offers Remove; it is listed in Installed.
+- [ ] Firefox installed as an RPM, with Flathub added (start Emporium again
+      after adding Flathub): a search for firefox gives one "Firefox",
+      marked as installed; its page says "From Mageia", offers Remove and
+      Launch, and its source button lists Flathub too.
 - [ ] An application available as RPM and as Flatpak (Pinta, Shotwell, with
       Flathub added): one entry in the search results; on its page the source
       button under Install lists both, and switching changes the page.
@@ -188,7 +192,7 @@ The scenarios, in order, and what each one expects:
 | Scenario | Script, backends, starting state | Expected |
 |---|---|---|
 | `pages` | `pages.qml`, PackageKit and Flatpak, in French, no Flathub, `/etc/urpmi/urpmi.cfg` with the media of an installation disc (put back afterwards) | Explore shows category tiles and the selection, the categories above; About shows "Basé sur KDE Discover 6.5.6" in the upper half of the page; the log has "urpmi alignment: urpmi uses no online Tainted or Nonfree medium (left out: 1 medium/media of the installation disc, which urpmi never updates: Nonfree Release (Installer))" |
-| `selection-without-flathub` | `selection-cards.qml`, PackageKit, firefox installed (RPM) | at least 17 cards; the card of firefox has the icon "firefox"; only thunderbird, gimp and krita keep the generic icon |
+| `selection-without-flathub` | `selection-cards.qml`, PackageKit, firefox installed (RPM), Flathub removed | at least 17 cards; the card of firefox has the icon "firefox"; only thunderbird, gimp and krita keep the generic icon |
 | `group-switch` | `group-switch.qml`, PackageKit, the non-free repositories off | two clicks on "Non-free software and codecs": each time the sign of work shows, the count goes from "1 of 4" to "4 of 4", the switch moves once, at the end; `dnf5 repolist` is the same before and after; 8 requests to polkit (`system-sources-configure`) |
 | `rpm-install` | `cancel-late.qml`, PackageKit, kmines not installed | at 50 % Cancel is off; the task ends as done, not as cancelled; `rpm -q kmines`: installed; 1 request to polkit (`package-install`) |
 | `rpm-remove` | the same, kmines installed | Cancel is off; done, not cancelled; kmines is not installed; 1 request to polkit (`package-remove`) |
@@ -198,8 +202,9 @@ The scenarios, in order, and what each one expects:
 | `rpm-cancel-password` | `cancel-password.qml`, PackageKit, kmines not installed, polkit made to hold its answer to `package-install` for 8 seconds (a second rule, as a password window that stays open) | Cancel never stays on for 3 seconds in a row (the script would press it); once polkit answers, the installation goes to its end, not reported as cancelled; polkit held its answer once; kmines is installed |
 | `rpm-update` | `update-rpm.qml`, PackageKit, one update pending: rootcerts (a dnf override, `includepkgs=rootcerts` for `updates-x86_64`, removed afterwards; the package is put back to the version of the release when it is up to date) | "Update All" on the Updates page: the line of the tasks never shows a percentage while its bar says "not known", nor the reverse; the update ends, the page has nothing left to update; `dnf5 check-upgrade rootcerts`: nothing pending |
 | `flathub-for-me` | `flathub-switch.qml`, Flatpak, no Flathub | three clicks on the switch of Flathub (on, off, on): the page asks where to install (answer: "For me only"), the sign of work shows while Flathub is added, the switch moves once per click; then a search finds an application of Flathub; `flatpak remotes --user` lists flathub, `--system` does not; no request to polkit that needs a password |
-| `installed-source` | `installed-source.qml`, PackageKit and Flatpak, kcolorchooser installed as an RPM, Flathub added | a search for kcolorchooser lists it once, "from Mageia (installed)"; both sources exist; Installed lists it once; its page shows Mageia and Remove |
-| `selection-with-flathub` | `selection-cards.qml`, PackageKit and Flatpak, firefox installed (RPM), Flathub added | 20 cards, none with the generic icon; Firefox, Thunderbird, GIMP and Krita are shown from Flathub |
+| `installed-source` | `installed-source.qml`, PackageKit and Flatpak, kcolorchooser installed as an RPM, Flathub added | a search for kcolorchooser lists it once, "from Mageia (installed)"; both sources exist; Installed lists it once; its page is named "KColorChooser", shows Mageia and Remove, and can launch it |
+| `installed-firefox` | `installed-firefox.qml` (the same script, `InstalledSource.qml`), PackageKit and Flatpak, firefox installed as an RPM (it has no AppStream metadata), Flathub added and its catalog downloaded | a search for firefox lists Firefox once, "from Mageia (installed)"; both sources exist; Installed lists it once; its page is named "Firefox", shows Mageia and Remove, and can launch it |
+| `selection-with-flathub` | `selection-cards.qml`, PackageKit and Flatpak, firefox installed (RPM), Flathub added and its catalog downloaded | 20 cards, none with the generic icon; Firefox, installed, is shown from Mageia; Thunderbird, GIMP and Krita are shown from Flathub |
 | `flatpak-cancel` | `cancel-flatpak.qml`, Flatpak, Flathub added, KColorChooser not installed | Cancel is on during the download and pressed; nothing is installed; no "TypeError" in the log |
 | `flatpak-install` | `install-flatpak.qml`, Flatpak, Flathub added for the user | the page says "Flathub (user)"; the task ends as done; `flatpak list --user --app` lists KColorChooser, `--system` does not; no request to polkit that needs a password |
 | `flatpak-remove-data` | `remove-flatpak-data.qml`, Flatpak, in French, KColorChooser installed, `~/.var/app/org.kde.kcolorchooser` made by hand | the button says "Supprimer"; once removed, the page says "KColorChooser n'est plus installé, mais ses réglages et ses données sont encore sur cet ordinateur." with one button, "Supprimer"; pressed, the message goes and the directory is deleted |

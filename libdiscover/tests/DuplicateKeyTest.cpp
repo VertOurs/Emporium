@@ -14,6 +14,20 @@
 
 using namespace Qt::StringLiterals;
 
+// What PackageAliases::adopt() reads of an AppStream component
+struct FakeComponent {
+    QString m_id;
+    QStringList m_packages;
+    QString id() const
+    {
+        return m_id;
+    }
+    QStringList packageNames() const
+    {
+        return m_packages;
+    }
+};
+
 /**
  * How Emporium recognises the same application in two sources: see
  * ResourcesProxyModel::duplicateKey() and emporium-same-applications.txt.
@@ -221,6 +235,105 @@ private Q_SLOTS:
         QCOMPARE(PackageAliases::iconName(u"a b"_s, anything), u"applications-other"_s);
         QCOMPARE(PackageAliases::iconName(QString(), anything), u"applications-other"_s);
         QCOMPARE(PackageAliases::iconName(QString(PackageAliases::maxNameLength + 1, u'a'), anything), u"applications-other"_s);
+    }
+
+    // Lot 13 (owner's acceptance test of 2026-12-15): Firefox had two pages, "Firefox" from
+    // Flathub and "firefox", the bare package of Mageia. Identifiers read in mageia:10 on
+    // 2026-12-15: firefox-153.8.0-1.mga10 provides "application(firefox.desktop)" and no
+    // metainfo; the catalog of Flathub has org.mozilla.firefox, a Flatpak bundle without a
+    // package. See PackageAliases::adopt().
+    void testFirefoxGetsThePackageOfMageia()
+    {
+        QFile file(QStringLiteral(SAME_APPLICATIONS_FILE));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const auto shipped = ResourcesProxyModel::parseSameApplications(file.readAll());
+        const auto sameIds = [&shipped](const QString &id) {
+            return ResourcesProxyModel::sameApplicationIds(id, shipped);
+        };
+        // The pool of the PackageKit backend with Flathub added: the catalog of Mageia and the
+        // one of Flathub
+        const QList<FakeComponent> pool{
+            {u"org.mozilla.firefox"_s, {}}, // Flathub only: the RPM has no metadata
+            {u"org.kde.kcolorchooser"_s, {u"kcolorchooser"_s}}, // Mageia
+            {u"org.kde.kcolorchooser"_s, {}}, // Flathub
+            {u"com.github.PintaProject.Pinta"_s, {}}, // Flathub; Mageia has pinta.desktop
+            {u"pinta.desktop"_s, {u"pinta"_s}},
+            {u"org.gnome.Shotwell"_s, {}}, // Flathub, no line with a package in the table
+        };
+        // What lot 12 found for an installed metainfo file stays
+        QHash<QString, QString> table{{u"org.example.installed"_s, u"example"_s}};
+        QCOMPARE(PackageAliases::adopt(pool, table, sameIds), 1);
+        QCOMPARE(table.value(u"org.mozilla.firefox"_s), u"firefox"_s);
+        QCOMPARE(table.size(), 2);
+        QCOMPARE(table.value(u"org.example.installed"_s), u"example"_s);
+        // Asked again (the pool is loaded again): nothing new
+        QCOMPARE(PackageAliases::adopt(pool, table, sameIds), 0);
+        QCOMPARE(table.size(), 2);
+
+        // Without Flathub nothing describes Firefox: nothing to adopt
+        QHash<QString, QString> withoutFlathub;
+        QCOMPARE(PackageAliases::adopt(QList<FakeComponent>{{u"org.kde.kcolorchooser"_s, {u"kcolorchooser"_s}}}, withoutFlathub, sameIds), 0);
+        QVERIFY(withoutFlathub.isEmpty());
+
+        // A distribution that does package it with metadata keeps its own description,
+        // whatever the order of the two catalogs
+        for (const auto &both : {QList<FakeComponent>{{u"org.mozilla.firefox"_s, {}}, {u"org.mozilla.firefox"_s, {u"firefox-esr"_s}}},
+                                 QList<FakeComponent>{{u"org.mozilla.Firefox"_s, {u"firefox-esr"_s}}, {u"org.mozilla.firefox"_s, {}}}}) {
+            QHash<QString, QString> own;
+            QCOMPARE(PackageAliases::adopt(both, own, sameIds), 0);
+            QVERIFY(own.isEmpty());
+        }
+    }
+
+    void testAdoptBadInput()
+    {
+        // Two packages for one application: which one is the application is not known
+        const auto two = ResourcesProxyModel::parseSameApplications("org.example.App = package:one\norg.example.App = package:two\n");
+        const auto sameTwo = [&two](const QString &id) {
+            return ResourcesProxyModel::sameApplicationIds(id, two);
+        };
+        if (PackageAliases::packageNames(sameTwo(u"org.example.App"_s)).size() > 1) {
+            QHash<QString, QString> table;
+            QCOMPARE(PackageAliases::adopt(QList<FakeComponent>{{u"org.example.App"_s, {}}}, table, sameTwo), 0);
+            QVERIFY(table.isEmpty());
+        }
+        // Not a package name, no identifier, and more applications than the bound
+        const auto always = [](const QString &id) {
+            return QStringList{id, u"package:"_s + (id.startsWith(u"bad") ? u"a;rm -rf"_s : u"pkg-"_s + id)};
+        };
+        QList<FakeComponent> many{{u"bad.one"_s, {}}, {QString(), {}}};
+        for (int i = 0; i < PackageAliases::maxAdopted * 2; ++i) {
+            many += FakeComponent{u"app%1"_s.arg(i), {}};
+        }
+        QHash<QString, QString> table;
+        QCOMPARE(PackageAliases::adopt(many, table, always), PackageAliases::maxAdopted);
+        QCOMPARE(table.size(), PackageAliases::maxAdopted);
+        QVERIFY(!table.contains(u"bad.one"_s));
+        QVERIFY(!table.contains(QString()));
+        QCOMPARE(table.value(u"app0"_s), u"pkg-app0"_s);
+    }
+
+    // The description borrowed from Flathub names the desktop file of Flathub; the RPM installs
+    // firefox.desktop
+    void testDesktopFileOfThePackage()
+    {
+        QCOMPARE(PackageAliases::desktopIds({u"org.mozilla.firefox.desktop"_s}, u"firefox"_s),
+                 (QStringList{u"org.mozilla.firefox.desktop"_s, u"firefox.desktop"_s}));
+        // KColorChooser: the two names are the same file, tried once
+        QCOMPARE(PackageAliases::desktopIds({u"org.kde.kcolorchooser.desktop"_s}, u"org.kde.kcolorchooser"_s), QStringList{u"org.kde.kcolorchooser.desktop"_s});
+        // Bad input: a path, something hidden, not a desktop file, not a package name
+        QCOMPARE(PackageAliases::desktopIds({u"../../etc/passwd"_s, u".hidden.desktop"_s, u"notes.txt"_s, u"a b.desktop"_s}, u"../x"_s), QStringList{});
+        QCOMPARE(PackageAliases::desktopIds({}, QString()), QStringList{});
+
+        // The first one that is installed wins; nothing installed: nothing
+        const auto installed = [](const QString &id) {
+            return id == u"firefox.desktop" ? id : QString();
+        };
+        const auto asBool = [&installed](const QString &id) {
+            return !installed(id).isEmpty();
+        };
+        QVERIFY(PackageAliases::firstService({u"org.mozilla.firefox.desktop"_s}, u"firefox"_s, asBool));
+        QVERIFY(!PackageAliases::firstService({u"org.mozilla.firefox.desktop"_s}, u"thunderbird"_s, asBool));
     }
 
     void testPackageAliasesBadInput()

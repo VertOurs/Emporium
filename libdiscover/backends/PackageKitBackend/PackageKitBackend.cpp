@@ -9,6 +9,7 @@
 
 #include "PackageKitBackend.h"
 #include "InstalledMetainfo.h"
+#include "ForeignCatalogs.h"
 #include "PackageAliases.h"
 #include "AppPackageKitResource.h"
 #include "LocalFilePKResource.h"
@@ -60,6 +61,7 @@
 #include <Category/Category.h>
 #include <Category/CategoryModel.h>
 #include <resources/ResourcesModel.h>
+#include <resources/ResourcesProxyModel.h>
 
 using namespace std::chrono_literals;
 using namespace Qt::StringLiterals;
@@ -385,6 +387,8 @@ void PackageKitBackend::reloadPackageList()
             QTimer::singleShot(0, ResourcesModel::global(), &ResourcesModel::backendsChanged);
         }
         acquireFetching(false);
+        // Emporium (lot 13): applications another catalog describes and the table links to a package, see PackageAliases.h
+        PackageAliases::adopt(m_appdata->components().result(), InstalledMetainfo::table(), [](const QString &id) { return ResourcesProxyModel::sameApplicationIds(id); });
         // Emporium (lot 12): installed applications that the catalog does not list, see InstalledMetainfoPolicy.h
         InstalledMetainfo::resolve(this, m_appdata->components().result(), [this] { m_allPackagesLoaded = false; QTimer::singleShot(0, ResourcesModel::global(), &ResourcesModel::backendsChanged); });
         // The catalog may also have arrived while the pool was loading
@@ -454,7 +458,7 @@ QString PackageKitBackend::systemCatalogStamp()
             stamp += entry.filePath() + u':' + QString::number(entry.size()) + u'\n';
         }
     }
-    return stamp;
+    return stamp + ForeignCatalogs::stamp(); // Emporium (lot 13): and which Flatpak remotes have a catalog
 }
 
 void PackageKitBackend::reloadCatalogIfChanged()
@@ -464,7 +468,7 @@ void PackageKitBackend::reloadCatalogIfChanged()
     if (!m_appdataLoaded || stamp == m_catalogStamp) {
         return;
     }
-    qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "The AppStream catalog of the system changed: loading it again";
+    qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "The AppStream catalog of the system or of a Flatpak remote changed: loading it again";
     m_catalogStamp = stamp;
     m_appdataLoaded = false;
     m_catalogReloading = true;

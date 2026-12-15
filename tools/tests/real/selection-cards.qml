@@ -81,7 +81,10 @@ Item {
         if (root.withFlatpak()) {
             checks.push([cards.length === 20, `with Flathub the selection has 20 cards: ${cards.length}`]);
             checks.push([generic.length === 0, `no card has the generic icon: ${generic.join(", ")}`]);
-            for (const name of ["Firefox", "Thunderbird", "GNU Image Manipulation Program", "Krita"]) {
+            // Firefox is installed as an RPM: since lot 13 it is one application with two
+            // sources, and the installed one is shown (PackageAliases.h)
+            checks.push([shown["Firefox"]?.origin === "Mageia", `the card of Firefox, installed as an RPM, shows the application of Mageia: ${shown["Firefox"]?.origin}`]);
+            for (const name of ["Thunderbird", "GNU Image Manipulation Program", "Krita"]) {
                 checks.push([shown[name]?.origin.startsWith("Flathub") ?? false, `the card of ${name} shows the application of Flathub`]);
             }
         } else {

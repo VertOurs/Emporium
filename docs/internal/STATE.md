@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Lot 13: last point done: 2; point in progress: 3.** Branch `claude/lot13-recette`, from
+- **Lot 13: last point done: 3; point in progress: 4.** Branch `claude/lot13-recette`, from
   `origin/Main` at `c2ee35e7b` (15 Dec. evening), pull request into `Main`
   titled "fix: correct the defects found in the 15 Dec. acceptance test
   (lot 13)", never merged by an agent. Ten points, in the order of the
@@ -295,6 +295,122 @@ Checked, with the fix:
 Not verified: an update large enough for dnf5 to give a percentage during
 the download on the Updates page (the update of the scenario is one small
 package: no value came); the look on a real screen.
+
+### Point 3 of lot 13: Firefox had two pages
+
+Owner's report (15 Dec.): Firefox, an RPM of Mageia without AppStream
+metadata, has two pages: on the Flathub side "Firefox / Mozilla" with the
+message "already installed from Mageia", on the Mageia side "firefox /
+Auteur inconnu", "Permissions : Accès total". In the search nothing says
+that it is installed. The owner's rule: never two pages for one
+application; the model is KColorChooser (one page, a choice of source, the
+word "installed", Remove and Launch).
+
+Why the two were not merged (checked, identifiers read in the container):
+
+- Mageia: `rpm -q firefox`: firefox-153.8.0-1.mga10; `rpm -q --provides
+  firefox`: "application(firefox.desktop)" and no "metainfo()"; `rpm -ql
+  firefox`: `/usr/share/applications/firefox.desktop` (Name=Firefox,
+  Icon=firefox), no metainfo file. So the PackageKit backend has no
+  application to merge: only a package.
+- Flathub: `appstreamcli get org.mozilla.firefox` (as the user, Flathub
+  added for the user): "Identifier: org.mozilla.firefox", "Bundle:
+  flatpak:app/org.mozilla.firefox/x86_64/stable".
+- The merge (`ResourcesProxyModel::removeDuplicates`) compares the AppStream
+  identifiers of applications. Lot 11 linked the two with a line of
+  `emporium-same-applications.txt` (`org.mozilla.firefox =
+  package:firefox`), which only made the page of Flathub say that the
+  package was installed and link to the page of the bare package: the two
+  pages of the report.
+- KColorChooser works because its RPM has a metainfo file: PackageKit has
+  an application with the same identifier as Flathub.
+- The AppStream pool of the PackageKit backend also reads the catalogs of
+  the Flatpak remotes (a line of debug, removed since: 5144 components with
+  Flathub added for the user, `org.mozilla.firefox` among them, without a
+  package name; PackageKit drops such components).
+
+Test written first (rule 19), failed on `041fff14a` (checked): the scenario
+`installed-source` (KColorChooser, lot 12) became a component,
+`tools/tests/real/InstalledSource.qml`, and `installed-firefox.qml` runs it
+for Firefox: new scenario `installed-firefox` of `tools/check-real.sh`
+(firefox installed as an RPM, Flathub added for the user). "MISMATCH: the
+search lists Firefox once, from Mageia and installed: "Firefox from Flathub
+(user)"", 6 of 7 checks; `installed-source` still passed (7 checks: two were
+added, the name of the page and "can be launched").
+
+Fix:
+
+- `PackageAliases.h`, `adopt()` (new): once the pool is loaded, a component
+  that has no package, in a pool where no component of the same identifier
+  has one, and that the table links to exactly one package, gets that
+  package (written into the table of lot 12, `InstalledMetainfo::table()`,
+  which `InstalledMetainfo::packageNames()` already reads). PackageKit then
+  has an application "Firefox" from Mageia, described by the catalog of
+  Flathub (name, author, icon, description, screenshots), installed or
+  not; it is merged with the one of Flathub like KColorChooser. Bounded (64
+  applications), logged at info level ("PackageAliases:
+  "org.mozilla.firefox" has no package in the catalog of the distribution -
+  the table gives it the package "firefox""). On the bench the same happens
+  for thunderbird, gimp and krita, the three other lines of the table.
+- `PackageAliases.h`, `desktopIds()` and `firstService()` (new): to launch
+  it, the desktop files the description names are tried first
+  ("org.mozilla.firefox.desktop", the one of Flathub), then the one named
+  like the package ("firefox.desktop", the one of the RPM).
+- `ForeignCatalogs.h` (new): which Flatpak remotes have a catalog on disk;
+  added to the stamp that `PackageKitBackend::reloadCatalogIfChanged()`
+  compares, so that a catalog that appears or goes away makes the pool load
+  again the next time the package lists are refreshed.
+- KDE's files, one line each: `PackageKitBackend.cpp` (the call to
+  `adopt()`, and `ForeignCatalogs::stamp()` in the stamp),
+  `AppPackageKitResource.cpp` (`firstService()` in `invokeApplication()`).
+- The message of lot 11 ("… is already installed from Mageia (package …)",
+  with its button) stays in `SoukApplicationPage.qml` for the case where no
+  catalog describes the application; with Flathub added it no longer
+  shows for Firefox.
+
+Checked, with the fix:
+
+- `DuplicateKeyTest` (`testFirefoxGetsThePackageOfMageia` with the real
+  identifiers and the shipped table, `testAdoptBadInput`,
+  `testDesktopFileOfThePackage`) and `ForeignCatalogsTest` (new): pass.
+- `tools/check-real.sh selection-without-flathub installed-firefox
+  installed-source selection-with-flathub` (as root): "4 passed".
+  `installed-firefox`: "the two sources are Mageia (installed) and Flathub:
+  "Firefox from Flathub (user); Firefox from Mageia (installed)"", "page of
+  Firefox shows the source Mageia (installed) - main button: Remove - can
+  be launched: true", 7 checks.
+- Two expectations of lot 12 changed on purpose. `selection-with-flathub`:
+  the card of Firefox (installed as an RPM) now shows the application of
+  Mageia; it expected Flathub, which was the defect. Thunderbird, GIMP and
+  Krita, not installed, still show Flathub. `selection-without-flathub` now
+  removes Flathub first: with a catalog of Flathub left on the disk,
+  PackageKit alone already shows "Firefox" with its description, and the
+  scenario is about the bare package.
+- `tools/check.sh` (user `tester`): "All checks passed" (qmllint 58 files,
+  none new; 14 unit tests; 27 keyboard paths). `tools/check-cpp.sh`: "All
+  C++ checks passed" (29 files).
+
+Limits:
+
+- The pool is loaded when the program starts. When Flathub is added while
+  Emporium runs (or its catalog is downloaded for the first time a few
+  seconds after the start), Firefox still shows as before until the pool
+  is loaded again. The stamp of `ForeignCatalogs.h` is there for that, but
+  what was tried to trigger the comparison right away did not work
+  (`ResourcesModel::fetchingChanged` is never emitted in Discover 6.5.6;
+  `fetchingUpdatesProgressChanged` did not come after the catalog was
+  written: scenario run with Flathub added just before the start, 6 of 7
+  checks failed). Not verified: that F5 after adding Flathub is enough. A
+  restart is. The scenarios download the catalog before they start the
+  program (`flatpak update --appstream`).
+- Without any catalog that describes it (no Flathub), Firefox is still a
+  bare package: nothing describes it on the machine.
+- The description is the one Mozilla wrote for Flathub, in English (lot
+  11). Launching was checked as "the page can launch" and by the unit
+  test of the order of the desktop files, not by starting Firefox (no
+  display).
+- Not verified: thunderbird, gimp and krita installed as RPMs (the same
+  code; only Firefox was installed on the bench); the look of the page.
 
 ## Quality lot (15 Dec.)
 
@@ -3001,10 +3117,10 @@ scratch tree; the other steps were never run as a whole.
 | `discover/qml/Navigation.qml` | window type, application page, category page, no stars in lists while reviews are off |
 | `discover/qml/qmldir` | `SoukWindow`, `SoukCategories`, `SoukSourceLabels` |
 | `discover/resources.qrc` | the `Souk*.qml` files |
-| `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists; one call into `PackageAliases.h` when an application is asked by its identifier; `InstalledMetainfo::packageNames(component)` in the five places that read `component.packageNames()`, and one call to `InstalledMetainfo::resolve()` once the pool is loaded |
+| `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists; one call into `PackageAliases.h` when an application is asked by its identifier; `InstalledMetainfo::packageNames(component)` in the five places that read `component.packageNames()`, and one call to `InstalledMetainfo::resolve()` once the pool is loaded; one call to `PackageAliases::adopt()` there too, and `ForeignCatalogs::stamp()` added to the stamp of the catalog (lot 13) |
 | `libdiscover/backends/PackageKitBackend/PackageKitBackend.h` | same |
 | `libdiscover/backends/PackageKitBackend/PackageKitResource.cpp` | the icon of a package without AppStream metadata is the icon of the theme named like the package when there is one (one call into `PackageAliases.h`) |
-| `libdiscover/backends/PackageKitBackend/AppPackageKitResource.cpp` | one call into `InstalledMetainfo.h` (the package found for a metainfo file is among the packages of the application) |
+| `libdiscover/backends/PackageKitBackend/AppPackageKitResource.cpp` | one call into `InstalledMetainfo.h` (the package found for a metainfo file is among the packages of the application); one call into `PackageAliases.h` to launch the application (the desktop file named like the package is tried too, lot 13) |
 | `libdiscover/CMakeLists.txt` | installs `emporium-same-applications.txt` |
 | `libdiscover/appstream/OdrsReviewsBackend.cpp` | no ratings fetched while reviews are off |
 | `libdiscover/appstream/AppStreamUtils.cpp` | `appstreamIds()` also returns the other identifiers of the same application |
