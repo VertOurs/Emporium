@@ -586,6 +586,7 @@ DiscoverPage {
 
         // Information tiles
         GridLayout {
+            objectName: "informationTiles"
             Layout.fillWidth: true
 
             // Not relevant to offline updates
@@ -671,6 +672,8 @@ DiscoverPage {
 
         ColumnLayout {
             id: topObjectsLayout
+
+            objectName: "backendMessages"
 
             // InlineMessage components are supposed to manage their spacing
             // internally. However, at least for now they require some

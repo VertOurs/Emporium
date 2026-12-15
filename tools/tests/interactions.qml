@@ -574,6 +574,29 @@ Item {
             ],
         },
         {
+            // Lot 13, point 5 (owner, 2026-12-15): the message "… is no longer installed, but its
+            // settings and data are still on this computer" of a removed Flatpak was under the
+            // screenshots. It is one of the messages a source adds to the page (topObjects); the
+            // dummy backend has one too. The real message: tools/tests/real/remove-flatpak-data.qml.
+            name: "Application page: the messages of the source are right under the header, above the tiles (Version, License) and the screenshots",
+            steps: [
+                () => app.openApplication("dummy://dummy.1"),
+                () => {
+                    compare(typeName(page), "SoukApplicationPage", "page of the application");
+                    const messages = findItem(page, item => item.objectName === "backendMessages");
+                    const tiles = findItem(page, item => item.objectName === "informationTiles");
+                    const screenshots = findItem(page, item => typeName(item) === "CarouselInlineView");
+                    verify(messages !== null && tiles !== null && screenshots !== null, "the page has the place of the messages, the tiles and the screenshots");
+                    verify(messages.parent === tiles.parent && messages.parent === screenshots.parent, "in the same column");
+                    const column = Array.from(messages.parent.children);
+                    verify(column.indexOf(messages) < column.indexOf(tiles), "the messages come before the tiles");
+                    verify(column.indexOf(messages) < column.indexOf(screenshots), "and before the screenshots");
+                    const header = findItem(page, item => item.objectName === "installedPackageMessage");
+                    verify(column.indexOf(header) < column.indexOf(messages), "after the message about an installed package, which is under the header");
+                },
+            ],
+        },
+        {
             name: "Sources: Tab reaches a source and Space toggles it",
             steps: [
                 () => appRoot.currentTopLevel = appRoot.topSourcesComp,
