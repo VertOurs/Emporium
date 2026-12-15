@@ -114,6 +114,13 @@ Base: KDE Discover `v6.5.6`.
 
 ### Fixed
 
+- Progress of an update of RPMs (owner, Mageia 10, 15 Dec.): the line of the
+  tasks said "Tasks (0%)" from the start to the end. While PackageKit does
+  not know the percentage (it says 101), the line now says "Tasks" and the
+  bar moves without a value; a percentage is written once there is one. An
+  installation no longer starts at a made-up 25 %: Discover showed 50 % for
+  "not known". `ProgressPolicyTest`, and the scenario `rpm-update` of
+  `tools/check-real.sh`, a real update of one package.
 - Cancel while the password is asked (owner, Mageia 10, 15 Dec., twice): the
   password window stayed open, then packagekitd crashed. PackageKit 1.3.5
   ends a transaction that waits for polkit without withdrawing its

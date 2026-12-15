@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Lot 13: last point done: 1; point in progress: 2.** Branch `claude/lot13-recette`, from
+- **Lot 13: last point done: 2; point in progress: 3.** Branch `claude/lot13-recette`, from
   `origin/Main` at `c2ee35e7b` (15 Dec. evening), pull request into `Main`
   titled "fix: correct the defects found in the 15 Dec. acceptance test
   (lot 13)", never merged by an agent. Ten points, in the order of the
@@ -222,6 +222,79 @@ scenario has an update to install: the calls are the same function as for
 an installation); the stage "waiting for its turn" on the real daemon (it
 needs a second transaction running).
 
+
+### Point 2 of lot 13: the progress of an update of RPMs
+
+Owner's report (15 Dec.): during an update of RPMs "Tâches (0 %)" stays at
+0 % and the bar is full from the start to the end; the log repeats
+"percentage cannot be calculated".
+
+What was found (checked):
+
+- How PackageKit says "not known": the property `Percentage` is 101
+  (`PK_BACKEND_PERCENTAGE_INVALID` in `src/pk-backend.h`, PackageKit 1.3.5;
+  PackageKit-Qt 1.1.4, `transaction.h`: "percentage, or 101 if not known").
+  The daemon sends it when a transaction starts to wait for polkit and
+  when it is ready (`pk_transaction_set_state()`).
+- The dnf5 backend only sets the statuses "query", "download" and "running"
+  (`backends/dnf5/dnf5-backend-thread.cpp`), and a percentage during the
+  download (when the total size is known) and the installation
+  (`dnf5-backend-utils.cpp`).
+- Two paths in Emporium, both from Discover. `PKTransaction.cpp` (one
+  application) replaced 101 with 50 and logged the warning of the report at
+  each change; `PackageKitUpdater.cpp` (the Updates page) ignores 101, and
+  places the other values on a scale by status (`percentageWithStatus()`),
+  where the status "running" of dnf5 has no place: its progress stays 0.
+- The line of the tasks (`ProgressView.qml`) wrote "Tasks (0%)" whatever
+  the value. Its bar was already "indeterminate" at 0 (lot 8): with the
+  Breeze style an indeterminate bar is drawn over the whole width, with
+  moving stripes (rendered on the bench, `QQC2.ProgressBar { indeterminate:
+  true }`, style org.kde.desktop): this is the "full bar" of the report.
+
+Test written first (rule 19), failed on `24ffb6f66` (checked): new scenario `rpm-update` of
+`tools/check-real.sh` (`tools/tests/real/update-rpm.qml`). A dnf override
+(`/etc/dnf/repos.override.d/99-emporium-bench.repo`, `includepkgs=rootcerts`
+for `updates-x86_64`, removed afterwards) leaves one update pending, always
+the same; if rootcerts is up to date it is put back to the version of the
+release first (`dnf5 downgrade`). The script presses "Update All" and reads
+the line of the tasks every 50 ms: "MISMATCH: the line never shows a
+percentage that its bar does not know: "Tasks (0%)", bar not known", 77
+samples out of 77.
+
+Fix:
+
+- `ProgressPolicy.h` (new, no dependency on PackageKit): `known()` (0 to
+  100) and `next()` (a value that is not known, or that goes back, changes
+  nothing; never above 100). `ProgressPolicyTest` (new).
+- `PKTransaction.cpp` (KDE's file): the five lines that made up 50 % and
+  logged the warning are replaced by two calls into `ProgressPolicy.h`.
+  `PackageKitUpdater.cpp`: its test "above 100" is now `known()`, one line.
+- `ProgressView.qml`: the line says "Tasks" (the existing string, rule 11)
+  while the progress is 0, "Tasks (n%)" after; the bar of each task in the
+  list of tasks is indeterminate at 0 too.
+- Decision: the indeterminate bar stays the one of the Breeze style (the
+  whole width, moving stripes), as in the rest of Plasma. If the owner
+  still reads it as "full", a bar of Emporium's own (a short piece that
+  moves) is the next step; not done here, it is on the list of "Lot 13
+  acceptance test".
+- Decision: 0 means "not known" for the interface. A transaction really at
+  0 % shows the same thing, which is true enough at that moment.
+
+Checked, with the fix:
+
+- `ProgressPolicyTest` and `CancelPolicyTest`: "100% tests passed".
+- `tools/check-real.sh rpm-update rpm-install rpm-remove` (as root): "3
+  passed". `rpm-update`: ""Tasks", bar not known" for the 81 samples, then
+  "nothing is left to update"; `dnf5 check-upgrade rootcerts`: nothing
+  pending. `rpm-install`: the progress now starts at 0 and follows the
+  download from 1 % to 49 % (before: 25 % at once, the made-up 50 % on the
+  half of the download), then 100 %.
+- `tools/check.sh` (user `tester`): "All checks passed" (13 unit tests, 27
+  keyboard paths). `tools/check-cpp.sh`: "All C++ checks passed".
+
+Not verified: an update large enough for dnf5 to give a percentage during
+the download on the Updates page (the update of the scenario is one small
+package: no value came); the look on a real screen.
 
 ## Quality lot (15 Dec.)
 
@@ -2904,10 +2977,10 @@ scratch tree; the other steps were never run as a whole.
 | `CMakeLists.txt` (root) | `WITH_KCM` and `WITH_NOTIFIER` off by default |
 | `discover/CMakeLists.txt` | program name, desktop and metainfo files, icon, no `snap:` and `apt:` handlers; includes `EmporiumVersion.cmake` |
 | `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews` and `flatpakForAllUsers` saved when changed; `restore()` keeps the maximised state; `openApplication()` does not open a plain package in place of the application; with `--test`, `Qt.exit(code)` of the script ends the program with that code (one `connect` in `DiscoverTestExecutor`, quality lot) |
-| `libdiscover/backends/PackageKitBackend/PKTransaction.cpp` | removal asks for confirmation only when other applications go too, with a text for beginners; raw status logged at debug level; four one-line calls into `CancelOutcome.h` (when Cancel is allowed, what a "cancelled" transaction really did) |
+| `libdiscover/backends/PackageKitBackend/PKTransaction.cpp` | removal asks for confirmation only when other applications go too, with a text for beginners; raw status logged at debug level; four one-line calls into `CancelOutcome.h` (when Cancel is allowed, what a "cancelled" transaction really did); two calls into `ProgressPolicy.h` in place of the made-up 50 % (lot 13) |
 | `libdiscover/DiscoverBackendsFactory.cpp` | `--test` with `--backends` uses the backends named instead of the dummy one (one condition) |
 | `libdiscover/backends/DummyBackend/DummyTransaction.cpp` | one call into `DummyHold.h`: transactions paced for the keyboard paths when `EMPORIUM_DUMMY_PHASE_MS` is set |
-| `libdiscover/backends/PackageKitBackend/PackageKitUpdater.cpp` | progress per package logged at debug level; four one-line calls into `CancelOutcome.h` (when the Cancel of the Updates page is allowed, lot 13) |
+| `libdiscover/backends/PackageKitBackend/PackageKitUpdater.cpp` | progress per package logged at debug level; four one-line calls into `CancelOutcome.h` (when the Cancel of the Updates page is allowed, lot 13); one call into `ProgressPolicy.h` (lot 13) |
 | `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.h` | overall progress weighted by download size (`FlatpakProgress.h`); operations logged at debug level |
 | `libdiscover/backends/FlatpakBackend/FlatpakSourcesBackend.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakSourcesBackend.h` | `syncRemotes()` declared, its body in `FlatpakRemotesSync.h` (included at the end of the `.cpp`); the switch of a remote loads its applications when it is turned on and unloads them when it is turned off (Discover did the opposite: one `!`); a local `.flatpakrepo` file: the answer is listened to before the file is read (two statements swapped) |
 | `libdiscover/backends/FlatpakBackend/qml/FlatpakRemoveData.qml` | the button that deletes the data left by a removed application is one verb, and the sentence above it names what is deleted (two strings of the `emporium` domain) |
@@ -2915,7 +2988,7 @@ scratch tree; the other steps were never run as a whole.
 | `libdiscover/backends/FlatpakBackend/CMakeLists.txt` | `FlatpakScopeGlue.cpp` |
 | `discover/qml/TransactionProgressIndicator.qml` | `busy`: frame at 0 %, sliding segment, light over the bar |
 | `discover/qml/InstallApplicationButton.qml` | the indicator is `busy` while the task runs; Cancel follows `isCancellable` (no assignment to `enabled`), can be reached with Tab and keeps the keyboard focus of the button it replaces |
-| `discover/qml/ProgressView.qml` | the bar is indeterminate while a task runs at 0 % |
+| `discover/qml/ProgressView.qml` | the bar is indeterminate while a task runs at 0 %, and the line then says "Tasks" without a percentage; same bar for each task of the list (lot 13) |
 | `discover/qml/DiscoverInlineMessage.qml` | the icon of a message about work in progress (`view-refresh`) turns |
 | `discover/qml/ApplicationDelegate.qml` | no Install button in list rows, only the progress of a running task |
 | `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.cpp` | compares the Tainted and Nonfree media of urpmi with the dnf repositories, warning with "Enable for Emporium" (`UrpmiMedia.h`); the log line when there is nothing to align comes from `UrpmiMedia::nothingToAlign()` |

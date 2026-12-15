@@ -5,6 +5,7 @@
  */
 #include "PackageKitUpdater.h"
 #include "CancelOutcome.h"
+#include "ProgressPolicy.h"
 #include "PackageKitMessages.h"
 #include <AppStreamQt/release.h>
 #include <appstream/AppStreamIntegration.h>
@@ -664,7 +665,7 @@ void PackageKitUpdater::cancellableChanged()
 void PackageKitUpdater::percentageChanged()
 {
     const int percentage = m_transaction->percentage();
-    if (percentage > 100) {
+    if (!ProgressPolicy::known(percentage)) { // Emporium (lot 13): the same rule as PKTransaction.cpp, see ProgressPolicy.h
         return;
     }
     const auto actualPercentage = useOfflineUpdates() ? percentage : percentageWithStatus(m_transaction->status(), percentage);

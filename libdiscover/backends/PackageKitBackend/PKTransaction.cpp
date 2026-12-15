@@ -6,6 +6,7 @@
 
 #include "PKTransaction.h"
 #include "CancelOutcome.h"
+#include "ProgressPolicy.h"
 #include "LocalFilePKResource.h"
 #include "PackageKitBackend.h"
 #include "PackageKitMessages.h"
@@ -139,19 +140,11 @@ void PKTransaction::statusChanged()
 
 void PKTransaction::progressChanged()
 {
-    auto percent = m_trans->percentage();
-    if (percent == 101) {
-        qCWarning(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "percentage cannot be calculated";
-        percent = 50;
-    }
-
-    const auto processedPercentage = percentageWithStatus(m_trans->status(), qBound<int>(0, percent, 100));
-    // Emporium: never back. The dnf5 backend first reports 50 % of download,
-    // then 0, and 100, 60, 100 while installing (owner's machine, KMines,
-    // 2026-12-08, debug log): the bar jumped back once at the start.
-    if (processedPercentage >= 0 && processedPercentage >= progress()) {
-        setProgress(processedPercentage);
-    }
+    // Emporium (lot 13): a percentage PackageKit does not know (101) is no
+    // longer shown as 50 %, and the progress never goes back: ProgressPolicy.h
+    const auto percent = m_trans->percentage();
+    const int scaled = ProgressPolicy::known(percent) ? percentageWithStatus(m_trans->status(), percent) : -1;
+    setProgress(ProgressPolicy::next(scaled, progress()));
 }
 
 void PKTransaction::cancellableChanged()
