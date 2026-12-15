@@ -28,7 +28,7 @@ TOOLS=(cmake ninja gcc-c++ extra-cmake-modules gettext git-core qtdeclarative6 b
     desktop-file-utils appstream python3)
 
 # The BuildRequires of Mageia's own package, copied from discover.spec of
-# discover-6.5.5-4.1.mga10.src.rpm. urpmi resolves these names to packages.
+# discover-6.5.5-4.1.mga10.src.rpm. dnf resolves these provides to packages.
 BUILD_REQUIRES=(
     'cmake(Qt6Widgets)' 'cmake(Qt6Test)' 'cmake(Qt6Network)'
     'cmake(Qt6Concurrent)' 'cmake(Qt6DBus)' 'cmake(Qt6Quick)'
@@ -67,8 +67,12 @@ as_root() {
     fi
 }
 
+# dnf only, never urpmi (owner's rule, 12 Dec. 2026): on a Mageia 10 freshly
+# installed from the ISO, urpmi answered "no package named" for every name
+# below, cmake included (VM, 12 Dec.), while dnf is what PackageKit, hence
+# Emporium, uses. On Mageia 10, dnf is dnf5.
 cmd_deps() {
-    as_root urpmi --auto "${TOOLS[@]}" "${BUILD_REQUIRES[@]}" "${RUNTIME[@]}"
+    as_root dnf install -y "${TOOLS[@]}" "${BUILD_REQUIRES[@]}" "${RUNTIME[@]}"
 }
 
 cmd_build() {

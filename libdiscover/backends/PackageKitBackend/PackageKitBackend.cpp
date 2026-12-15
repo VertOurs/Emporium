@@ -8,6 +8,8 @@
  */
 
 #include "PackageKitBackend.h"
+#include "InstalledMetainfo.h"
+#include "PackageAliases.h"
 #include "AppPackageKitResource.h"
 #include "LocalFilePKResource.h"
 #include "PKResolveTransaction.h"
@@ -383,6 +385,8 @@ void PackageKitBackend::reloadPackageList()
             QTimer::singleShot(0, ResourcesModel::global(), &ResourcesModel::backendsChanged);
         }
         acquireFetching(false);
+        // Emporium (lot 12): installed applications that the catalog does not list, see InstalledMetainfoPolicy.h
+        InstalledMetainfo::resolve(this, m_appdata->components().result(), [this] { m_allPackagesLoaded = false; QTimer::singleShot(0, ResourcesModel::global(), &ResourcesModel::backendsChanged); });
         // The catalog may also have arrived while the pool was loading
         QTimer::singleShot(0, this, &PackageKitBackend::reloadCatalogIfChanged);
 
@@ -472,7 +476,7 @@ void PackageKitBackend::reloadCatalogIfChanged()
 
 AppPackageKitResource *PackageKitBackend::addComponent(const AppStream::Component &component) const
 {
-    const QStringList pkgNames = component.packageNames();
+    const QStringList pkgNames = InstalledMetainfo::packageNames(component); // Emporium (lot 12): also the package found for a metainfo file
     Q_ASSERT(!pkgNames.isEmpty());
     auto appId = makeAppId(component.id());
     auto resource = qobject_cast<AppPackageKitResource *>(m_packages.packages.value(appId));
@@ -899,7 +903,7 @@ ResultsStream *PackageKitBackend::search(const AbstractResourcesBackend::Filters
                     // Emporium (2026): an installed application is found twice, as its catalog entry and as its
                     // own metainfo file. The metainfo file has no package and, in a translated session, the
                     // better score: keeping it would drop the application later (resultsByComponents()).
-                    if (component.packageNames().isEmpty() || ids.contains(component.id())) {
+                    if (InstalledMetainfo::packageNames(component).isEmpty() || ids.contains(component.id())) { // Emporium (lot 12)
                         return false;
                     }
                     ids.insert(component.id());
@@ -948,6 +952,10 @@ PKResultsStream *PackageKitBackend::findResourceByPackageName(const QUrl &url)
                         toSend.insert(resource);
                     }
                 }
+                // Emporium (2026): applications packaged without AppStream metadata, see PackageAliases.h
+                if (PackageAliases::sendWithPackages(this, stream, appstreamIds, toSend)) {
+                    return;
+                }
                 stream->sendResources(QList(toSend.constBegin(), toSend.constEnd()));
             });
         }
@@ -962,7 +970,7 @@ T PackageKitBackend::resourcesByComponents(const AppStream::ComponentBox &compon
     ret.reserve(components.size());
     QSet<QString> done;
     for (const auto &component : components) {
-        if (component.packageNames().isEmpty() || done.contains(component.id())) {
+        if (InstalledMetainfo::packageNames(component).isEmpty() || done.contains(component.id())) { // Emporium (lot 12)
             continue;
         }
         done += component.id();
@@ -979,7 +987,7 @@ QVector<StreamResult> PackageKitBackend::resultsByComponents(const AppStream::Co
     ret.reserve(components.size());
     QSet<QString> done;
     for (const auto &component : components) {
-        if (component.packageNames().isEmpty() || component.kind() == AppStream::Component::KindFirmware || done.contains(component.id())) {
+        if (InstalledMetainfo::packageNames(component).isEmpty() || component.kind() == AppStream::Component::KindFirmware || done.contains(component.id())) { // Emporium (lot 12)
             continue;
         }
         done += component.id();
@@ -1303,7 +1311,7 @@ void PackageKitBackend::loadAllPackages()
     }
     const auto components = m_appdata->components().result();
     for (const auto &component : components) {
-        if (!component.packageNames().isEmpty()) {
+        if (!InstalledMetainfo::packageNames(component).isEmpty()) { // Emporium (lot 12)
             addComponent(component);
         }
     }

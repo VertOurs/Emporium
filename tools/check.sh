@@ -97,7 +97,7 @@ for candidate in /usr/lib64/qt6/bin/qmllint /usr/lib/qt6/bin/qmllint qmllint-qt6
         break
     fi
 done
-[ -n "$QMLLINT" ] || fail "qmllint not found (Mageia: urpmi qtdeclarative6)"
+[ -n "$QMLLINT" ] || fail "qmllint not found (Mageia: dnf install qtdeclarative6)"
 
 cd "$ROOT"
 mapfile -t QML_FILES < <(
@@ -159,7 +159,29 @@ source "$BUILD_DIR/prefix.sh"
 set -u
 
 RUN_HOME=$BUILD_DIR/check-home
-rm -rf "$RUN_HOME"
+# On a machine with a Plasma session, each private bus of the runs below
+# starts xdg-desktop-portal and ksecretd, which outlive their bus: 42 of them
+# were found running on the owner's machine (2026-12-08), still writing into
+# $RUN_HOME. Stop the processes whose environment names $RUN_HOME, before
+# and after the check. Only this user's processes; others are not readable.
+reap_strays() {
+    local pid
+    for pid in $(pgrep -u "$(id -u)" 2> /dev/null); do
+        [ "$pid" = "$$" ] && continue
+        if tr '\0' '\n' 2> /dev/null < "/proc/$pid/environ" | grep -q -F "$RUN_HOME"; then
+            kill "$pid" 2> /dev/null || true
+        fi
+    done
+}
+reap_strays
+trap reap_strays EXIT
+# Services started by an earlier run may still be writing there for a few
+# seconds: try again before giving up
+for attempt in 1 2 3 4 5; do
+    rm -rf "$RUN_HOME" 2> /dev/null && break
+    [ "$attempt" = 5 ] && { rm -rf "$RUN_HOME" || fail "cannot empty $RUN_HOME"; }
+    sleep 3
+done
 # "emporium --test" switches Qt to its test mode, which keeps its
 # settings in ~/.qttest instead of XDG_CONFIG_HOME: use a private HOME too.
 mkdir -p "$RUN_HOME"/{config,cache,data,runtime,home/.qttest/config}
@@ -176,7 +198,7 @@ export XDG_DATA_HOME=$RUN_HOME/data
 export XDG_RUNTIME_DIR=$RUN_HOME/runtime
 export QT_LOGGING_RULES="qt.qpa.*=false;qml.debug=true"
 # Qt wants a UTF-8 locale. EMPORIUM_LOCALE picks the language of the interface,
-# e.g. EMPORIUM_LOCALE=fr_FR.UTF-8 (Mageia: urpmi locales-fr).
+# e.g. EMPORIUM_LOCALE=fr_FR.UTF-8 (Mageia: dnf install locales-fr).
 if [ -n "${EMPORIUM_LOCALE:-}" ]; then
     export LC_ALL=$EMPORIUM_LOCALE LANG=$EMPORIUM_LOCALE LANGUAGE=${EMPORIUM_LOCALE%%.*}
 elif ! locale charmap 2> /dev/null | grep -qi 'utf-8'; then
@@ -192,7 +214,7 @@ export QT_FORCE_STDERR_LOGGING=1
 # The upstream tests that pass without services (PackageKit, Flatpak, a
 # network connection); the other ones fail or time out on a pristine Discover
 # too in a mageia:10 container.
-EMPORIUM_TESTS='^(CategoriesTest|DuplicateKeyTest|SelectionParserTest|listbackends|listmodes)$'
+EMPORIUM_TESTS='^(CancelPolicyTest|CategoriesTest|DuplicateKeyTest|FlatpakProgressTest|FlatpakRemotesDiffTest|FlatpakScopeTest|InstalledMetainfoTest|RemovalConfirmationTest|SelectionParserTest|UrpmiMediaTest|listbackends|listmodes)$'
 
 step "Unit tests of Emporium"
 TEST_LOG=$LOG_DIR/tests.log
@@ -252,7 +274,7 @@ check_log() {
 color_scheme() {
     local scheme
     scheme=/usr/share/color-schemes/$1.colors
-    [ -f "$scheme" ] || fail "colour scheme $1 not found (Mageia: urpmi breeze)"
+    [ -f "$scheme" ] || fail "colour scheme $1 not found (Mageia: dnf install breeze)"
     cp "$scheme" "$XDG_CONFIG_HOME/kdeglobals"
     cp "$scheme" "$HOME/.qttest/config/kdeglobals"
 }
@@ -300,7 +322,9 @@ done
 step "Keyboard paths (tools/tests/interactions.qml)"
 log=$LOG_DIR/interactions.log
 rc=0
-timeout 240 dbus-run-session -- \
+# EMPORIUM_DUMMY_PHASE_MS: the transactions of the dummy backend last long
+# enough for the path of the Cancel button (DummyHold.h)
+EMPORIUM_DUMMY_PHASE_MS=2800 timeout 300 dbus-run-session -- \
     "$PREFIX/bin/emporium" --test "$ROOT/tools/tests/interactions.qml" > "$log" 2>&1 || rc=$?
 # With --test the exit code is the number of QML warnings, known ones
 # included, so judge the run on its log instead.
@@ -344,11 +368,18 @@ if grep -r -l -E 'Icon(Name)?=plasmadiscover' "$PREFIX/share" > "$LOG_DIR/icon-u
 fi
 log=$LOG_DIR/run-identity.log
 # shellcheck disable=SC2016
-names=$(timeout 30 dbus-run-session -- bash -c '
+# The names go to a file, not through $(...): on a machine with a Plasma
+# session the private bus starts xdg-desktop-portal and the kwallet portal,
+# which outlive the timeout and keep the output open, and $(...) then waited
+# forever (owner's machine, 2026-12-08). Not seen in the mageia:10 container.
+names_file=$LOG_DIR/run-identity-names.log
+timeout 30 dbus-run-session -- bash -c '
     "$0" --backends dummy-backend > "$1" 2>&1 &
     sleep 8
     dbus-send --session --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.ListNames
-    kill $!' "$PREFIX/bin/emporium" "$log" 2> "$LOG_DIR/run-identity-dbus.log") || { tail -n 20 "$log"; fail "could not list the D-Bus names (log: $log)"; }
+    kill $!' "$PREFIX/bin/emporium" "$log" < /dev/null > "$names_file" 2> "$LOG_DIR/run-identity-dbus.log" \
+    || { tail -n 20 "$log"; fail "could not list the D-Bus names (log: $log)"; }
+names=$(cat "$names_file")
 grep -q '"io.github.vertours.emporium"' <<< "$names" || fail "the D-Bus name io.github.vertours.emporium is not taken"
 ! grep -q '"org.kde.discover"' <<< "$names" || fail "the D-Bus name of Discover, org.kde.discover, is taken"
 for path in "$XDG_CONFIG_HOME/discoverrc" "$XDG_CACHE_HOME/discover" "$XDG_DATA_HOME/discover" \
@@ -356,7 +387,10 @@ for path in "$XDG_CONFIG_HOME/discoverrc" "$XDG_CACHE_HOME/discover" "$XDG_DATA_
     [ ! -e "$path" ] || fail "$path was created: it belongs to Discover or to an older name"
 done
 # No usage statistics (KUserFeedback keeps its state in files named UserFeedback.<product>)
-feedback=$(find "$RUN_HOME" -name 'UserFeedback*' 2> /dev/null)
+# '|| true': services left by the identity run may remove files while find
+# walks the tree, and find then fails; under set -e that ended the check
+# without a message (owner's machine, 2026-12-08)
+feedback=$(find "$RUN_HOME" -name 'UserFeedback*' 2> /dev/null || true)
 [ -z "$feedback" ] || fail "telemetry state was created: $feedback"
 [ -e "$XDG_CONFIG_HOME/emporiumrc" ] || [ -e "$HOME/.qttest/config/emporiumrc" ] || [ -d "$XDG_CACHE_HOME/emporium" ] \
     || fail "neither emporiumrc nor the emporium cache was created: is the component name still emporium?"

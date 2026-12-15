@@ -1,0 +1,11 @@
+/*
+ *   SPDX-FileCopyrightText: 2026 VertOurs (Raphaël Perrin)
+ *
+ *   SPDX-License-Identifier: LGPL-2.0-or-later
+ */
+
+#pragma once
+
+// Generated from EmporiumVersion.cmake, the only place where the version of
+// Emporium is written. The version of KDE Discover is in DiscoverVersion.h.
+#define EMPORIUM_VERSION "@EMPORIUM_VERSION@"

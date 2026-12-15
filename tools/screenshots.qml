@@ -35,15 +35,77 @@ Item {
         { name: "search", width: 1280, run: () => { app.openMode("Browsing"); app.openSearch("dummy"); } },
         { name: "installed", width: 1280, run: () => app.openMode("Installed") },
         { name: "updates", width: 1280, run: () => app.openMode("Update") },
-        { name: "sources", width: 1280, run: () => app.openMode("Sources") },
+        // The dummy backend gets sources named like those of Mageia 10 and of fwupd, in the
+        // state of a new system; "then" runs once the page is there
+        { name: "sources", width: 1280, run: () => { root.addMageiaSources(); app.openMode("Sources"); }, then: () => { root.newSystemSources(); root.showFlathub(); } },
+        // A group being changed: the sign of work and the count next to the switch, which has not moved yet
+        { name: "sources-busy", width: 1280, run: () => app.openMode("Sources"), then: () => { root.showFlathub(); root.showGroupBusy(); } },
+        { name: "sources-advanced", width: 1280, run: () => app.openMode("Sources"), then: () => root.appRoot.pageStack.currentItem.openAdvancedSettings() },
         { name: "about", width: 1280, run: () => app.openMode("About") },
         { name: "plasma", width: 1280, run: () => app.openMode("Plasma") },
         { name: "explore-narrow", width: 480, run: () => app.openMode("Browsing") },
         { name: "application-narrow", width: 480, run: () => app.openApplication("dummy://dummy.1") },
+        // The message of an application installed from a package without AppStream metadata
+        // (any resource stands for the package here)
+        { name: "application-installed", width: 1280, run: () => app.openApplication("dummy://dummy.1"),
+          then: () => { const page = root.appRoot.pageStack.currentItem; page.installedPackage = page.application; } },
         { name: "installed-narrow", width: 480, run: () => app.openMode("Installed") },
-        { name: "sources-narrow", width: 480, run: () => app.openMode("Sources") },
+        { name: "sources-narrow", width: 480, run: () => app.openMode("Sources"), then: () => { root.showFlathub(); root.showGroupBusy(); } },
     ]
     property int currentStep: -1
+
+    readonly property var mageiaSources: [
+        "mageia-x86_64", "updates-x86_64", "mageia-x86_64-nonfree", "updates-x86_64-nonfree", "mageia-x86_64-tainted", "updates-x86_64-tainted",
+        "mageia-i686", "updates-i686", "mageia-i686-nonfree", "updates-i686-nonfree", "mageia-i686-tainted", "updates-i686-tainted",
+        "updates_testing-x86_64", "backports-x86_64", "mageia-x86_64-debuginfo", "mageia-x86_64-source", "lvfs", "lvfs-testing", "vendor-directory",
+    ]
+    property bool mageiaSourcesAdded: false
+
+    function addMageiaSources(): void {
+        if (!mageiaSourcesAdded) {
+            mageiaSourcesAdded = true;
+            const backend = Discover.SourcesModel.sources[0];
+            // instead of the ten sources the dummy backend comes with
+            for (let number = 0; number < 10; number++) {
+                backend.removeSource("DummySource" + number);
+            }
+            for (const id of mageiaSources) {
+                backend.addSource(id);
+            }
+        }
+    }
+
+    // Mageia and the firmware on, the rest off
+    function newSystemSources(): void {
+        const page = appRoot.pageStack.currentItem;
+        for (const id of mageiaSources) {
+            if (!/^(mageia|updates)-x86_64$|^lvfs$|^vendor-directory$/.test(id)) {
+                const source = page.sourceById(id);
+                Discover.SourcesModel.setData(Discover.SourcesModel.index(source.index, 0), Qt.Unchecked, Qt.CheckStateRole);
+            }
+        }
+    }
+
+    // The line of Flathub belongs to the Flatpak backend: here the dummy backend stands for it
+    function showFlathub(): void {
+        const page = appRoot.pageStack.currentItem;
+        page.flathubBackendName = "dummy-backend";
+        if (page.flathubSource === null) {
+            Discover.SourcesModel.sources[0].addSource("flathub");
+        }
+    }
+
+    // What the page shows while the second of the four repositories of a group is being
+    // turned on. The dummy backend changes a source at once, so the state of the page is set
+    // by hand; nothing is changed.
+    function showGroupBusy(): void {
+        const page = appRoot.pageStack.currentItem;
+        page.chainWanted = true;
+        page.chainTotal = 4;
+        page.chainQueue = ["mageia-x86_64-nonfree", "updates-x86_64-tainted", "mageia-x86_64-tainted"];
+        page.chainWaitingFor = "mageia-x86_64-nonfree";
+        page.chainGroup = "nonfree";
+    }
 
     function next(): void {
         currentStep++;
@@ -56,6 +118,9 @@ Item {
         appRoot.width = step.width;
         appRoot.height = 800;
         step.run();
+        if (step.then) {
+            afterRun.restart();
+        }
         settle.restart();
     }
 
@@ -130,6 +195,12 @@ Item {
                 });
             }
         }
+    }
+
+    Timer {
+        id: afterRun
+        interval: 1500
+        onTriggered: root.steps[root.currentStep].then()
     }
 
     Timer {

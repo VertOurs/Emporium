@@ -50,15 +50,45 @@ Grid {
                 resourcesUrl: entry.modelData
             }
 
+            // The row that makes the card. Only one: the same application from another remote
+            // would be a second card. Lot 12: an application that the distribution packages
+            // without AppStream metadata (Firefox, Thunderbird, GIMP, Krita on Mageia 10, see
+            // PackageAliases.h) comes as two rows when Flathub has it too: the bare package (its
+            // package name, no icon of its own) and the application. The card showed the first
+            // row, the package (owner, 2026-12-12: no icon). It shows the application when
+            // there is one; the package alone still makes a card.
+            property int shownIndex: 0
+
+            function pickShown(): void {
+                let picked = 0;
+                for (let row = 0; row < count; row++) {
+                    const card = itemAt(row);
+                    if (card && card.application && card.application.type === Discover.AbstractResource.Application) {
+                        picked = row;
+                        break;
+                    }
+                }
+                shownIndex = picked;
+            }
+
             delegate: SoukAppCard {
-                // Only the first result: the same application from another remote would be a second card
-                visible: index === 0
+                visible: index === entry.shownIndex
                 width: visible ? root.cellWidth : 0
                 height: visible ? implicitHeight : 0
             }
 
-            onItemAdded: (index, item) => { if (index === 0) { root.found++; } }
-            onItemRemoved: (index, item) => { if (index === 0) { root.found--; } }
+            onItemAdded: (index, item) => {
+                if (index === 0) {
+                    root.found++;
+                }
+                Qt.callLater(entry.pickShown);
+            }
+            onItemRemoved: (index, item) => {
+                if (index === 0) {
+                    root.found--;
+                }
+                Qt.callLater(entry.pickShown);
+            }
         }
     }
 }

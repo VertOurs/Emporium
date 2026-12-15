@@ -25,6 +25,9 @@ QQC2.ItemDelegate {
         QQC2.ProgressBar {
             Layout.fillWidth: true
             value: Discover.TransactionModel.progress / 100
+            // Emporium: moves while a task runs and its progress is not
+            // known yet, so that it is not taken for a crash
+            indeterminate: Discover.TransactionModel.count > 0 && Discover.TransactionModel.progress <= 0
         }
     }
 

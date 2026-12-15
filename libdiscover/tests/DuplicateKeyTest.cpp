@@ -7,7 +7,10 @@
 #include <QFile>
 #include <QTest>
 
+#include <resources/PreferredDuplicate.h>
 #include <resources/ResourcesProxyModel.h>
+
+#include "../backends/PackageKitBackend/PackageAliases.h"
 
 using namespace Qt::StringLiterals;
 
@@ -121,6 +124,115 @@ private Q_SLOTS:
         QCOMPARE(ResourcesProxyModel::duplicateKey(u"org.xbmc.kodi"_s, pairs), ResourcesProxyModel::duplicateKey(u"tv.kodi.Kodi"_s, pairs));
         // Two programs that only share their name stay apart
         QVERIFY(ResourcesProxyModel::duplicateKey(u"org.gnome.Photos.desktop"_s, pairs) != ResourcesProxyModel::duplicateKey(u"org.kde.koko.desktop"_s, pairs));
+    }
+
+    // An application the distribution packages without AppStream metadata: the Firefox of Mageia 10
+    // (package "firefox", firefox.desktop, no metainfo file) and the one of Flathub
+    // (org.mozilla.firefox). See PackageAliases.h.
+    void testPackageAliases()
+    {
+        const auto pairs = ResourcesProxyModel::parseSameApplications("org.mozilla.firefox = package:firefox\npinta.desktop = com.github.PintaProject.Pinta\n");
+        // What the page of the Flathub application asks every backend for
+        const QStringList asked = ResourcesProxyModel::sameApplicationIds(u"org.mozilla.firefox"_s, pairs);
+        QVERIFY(asked.contains(u"org.mozilla.firefox"_s));
+        QCOMPARE(PackageAliases::packageNames(asked), QStringList{u"firefox"_s});
+        // An application without such a line names no package
+        QVERIFY(PackageAliases::packageNames(ResourcesProxyModel::sameApplicationIds(u"pinta.desktop"_s, pairs)).isEmpty());
+        QVERIFY(PackageAliases::packageNames({u"org.mozilla.firefox"_s, u"firefox.desktop"_s, u"firefox"_s}).isEmpty());
+
+        // The shipped file has the line, and the usual pairs still work next to it
+        QFile file(QStringLiteral(SAME_APPLICATIONS_FILE));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const auto shipped = ResourcesProxyModel::parseSameApplications(file.readAll());
+        QCOMPARE(PackageAliases::packageNames(ResourcesProxyModel::sameApplicationIds(u"org.mozilla.firefox"_s, shipped)), QStringList{u"firefox"_s});
+        QCOMPARE(PackageAliases::packageNames(ResourcesProxyModel::sameApplicationIds(u"org.mozilla.Thunderbird"_s, shipped)), QStringList{u"thunderbird"_s});
+        QVERIFY(ResourcesProxyModel::duplicateKey(u"org.mozilla.firefox"_s, shipped) != ResourcesProxyModel::duplicateKey(u"org.mozilla.Thunderbird"_s, shipped));
+    }
+
+    // Lot 12: kcolorchooser installed as an RPM on Mageia 10 only showed as a Flatpak (owner,
+    // 2026-12-12). Identifiers read in mageia:10 on 2026-12-14: the metainfo file of the RPM
+    // (kcolorchooser-25.12.1-1.mga10, /usr/share/metainfo/org.kde.kcolorchooser.appdata.xml) and
+    // the catalog of Flathub both say "org.kde.kcolorchooser.desktop". The two were never compared:
+    // the RPM was not known as an application at all (InstalledMetainfoPolicy.h).
+    void testKColorChooserIsOneApplication()
+    {
+        QFile file(QStringLiteral(SAME_APPLICATIONS_FILE));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const auto shipped = ResourcesProxyModel::parseSameApplications(file.readAll());
+        const QString mageia = ResourcesProxyModel::duplicateKey(u"org.kde.kcolorchooser.desktop"_s, shipped);
+        const QString flathub = ResourcesProxyModel::duplicateKey(u"org.kde.kcolorchooser.desktop"_s, shipped);
+        QCOMPARE(mageia, flathub);
+        QCOMPARE(mageia, u"org.kde.kcolorchooser"_s);
+        // What the page asks every backend for includes the spelling of the metainfo file
+        QVERIFY(ResourcesProxyModel::sameApplicationIds(u"org.kde.kcolorchooser"_s, shipped).contains(u"org.kde.kcolorchooser.desktop"_s));
+    }
+
+    // Lot 12, owner's rule: the source that is installed is offered first (PreferredDuplicate.h)
+    void testInstalledSourceFirst_data()
+    {
+        QTest::addColumn<bool>("candidateInstalled");
+        QTest::addColumn<bool>("shownInstalled");
+        QTest::addColumn<bool>("candidatePreferred");
+        QTest::addColumn<bool>("sameSource");
+        QTest::addColumn<bool>("replaces");
+
+        // kcolorchooser: the RPM is installed, the list shows the Flathub one (preferred source)
+        QTest::newRow("installed RPM against Flathub shown") << true << false << false << false << true;
+        // the other order of arrival: the RPM is shown, Flathub comes after
+        QTest::newRow("Flathub against installed RPM shown") << false << true << true << false << false;
+        // neither is installed: the preferred source, as before
+        QTest::newRow("preferred, none installed") << false << false << true << false << true;
+        QTest::newRow("not preferred, none installed") << false << false << false << false << false;
+        // both installed: the preferred source
+        QTest::newRow("preferred, both installed") << true << true << true << false << true;
+        QTest::newRow("not preferred, both installed") << true << true << false << false << false;
+        // the same source twice changes nothing
+        QTest::newRow("same source") << false << false << true << true << false;
+    }
+
+    void testInstalledSourceFirst()
+    {
+        QFETCH(bool, candidateInstalled);
+        QFETCH(bool, shownInstalled);
+        QFETCH(bool, candidatePreferred);
+        QFETCH(bool, sameSource);
+        QFETCH(bool, replaces);
+        QCOMPARE(PreferredDuplicate::replaces(candidateInstalled, shownInstalled, candidatePreferred, sameSource), replaces);
+    }
+
+    // Lot 12: the icon of a package without AppStream metadata (the cards of the selection)
+    void testPackageIcon()
+    {
+        const auto themeOfMageia = [](const QString &name) {
+            // firefox installed: /usr/share/icons/hicolor/48x48/apps/firefox.png
+            return name == u"firefox"_s;
+        };
+        QCOMPARE(PackageAliases::iconName(u"firefox"_s, themeOfMageia), u"firefox"_s);
+        // thunderbird is not installed and no theme has its icon: the generic one
+        QCOMPARE(PackageAliases::iconName(u"thunderbird"_s, themeOfMageia), u"applications-other"_s);
+        // Never asked to the theme: a path, a blank, nothing
+        const auto anything = [](const QString &) {
+            return true;
+        };
+        QCOMPARE(PackageAliases::iconName(u"/usr/share/icons/x.png"_s, anything), u"applications-other"_s);
+        QCOMPARE(PackageAliases::iconName(u"../x"_s, anything), u"applications-other"_s);
+        QCOMPARE(PackageAliases::iconName(u"a b"_s, anything), u"applications-other"_s);
+        QCOMPARE(PackageAliases::iconName(QString(), anything), u"applications-other"_s);
+        QCOMPARE(PackageAliases::iconName(QString(PackageAliases::maxNameLength + 1, u'a'), anything), u"applications-other"_s);
+    }
+
+    void testPackageAliasesBadInput()
+    {
+        // Not package names: empty, a space, a shell character, a path, too long
+        QVERIFY(PackageAliases::packageNames({u"package:"_s, u"package:two words"_s, u"package:a;rm"_s, u"package:../etc"_s, u"package:$(id)"_s}).isEmpty());
+        QVERIFY(PackageAliases::packageNames({u"package:"_s + QString(PackageAliases::maxNameLength + 1, u'a')}).isEmpty());
+        QCOMPARE(PackageAliases::packageNames({u"package:lib64qt6core6"_s, u"package:gtk+3.0"_s, u"package:lib64qt6core6"_s}), (QStringList{u"lib64qt6core6"_s, u"gtk+3.0"_s}));
+        // At most maxNames names
+        QStringList many;
+        for (int i = 0; i < 100; ++i) {
+            many += u"package:name%1"_s.arg(i);
+        }
+        QCOMPARE(PackageAliases::packageNames(many).size(), PackageAliases::maxNames);
     }
 };
 

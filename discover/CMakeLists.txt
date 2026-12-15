@@ -6,6 +6,10 @@ endif()
 
 include_directories(${CMAKE_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR}/..)
 
+# Emporium (2026): its own version, see EmporiumVersion.cmake
+include(${CMAKE_SOURCE_DIR}/EmporiumVersion.cmake)
+configure_file(${CMAKE_SOURCE_DIR}/EmporiumVersion.h.in ${CMAKE_CURRENT_BINARY_DIR}/../EmporiumVersion.h)
+
 ecm_qt_declare_logging_category(plasma_discover_SRCS HEADER discover_debug.h IDENTIFIER DISCOVER_LOG CATEGORY_NAME org.kde.plasma.discover DESCRIPTION "discover" EXPORT DISCOVER)
 kconfig_add_kcfg_files(plasma_discover_SRCS discoversettings.kcfgc GENERATE_MOC)
 

@@ -57,3 +57,22 @@ pidgin.desktop = im.pidgin.Pidgin
 pinta.desktop = com.github.PintaProject.Pinta
 qdirstat.desktop = io.github.shundhammer.qdirstat
 remote-viewer = org.virt_manager.virt-viewer
+
+# Applications the distribution packages without AppStream metadata
+# =================================================================
+#
+# The right-hand side can also be "package:" followed by the name of a
+# package of the distribution, for an application whose package is not in
+# the AppStream catalog of the distribution. Its page then also offers the
+# package, and says when it is installed. Package names in lower case.
+#
+# Mageia 10: firefox and thunderbird install a .desktop file and no metainfo
+# file ("urpmq --provides firefox" has application(firefox.desktop) and no
+# metainfo(), read on 2026-12-10), so the catalog of Mageia cannot list them.
+# gimp and krita were not in the catalog of core and updates on 2026-12-08;
+# when the catalog does list an application, its line here changes nothing.
+
+org.mozilla.firefox = package:firefox
+org.mozilla.Thunderbird = package:thunderbird
+org.gimp.GIMP = package:gimp
+org.kde.krita = package:krita

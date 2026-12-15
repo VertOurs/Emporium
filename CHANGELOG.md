@@ -15,6 +15,39 @@ Base: KDE Discover `v6.5.6`.
 
 ### Added
 
+- Flatpak "for me only" or "for the whole computer": when Flathub is added,
+  Emporium asks where its applications will be installed. "For me only", the
+  default, uses the user's Flatpak installation: no password, for the
+  remote and for every application installed from it.
+- Advanced settings, Flatpak, "Add Source…": a dialog of its own, with the
+  address or a `.flatpakrepo` file (a file chooser, or a path typed).
+- `docs/POLKIT.md`: the password counts of the owner's acceptance test of
+  12 Dec., why they are what they are (polkit's "imply" annotations in
+  Mageia's files), and the options for "install then remove". No installed
+  rule is changed.
+- `emporium --test SCRIPT.qml --backends NAMES` runs a test script on real
+  backends; `tools/tests/real/` has the scripts used in the `mageia:10`
+  bench (they really install and remove packages; `tools/check.sh` never
+  runs them).
+- `ROADMAP.md` (in French): a proposal of scope for V1 and V2, to be
+  validated by the owner.
+- Emporium has its own version, 0.11.0, defined in `EmporiumVersion.cmake`
+  and shown by the About page and `--version`. The credits say "Based on
+  KDE Discover 6.5.6"; the author is "VertOurs (Raphaël Perrin)".
+- `tools/icon-compare.sh` renders two versions of the icon side by side.
+- `docs/POLKIT.md` (in French): why the password comes back every five
+  minutes, what other distributions ship, the options and their risks. Two
+  optional files in `packaging/polkit/`, installed by nothing: a polkit rule
+  for the group `wheel` and a `polkitd.conf` that keeps the password longer.
+  Rule checked with polkitd 127 in an Ubuntu 26.04 container, not on Mageia.
+- Mageia: when urpmi (Mageia's update applet) uses the Tainted or Nonfree
+  repositories and dnf does not, Explore and Updates show a warning with an
+  "Enable for Emporium" button, which enables the same repositories for dnf
+  (password asked by polkit) and refreshes the lists. Without it, updates
+  from Emporium replaced the .tainted builds of mesa on the owner's machine.
+  Parser tested by `UrpmiMediaTest`. While it works, the message says so
+  ("Enabling the repositories for Emporium (n of 4)…", then "Refreshing
+  Cache…") and its icon turns. Used on the owner's machine on 8 Dec.
 - New main window: Explore, Installed and Updates tabs at the top (pill
   buttons in the header), search field in the header, application menu
   with Settings and About. On a narrow window the tabs move to the
@@ -43,6 +76,70 @@ Base: KDE Discover `v6.5.6`.
 
 ### Fixed
 
+- Cancel during the removal or the installation of an RPM (owner, Mageia 10,
+  12 Dec.): the click was accepted, rpm went on to the end, then the task was
+  reported as cancelled. The dnf5 backend of PackageKit 1.3.5 ignores a
+  cancel and never says that cancelling is no longer possible. The Cancel
+  button is now off as soon as dnf works (it stays on during the first step,
+  where stopping is real), and a task that PackageKit reports as cancelled
+  although the packages were removed or installed is reported as done.
+  From Discover: the Cancel button of an application did not follow the
+  transaction at all (an assignment removed its binding); it does now, and
+  it can be reached with the Tab key.
+- The page of an application printed "Cannot read property 'isInstalled' of
+  undefined" when one of its sources went away (after a Flatpak
+  installation was cancelled).
+- An application installed from a package that the AppStream catalog of the
+  distribution does not list (kcolorchooser on Mageia 10) was not known as
+  installed: only its Flatpak showed. The package that owns its metainfo
+  file is now looked up with PackageKit, and the application appears as
+  installed in the search, on its page and in Installed.
+- When an application has two sources, lists now show the installed one,
+  also when the preferred source is the other one.
+- Explore: the cards of Firefox, Thunderbird, GIMP and Krita showed a
+  package name and a generic icon when Flathub was added: the card took the
+  bare package of the distribution instead of the application. A card now
+  shows the application; a package without AppStream metadata gets the icon
+  of the theme that has its name when there is one.
+- Mageia: the comparison with urpmi's media did not see a Tainted or
+  Nonfree medium written with its address instead of a mirror list. The
+  media of the installation disc still do not count (urpmi never updates
+  them), and the log now names them.
+- Sources: the switch of a group of repositories ("Non-free software and
+  codecs") moved before the work was over, in both directions. It now moves
+  once, when the whole group has changed; a sign of work shows at the click,
+  with the count ("2 of 4") next to the switch.
+- Flatpak: a remote added, removed, enabled or disabled outside Emporium
+  (`flatpak remote-add` in a terminal) was only seen at the next start. The
+  remotes are now read again at every refresh and when Flatpak's
+  installation changes on disk.
+- From Discover: adding a Flatpak repository from a `.flatpakrepo` file on
+  the disk did nothing (the answer was listened to after it had come); a
+  repository added by the program was named by its comment ("Central
+  repository of Flatpak applications") instead of its title ("Flathub")
+  until the next start.
+- From Discover: turning a Flatpak remote off and on again left Emporium
+  without its applications until the next start (the two cases were
+  swapped), and "Add Flathub" never came back once Flathub had been removed.
+- `tools/check.sh` failed two keyboard paths in a French session (the
+  category chips): the test looked for the English name of a category that
+  is translated. It now compares with the translated name; all paths pass
+  in French and in English.
+- The page of an application did not know a package of the distribution
+  that has no AppStream metadata: on Mageia 10 the page of Firefox only
+  offered Flathub although the RPM was installed (owner, 10 Dec.).
+  `emporium-same-applications.txt` can now name such a package
+  (`org.mozilla.firefox = package:firefox`); the page then offers it and,
+  when it is installed, says "Firefox is already installed from … (package
+  firefox)" with a button to it. When another source that has its own
+  metadata is the installed one, the page shows that source first. Checked
+  with PackageKit's apt backend and a local Flatpak remote in an Ubuntu
+  26.04 container; not on Mageia.
+- A maximised window shrank when a dialog opened (for instance the question
+  before a removal): `DiscoverObject::restore()` called `QWindow::show()`,
+  which calls `showNormal()` on a desktop (qtbase v6.10.0, `qwindow.cpp`).
+  Seen by the owner on Mageia 10 on 2026-12-08; the fix is not yet checked
+  on that machine.
 - Mageia 10: Explore said "Unable to load applications" and Installed stayed
   empty, in this program as in the Discover of Mageia. The cause is a missing
   package, `libdnf5-plugin-appstream`; `tools/build-mageia.sh deps` now
@@ -92,6 +189,83 @@ Base: KDE Discover `v6.5.6`.
 
 ### Changed
 
+- Sources: Flathub is one switch (on: the remote is added, off: it is
+  removed), with the Flatpak logo; the "Add Flathub" button is gone.
+- Explore: the categories come first, the selection of the distribution
+  after them (owner's request of 12 Dec.).
+- About: "Based on KDE Discover 6.5.6" is shown at the top of the page,
+  under the name of the program, and no longer only in the credits.
+- The button that deletes the data left by a removed Flatpak application
+  says "Delete" ("Supprimer") instead of "Delete settings and user data";
+  the sentence above it says what is deleted.
+
+- Sources page in plain words (owner, 10 Dec.). The main page has the
+  Flatpak remotes with a "View Applications" button, "Mageia" as an
+  information, one switch "Non-free software and codecs" (Nonfree, Tainted
+  and their updates together), a "32-bit Software" section with two
+  switches, one line "Hardware updates (firmware)" and "Advanced
+  Settings…". A group that is partly on says so and one click aligns it;
+  its repositories are changed one after the other. The names and
+  descriptions are in one table, `SoukSourceLabels.qml`. The firmware card
+  is titled "Hardware" instead of the name of the fwupd backend.
+  From the first Sources page of Emporium (itself `SourcesPage.qml` of
+  Discover):
+  - kept: the messages of the backends, the confirmation dialogs, the
+    actions of a backend ("Add Flathub"), one switch per source for a
+    distribution the table does not know;
+  - moved to "Advanced Settings…": one switch per repository, the buttons
+    that change the priority of a source, "Add Source…", removing a source,
+    the filter by the search field (typing on the main page now searches
+    applications);
+  - replaced: the "Show contents" arrow by the "View Applications" button,
+    "Show all repositories" by "Advanced Settings…", the six named
+    repositories of Mageia by the groups;
+  - dropped: a repository that is on is no longer listed on the main page
+    when it belongs to no group (the button of the advanced settings says
+    how many such sources are on).
+  Checked on the dummy backend and on the Flatpak and apt backends of an
+  Ubuntu 26.04 container; not on the dnf5 backend of Mageia.
+- Icon redrawn: the sign fills the square, without the bubbles, the post on
+  the left edge and a larger panel (`docs/screenshots/icon-compare.png`).
+- The links of the About page, the metainfo file and the README point to
+  github.com/VertOurs/Emporium.
+- The menu has "Preferences" (Ctrl+Shift+,: preferred source, reviews,
+  updates), "Sources" (Flatpak remotes and repositories), "Keyboard
+  Shortcuts" (Ctrl+Alt+,, a dialog listing them) and "About". They replace
+  "Show Reviews" and "Settings", whose two tabs (General, Repositories)
+  became the first two entries; the shortcut Ctrl+Shift+, now opens
+  Preferences, and a search in Preferences no longer switches to the
+  repositories. Owner's request, 8 Dec.
+- The window title is "Emporium" alone, without the name of the page.
+- Installed is in sections by type, as Updates: applications, add-ons
+  (wallpapers, codecs…), application support (Flatpak runtimes), system
+  software. Owner's request, 8 Dec.
+
+- RPM progress never goes back within a transaction: the dnf5 backend
+  reports 50 % then 0 at the start of a download (debug log of an install of
+  KMines on the owner's machine).
+- Flatpak: the progress bar is weighted by download size instead of giving
+  each operation (runtime, extension, application) the same share. With the
+  sizes of a real install of Pinta (8 operations), the bar now goes from 29
+  to 78 % while the GNOME runtime downloads, instead of 75 to 87 %. Unit test
+  `FlatpakProgressTest`; not yet seen on a real install.
+- A running task always shows a sign of life: the frame of its bar from 0 %,
+  a segment that slides while nothing is known, then a light that sweeps the
+  filled part. On the Updates page the window footer now shows the overall
+  progress ("Tasks"), whose bar moves (indeterminate) while nothing is known
+  yet. The indicator is checked by `tools/tests/interactions.qml`; none of
+  it was seen yet on the owner's machine.
+- Compact header: when the window is too narrow for the search field and the
+  tabs (the default size is), the search field folds into a button and the
+  tabs stay at the top. Ctrl+F or the button shows the field in place of the
+  tabs; Return, Escape, leaving the field or changing tab folds it again. The
+  tabs move to the footer only under that. Keyboard path in
+  `tools/tests/interactions.qml`; not yet seen on the owner's machine.
+- Removing an RPM application no longer lists the libraries that go with it.
+  The question comes only when other applications are removed too, names
+  them (at most 10) and explains in plain words what happens to them. An
+  installation that removes packages still asks the question of Discover.
+  Unit test `RemovalConfirmationTest`; not yet seen on a real removal.
 - New look of the Explore page: tiles and cards without outline, category
   tiles tinted with the colours of the colour scheme and symbolic icons,
   tabs as pills in the header. On a wide window the category tiles are
@@ -114,6 +288,11 @@ Base: KDE Discover `v6.5.6`.
 
 ### Removed
 
+- The Install button of the rows of search results and category lists: it
+  installed from the preferred source without the choice of sources of the
+  application page (owner's request, 2026-12-08). Return or a click on the
+  row opens that page, as before; a running task still shows its progress
+  in the row.
 - From the home page of Discover: the featured banner, "Most Popular" (the
   most reviewed applications of the ODRS server), "Editor's Choice" (a list
   fetched from autoconfig.kde.org) and "Newly Published & Recently Updated".

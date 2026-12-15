@@ -102,6 +102,8 @@ private:
     GCancellable *m_cancellable;
     FlatpakTransaction *m_transaction = nullptr;
     int m_progress = 0;
+    // Bytes transferred by each operation of m_transaction, by index (Emporium)
+    QList<quint64> m_transferredBytes;
     quint64 m_speed = 0;
     QString m_errorMessage;
     const Transaction::Role m_role;

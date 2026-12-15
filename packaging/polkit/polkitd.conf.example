@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: 2026 VertOurs (Raphaël Perrin)
+# SPDX-License-Identifier: CC0-1.0
+#
+# Optional. NOT installed by the build. Read docs/POLKIT.md first.
+#
+# polkit 127 and later read /etc/polkit-1/polkitd.conf (polkitd.conf(5)).
+# ExpirationSeconds is how long a password typed for an "auth_admin_keep" or
+# "auth_self_keep" action is remembered; the default is 300 (5 minutes).
+# It applies to every program that uses polkit, not only to Emporium.
+#
+# To use it, as root:
+#   install -m 644 polkitd.conf.example /etc/polkit-1/polkitd.conf
+#   systemctl restart polkit
+[Polkitd]
+ExpirationSeconds=3600

@@ -64,7 +64,7 @@ public:
                     return;
                 }
 
-                setRemoteLoaded(requestedDisabled);
+                setRemoteLoaded(!requestedDisabled); // Emporium (lot 12): Discover had it the other way round, see STATE.md
             }
         }
         QStandardItem::setData(value, role);
@@ -177,10 +177,12 @@ bool FlatpakSourcesBackend::addSource(const QString &id)
 
     if (flatpakrepoUrl.isLocalFile()) {
         auto stream = new ResultsStream(QStringLiteral("FlatpakSource-") + flatpakrepoUrl.toDisplayString());
-        backend->addSourceFromFlatpakRepo(flatpakrepoUrl, stream);
+        // Emporium (lot 12): connected before the file is read. Discover connected after, and the
+        // answer, which comes at once for a local file, was lost: nothing was added.
         connect(stream, &ResultsStream::resourcesFound, this, [addSource](const QVector<StreamResult> &res) {
             addSource(res.constFirst());
         });
+        backend->addSourceFromFlatpakRepo(flatpakrepoUrl, stream);
     } else {
         AbstractResourcesBackend::Filters filter;
         filter.resourceUrl = flatpakrepoUrl;
@@ -448,5 +450,7 @@ void FlatpakSourcesBackend::proceed()
 {
     m_proceedFunctions.pop()();
 }
+
+#include "FlatpakRemotesSync.h" // Emporium (lot 12): FlatpakSourcesBackend::syncRemotes()
 
 #include "moc_FlatpakSourcesBackend.cpp"

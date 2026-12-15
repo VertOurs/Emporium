@@ -4,7 +4,7 @@
 """Check that po/fr/emporium.po holds exactly the strings of the "emporium" domain.
 
 The strings of Emporium itself are requested with i18nd("emporium", …) and
-its variants in the QML and C++ files of discover/. There is no extraction
+its variants in the QML and C++ files of discover/ and libdiscover/. There is no extraction
 step (Messages.sh belongs to KDE's translation system): the French catalogue
 is kept by hand and this script, run by tools/check.sh, fails when a string
 is missing from it, left untranslated, or no longer used.
@@ -30,6 +30,9 @@ def unescape(text: str) -> str:
 def code_strings() -> set:
     found = set()
     files = list((ROOT / "discover").rglob("*.qml")) + list((ROOT / "discover").rglob("*.cpp"))
+    files += list((ROOT / "libdiscover").rglob("*.cpp")) + list((ROOT / "libdiscover").rglob("*.h"))
+    # the pages the backends bring (FlatpakRemoveData.qml)
+    files += list((ROOT / "libdiscover").rglob("*.qml"))
     for path in files:
         for match in CALL.finditer(path.read_text(encoding="utf-8")):
             function, first, second = match.group(1).lstrip("x"), match.group(2), match.group(3)

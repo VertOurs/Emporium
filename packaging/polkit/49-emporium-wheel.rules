@@ -1,0 +1,40 @@
+// SPDX-FileCopyrightText: 2026 VertOurs (Raphaël Perrin)
+// SPDX-License-Identifier: CC0-1.0
+//
+// Optional polkit rule for Emporium. NOT installed by the build: the owner of
+// the machine decides. Read docs/POLKIT.md first (options, risks).
+//
+// What it does: a member of the group "wheel", sitting at the machine (active
+// and local session), installs and updates packages through PackageKit without
+// typing a password. Everybody else, and remote sessions, keep the default
+// behaviour (administrator password).
+//
+// What it does not change: packages that are not signed by a trusted key
+// (package-install-untrusted), new signing keys, a distribution upgrade and
+// repairs still ask for the password. Flatpak has its own rule, shipped by
+// Flatpak itself (org.freedesktop.Flatpak.rules).
+//
+// To use it, as root:
+//   usermod -aG wheel <user>        (then log out and in again)
+//   install -m 644 49-emporium-wheel.rules /etc/polkit-1/rules.d/
+// To undo: remove the file. polkitd reads the directory again by itself.
+//
+// The file name starts with 49 so that it is read before 50-default.rules;
+// the first rule that answers wins (polkit(8), "AUTHORIZATION RULES").
+
+polkit.addRule(function(action, subject) {
+    var allowed = [
+        "org.freedesktop.packagekit.package-install",
+        "org.freedesktop.packagekit.system-update"
+        // Uncomment to also remove packages and to enable or disable
+        // repositories without a password (add a comma to the line above):
+        // "org.freedesktop.packagekit.package-remove",
+        // "org.freedesktop.packagekit.system-sources-configure"
+    ];
+    if (allowed.indexOf(action.id) >= 0 &&
+        subject.active == true && subject.local == true &&
+        subject.isInGroup("wheel")) {
+        return polkit.Result.YES;
+    }
+    return polkit.Result.NOT_HANDLED;
+});

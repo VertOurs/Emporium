@@ -7,6 +7,7 @@
 
 #include "FlatpakTransactionThread.h"
 #include "FlatpakJobTransaction.h"
+#include "FlatpakProgress.h"
 #include "FlatpakResource.h"
 #include "libdiscover_backend_flatpak_debug.h"
 
@@ -40,6 +41,19 @@ void FlatpakTransactionThread::progress_changed_cb(FlatpakTransactionProgress *p
 {
     auto obj = static_cast<FlatpakTransactionThread *>(user_data);
 
+    // Emporium: the operations and their progress, to see why the bar jumps
+    // (lot 8); debug level
+    if (LIBDISCOVER_BACKEND_FLATPAK_LOG().isDebugEnabled()) {
+        g_autolist(GObject) allOps = flatpak_transaction_get_operations(obj->m_transaction);
+        g_autoptr(FlatpakTransactionOperation) currentOp = flatpak_transaction_get_current_operation(obj->m_transaction);
+        qCDebug(LIBDISCOVER_BACKEND_FLATPAK_LOG) << "progress: operation" << g_list_index(allOps, currentOp) + 1 << "of" << g_list_length(allOps)
+                                                 << (currentOp ? flatpak_transaction_operation_get_ref(currentOp) : "?") << "download size"
+                                                 << (currentOp ? flatpak_transaction_operation_get_download_size(currentOp) : 0) << "progress"
+                                                 << flatpak_transaction_progress_get_progress(progress) << "estimating"
+                                                 << bool(flatpak_transaction_progress_get_is_estimating(progress)) << "bytes"
+                                                 << flatpak_transaction_progress_get_bytes_transferred(progress);
+    }
+
     if (flatpak_transaction_progress_get_is_estimating(progress)) {
         Q_EMIT obj->statusChanged(Transaction::SetupStatus);
         return;
@@ -50,7 +64,20 @@ void FlatpakTransactionThread::progress_changed_cb(FlatpakTransactionProgress *p
     g_autolist(GObject) ops = flatpak_transaction_get_operations(obj->m_transaction);
     g_autoptr(FlatpakTransactionOperation) op = flatpak_transaction_get_current_operation(obj->m_transaction);
     const int idx = g_list_index(ops, op);
-    obj->setProgress(qMin<int>(99, (100 * idx + flatpak_transaction_progress_get_progress(progress)) / g_list_length(ops)));
+    // Emporium: shares weighted by download size (FlatpakProgress.h)
+    QList<quint64> sizes;
+    for (GList *l = ops; l; l = l->next) {
+        sizes << flatpak_transaction_operation_get_download_size(FLATPAK_TRANSACTION_OPERATION(l->data));
+    }
+    if (idx >= 0) {
+        if (obj->m_transferredBytes.size() < sizes.size()) {
+            obj->m_transferredBytes.resize(sizes.size(), 0);
+        }
+        obj->m_transferredBytes[idx] = qMax(obj->m_transferredBytes.at(idx), flatpak_transaction_progress_get_bytes_transferred(progress));
+    }
+    const int overall = FlatpakProgress::overall(sizes, obj->m_transferredBytes, idx, flatpak_transaction_progress_get_progress(progress));
+    qCDebug(LIBDISCOVER_BACKEND_FLATPAK_LOG) << "progress: overall" << overall;
+    obj->setProgress(overall);
 
 #ifdef FLATPAK_VERBOSE_PROGRESS
     guint64 start_time = flatpak_transaction_progress_get_start_time(progress);
@@ -205,6 +232,7 @@ bool FlatpakTransactionThread::setupTransaction()
 
     g_autoptr(GError) localError = nullptr;
     g_cancellable_reset(m_cancellable);
+    m_transferredBytes.clear();
     m_transaction = flatpak_transaction_new_for_installation(m_installation, m_cancellable, &localError);
     if (localError) {
         m_initializationErrorMessage = QString::fromUtf8(localError->message);
