@@ -10,6 +10,14 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
+- **Quality lot, point in progress: 1** (branch `claude/lot-qualite`, pull
+  request "Lot qualité : CI obligatoire, recette automatique, sanitizers"
+  into `Main`). Started on 15 Dec. from `origin/Main` (`6e0ceff6a`), with
+  `origin/chore/github-quality` (pull request 8) merged in: `git merge`,
+  one conflict, in `README.md` (kept the structure of pull request 8; the
+  status paragraph and the "Explore" line now say what `Main` says: the
+  owner's tests in a VM, categories above the selection). Points done:
+  none yet. Details: "Quality lot (15 Dec.)" below.
 - 15 Dec. 2026: lots 7 to 12 are in `Main`. Proof: on GitHub, pull
   requests #11 (into `claude/lot11-finishing`), #10 and #2 (into `Main`)
   merged by the owner with "Squash and merge" on 15 Dec.; `Main` at
@@ -37,6 +45,26 @@ proves it, or says "not verified".
 - To check a change: `tools/check.sh` (add `--screenshots` when the interface
   changed on purpose), inside the `mageia:10` container described under
   "Session of 14 Dec.", "Bench".
+
+## Quality lot (15 Dec.)
+
+Brief of the owner (15 Dec.): a change must no longer break what exists
+without the CI saying so, and the manual acceptance test (13 points on
+15 Dec.) must become a short check, once per version. Eight points, in
+order; this section has one heading per point.
+
+### Bench of the quality lot
+
+Same bench as "Session of 14 Dec.", "Bench", made again on 15 Dec. in the
+session's machine:
+
+- Image: `public.ecr.aws/docker/library/mageia:10@sha256:384eb924d1ee…`
+  (`docker pull`; `registry-1.docker.io` answered "429 Too Many Requests"
+  for the same digest, the mirror of Amazon serves the same index: same
+  digest printed by `docker images --digests`).
+- The session started with the Mageia mirror and `dl.flathub.org` refused
+  by its network proxy (403); they answered 200 a minute later (`curl`,
+  15 Dec. 11:55 UTC), nothing changed in the repository for that.
 
 ## Session of 14 Dec. (lot 12, fixes of the acceptance test of 12 Dec.)
 
