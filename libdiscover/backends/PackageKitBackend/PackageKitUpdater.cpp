@@ -724,11 +724,9 @@ bool PackageKitUpdater::isProgressing() const
 
 void PackageKitUpdater::cancel()
 {
-    if (m_transaction && !CancelOutcome::cancellable(m_transaction)) { // Emporium (lot 13): never while polkit is asked, see CancelPolicy.h
-        qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "PackageKitUpdater: Cancel asked while it cannot be used: ignored";
-    } else if (m_transaction) {
+    if (m_transaction && CancelOutcome::cancellable(m_transaction)) { // Emporium (lot 13): never while polkit is asked, see CancelPolicy.h
         m_transaction->cancel();
-    } else {
+    } else if (!m_transaction) { // Emporium (lot 13): a transaction that cannot be cancelled goes on
         setProgressing(false);
     }
 }
