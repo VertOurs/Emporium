@@ -29,8 +29,9 @@ proves it, or says "not verified".
   found is lot 13 in `ROADMAP.md`. The owner chose option 3 of
   `docs/POLKIT.md` (keep the authorisation for 1 hour); how to offer it is
   open.
-- Next: lot 13 (`ROADMAP.md`), not before the weekend of 19 Dec. (the
-  owner paused development on 15 Dec.). The owner sorts its points first.
+- Next: the quality lot, then lot 13 (`ROADMAP.md`), not before the
+  weekend of 19 Dec. (the owner paused development on 15 Dec.). The owner
+  sorts the points of lot 13 first.
 - urpmi is banned (owner's rule, 12 Dec.): dnf (dnf5) only, in the code, the
   scripts, the documentation and the test commands.
 - To check a change: `tools/check.sh` (add `--screenshots` when the interface

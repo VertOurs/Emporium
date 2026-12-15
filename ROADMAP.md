@@ -11,7 +11,8 @@ Ce qui n'est pas écrit ici n'est pas décidé.
 
 **Où on en est.** Les lots 7 à 12 sont dans `Main` (« Lot 7 à 12 (#2) »,
 15 déc.). Le développement est en pause : il reprend au plus tôt le
-week-end du 19 déc., avec le lot 13. Les sessions partent de `Main`.
+week-end du 19 déc., avec le lot qualité, puis le lot 13. Les sessions
+partent de `Main`.
 
 ## Fait et vu par le propriétaire
 
@@ -34,9 +35,33 @@ Recettes des 12 et 15 déc. dans une VM Mageia 10 neuve (Plasma).
 
 ## V1 : ce qui reste
 
+### Lot qualité (avant le lot 13)
+
+But : qu'un changement ne puisse plus casser l'existant sans que la CI le
+dise, et réduire la recette manuelle à un contrôle court par version.
+Choix du propriétaire, 15 déc.
+
+1. CI sur chaque demande de fusion : la CI de la PR 8 (lint, puis
+   `tools/check.sh` dans `mageia:10`), reprise dans ce lot. Le contrôle
+   « test » devient obligatoire dans le ruleset de `Main`.
+2. Recette automatique : les scénarios de `tools/tests/real` tournent dans
+   la CI, avec le vrai PackageKit et un polkit qui journalise chaque
+   demande. Chaque point automatisable des recettes des 12 et 15 déc. a son
+   scénario.
+3. Règle de non-régression dans `CLAUDE.md` : un défaut trouvé en recette
+   devient d'abord un test qui échoue, puis il est corrigé.
+4. Au-dessus du standard, sur les seuls fichiers d'Emporium : détecteurs
+   d'erreurs mémoire (ASan, UBSan) pendant les tests, analyse statique
+   (clang-tidy) bloquante, couverture de code qui ne peut pas baisser.
+5. Captures : la CI produit un rapport avant/après des captures.
+6. Recette manuelle de version : la liste courte de ce qu'une CI ne peut
+   pas voir (vraie fenêtre de mot de passe, rendu sur un vrai écran), dans
+   `docs/TESTING.md`.
+
 ### Lot 13 : corrections de la recette du 15 déc.
 
-Le propriétaire trie ces points avant la session.
+Le propriétaire trie ces points avant la session. Chaque défaut devient
+d'abord un test qui échoue (règle du lot qualité).
 
 1. Annuler pendant la demande de mot de passe : la fenêtre reste ouverte,
    puis PackageKit plante. C'est un bogue de PackageKit 1.3.5, corrigé en
@@ -80,9 +105,8 @@ machine, pas livré par défaut : dire comment le proposer), et confirmer D4
 
 ### Dépôt et publication
 
-- Hygiène du dépôt : fusion de la PR 8 (CI, modèles, CONTRIBUTING ; un
-  conflit est attendu dans README.md), en-têtes SPDX au nom de VertOurs,
-  `tools/check.sh` dans la CI.
+- Hygiène du dépôt : en-têtes SPDX au nom de VertOurs dans tous les
+  fichiers d'Emporium.
 - README fini, avec de vraies captures prises dans la VM, avant la
   publication de la V1.
 - Préfixe privé `/usr/lib64/emporium` et paquet RPM installable à côté de
