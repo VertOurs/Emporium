@@ -30,8 +30,8 @@ proves it, or says "not verified".
   `docs/POLKIT.md` (keep the authorisation for 1 hour); how to offer it is
   open.
 - Next: the quality lot, then lot 13 (`ROADMAP.md`), each in an
-  autonomous session; the owner, mostly away until the weekend of 19 Dec.,
-  merges each pull request when he can.
+  autonomous session; the owner is mostly away until the weekend of
+  19 Dec. and merges each pull request as time allows.
 - urpmi is banned (owner's rule, 12 Dec.): dnf (dnf5) only, in the code, the
   scripts, the documentation and the test commands.
 - To check a change: `tools/check.sh` (add `--screenshots` when the interface

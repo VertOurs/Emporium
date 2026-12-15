@@ -12,7 +12,7 @@ Ce qui n'est pas écrit ici n'est pas décidé.
 **Où on en est.** Les lots 7 à 12 sont dans `Main` (« Lot 7 à 12 (#2) »,
 15 déc.). Le propriétaire est peu disponible jusqu'au week-end du
 19 déc. : les lots continuent en sessions autonomes, d'abord le lot
-qualité, puis le lot 13, et il fusionne quand il peut. Les sessions
+qualité, puis le lot 13 ; chaque fusion se fait dès que possible. Les sessions
 partent de `Main`.
 
 ## Fait et vu par le propriétaire
