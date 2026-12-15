@@ -10,8 +10,9 @@ Le périmètre de la V1 reprend les choix du propriétaire du 13 et du 15 déc.
 Ce qui n'est pas écrit ici n'est pas décidé.
 
 **Où on en est.** Les lots 7 à 12 sont dans `Main` (« Lot 7 à 12 (#2) »,
-15 déc.). Le développement est en pause : il reprend au plus tôt le
-week-end du 19 déc., avec le lot qualité, puis le lot 13. Les sessions
+15 déc.). Le propriétaire est peu disponible jusqu'au week-end du
+19 déc. : les lots continuent en sessions autonomes, d'abord le lot
+qualité, puis le lot 13, et il fusionne quand il peut. Les sessions
 partent de `Main`.
 
 ## Fait et vu par le propriétaire
