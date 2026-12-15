@@ -793,7 +793,7 @@ Item {
             // The line of Flathub belongs to the Flatpak backend; for this test it is pointed at the
             // dummy backend, which adds and removes a source named "flathub" at once. The real thing
             // (a password, a download) is checked with tools/tests/real/flathub-switch.qml.
-            name: "Sources: Flathub is one switch: Space asks where to install (for me only by default) and Return adds it, Space removes it, Space and Return add it again; it is not listed a second time",
+            name: "Sources: Flathub is one switch: Space asks where to install (for me only by default, also after \"for the whole computer\" was chosen) and Return adds it, Space removes it, Space and Return add it again; it is not listed a second time",
             steps: [
                 () => {
                     appRoot.currentTopLevel = appRoot.topSourcesComp;
@@ -822,6 +822,29 @@ Item {
                 () => {
                     const forAll = findItem(appRoot.overlay, item => item.objectName === "flatpakForAllUsers");
                     verify(forAll.checked, "Down chooses \"For the whole computer\"");
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    verify(page.flathubSource !== null, "Return added the remote");
+                    verify(DiscoverApp.DiscoverSettings.flatpakForAllUsers, "for the whole computer");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    verify(page.flathubSource === null, "Space removed the remote");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    // Lot 13, point 4 (owner, 2026-12-15): the question came back with the last
+                    // answer, "For the whole computer", under a text that recommends the other one
+                    const forMe = findItem(appRoot.overlay, item => item.objectName === "flatpakForMeOnly");
+                    verify(forMe !== null && forMe.visible, "Space opened the question again");
+                    verify(forMe.checked, "\"For me only\" is chosen again, although the last answer was \"For the whole computer\"");
+                    verify(!findItem(appRoot.overlay, item => item.objectName === "flatpakForAllUsers").checked, "and the other choice is not");
+                    verify(forMe.activeFocus, "and it has the keyboard focus");
+                    key(Qt.Key_Down);
+                },
+                () => {
+                    verify(findItem(appRoot.overlay, item => item.objectName === "flatpakForAllUsers").checked, "Down chooses \"For the whole computer\"");
                     key(Qt.Key_Up);
                 },
                 () => {
