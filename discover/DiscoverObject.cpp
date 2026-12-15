@@ -597,6 +597,8 @@ public:
         : QObject(engine)
     {
         connect(engine, &QQmlEngine::quit, this, &DiscoverTestExecutor::finish, Qt::QueuedConnection);
+        // Emporium: Qt.exit(code) in a test script ends the program with that code (tools/tests/real/Verdict.qml)
+        connect(engine, &QQmlEngine::exit, qGuiApp, &QCoreApplication::exit, Qt::QueuedConnection);
 
         QQmlComponent *component = new QQmlComponent(engine, url, engine);
         m_testObject = component->create(engine->rootContext());

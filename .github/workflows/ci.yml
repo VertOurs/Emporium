@@ -49,11 +49,11 @@ jobs:
 
   check:
     runs-on: ubuntu-26.04
-    timeout-minutes: 120
+    timeout-minutes: 60
     container:
       # mageia:10 pinned by digest: the index published on 2026-12-01, read
       # from registry-1.docker.io on 2026-12-13. Dependabot does not track
-      # it: bump it by hand.
+      # it: bump it by hand, in every job of this file.
       image: docker.io/library/mageia:10@sha256:384eb924d1eea66f835e87aaed1463316da5e8c4b58fdf96831060e783b3db0c
     steps:
       # The image has no git: without it actions/checkout downloads an
@@ -64,28 +64,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      # The package lists of tools/build-mageia.sh, installed with dnf, never
-      # urpmi (owner's rule of 2026-12-12). Once "tools/build-mageia.sh deps"
-      # uses dnf, this step can call it instead.
       - name: Install the build dependencies
-        run: |
-          eval "$(sed -n -e '/^TOOLS=(/,/)$/p' -e '/^BUILD_REQUIRES=(/,/^)$/p' -e '/^RUNTIME=(/p' tools/build-mageia.sh)"
-          dnf install -y "${TOOLS[@]}" "${BUILD_REQUIRES[@]}" "${RUNTIME[@]}"
-      # The image ships the locales package without its files, and Qt wants a
-      # UTF-8 locale ("Test bench" in docs/internal/STATE.md). English: the
-      # keyboard paths are written for the English interface.
-      - name: Restore the English locales
-        run: |
-          dnf upgrade -y locales locales-en
-          dnf reinstall -y locales locales-en
-          locale -a | grep -i -E '^en_US\.utf-?8$'
-      # As root, the keyboard paths that use a shortcut fail ("Test bench"
-      # in docs/internal/STATE.md).
+        run: tools/ci-setup.sh
       - name: Run tools/check.sh as an unprivileged user
-        run: |
-          useradd --create-home ci
-          chown -R ci: "$GITHUB_WORKSPACE"
-          runuser -u ci -- env HOME=/home/ci EMPORIUM_LOCALE=en_US.UTF-8 tools/check.sh
+        run: runuser -u ci -- env HOME=/home/ci EMPORIUM_LOCALE=en_US.UTF-8 tools/check.sh
       - name: Keep the logs of tools/check.sh
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -93,18 +75,66 @@ jobs:
           name: check-logs
           path: build-check/check-logs/
           if-no-files-found: ignore
+      # The "real" job runs this build: one compilation for both jobs. A tar
+      # file, so that the programs stay executable.
+      - name: Pack the build for the "real" job
+        run: tar -C build-check -cf build-check.tar prefix prefix.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-check
+          path: build-check.tar
+          retention-days: 1
+
+  # The acceptance test a machine can do, on the real PackageKit (dnf5) and
+  # the real Flatpak with Flathub: tools/check-real.sh. It installs and
+  # removes packages in this container, which is thrown away.
+  real:
+    needs: check
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    container:
+      image: docker.io/library/mageia:10@sha256:384eb924d1eea66f835e87aaed1463316da5e8c4b58fdf96831060e783b3db0c
+    steps:
+      - name: Install git
+        run: dnf install -y git-core
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Install the build dependencies
+        run: tools/ci-setup.sh
+      # Same path as in the "check" job (the workspace of a container job):
+      # prefix.sh holds absolute paths.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: build-check
+      - name: Unpack the build of the "check" job
+        run: |
+          mkdir -p build-check
+          tar -C build-check -xf build-check.tar
+          chown -R ci: build-check
+      - name: Run tools/check-real.sh
+        run: EMPORIUM_REAL_USER=ci tools/check-real.sh
+      - name: Keep the logs of tools/check-real.sh
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: real-logs
+          path: build-check/real-logs/
+          if-no-files-found: ignore
 
   # One stable check name for the ruleset of Main to require: "test". It
   # passes only when every job above passed.
   test:
-    needs: [lint, check]
+    needs: [lint, check, real]
     if: always()
     runs-on: ubuntu-26.04
     steps:
       - env:
           LINT: ${{ needs.lint.result }}
           CHECK: ${{ needs.check.result }}
+          REAL: ${{ needs.real.result }}
         run: |
-          echo "lint: $LINT, check: $CHECK"
+          echo "lint: $LINT, check: $CHECK, real: $REAL"
           test "$LINT" = success
           test "$CHECK" = success
+          test "$REAL" = success

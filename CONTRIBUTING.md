@@ -72,6 +72,11 @@ a headless start of every page, the keyboard paths of
 every step. As root, the keyboard paths that use a shortcut fail (see
 "Test bench" in `docs/internal/STATE.md`).
 
+A change to the PackageKit or Flatpak code, or to a page that talks to them,
+is also checked on the real backends, in a throw-away `mageia:10` container
+only (it installs and removes packages): `tools/check-real.sh`, as root,
+after `tools/check.sh`. `docs/TESTING.md` lists its scenarios.
+
 The lint of the continuous integration can be run locally with the
 versions it pins:
 
@@ -95,10 +100,11 @@ request and on `Main`:
 |---|---|
 | `lint` | `reuse lint-file` on the added files, `shellcheck tools/*.sh` |
 | `check` | `tools/check.sh` in a `mageia:10` container, as an unprivileged user, with the test backend |
-| `test` | passes only when `lint` and `check` passed: the one check for the ruleset of `Main` to require |
+| `real` | `tools/check-real.sh` in the same container image, on the build of `check`: the scenarios of `docs/TESTING.md` ("Scripts on the real backends") on the real PackageKit and Flatpak |
+| `test` | passes only when every job above passed: the one check for the ruleset of `Main` to require |
 
-It does not render the screenshots and never uses the real PackageKit or
-Flatpak: those stay manual (`docs/TESTING.md`).
+What stays manual is listed in `docs/TESTING.md` ("Acceptance test: what is
+automatic").
 
 ## Commits
 

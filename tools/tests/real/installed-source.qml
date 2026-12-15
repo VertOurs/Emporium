@@ -17,7 +17,9 @@ import org.kde.discover as Discover
  * search for "kcolorchooser" lists (one entry per application, then every
  * source, then the installed ones), then what the page of the application
  * shows. Expected: one entry in the search, from Mageia and installed; the
- * same in the installed ones; the page shows Mageia with a Remove button. Lines start with "installed-source:".
+ * same in the installed ones; the page shows Mageia with a Remove button.
+ * The script checks it and ends with "RESULT: PASS" and code 0, or "RESULT:
+ * FAIL" and code 1. Lines start with "installed-source:".
  */
 Item {
     id: root
@@ -46,13 +48,25 @@ Item {
         return null;
     }
 
-    function list(model: var, what: string): void {
+    // The rows of the model that are KColorChooser
+    function list(model: var, what: string): var {
         const rows = [];
+        const ours = [];
         for (let row = 0; row < model.rowCount(); row++) {
             const resource = model.data(model.index(row, 0), Discover.ResourcesProxyModel.ApplicationRole);
-            rows.push(`${resource.name} from ${resource.displayOrigin}${resource.isInstalled ? " (installed)" : ""}`);
+            const text = `${resource.name} from ${resource.displayOrigin}${resource.isInstalled ? " (installed)" : ""}`;
+            rows.push(text);
+            if (resource.name === "KColorChooser") {
+                ours.push(text);
+            }
         }
         console.log("installed-source:", what, rows.length, "->", rows.join("; "));
+        return ours;
+    }
+
+    Verdict {
+        id: verdict
+        tag: "installed-source:"
     }
 
     Discover.ResourcesProxyModel {
@@ -86,9 +100,15 @@ Item {
         id: afterSearch
         interval: 10000
         onTriggered: {
-            root.list(merged, `search "${root.words}", one entry per application:`);
-            root.list(everySource, `search "${root.words}", every source:`);
-            root.list(installed, `installed applications matching "${root.words}":`);
+            const entries = root.list(merged, `search "${root.words}", one entry per application:`);
+            verdict.check(entries.join("; ") === "KColorChooser from Mageia (installed)",
+                          `the search lists KColorChooser once, from Mageia and installed: "${entries.join("; ")}"`);
+            const all = root.list(everySource, `search "${root.words}", every source:`);
+            verdict.check(all.length === 2 && all.includes("KColorChooser from Mageia (installed)") && all.some(row => row.startsWith("KColorChooser from Flathub")),
+                          `the two sources are Mageia (installed) and Flathub: "${all.join("; ")}"`);
+            const mine = root.list(installed, `installed applications matching "${root.words}":`);
+            verdict.check(mine.join("; ") === "KColorChooser from Mageia (installed)",
+                          `the installed applications list it once, from Mageia: "${mine.join("; ")}"`);
             app.openApplication(root.application);
             afterPage.start();
         }
@@ -101,7 +121,9 @@ Item {
             const resource = root.page?.application;
             console.log("installed-source: page of", resource?.name, "shows the source", resource?.displayOrigin,
                         resource?.isInstalled ? "(installed)" : "(not installed)", "- main button:", button?.text ?? "none");
-            Qt.quit();
+            verdict.check(resource?.displayOrigin === "Mageia" && resource?.isInstalled === true, "the page shows the installed source, Mageia");
+            verdict.check(button?.text === i18n("Remove"), `its main button is "${i18n("Remove")}": "${button?.text ?? "none"}"`);
+            verdict.end();
         }
     }
 }

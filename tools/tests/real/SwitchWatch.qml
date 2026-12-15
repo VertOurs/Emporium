@@ -8,10 +8,13 @@ import QtQuick
 import org.kde.discover as Discover
 
 /*
- * The work of group-switch.qml and flathub-switch.qml: on the Sources page,
- * click the line named "line" "clicks" times, each click once the line has
- * been idle for "pause" milliseconds, and print every change of what the
- * line shows (switch, sign of work, count, description) and of the sources.
+ * The work of group-switch.qml and of the flathub-switch scripts: on the
+ * Sources page, click the line named "line" "clicks" times, each click once
+ * the line has been idle for "pause" milliseconds, and print every change of
+ * what the line shows (switch, sign of work, count, description) and of the
+ * sources. The script checks what docs/TESTING.md expects of a switch for
+ * something slow and ends with "RESULT: PASS" and code 0, or "RESULT: FAIL"
+ * and code 1.
  */
 Item {
     id: root
@@ -27,6 +30,21 @@ Item {
     // The answer given when the line of Flathub asks where to install
     property bool forAllUsers: false
 
+    // What the script expects.
+    // The switch at the start: "on", "off", or "" when it is not checked
+    property string expectedStart: ""
+    // The count next to the sign of work goes from 1 to this number ("1 of 4"… "4 of 4"); 0: no count
+    property int expectedCount: 0
+    // The sign of work shows right after each click (a group of repositories), or only
+    // after the clicks that turn the line on (Flathub: removing the remote takes no time)
+    property bool busyWhenTurningOff: true
+    // The page asks where to install each time the line is turned on
+    property bool expectedQuestion: false
+    // After the last click, the sources that are on are the ones of the start
+    property bool expectedSameSourcesAtEnd: false
+    // After the last click, a new query finds applications of this origin; "": not checked
+    property string expectedApplicationsFrom: ""
+
     readonly property Item page: appRoot?.pageStack.currentItem ?? null
     property Item row: null
     property double startedAt: Date.now()
@@ -35,6 +53,17 @@ Item {
     property double idleSince: 0
     property int waited: 0
     property bool answered: false
+
+    // What was seen since the last click
+    property bool checkedAtClick: false
+    property bool clickPending: false
+    property bool busySeen: false
+    property bool signSeen: false
+    property bool movedWhileBusy: false
+    property var countsSeen: []
+    property string sourcesAtStart: ""
+    property var query: null
+    property int queryWaited: 0
 
     function findItem(item: Item, accept: var): Item {
         if (!item) {
@@ -73,6 +102,67 @@ Item {
         return `${on.length} of ${count} sources on: ${on.join(" ")}`;
     }
 
+    // What the click that has just settled did, against what is expected
+    function judgeClick(): void {
+        const click = `click ${root.done}`;
+        const turnedOn = !root.checkedAtClick;
+        verdict.check(root.row.checked === turnedOn,
+                      `${click}: the switch moved to ${turnedOn ? "ON" : "off"} once the work was over`);
+        verdict.check(!root.movedWhileBusy, `${click}: the switch did not move while the line was busy`);
+        if (turnedOn || root.busyWhenTurningOff) {
+            verdict.check(root.busySeen && root.signSeen, `${click}: the sign of work showed`);
+        }
+        if (root.expectedCount > 0) {
+            // "1 of 4", "2 of 4"…: the first number of each text, in the order seen
+            const numbers = root.countsSeen.map(text => parseInt(text.match(/\d+/)?.[0] ?? "0"));
+            const wanted = Array.from({ length: root.expectedCount }, (unused, index) => index + 1);
+            verdict.check(numbers.join(",") === wanted.join(","),
+                          `${click}: the count went from 1 to ${root.expectedCount}: saw "${root.countsSeen.join('", "')}"`);
+        }
+        if (root.expectedQuestion && turnedOn) {
+            verdict.check(root.answered, `${click}: the page asked where to install`);
+        }
+    }
+
+    function finish(): void {
+        if (root.expectedSameSourcesAtEnd) {
+            const now = root.sources();
+            verdict.check(now === root.sourcesAtStart, `the sources that are on are those of the start: "${now}"`);
+        }
+        if (root.expectedApplicationsFrom.length > 0) {
+            // What a search asks for; the answer takes a moment
+            root.query = Qt.createQmlObject(`import org.kde.discover as Discover; Discover.ResourcesProxyModel { allBackends: true; originFilter: "${root.expectedApplicationsFrom}" }`, root);
+            waitForQuery.start();
+            return;
+        }
+        root.say("END");
+        verdict.end();
+    }
+
+    Verdict {
+        id: verdict
+        tag: root.tag
+    }
+
+    Timer {
+        id: waitForQuery
+
+        interval: 500
+        repeat: true
+        onTriggered: {
+            root.queryWaited++;
+            const valid = root.query.count.valid;
+            if ((!valid || root.query.count.number === 0) && root.queryWaited < 120) {
+                return;
+            }
+            stop();
+            const found = valid ? root.query.count.number : 0;
+            verdict.check(found > 0, `a new query finds applications of "${root.expectedApplicationsFrom}": ${found}`);
+            root.say("END");
+            verdict.end();
+        }
+    }
+
     Timer {
         interval: 8000
         running: true
@@ -91,7 +181,9 @@ Item {
         onTriggered: {
             if (++root.waited > 20 * 400) {
                 root.say("GIVING UP after 400 seconds");
-                Qt.quit();
+                stop();
+                verdict.check(false, `the ${root.clicks} clicks were done within 400 seconds (${root.done} done${root.row ? "" : ", the line never showed"})`);
+                verdict.end();
                 return;
             }
             if (!root.row) {
@@ -100,6 +192,11 @@ Item {
                     return;
                 }
                 root.idleSince = Date.now();
+                root.sourcesAtStart = root.sources();
+                if (root.expectedStart.length > 0) {
+                    verdict.check(root.row.checked === (root.expectedStart === "on"),
+                                  `at the start the switch is ${root.expectedStart}: it is ${root.row.checked ? "ON" : "off"}`);
+                }
             }
             const sign = root.findItem(root.row, item => item.objectName === "busySign");
             const count = root.row.busyText ? ", count " + root.row.busyText : "";
@@ -109,6 +206,16 @@ Item {
             if (line !== root.lastLine) {
                 root.lastLine = line;
                 root.say(line);
+            }
+            if (root.clickPending && root.row.busy) {
+                root.busySeen = true;
+                root.signSeen = root.signSeen || (sign?.visible ?? false);
+                if (root.row.checked !== root.checkedAtClick) {
+                    root.movedWhileBusy = true;
+                }
+                if (root.row.busyText && root.countsSeen[root.countsSeen.length - 1] !== root.row.busyText) {
+                    root.countsSeen = root.countsSeen.concat([root.row.busyText]);
+                }
             }
             const question = root.page.flathubScopeDialog;
             if (question && question.visible && !root.answered) {
@@ -127,14 +234,24 @@ Item {
             if (Date.now() - root.idleSince < root.pause) {
                 return;
             }
+            if (root.clickPending) {
+                root.clickPending = false;
+                root.judgeClick();
+            }
             if (root.done >= root.clicks) {
-                root.say("END");
-                Qt.quit();
+                stop();
+                root.finish();
                 return;
             }
             root.done++;
             root.answered = false;
             root.idleSince = Date.now();
+            root.checkedAtClick = root.row.checked;
+            root.clickPending = true;
+            root.busySeen = false;
+            root.signSeen = false;
+            root.movedWhileBusy = false;
+            root.countsSeen = [];
             root.say(`click ${root.done} on "${root.row.text}"`);
             root.row.clicked();
         }

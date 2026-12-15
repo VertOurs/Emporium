@@ -77,6 +77,12 @@ Base: KDE Discover `v6.5.6`.
   `tools/*.sh`, and `tools/check.sh` in a `mageia:10` container. First run
   green on pull request 8 (13 Dec.): build, 5 unit tests, 9 headless
   starts, 14 keyboard paths, in English, as an unprivileged user.
+- `tools/check-real.sh` and a `real` job in the CI: the owner's acceptance
+  test on the real PackageKit (dnf5) and the real Flatpak with Flathub, in a
+  throw-away `mageia:10` container. 17 scenarios; each script of
+  `tools/tests/real/` checks itself and ends with a non-zero code on a
+  mismatch (`docs/TESTING.md`, "Scripts on the real backends"; run in the
+  bench on 15 Dec.: 17 passed).
 - The launcher and the metainfo file carry the translations of Discover for
   the texts they share (`tools/sync-upstream-l10n.py`).
 

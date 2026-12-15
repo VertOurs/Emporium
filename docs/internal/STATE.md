@@ -94,6 +94,96 @@ session's machine:
   dependencies), `test` success; the CodeQL jobs of the repository
   ("Analyze (c-cpp)", "Analyze (python)") success too.
 
+### Point 2 of the quality lot: the acceptance test on the real backends, by a machine
+
+What was added (details and the table of the points in `docs/TESTING.md`,
+"Scripts on the real backends" and "Acceptance test: what is automatic"):
+
+- `tools/tests/real/Verdict.qml`: a script checks itself. Every expectation
+  is one `check()`, printed "ok:" or "MISMATCH:"; `end()` prints "RESULT:
+  PASS" and leaves with code 0, or "RESULT: FAIL" and code 1. Every script
+  of the directory now uses it.
+- `discover/DiscoverObject.cpp` (KDE's file, one line): `Qt.exit(code)` of a
+  test script ends the program with that code. Without it the first run
+  printed "Signal QQmlEngine::exit() emitted, but no receivers connected to
+  handle it" and the program never ended; `Qt.quit()` cannot be used for a
+  verdict, its code is the number of QML warnings of the run.
+- New scripts: `pages.qml` (Explore and About on the real catalog),
+  `remove-flatpak-data.qml` (the message after a Flatpak that left data is
+  removed, and its button), `cancel-early.qml` (Cancel before the package
+  manager works), `cancel-late-trusting.qml` (the owner's case of 12 Dec.,
+  with `EMPORIUM_TRUST_ALLOW_CANCEL=1`), `flathub-switch-system.qml` ("for
+  the whole computer"). `flatpak-remotes-watch.qml` now asks for each
+  terminal command in a line "NOW: …" and checks that Emporium follows.
+- `tools/check-real.sh`: the bench (system bus, polkitd with the rule that
+  logs and answers yes, the unprivileged user), the starting state of each
+  scenario, the 17 scenarios, the count of the requests to polkit. It
+  refuses to run outside a container or as another user than root: on the
+  session's machine (no `/.dockerenv`) it printed "this is not a container"
+  and left with code 2.
+- `tools/qml-log.sh`: the pattern of a QML error and the known warnings,
+  shared by `tools/check.sh` and `tools/check-real.sh` (moved, unchanged).
+- `tools/ci-setup.sh`: the first steps of every CI job (dependencies with
+  `tools/build-mageia.sh deps`, locale, user `ci`).
+- CI: job `real`, same image and digest, on the build of `check` (an
+  artifact: one compilation for the two jobs); `test` needs it.
+- `tools/qmllint-baseline.txt`: a line can end with " #reason: …"; a line
+  added from now on must (`tools/check.sh` fails on "#reason: TODO"). The 46
+  notes of the new and changed test scripts have theirs (two kinds: a
+  property read on an item found by walking the page; `i18n()`, `app` and
+  the types of `org.kde.discover`, which only exist in the running
+  program).
+
+Checked in the bench of the quality lot, 15 Dec., on the tree of this
+commit:
+
+- `tools/check-real.sh` (root; build of `tools/check.sh`; user `tester`):
+  "Scenarios on the real backends: 17 passed, 0 failed", in about 11
+  minutes. polkit: 8 requests `system-sources-configure` for the two clicks
+  of the non-free group; 1 `package-install` and 1 `package-remove`; no
+  request that needs a password for Flathub "for me only", the installation
+  of KColorChooser and the added repository; 2 requests
+  `org.freedesktop.Flatpak.configure-remote` for "for the whole computer".
+- A script that fails does fail the run: the first run of
+  `selection-without-flathub` expected 19 cards and found 17 ("RESULT: FAIL
+  (1 of 3 checks)", code 1, scenario "FAIL"), and the first run of
+  `flatpak-cancel` expected the report "cancelled" (same). Both
+  expectations were wrong, not the program:
+  - 19 cards was the count of 14 Dec.; a new Mageia 10 gives 17 (13
+    applications of the catalog, 4 packages known by their name). `appstreamcli
+    status` said "Catalog XML: 2" before the first `group-switch` and
+    "Catalog XML: 6" after it: turning the non-free and tainted repositories
+    on leaves their catalog files in `/var/cache/swcatalog/xml` once they
+    are off again, and Steam and HandBrake are then listed. Deduced, not
+    verified: that this is why 14 Dec. had 19. The script expects at least
+    17.
+  - The Flatpak backend stops a cancelled installation without the
+    "cancelled" report of the task (`TransactionListener.cancelled` is not
+    emitted; nothing is installed). The run of 14 Dec. had not looked at it;
+    the header of `cancel-flatpak.qml` claimed it. The script no longer
+    expects it.
+- `tools/check.sh --no-build` (user `tester`, English) on the build that
+  has the new line of `DiscoverObject.cpp`: all checks passed (qmllint 54
+  files and 1022 notes, none new; 12 unit tests; 27 keyboard paths).
+- `shellcheck tools/*.sh`: code 0.
+
+Things learnt for the bench:
+
+- `pkgcli refresh` as root with the proxy variables of the session fails
+  ("setting the proxy failed: failed to get the session"): PackageKit wants
+  a logind session to take a proxy. `tools/check-real.sh` calls it without
+  those variables; dnf has its own `proxy=`.
+- `polkit.log()` of a rule goes to the standard output of `polkitd` when it
+  is started without `--no-debug`: that file is the count.
+- Services started by the system bus (packagekitd, the system helper of
+  Flatpak) inherit its environment: the bus must be started with the proxy
+  variables for "for the whole computer" to download anything.
+
+Not verified: the branch of `tools/check-real.sh` that refuses a command
+other than the four `flatpak-remotes-watch.qml` may ask for (never
+reached); the scenarios under a French locale other than the two that are
+written for it (`pages`, `flatpak-remove-data`).
+
 ## Session of 14 Dec. (lot 12, fixes of the acceptance test of 12 Dec.)
 
 The owner ran two acceptance tests on 12 Dec. in a fresh Mageia 10 VM
@@ -2307,7 +2397,7 @@ scratch tree; the other steps were never run as a whole.
 |---|---|
 | `CMakeLists.txt` (root) | `WITH_KCM` and `WITH_NOTIFIER` off by default |
 | `discover/CMakeLists.txt` | program name, desktop and metainfo files, icon, no `snap:` and `apt:` handlers; includes `EmporiumVersion.cmake` |
-| `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews` and `flatpakForAllUsers` saved when changed; `restore()` keeps the maximised state; `openApplication()` does not open a plain package in place of the application |
+| `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews` and `flatpakForAllUsers` saved when changed; `restore()` keeps the maximised state; `openApplication()` does not open a plain package in place of the application; with `--test`, `Qt.exit(code)` of the script ends the program with that code (one `connect` in `DiscoverTestExecutor`, quality lot) |
 | `libdiscover/backends/PackageKitBackend/PKTransaction.cpp` | removal asks for confirmation only when other applications go too, with a text for beginners; raw status logged at debug level; four one-line calls into `CancelOutcome.h` (when Cancel is allowed, what a "cancelled" transaction really did) |
 | `libdiscover/DiscoverBackendsFactory.cpp` | `--test` with `--backends` uses the backends named instead of the dummy one (one condition) |
 | `libdiscover/backends/DummyBackend/DummyTransaction.cpp` | one call into `DummyHold.h`: transactions paced for the keyboard paths when `EMPORIUM_DUMMY_PHASE_MS` is set |

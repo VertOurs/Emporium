@@ -17,8 +17,12 @@ import org.kde.discover as Discover
  * three times: with the address below, then, after removing the remote, with
  * the path of a .flatpakrepo file (download it first: curl -o
  * /tmp/flathub-beta.flatpakrepo <the address>), then with a path that does
- * not exist. It prints the remotes Emporium lists after each step. Lines
- * start with "add-repo:".
+ * not exist. It prints the remotes Emporium lists after each step.
+ * Expected, and checked by the script (code 1 otherwise): the address adds
+ * "flathub-beta", named "Flathub Beta" (with "(user)" when remotes go to the
+ * user's installation); removing it takes it off the list; the file adds it
+ * again; the path that does not exist adds nothing. Lines start with
+ * "add-repo:".
  */
 Item {
     id: root
@@ -53,6 +57,15 @@ Item {
             }
         }
         return rows.join(", ");
+    }
+
+    function listed(): bool {
+        return root.remotes().split(", ").some(row => row.startsWith(root.remote + " ("));
+    }
+
+    Verdict {
+        id: verdict
+        tag: "add-repo:"
     }
 
     function add(text: string): void {
@@ -102,22 +115,32 @@ Item {
             console.log("add-repo: step", root.step, "- remotes:", root.remotes());
             switch (root.step) {
             case 1:
+                verdict.check(!root.listed(), `at the start no remote is named ${root.remote}`);
                 root.add(root.address);
                 break;
             case 2:
+                verdict.check(root.listed(), `the address added the remote ${root.remote}`);
+                verdict.check(/flathub-beta \("Flathub Beta( \(user\))?"\)/.test(root.remotes()), 'it is named "Flathub Beta": ' + root.remotes());
                 console.log("add-repo: removing", root.remote, "->", root.flatpakSources().removeSource(root.remote));
                 break;
             case 3:
+                verdict.check(!root.listed(), "removing it took it off the list");
                 root.add(root.file);
                 break;
             case 4:
-                root.add("/tmp/does-not-exist.flatpakrepo");
-                break;
-            case 5:
+                verdict.check(root.listed(), `the file ${root.file} added the remote again`);
                 console.log("add-repo: removing", root.remote, "->", root.flatpakSources().removeSource(root.remote));
                 break;
+            case 5:
+                verdict.check(!root.listed(), "removing it took it off the list again");
+                root.add("/tmp/does-not-exist.flatpakrepo");
+                break;
+            case 6:
+                verdict.check(!root.listed(), "a path that does not exist adds nothing");
+                break;
             default:
-                Qt.quit();
+                running = false;
+                verdict.end();
             }
         }
     }

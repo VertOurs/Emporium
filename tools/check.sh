@@ -138,15 +138,37 @@ awk '
         }
         print file " | " message " | " code
     }' "$LINT_LOG" | LC_ALL=C sort > "$LINT_NOTES"
+# A line of the reference is a note, and since the quality lot (2026-12-15)
+# " #reason: " and why the note is accepted: a line added from then on must
+# have one. --update-qmllint-baseline keeps the reasons of the lines that
+# stay and marks the new ones "TODO", which fails the check until someone
+# writes the reason.
+LINT_REASON_MARK=' #reason: '
 if [ "$UPDATE_LINT_BASELINE" = 1 ]; then
-    cp "$LINT_NOTES" "$LINT_BASELINE"
-    echo "tools/qmllint-baseline.txt rewritten: $(wc -l < "$LINT_BASELINE") notes"
+    touch "$LINT_BASELINE"
+    awk -v mark="$LINT_REASON_MARK" '
+        NR == FNR {
+            at = index($0, mark)
+            note = at ? substr($0, 1, at - 1) : $0
+            known[note] = 1
+            if (at && !(note in reason)) reason[note] = substr($0, at)
+            next
+        }
+        ($0 in reason) { print $0 reason[$0]; next }
+        ($0 in known) { print; next }
+        { print $0 mark "TODO" }' "$LINT_BASELINE" "$LINT_NOTES" > "$LINT_BASELINE.new"
+    mv "$LINT_BASELINE.new" "$LINT_BASELINE"
+    echo "tools/qmllint-baseline.txt rewritten: $(wc -l < "$LINT_BASELINE") notes, $(grep -c -F "${LINT_REASON_MARK}TODO" "$LINT_BASELINE" || true) new ones marked TODO"
 fi
 [ -f "$LINT_BASELINE" ] || fail "tools/qmllint-baseline.txt is missing (run with --update-qmllint-baseline)"
-NEW_NOTES=$(LC_ALL=C comm -23 "$LINT_NOTES" <(LC_ALL=C sort "$LINT_BASELINE"))
+NEW_NOTES=$(LC_ALL=C comm -23 "$LINT_NOTES" <(sed "s/$LINT_REASON_MARK.*\$//" "$LINT_BASELINE" | LC_ALL=C sort))
 if [ -n "$NEW_NOTES" ]; then
     echo "$NEW_NOTES"
-    fail "qmllint has notes that are not in tools/qmllint-baseline.txt: fix them, or accept them with --update-qmllint-baseline"
+    fail "qmllint has notes that are not in tools/qmllint-baseline.txt: fix them, or accept them with --update-qmllint-baseline and write why"
+fi
+if grep -q -E "${LINT_REASON_MARK}(TODO)?\$" "$LINT_BASELINE"; then
+    grep -c -E "${LINT_REASON_MARK}(TODO)?\$" "$LINT_BASELINE"
+    fail "lines of tools/qmllint-baseline.txt end with \"#reason: TODO\": replace TODO with why the note is accepted"
 fi
 echo "qmllint OK: ${#QML_FILES[@]} files, $(wc -l < "$LINT_NOTES") notes, none new"
 
@@ -226,45 +248,14 @@ else
     fail "unit tests (see $TEST_LOG)"
 fi
 
-# Anything Qt reports about a QML file, or a failure to create the window.
-QML_ERROR_PATTERN='\.qml:[0-9]+|is not a type|is not installed|Failed to create main window|Failed to import|QQmlComponent|Component is not ready'
-
-# Accepted warnings. Each pattern names the file the message is located in, so
-# that the same message somewhere else is still an error.
-#
-# The ones located in upstream or Kirigami files are also printed by an
-# unmodified Discover 6.5.5 on Plasma 6.5 / KF 6.22 (checked by running a
-# pristine v6.5.5 build the same way). The ones located in Souk*.qml files
-# are the same Kirigami defects, raised by the same components where the
-# pages of Emporium use them; each line says which upstream location it
-# mirrors.
-KNOWN_WARNINGS=(
-    # Kirigami.Dialog and Kirigami.OverlaySheet position and size themselves
-    # with bindings that Qt reports as loops. The first line of the message is
-    # the place where the component is used, the second one a line of Kirigami.
-    #   upstream pages
-    'qml/(DiscoverWindow|UpdatesPage|ApplicationPage)\.qml:[0-9]+:[0-9]+: QML (Dialog|OverlaySheet|ReviewsPage|AddonsView): Binding loop detected for property "(y|implicitHeight)"'
-    #   SoukWindow.qml: the messages dialog, as in DiscoverWindow.qml
-    'qml/SoukWindow\.qml:[0-9]+:[0-9]+: QML Dialog: Binding loop detected for property "(y|implicitHeight)"'
-    #   SoukApplicationPage.qml: the reviews and add-ons sheets, as in
-    #   ApplicationPage.qml, and the license and content rating dialogs
-    'qml/SoukApplicationPage\.qml:[0-9]+:[0-9]+: QML (ReviewsPage|AddonsView|Dialog|PromptDialog): Binding loop detected for property "(y|implicitHeight)"'
-    #   SoukAboutPage.qml: the dialog that shows the text of the license
-    'qml/SoukAboutPage\.qml:[0-9]+:[0-9]+: QML Dialog: Binding loop detected for property "(y|implicitHeight)"'
-    'kirigami/private/PrivateActionToolButton\.qml:[0-9]+:[0-9]+: QML Binding: Binding loop detected for property "value"'
-    '^qrc:/qt/qml/org/kde/kirigami/(dialogs/Dialog|templates/OverlaySheet|private/PrivateActionToolButton)\.qml:[0-9]+(:[0-9]+)?$'
-    # Kirigami.PageRow says this about the root item (column 1) of a page that
-    # is replaced right after being pushed; Discover gets it for its pages too.
-    'qml/[A-Za-z]+Page\.qml:[0-9]+:1: QML [A-Za-z]+Page: Created graphical object was not placed in the graphics scene'
-    # Screenshots of the dummy applications are downloaded; there may be no network.
-    'qml/CarouselDelegate\.qml:[0-9]+:[0-9]+: QML QQuickImage'
-)
+# QML_ERROR_PATTERN, KNOWN_WARNINGS and unknown_qml_errors: shared with
+# tools/check-real.sh
+# shellcheck source=tools/qml-log.sh
+source "$ROOT/tools/qml-log.sh"
 
 # check_log <log file> <what was run>
 check_log() {
-    local known
-    known=$(printf '%s\n' "${KNOWN_WARNINGS[@]}")
-    if grep -E "$QML_ERROR_PATTERN" "$1" | grep -v -E -f <(echo "$known") > "$1.errors"; then
+    if unknown_qml_errors "$1" > "$1.errors"; then
         cat "$1.errors"
         fail "QML errors while running $2 (full log: $1)"
     fi
