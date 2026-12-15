@@ -10,14 +10,15 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Quality lot, point in progress: 1** (branch `claude/lot-qualite`, pull
-  request "Lot qualité : CI obligatoire, recette automatique, sanitizers"
-  into `Main`). Started on 15 Dec. from `origin/Main` (`6e0ceff6a`), with
+- **Quality lot, point in progress: 2** (branch `claude/lot-qualite`, pull
+  request 13, "Lot qualité : CI obligatoire, recette automatique,
+  sanitizers", into `Main`; never merged by an agent). Started on 15 Dec. from `origin/Main` (`6e0ceff6a`), with
   `origin/chore/github-quality` (pull request 8) merged in: `git merge`,
   one conflict, in `README.md` (kept the structure of pull request 8; the
   status paragraph and the "Explore" line now say what `Main` says: the
   owner's tests in a VM, categories above the selection). Points done:
-  none yet. Details: "Quality lot (15 Dec.)" below.
+  1 (CI green on the unchanged code). Details: "Quality lot (15 Dec.)"
+  below.
 - 15 Dec. 2026: lots 7 to 12 are in `Main`. Proof: on GitHub, pull
   requests #11 (into `claude/lot11-finishing`), #10 and #2 (into `Main`)
   merged by the owner with "Squash and merge" on 15 Dec.; `Main` at
@@ -65,6 +66,33 @@ session's machine:
 - The session started with the Mageia mirror and `dl.flathub.org` refused
   by its network proxy (403); they answered 200 a minute later (`curl`,
   15 Dec. 11:55 UTC), nothing changed in the repository for that.
+
+- Bench set-up, in the container: the certificate of the session's proxy,
+  `proxy=` in `dnf.conf` and `baseurl=` to the HTTPS mirror, as on
+  14 Dec.; `tools/build-mageia.sh deps` (dnf5: 1753 packages, exit code 0),
+  then the bench packages of 14 Dec. plus `plasma-integration`; user
+  `tester`; the tree copied to its home with `rsync`.
+
+### Point 1 of the quality lot: CI green on the unchanged code
+
+- First run of the CI of pull request 13 (commit `1c9d4ecba`): job `lint`
+  failed, `shellcheck tools/*.sh`: "SC2016 (info)" at `tools/check.sh` line
+  376. Cause: lot 12 put a comment between `# shellcheck disable=SC2016`
+  and the command it is for, so the directive applied to the assignment
+  above it. Fix: the directive is back right above the command, with its
+  reason. No other failure.
+- Checked: `shellcheck tools/*.sh` (shellcheck-py 0.11.0.1, the version of
+  `.github/requirements-ci.txt`, in a virtual environment of the session):
+  no output, code 0; `reuse lint-file` (reuse 6.3.0) on the files added
+  since `v6.5.6`: code 0.
+- `tools/check.sh` in the bench above, user `tester`, English, on
+  `59455f0cc`: "All checks passed" (qmllint 48 files and 977 notes, none
+  new; 12 unit tests; 9 headless starts; 27 keyboard paths; identity).
+- CI of pull request 13 on `59455f0cc` (`gh api
+  repos/VertOurs/Emporium/commits/59455f0cc…/check-runs`): `lint` success
+  (26 s), `check` success (10 min 40 s, of which 3 min 40 s to install the
+  dependencies), `test` success; the CodeQL jobs of the repository
+  ("Analyze (c-cpp)", "Analyze (python)") success too.
 
 ## Session of 14 Dec. (lot 12, fixes of the acceptance test of 12 Dec.)
 
