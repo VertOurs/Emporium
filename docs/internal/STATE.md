@@ -10,9 +10,14 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Quality lot, point in progress: 8** (branch `claude/lot-qualite`, pull
-  request 13, "Lot qualité : CI obligatoire, recette automatique,
-  sanitizers", into `Main`; never merged by an agent). Started on 15 Dec. from `origin/Main` (`6e0ceff6a`), with
+- **Quality lot: last point done: 8, the last one; no point in progress.**
+  Next: lot 13 (`ROADMAP.md`), from `Main`, once pull request 13 is merged.
+  Left to the owner: merge pull request 13 ("Lot qualité : CI obligatoire,
+  recette automatique, sanitizers", branch `claude/lot-qualite`, never
+  merged by an agent), close pull request 8 without merging it (it is
+  inside 13), make the check `test` required in the ruleset of `Main`, and
+  run once the manual acceptance test of a version ("Point 8" below).
+- The quality lot, 15 Dec., started from `origin/Main` (`6e0ceff6a`) with
   `origin/chore/github-quality` (pull request 8) merged in: `git merge`,
   one conflict, in `README.md` (kept the structure of pull request 8; the
   status paragraph and the "Explore" line now say what `Main` says: the
@@ -21,10 +26,13 @@ proves it, or says "not verified".
   backends, `tools/check-real.sh`, job `real`), 3 (rule 19), 4 (sanitizers,
   `tools/check.sh --sanitizers`, job `sanitizers`; leaks not detected yet),
   5 (`tools/check-cpp.sh`: clang-format, compiler warnings, clang-tidy),
-  6 (line coverage of the C++ files, `tools/coverage.sh`, reference 92.0),
-  7 (the CI renders the screenshots and writes a before and after report).
-  Details:
-  "Quality lot (15 Dec.)" below.
+  6 (line coverage of the C++ files, `tools/coverage.sh`, reference 93.0),
+  7 (the CI renders the screenshots and writes a before and after report),
+  8 (the manual acceptance test of a version, a proposal). One pass of the
+  CI: 5 jobs and `test`, 3 compilations, 36 minutes from the push to `test`
+  (on `1ddcb6169`, every job green: `check` 18 min, then `real` 18 min;
+  `sanitizers` 21 min and `coverage` 23 min beside them). Details: "Quality lot
+  (15 Dec.)" below.
 - 15 Dec. 2026: lots 7 to 12 are in `Main`. Proof: on GitHub, pull
   requests #11 (into `claude/lot11-finishing`), #10 and #2 (into `Main`)
   merged by the owner with "Squash and merge" on 15 Dec.; `Main` at
@@ -51,7 +59,11 @@ proves it, or says "not verified".
   scripts, the documentation and the test commands.
 - To check a change: `tools/check.sh` (add `--screenshots` when the interface
   changed on purpose), inside the `mageia:10` container described under
-  "Session of 14 Dec.", "Bench".
+  "Session of 14 Dec.", "Bench". Since the quality lot, also, in that
+  container: `tools/check-real.sh` as root (the real backends, 17
+  scenarios), `tools/check-cpp.sh` after a change of C++, and, as the CI
+  does, `tools/check.sh --sanitizers` and `--coverage` (`CONTRIBUTING.md`,
+  "Checks before a pull request").
 
 ## Quality lot (15 Dec.)
 
@@ -184,6 +196,11 @@ Things learnt for the bench:
 - Services started by the system bus (packagekitd, the system helper of
   Flatpak) inherit its environment: the bus must be started with the proxy
   variables for "for the whole computer" to download anything.
+
+The file `run-env` with bad lines (`LD_PRELOAD=…`, a command substitution,
+a lower-case name) next to a good one: only the good one is taken ("from
+run-env: UBSAN_OPTIONS=print_stacktrace=1"), nothing is run (bench, scenario
+`rpm-cancel-at-once`).
 
 Not verified: the branch of `tools/check-real.sh` that refuses a command
 other than the four `flatpak-remotes-watch.qml` may ask for (never
@@ -388,11 +405,15 @@ Measured in the bench, 15 Dec. (user `tester`):
 - After the 17 real scenarios on the same build ("17 passed, 0 failed"):
   **93.6 %** (550 of 587 lines). Lowest files: `InstalledDuplicate.h` 56 %,
   `InstalledMetainfo.h` 89 %.
-- The reference is set to **92.0**: under the measure, because which lines
-  of `InstalledDuplicate.h` and `InstalledMetainfo.h` run depends on the
-  order in which the two backends answer (deduced from what these files
-  do, not measured over several runs). To raise once the CI has shown its
-  own numbers.
+- The reference was first set to 92.0, then, with the number of the CI, to
+  **93.0**. Two measures of the same code: 93.6 % in the bench (550 lines),
+  93.8 % in the CI on `1ddcb6169` (551 lines: line 83 of
+  `InstalledMetainfo.h` ran there and not in the bench). Which lines of
+  that file run depends on the order in which PackageKit answers, so the
+  reference keeps three lines of margin under the lowest measure. The
+  least covered file is `InstalledDuplicate.h` (56 %, 9 of 16 lines: the
+  block that replaces an entry by its installed source did not run in any
+  scenario): the first test to add.
 - The two refusals, tried in the bench: the reference at 99.9 gives
   "FAILED: the coverage, 93.6 %, is below the reference, 99.9 %"; a
   reference of 90.0 in the tree against 95.0 in the commit named by
@@ -401,7 +422,10 @@ Measured in the bench, 15 Dec. (user `tester`):
   and measured nothing ("All coverage data is filtered out"): the filters
   are now relative to the root of the tree, where gcovr runs.
 
-CI: job `coverage` (same image; `pip install gcovr==8.9`), in `test`.
+CI: job `coverage` (same image; `pip install gcovr==8.9`), in `test`. On
+`1ddcb6169`: success in 23 min 6 s; "17 passed, 0 failed" on the build that
+counts the lines; "Line coverage of the C++ files of Emporium: 93.8 % (551
+of 587 lines, 16 files)"; the table is in the summary of the job.
 
 ### Point 7 of the quality lot: before and after report of the screenshots
 
@@ -440,9 +464,14 @@ CI: job `coverage` (same image; `pip install gcovr==8.9`), in `test`.
   checks passed, twice; `tools/screenshot-report.sh origin/Main`: "5
   changed, 0 new, 0 removed, 20 unchanged, 8 within their usual variation"
   (the 5 are the pictures with the cursor), report of 2.7 MB.
-- Not verified before the first run of the CI: that the pictures rendered
-  in a container of GitHub are the ones of the bench (same image and
-  packages, another machine). The summary of the job says.
+- CI on `1ddcb6169`, job `check` (success, 17 min 49 s): the pictures
+  rendered in a container of GitHub are the ones of the bench. Its log says
+  "Screenshots: 5 changed, 0 new, 0 removed, 20 unchanged, 8 within their
+  usual variation (compared with origin/Main, 6e0ceff6a)": the same five
+  pictures (the cursor), 18 or 19 pixels each, and the same eight apart.
+  The report is the artifact `emporium-screenshots.html` of the run, linked
+  in the summary of the job. Once this pull request is merged the five
+  pictures are those of `Main`, and an unchanged tree gives "0 changed".
 
 ### Point 8 of the quality lot: manual acceptance test of a version (proposal)
 
@@ -460,8 +489,10 @@ real session shows how many windows that makes.
       after: one more window, or none once the option chosen in
       `docs/POLKIT.md` is in place.
 - [ ] 2. Start another installation and close the password window with
-      "Annuler": the page says nothing was installed, the Install button is
-      back.
+      its own "Annuler": nothing is installed, the Install button is back.
+      (Pressing the Cancel of Emporium while that window is open is point 1
+      of lot 13 in `ROADMAP.md`: a known defect, not part of this list
+      until it is fixed.)
 - [ ] 3. Sources, "Logiciels non libres et codecs" on: one window for the
       four repositories, and the sign of work shows behind it. Off: no
       window.

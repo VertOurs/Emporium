@@ -38,6 +38,14 @@ Recettes des 12 et 15 déc. dans une VM Mageia 10 neuve (Plasma).
 
 ### Lot qualité (avant le lot 13)
 
+**État au 15 déc.** : fait dans la demande de fusion 13 (« Lot qualité : CI
+obligatoire, recette automatique, sanitizers »), à fusionner par le
+propriétaire. Détail et preuves : `docs/internal/STATE.md`, « Quality lot
+(15 Dec.) ». Reste au propriétaire : rendre le contrôle « test »
+obligatoire dans le ruleset de `Main`, puis faire une fois la recette
+manuelle de version proposée dans `STATE.md` (elle entrera ensuite dans
+`docs/TESTING.md`).
+
 But : qu'un changement ne puisse plus casser l'existant sans que la CI le
 dise, et réduire la recette manuelle à un contrôle court par version.
 Choix du propriétaire, 15 déc.

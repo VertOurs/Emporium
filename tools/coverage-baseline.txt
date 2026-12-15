@@ -5,4 +5,4 @@
 # number the continuous integration accepts, in percent. It only goes up:
 # raise it with "tools/coverage.sh --update-baseline" after adding tests,
 # never lower it.
-lines 92.0
+lines 93.0
