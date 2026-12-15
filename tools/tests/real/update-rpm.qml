@@ -65,11 +65,20 @@ Item {
         tag: root.tag
     }
 
+    // The page is opened once the number of updates is known: the backend has
+    // then loaded its catalog and asked PackageKit for the updates
     Timer {
-        interval: 5000
+        interval: 500
         running: true
+        repeat: true
+        property int waited: 0
         onTriggered: {
+            if (Discover.ResourcesModel.updatesCount === 0 && ++waited < 240) {
+                return;
+            }
+            stop();
             root.startedAt = Date.now();
+            console.log(root.tag, `${Discover.ResourcesModel.updatesCount} update(s) known after ${waited / 2} s: opening the Updates page`);
             app.openMode("Update");
             tick.start();
         }
@@ -95,6 +104,10 @@ Item {
                 // The first action of the page is "Update All" once the updates are listed
                 const action = root.page?.actions[0] ?? null;
                 if (!action || !action.enabled || !action.visible || root.page.state !== "has-updates") {
+                    // Said every 10 seconds: when the page never gets ready, the log tells why
+                    if (root.waited % 200 === 0) {
+                        root.say(`waiting for the updates: page state "${root.page?.state}", ${Discover.ResourcesModel.updatesCount} update(s) known, first action "${action?.text}" ${action?.enabled ? "on" : "off"}`);
+                    }
                     return;
                 }
                 root.say(`the Updates page is ready ("${root.page.title}"); pressing "${action.text}"`);
