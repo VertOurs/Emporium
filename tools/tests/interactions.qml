@@ -83,6 +83,14 @@ Item {
     readonly property Item page: appRoot?.pageStack.currentItem ?? null
     readonly property Item searchField: appRoot ? findItem(appRoot.header, item => item.objectName === "searchField") : null
 
+    // The rows of a list of applications that are on screen, whole or in part
+    function visibleRows(): var {
+        return findItems(page, item => typeName(item) === "ApplicationDelegate" && item.visible).filter(row => {
+            const top = row.mapToItem(page, 0, 0).y;
+            return top + row.height > 0 && top < page.height;
+        });
+    }
+
     // Depth-first search among the visual children of an item
     function findItem(item: Item, accept: var): Item {
         if (!item) {
@@ -339,17 +347,26 @@ Item {
                 },
                 () => {
                     compare(typeName(page), "ApplicationsListPage", "the results");
-                    const row = findItem(page, item => typeName(item) === "ApplicationDelegate" && item.visible);
-                    verify(row !== null, "a row of the results");
-                    verify(row.width <= page.maximumRowWidth, `the row is not wider than the maximal width of the page: ${row.width} for ${page.maximumRowWidth}`);
-                    verify(page.maximumRowWidth > 0 && page.maximumRowWidth < page.width, "which is less than the width of this window");
-                    const middle = row.mapToItem(page, 0, 0).x + row.width / 2;
-                    verify(Math.abs(middle - page.width / 2) <= 16, `and it is centred: its middle is at ${middle} of ${page.width}`);
+                    // Every row on screen, not only the first one: the first fix only centred the
+                    // current row (seen on docs/screenshots/search-light.png). What is measured is
+                    // the card that is drawn, the background of the row.
+                    const rows = root.visibleRows();
+                    verify(rows.length >= 3, `several rows of the results are on screen: ${rows.length}`);
+                    verify(page.maximumRowWidth > 0 && page.maximumRowWidth < page.width, "the page has a maximal width for its rows, less than the width of this window");
+                    for (const row of rows) {
+                        const card = row.background;
+                        verify(card.width <= page.maximumRowWidth, `the row of ${row.application.name} is not wider than the maximal width of the page: ${card.width} for ${page.maximumRowWidth}`);
+                        const middle = card.mapToItem(page, 0, 0).x + card.width / 2;
+                        verify(Math.abs(middle - page.width / 2) <= 16, `and it is centred: its middle is at ${middle} of ${page.width}`);
+                    }
                     appRoot.width = 500;
                 },
                 () => {
-                    const row = findItem(page, item => typeName(item) === "ApplicationDelegate" && item.visible);
-                    verify(row !== null && row.width >= page.width - 80, `on a narrow window the row takes the width: ${row?.width} of ${page.width}`);
+                    const rows = root.visibleRows();
+                    verify(rows.length >= 1, "a row of the results");
+                    for (const row of rows) {
+                        verify(row.background.width >= page.width - 80, `on a narrow window the row of ${row.application.name} takes the width: ${row.background.width} of ${page.width}`);
+                    }
                     appRoot.width = root.widthBefore;
                 },
             ],
@@ -393,6 +410,32 @@ Item {
                     key(Qt.Key_Escape);
                 },
                 () => verify(!page.licensesDialog.visible, "Escape closes the licenses"),
+            ],
+        },
+        {
+            // Lot 13, point 5 (owner, 2026-12-15): the message "… is no longer installed, but its
+            // settings and data are still on this computer" of a removed Flatpak was under the
+            // screenshots. It is one of the messages a source adds to the page (topObjects); the
+            // dummy backend has one too. The real message: tools/tests/real/remove-flatpak-data.qml.
+            // Placed here, not after the path of a plain package: a page of an application opened
+            // right after that one prints a binding loop of Kirigami Addons (FloatingButton.qml,
+            // docs/internal/STATE.md, lot 12, point 1, "Found, not fixed").
+            name: "Application page: the messages of the source are right under the header, above the tiles (Version, License) and the screenshots",
+            steps: [
+                () => app.openApplication("dummy://dummy.1"),
+                () => {
+                    compare(typeName(page), "SoukApplicationPage", "page of the application");
+                    const messages = findItem(page, item => item.objectName === "backendMessages");
+                    const tiles = findItem(page, item => item.objectName === "informationTiles");
+                    const screenshots = findItem(page, item => typeName(item) === "CarouselInlineView");
+                    verify(messages !== null && tiles !== null && screenshots !== null, "the page has the place of the messages, the tiles and the screenshots");
+                    verify(messages.parent === tiles.parent && messages.parent === screenshots.parent, "in the same column");
+                    const column = Array.from(messages.parent.children);
+                    verify(column.indexOf(messages) < column.indexOf(tiles), "the messages come before the tiles");
+                    verify(column.indexOf(messages) < column.indexOf(screenshots), "and before the screenshots");
+                    const header = findItem(page, item => item.objectName === "installedPackageMessage");
+                    verify(column.indexOf(header) < column.indexOf(messages), "after the message about an installed package, which is under the header");
+                },
             ],
         },
         {
@@ -597,29 +640,6 @@ Item {
                     compare(typeName(page), "SoukApplicationPage", "the page of the package");
                     compare(page.application, root.otherResource, "resource of that page");
                     root.pageBefore.installedPackage = null;
-                },
-            ],
-        },
-        {
-            // Lot 13, point 5 (owner, 2026-12-15): the message "… is no longer installed, but its
-            // settings and data are still on this computer" of a removed Flatpak was under the
-            // screenshots. It is one of the messages a source adds to the page (topObjects); the
-            // dummy backend has one too. The real message: tools/tests/real/remove-flatpak-data.qml.
-            name: "Application page: the messages of the source are right under the header, above the tiles (Version, License) and the screenshots",
-            steps: [
-                () => app.openApplication("dummy://dummy.1"),
-                () => {
-                    compare(typeName(page), "SoukApplicationPage", "page of the application");
-                    const messages = findItem(page, item => item.objectName === "backendMessages");
-                    const tiles = findItem(page, item => item.objectName === "informationTiles");
-                    const screenshots = findItem(page, item => typeName(item) === "CarouselInlineView");
-                    verify(messages !== null && tiles !== null && screenshots !== null, "the page has the place of the messages, the tiles and the screenshots");
-                    verify(messages.parent === tiles.parent && messages.parent === screenshots.parent, "in the same column");
-                    const column = Array.from(messages.parent.children);
-                    verify(column.indexOf(messages) < column.indexOf(tiles), "the messages come before the tiles");
-                    verify(column.indexOf(messages) < column.indexOf(screenshots), "and before the screenshots");
-                    const header = findItem(page, item => item.objectName === "installedPackageMessage");
-                    verify(column.indexOf(header) < column.indexOf(messages), "after the message about an installed package, which is under the header");
                 },
             ],
         },
