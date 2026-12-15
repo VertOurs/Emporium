@@ -889,6 +889,40 @@ Item {
             ],
         },
         {
+            // Lot 13, point 6 (owner, 2026-12-15): "Add Source…" was only in the advanced settings,
+            // and the line of Flathub had a "View Applications" button judged useless. As above, the
+            // card of Flatpak is pointed at the dummy backend, which adds a source under the text
+            // it is given.
+            name: "Sources: \"Add Source\" for Flatpak is on the simple page too: Tab and Space open it, typing and Return add the repository; the line of Flathub has no \"View Applications\" button",
+            steps: [
+                () => appRoot.currentTopLevel = appRoot.topSourcesComp,
+                () => {
+                    compare(typeName(page), "SoukSourcesPage", "page of the sources");
+                    page.flathubBackendName = "dummy-backend";
+                },
+                () => {
+                    verify(findItem(page, item => item.objectName === "flathub" && item.visible) !== null, "the line of Flathub shows");
+                    verify(findItem(page, item => item.objectName === "viewApplications-flathub") === null, "the line of Flathub has no \"View Applications\" button");
+                    verify(tabTo("addFlatpakRepo"), "Tab reaches \"Add Source\"");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    const field = findItem(appRoot.overlay, item => item.objectName === "flatpakRepoAddress");
+                    verify(field !== null && field.visible, "the dialog shows, with a field for the address");
+                    verify(field.activeFocus, "which has the keyboard focus");
+                    type("my-project");
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    verify(findItem(appRoot.overlay, item => item.objectName === "flatpakRepoAddress" && item.visible) === null, "Return closed the dialog");
+                    verify(findItem(page, item => item.objectName === "source-my-project" && item.visible) !== null, "and the repository is listed on the page");
+                    // leave the dummy backend and the page as they were
+                    Discover.SourcesModel.sources[0].removeSource("my-project");
+                    page.flathubBackendName = "flatpak-backend";
+                },
+            ],
+        },
+        {
             // Lot 12, point 13. The dialog belongs to the Flatpak backend; here the advanced settings
             // are pointed at the dummy backend, which adds a source under the text it is given.
             name: "Advanced settings: \"Add Source\" for Flatpak asks for an address or a file; Tab and Space open it, typing and Return add the repository; a path becomes a file address",
