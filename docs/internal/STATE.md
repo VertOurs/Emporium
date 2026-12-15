@@ -10,15 +10,16 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Quality lot, point in progress: 2** (branch `claude/lot-qualite`, pull
+- **Quality lot, point in progress: 4** (branch `claude/lot-qualite`, pull
   request 13, "Lot qualité : CI obligatoire, recette automatique,
   sanitizers", into `Main`; never merged by an agent). Started on 15 Dec. from `origin/Main` (`6e0ceff6a`), with
   `origin/chore/github-quality` (pull request 8) merged in: `git merge`,
   one conflict, in `README.md` (kept the structure of pull request 8; the
   status paragraph and the "Explore" line now say what `Main` says: the
   owner's tests in a VM, categories above the selection). Points done:
-  1 (CI green on the unchanged code). Details: "Quality lot (15 Dec.)"
-  below.
+  1 (CI green on the unchanged code), 2 (the acceptance test on the real
+  backends, `tools/check-real.sh`, job `real`), 3 (rule 19). Details:
+  "Quality lot (15 Dec.)" below.
 - 15 Dec. 2026: lots 7 to 12 are in `Main`. Proof: on GitHub, pull
   requests #11 (into `claude/lot11-finishing`), #10 and #2 (into `Main`)
   merged by the owner with "Squash and merge" on 15 Dec.; `Main` at
@@ -183,6 +184,21 @@ Not verified: the branch of `tools/check-real.sh` that refuses a command
 other than the four `flatpak-remotes-watch.qml` may ask for (never
 reached); the scenarios under a French locale other than the two that are
 written for it (`pages`, `flatpak-remove-data`).
+
+CI of pull request 13 on `f50532da6` (`gh api
+repos/VertOurs/Emporium/commits/f50532da6…/check-runs`): `lint` success,
+`check` success (8 min 9 s), `real` success (15 min 5 s, of which 11 min
+40 s for `tools/check-real.sh`: Flatpak installs KColorChooser and its
+runtime in a container of GitHub without any option), `test` success. One
+pass of the CI: 23 minutes from the push to `test`.
+
+### Point 3 of the quality lot: rule 19, no regression
+
+`CLAUDE.md`: rule 19 (a defect found in an acceptance test first becomes an
+automatic test that fails, then it is fixed; the pull request names the
+test), and rule 1 now ends with "The CI of the pull request must be green
+before the owner merges". The pull request template has a line for the
+test, `CONTRIBUTING.md` a paragraph. Nothing to run.
 
 ## Session of 14 Dec. (lot 12, fixes of the acceptance test of 12 Dec.)
 

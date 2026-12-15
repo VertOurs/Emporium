@@ -93,6 +93,12 @@ The REUSE check covers the files Emporium adds since the upstream tag
 many files inherited from KDE Discover carry no licence line, so
 `reuse lint` on the whole tree fails.
 
+A defect found in an acceptance test is first written as an automatic test
+that fails (a unit test, a keyboard path or a scenario of
+`tools/tests/real/`), then fixed; the pull request names that test (rule
+19). The continuous integration of the pull request must be green before
+the owner merges (rule 1).
+
 The continuous integration (`.github/workflows/ci.yml`) runs on every pull
 request and on `Main`:
 

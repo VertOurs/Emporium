@@ -11,7 +11,7 @@ the working rules of the code.
 
 Read `docs/internal/STATE.md` first ("Reprise" block), then:
 
-1. Run `tools/check.sh` before every commit; commit and push after every lot.
+1. Run `tools/check.sh` before every commit; commit and push after every lot. The CI of the pull request must be green before the owner merges.
 2. Every statement in STATE, CHANGELOG or DESIGN cites the command (with backend and starting state) that proves it, or says "not verified". Never turn a guess into a fact without new evidence.
 3. A line enters `docs/TESTING.md`, and a procedure enters the docs, only after it was run once.
 4. Check API and behaviour in the official documentation or the source code, never from memory.
@@ -32,6 +32,7 @@ Read `docs/internal/STATE.md` first ("Reprise" block), then:
     1. Never copy-paste, adapt or translate line by line the code of another project (other app stores such as Bazaar, GNOME Software or CachyOS packageinstaller, examples found online, any language). Take the idea, then write your own code. The only exception is KDE Discover, the upstream of this fork, under rule 9.
     2. Outside code or data may enter only under a licence compatible with `GPL-2.0-only OR GPL-3.0-only`, the licence of the KDE files (for example `libdiscover/ScreenshotsModel.cpp`): GPL-2.0-or-later, LGPL-2.1, MIT, BSD, CC0. Never GPL-3.0 (only or or-later), AGPL, Apache-2.0, a licence you cannot identify, or no licence. Check the licence in the source repository on the day, before taking anything; if you cannot check it, take nothing. Keep the attribution and copyright lines, add the SPDX header, and declare in `REUSE.toml` any file that cannot carry one.
     3. Every reuse is declared in the pull request description: source (URL and commit or tag), licence, and what was taken. A pull request without that section takes nothing from outside.
+19. No regression: a defect found in an acceptance test first becomes an automatic test that fails (a unit test, a keyboard path of `tools/tests/interactions.qml`, or a scenario of `tools/tests/real/` run by `tools/check-real.sh`); only then is it fixed. The pull request names that test.
 
 ## Central state (control tower)
 
