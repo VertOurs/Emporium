@@ -42,8 +42,10 @@ Item {
     property bool expectedQuestion: false
     // After the last click, the sources that are on are the ones of the start
     property bool expectedSameSourcesAtEnd: false
-    // After the last click, a new query finds applications of this origin; "": not checked
+    // After the last click, a new search for expectedApplicationWords finds applications of
+    // this origin; "": not checked
     property string expectedApplicationsFrom: ""
+    property string expectedApplicationWords: "kcolorchooser"
 
     readonly property Item page: appRoot?.pageStack.currentItem ?? null
     property Item row: null
@@ -131,7 +133,7 @@ Item {
         }
         if (root.expectedApplicationsFrom.length > 0) {
             // What a search asks for; the answer takes a moment
-            root.query = Qt.createQmlObject(`import org.kde.discover as Discover; Discover.ResourcesProxyModel { allBackends: true; originFilter: "${root.expectedApplicationsFrom}" }`, root);
+            root.query = Qt.createQmlObject(`import org.kde.discover as Discover; Discover.ResourcesProxyModel { allBackends: true; originFilter: "${root.expectedApplicationsFrom}"; search: "${root.expectedApplicationWords}" }`, root);
             waitForQuery.start();
             return;
         }
@@ -157,7 +159,7 @@ Item {
             }
             stop();
             const found = valid ? root.query.count.number : 0;
-            verdict.check(found > 0, `a new query finds applications of "${root.expectedApplicationsFrom}": ${found}`);
+            verdict.check(found > 0, `a search for "${root.expectedApplicationWords}" finds applications of "${root.expectedApplicationsFrom}": ${found}`);
             root.say("END");
             verdict.end();
         }

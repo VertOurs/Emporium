@@ -16,10 +16,10 @@ import org.kde.discover as Discover
  * flathub https://dl.flathub.org/repo/flathub.flatpakrepo"). It prints, every
  * time it changes, what Emporium knows of the Flatpak remotes: the rows of
  * the sources (name=2 when on, =0 when off), whether the "Add Flathub"
- * action shows, and how many applications a new query finds in the remote
- * "flathub". Then it asks, one at a time, for a command to be typed in
+ * action shows, and how many applications a new search for "kcolorchooser"
+ * finds in the remote "flathub". Then it asks, one at a time, for a command to be typed in
  * another terminal, in a line "remotes-watch: NOW: <command>", and waits at
- * most 60 seconds for Emporium to follow, without a restart:
+ * most 3 minutes for Emporium to follow, without a restart:
  *
  *   flatpak remote-delete --force flathub      the row goes, "Add Flathub" shows, 0 applications
  *   flatpak remote-add flathub <address>       the row is back, on, with applications
@@ -43,19 +43,22 @@ Item {
     property int applications: -1
     property int step: 0
     property int waited: 0
+    property int queryAge: 0
 
     readonly property string address: "https://dl.flathub.org/repo/flathub.flatpakrepo"
+    // An application of Flathub: what the searches look for
+    readonly property string words: "kcolorchooser"
     // What to wait for, then what to ask for. "row": 2 (on), 0 (off) or -1 (no row)
     readonly property var steps: [
-        { what: "at the start Flathub is on and its applications are found", row: 2, applications: true, add: false,
+        { what: "at the start Flathub is on and a search finds its applications", row: 2, applications: true, add: false,
           then: "flatpak remote-delete --force flathub" },
-        { what: "the remote removed from a terminal: no row, \"Add Flathub\" shows, no application", row: -1, applications: false, add: true,
+        { what: "the remote removed from a terminal: no row, \"Add Flathub\" shows, the search finds nothing", row: -1, applications: false, add: true,
           then: "flatpak remote-add flathub " + address },
-        { what: "the remote added from a terminal: the row is back and its applications are found, without a restart", row: 2, applications: true, add: false,
+        { what: "the remote added from a terminal: the row is back and a search finds its applications, without a restart", row: 2, applications: true, add: false,
           then: "flatpak remote-modify --disable flathub" },
-        { what: "the remote turned off from a terminal: the row is off, no application", row: 0, applications: false, add: false,
+        { what: "the remote turned off from a terminal: the row is off, the search finds nothing", row: 0, applications: false, add: false,
           then: "flatpak remote-modify --enable flathub" },
-        { what: "the remote turned on from a terminal: the row is on and its applications are found", row: 2, applications: true, add: false,
+        { what: "the remote turned on from a terminal: the row is on and a search finds its applications", row: 2, applications: true, add: false,
           then: "" },
     ]
 
@@ -99,7 +102,7 @@ Item {
         if (query && query.count.valid) {
             applications = query.count.number;
         }
-        return `rows: [${rows.join(" ")}], "Add Flathub" ${addFlathubShows() ? "shows" : "hidden"}, applications of flathub: ${applications}`;
+        return `rows: [${rows.join(" ")}], "Add Flathub" ${addFlathubShows() ? "shows" : "hidden"}, applications of flathub found by a search for "${words}": ${applications}`;
     }
 
     Verdict {
@@ -113,12 +116,17 @@ Item {
         repeat: true
         onTriggered: {
             root.ticks++;
-            // A query made now: the one of a page that is opened now
-            if (root.ticks % 4 === 1) {
+            // A search made now, the one of a page that is opened now: a new one every 4
+            // seconds, and only once the last one has answered. (A query that lists every
+            // application of Flathub, as this script first did, is heavy: under the address
+            // sanitizer one took from 20 to more than 180 seconds.)
+            root.queryAge++;
+            if (!root.query || (root.queryAge >= 4 && root.query.count.valid)) {
                 if (root.query) {
                     root.query.destroy();
                 }
-                root.query = Qt.createQmlObject('import org.kde.discover as Discover; Discover.ResourcesProxyModel { allBackends: true; originFilter: "flathub" }', root);
+                root.query = Qt.createQmlObject(`import org.kde.discover as Discover; Discover.ResourcesProxyModel { allBackends: true; originFilter: "flathub"; search: "${root.words}" }`, root);
+                root.queryAge = 0;
             }
             const line = root.describe();
             if (line !== root.lastLine) {
@@ -129,7 +137,7 @@ Item {
             const reached = root.flathubRow() === wanted.row && root.addFlathubShows() === wanted.add
                 && (wanted.applications ? root.applications > 0 : root.applications === 0);
             root.waited++;
-            if (!reached && root.waited < 60) {
+            if (!reached && root.waited < 180) {
                 return;
             }
             verdict.check(reached, `${wanted.what} (${line})`);

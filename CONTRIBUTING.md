@@ -72,6 +72,14 @@ a headless start of every page, the keyboard paths of
 every step. As root, the keyboard paths that use a shortcut fail (see
 "Test bench" in `docs/internal/STATE.md`).
 
+A change to C++ code is also run with the address and undefined behaviour
+sanitizers: `tools/check.sh --sanitizers` builds into `build-asan/` (Mageia:
+`dnf install libasan-devel libubsan-devel`) and stops at the first report;
+`EMPORIUM_BUILD_DIR=build-asan tools/check-real.sh` plays the real scenarios
+on that build. A report in a file of Emporium is fixed; a report in a file
+of KDE or of a library may be listed in `tools/sanitizers/*.supp`, with its
+reason.
+
 A change to the PackageKit or Flatpak code, or to a page that talks to them,
 is also checked on the real backends, in a throw-away `mageia:10` container
 only (it installs and removes packages): `tools/check-real.sh`, as root,
@@ -107,6 +115,7 @@ request and on `Main`:
 | `lint` | `reuse lint-file` on the added files, `shellcheck tools/*.sh` |
 | `check` | `tools/check.sh` in a `mageia:10` container, as an unprivileged user, with the test backend |
 | `real` | `tools/check-real.sh` in the same container image, on the build of `check`: the scenarios of `docs/TESTING.md` ("Scripts on the real backends") on the real PackageKit and Flatpak |
+| `sanitizers` | a second build with the address and undefined behaviour sanitizers (`tools/check.sh --sanitizers`), then `tools/check-real.sh` on it: a report fails the job. The detection of leaks is off for now |
 | `test` | passes only when every job above passed: the one check for the ruleset of `Main` to require |
 
 What stays manual is listed in `docs/TESTING.md` ("Acceptance test: what is

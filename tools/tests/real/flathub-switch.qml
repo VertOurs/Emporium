@@ -17,8 +17,8 @@
  * remote is removed), on again. Expected, and checked by the script (code 1
  * otherwise): the switch is off at the start; each click moves it once, at
  * the end of the work; the sign of work shows when turning on; the page
- * asks where to install each time; at the end a new query finds
- * applications of Flathub. tools/check-real.sh compares with "flatpak
+ * asks where to install each time; at the end a search finds an
+ * application of Flathub. tools/check-real.sh compares with "flatpak
  * remotes --user" and counts what polkit was asked (nothing).
  * flathub-switch-system.qml answers "For the whole computer". Lines start
  * with "flathub-switch:".

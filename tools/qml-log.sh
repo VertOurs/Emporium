@@ -46,3 +46,19 @@ unknown_qml_errors() {
     known=$(printf '%s\n' "${KNOWN_WARNINGS[@]}")
     grep -a -E "$QML_ERROR_PATTERN" "$1" | grep -v -E -f <(echo "$known")
 }
+
+# sanitizer_reports <log file>: print the reports of the address and
+# undefined behaviour sanitizers found in the log (tools/check.sh
+# --sanitizers), with the lines that follow each one. Status 0 when there is
+# at least one.
+sanitizer_reports() {
+    grep -a -A 12 -E 'ERROR: (Address|Leak)Sanitizer|runtime error: |SUMMARY: (Address|UndefinedBehavior|Leak)Sanitizer' "$1"
+}
+
+# The program and the session bus of a run must not write to the same file:
+# the bus (and the services it starts) once wrote a line into the middle of
+# a message of the program, and the message was no longer recognised. Use:
+#   dbus-run-session -- bash -c "$SESSION_SHELL" LOG COMMAND... > LOG.session 2>&1
+# The output of the command goes to LOG, the one of the bus to LOG.session.
+# shellcheck disable=SC2016,SC2034  # expanded by the inner bash; used by the scripts that source this file
+SESSION_SHELL='exec "$@" > "$0" 2>&1'

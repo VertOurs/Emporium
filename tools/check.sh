@@ -14,10 +14,20 @@
 #   6. with --screenshots, also renders every page in Breeze light and dark
 #      into docs/screenshots/.
 #
-# Usage: tools/check.sh [--screenshots] [--no-build] [--update-qmllint-baseline]
+# With --sanitizers the build is made with the address and undefined
+# behaviour sanitizers (ECM_ENABLE_SANITIZERS, module ECMEnableSanitizers of
+# extra-cmake-modules; Mageia: dnf install libasan-devel libubsan-devel), into
+# build-asan, and every run above stops at the first report. The detection
+# of leaks is off (docs/internal/STATE.md, quality lot, point 4). The options
+# of the runs are written to <build directory>/run-env, which
+# tools/check-real.sh reads: EMPORIUM_BUILD_DIR=build-asan tools/check-real.sh
+# then plays the real scenarios on that build.
+#
+# Usage: tools/check.sh [--screenshots] [--no-build] [--sanitizers] [--update-qmllint-baseline]
 #
 # Environment:
-#   EMPORIUM_BUILD_DIR      build directory (default: <repo>/build-check)
+#   EMPORIUM_BUILD_DIR      build directory (default: <repo>/build-check, or
+#                           <repo>/build-asan with --sanitizers)
 #   EMPORIUM_UPSTREAM_BASE  upstream tag the fork is based on (default: v6.5.6)
 #   EMPORIUM_RUN_SECONDS    how long each headless run lasts (default: 12)
 #   EMPORIUM_LOCALE         locale of the headless runs, e.g. fr_FR.UTF-8
@@ -25,24 +35,36 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-BUILD_DIR=${EMPORIUM_BUILD_DIR:-$ROOT/build-check}
 UPSTREAM_BASE=${EMPORIUM_UPSTREAM_BASE:-v6.5.6}
 RUN_SECONDS=${EMPORIUM_RUN_SECONDS:-12}
-PREFIX=$BUILD_DIR/prefix
-LOG_DIR=$BUILD_DIR/check-logs
 
 DO_BUILD=1
 DO_SCREENSHOTS=0
 UPDATE_LINT_BASELINE=0
+SANITIZERS=0
 for arg in "$@"; do
     case $arg in
         --screenshots) DO_SCREENSHOTS=1 ;;
         --update-qmllint-baseline) UPDATE_LINT_BASELINE=1 ;;
         --no-build) DO_BUILD=0 ;;
-        -h|--help) sed -n '4,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --sanitizers) SANITIZERS=1 ;;
+        -h|--help) sed -n '4,/^$/{/^$/!p}' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "Unknown option: $arg" >&2; exit 2 ;;
     esac
 done
+
+DEFAULT_BUILD_DIR=$ROOT/build-check
+CMAKE_VARIANT=()
+# How long the keyboard paths may take; instrumented code is slower
+PATHS_TIMEOUT=300
+if [ "$SANITIZERS" = 1 ]; then
+    DEFAULT_BUILD_DIR=$ROOT/build-asan
+    CMAKE_VARIANT=('-DECM_ENABLE_SANITIZERS=address;undefined')
+    PATHS_TIMEOUT=900
+fi
+BUILD_DIR=${EMPORIUM_BUILD_DIR:-$DEFAULT_BUILD_DIR}
+PREFIX=$BUILD_DIR/prefix
+LOG_DIR=$BUILD_DIR/check-logs
 
 step() { printf '\n==> %s\n' "$*"; }
 fail() { printf '\nFAILED: %s\n' "$*" >&2; exit 1; }
@@ -60,6 +82,7 @@ if [ "$DO_BUILD" = 1 ]; then
         -DCMAKE_INSTALL_PREFIX="$PREFIX" \
         -DBUILD_TESTING=ON \
         -DBUILD_DummyBackend=ON \
+        "${CMAKE_VARIANT[@]}" \
         > "$LOG_DIR/configure.log" 2>&1 || { tail -n 30 "$LOG_DIR/configure.log"; fail "cmake configure (see $LOG_DIR/configure.log)"; }
     cmake --build "$BUILD_DIR" > "$LOG_DIR/build.log" 2>&1 || { tail -n 40 "$LOG_DIR/build.log"; fail "build (see $LOG_DIR/build.log)"; }
     # A prefix filled by an older build would keep files that are no longer installed
@@ -231,6 +254,20 @@ fi
 # checks below read the log, so force it to stderr.
 export QT_FORCE_STDERR_LOGGING=1
 
+# The options of an instrumented build, for every run below and, through the
+# file run-env, for the runs of tools/check-real.sh.
+: > "$BUILD_DIR/run-env"
+if [ "$SANITIZERS" = 1 ]; then
+    # detect_leaks=0: the detection of leaks is off for now (STATE.md, quality
+    # lot, point 4). halt_on_error=1: a report of undefined behaviour ends
+    # the program, as a report of the address sanitizer does, so that a run
+    # with a report fails. Reports located in files of KDE or of a library
+    # can be listed, with their reason, in tools/sanitizers/*.supp.
+    export ASAN_OPTIONS="detect_leaks=0:suppressions=$ROOT/tools/sanitizers/asan.supp"
+    export UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1:suppressions=$ROOT/tools/sanitizers/ubsan.supp"
+    printf '%s\n' "ASAN_OPTIONS=$ASAN_OPTIONS" "UBSAN_OPTIONS=$UBSAN_OPTIONS" > "$BUILD_DIR/run-env"
+fi
+
 # Unit tests (they need the environment set above: no display, UTF-8 locale)
 
 # The upstream tests that pass without services (PackageKit, Flatpak, a
@@ -258,6 +295,10 @@ check_log() {
     if unknown_qml_errors "$1" > "$1.errors"; then
         cat "$1.errors"
         fail "QML errors while running $2 (full log: $1)"
+    fi
+    if sanitizer_reports "$1" > "$1.sanitizers"; then
+        head -n 40 "$1.sanitizers"
+        fail "a sanitizer reported an error while running $2 (full log: $1)"
     fi
 }
 
@@ -303,8 +344,8 @@ for run in "${RUNS[@]}"; do
     log=$LOG_DIR/run-$name.log
     rc=0
     # shellcheck disable=SC2086  # the option and its value are two words; the value may hold spaces
-    timeout "$RUN_SECONDS" dbus-run-session -- \
-        "$PREFIX/bin/emporium" --backends dummy-backend ${option%% *} "${option#* }" > "$log" 2>&1 || rc=$?
+    timeout "$RUN_SECONDS" dbus-run-session -- bash -c "$SESSION_SHELL" "$log" \
+        "$PREFIX/bin/emporium" --backends dummy-backend ${option%% *} "${option#* }" > "$log.session" 2>&1 || rc=$?
     # 124: still running when the time was up, which is what we expect
     [ "$rc" = 124 ] || { tail -n 20 "$log"; fail "emporium $option exited with code $rc (log: $log)"; }
     check_log "$log" "$option"
@@ -315,8 +356,8 @@ log=$LOG_DIR/interactions.log
 rc=0
 # EMPORIUM_DUMMY_PHASE_MS: the transactions of the dummy backend last long
 # enough for the path of the Cancel button (DummyHold.h)
-EMPORIUM_DUMMY_PHASE_MS=2800 timeout 300 dbus-run-session -- \
-    "$PREFIX/bin/emporium" --test "$ROOT/tools/tests/interactions.qml" > "$log" 2>&1 || rc=$?
+EMPORIUM_DUMMY_PHASE_MS=2800 timeout "$PATHS_TIMEOUT" dbus-run-session -- bash -c "$SESSION_SHELL" "$log" \
+    "$PREFIX/bin/emporium" --test "$ROOT/tools/tests/interactions.qml" > "$log.session" 2>&1 || rc=$?
 # With --test the exit code is the number of QML warnings, known ones
 # included, so judge the run on its log instead.
 check_log "$log" "the keyboard paths"
@@ -398,8 +439,8 @@ if [ "$DO_SCREENSHOTS" = 1 ]; then
         color_scheme "$scheme"
         log=$LOG_DIR/screenshots-$suffix.log
         rc=0
-        timeout 180 dbus-run-session -- \
-            "$PREFIX/bin/emporium" --test "$ROOT/tools/screenshots.qml" > "$log" 2>&1 || rc=$?
+        timeout 180 dbus-run-session -- bash -c "$SESSION_SHELL" "$log" \
+            "$PREFIX/bin/emporium" --test "$ROOT/tools/screenshots.qml" > "$log.session" 2>&1 || rc=$?
         # With --test the exit code is the number of QML warnings, known ones
         # included, so judge the run on its log instead.
         check_log "$log" "the screenshots ($suffix)"

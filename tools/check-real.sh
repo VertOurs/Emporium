@@ -26,8 +26,9 @@
 #                        program is $EMPORIUM_BUILD_DIR/prefix/bin/emporium
 #   EMPORIUM_REAL_USER   the unprivileged user (default: the owner of the
 #                        build, or "tester" when root owns it)
-#   EMPORIUM_REAL_ENV    file of VARIABLE=value lines added to the
-#                        environment of every run (sanitizers, coverage)
+# The file $EMPORIUM_BUILD_DIR/run-env, written by tools/check.sh, holds the
+# VARIABLE=value lines an instrumented build needs (the options of the
+# sanitizers): they are added to the environment of every run.
 
 set -euo pipefail
 
@@ -66,7 +67,7 @@ if [ "${1:-}" = "--list" ]; then
     exit 0
 fi
 if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
-    sed -n '4,31p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '4,/^$/{/^$/!p}' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 0
 fi
 
@@ -124,15 +125,23 @@ locale -a | grep -q -i -E '^fr_FR\.utf-?8$' || { echo "no fr_FR.UTF-8 locale (dn
 rm -rf "$LOG_DIR" "$RUN_HOME"
 mkdir -p "$LOG_DIR" "$RUN_HOME"/{config,cache,data,runtime,home/.qttest/config}
 chmod 700 "$RUN_HOME/runtime"
-chown -R "$BENCH_USER": "$RUN_HOME"
+# The runs write their own logs
+chown -R "$BENCH_USER": "$RUN_HOME" "$LOG_DIR"
 
 # The system bus. Services it starts (packagekitd, the system helper of
 # Flatpak) inherit its environment, a proxy included. packagekitd is left to
 # D-Bus activation: started by hand it crashed (docs/internal/STATE.md).
-if [ ! -S /run/dbus/system_bus_socket ]; then
+system_bus_answers() {
+    dbus-send --system --dest=org.freedesktop.DBus --type=method_call --print-reply \
+        /org/freedesktop/DBus org.freedesktop.DBus.GetId > /dev/null 2>&1
+}
+if ! system_bus_answers; then
     mkdir -p /run/dbus
+    # What a bus that is gone may have left (a container started again)
+    rm -f /run/dbus/system_bus_socket /run/dbus/pid /run/dbus/messagebus.pid
     [ -s /etc/machine-id ] || dbus-uuidgen --ensure=/etc/machine-id
     dbus-daemon --system --fork
+    system_bus_answers || { echo "the system bus did not start" >&2; exit 1; }
 fi
 
 # polkit: there is no logind session in a container, so polkit would ask a
@@ -185,11 +194,15 @@ RUN_ENV=(
     QT_FORCE_STDERR_LOGGING=1
     "QT_LOGGING_RULES=qt.qpa.*=false;qml.debug=true;org.kde.plasma.libdiscover*.info=true"
 )
-if [ -n "${EMPORIUM_REAL_ENV:-}" ]; then
-    # Written by whoever starts this script (the CI job): VARIABLE=value lines
+if [ -s "$BUILD_DIR/run-env" ]; then
+    # Written by tools/check.sh in its build directory: VARIABLE=value lines,
+    # the options of the sanitizers. Anything else is left out.
     while IFS= read -r line; do
-        [[ $line =~ ^[A-Za-z_][A-Za-z0-9_]*= ]] && RUN_ENV+=("$line")
-    done < "$EMPORIUM_REAL_ENV"
+        if [[ $line =~ ^[A-Z_]+_OPTIONS=[A-Za-z0-9_=:./-]*$ ]] && [ "${#RUN_ENV[@]}" -lt 32 ]; then
+            RUN_ENV+=("$line")
+            echo "  from run-env: $line"
+        fi
+    done < "$BUILD_DIR/run-env"
 fi
 
 # as_user COMMAND...: run as the test user, in the environment of the runs
@@ -268,8 +281,8 @@ run_script() {
     local name=$1 script=$2 backends=$3 rc=0
     shift 3
     LAST_LOG=$LOG_DIR/$name.log
-    as_user env "$@" timeout "${SCRIPT_TIMEOUT:-600}" dbus-run-session -- \
-        "$PREFIX/bin/emporium" --test "$REAL/$script" --backends "$backends" > "$LAST_LOG" 2>&1 || rc=$?
+    as_user env "$@" timeout "${SCRIPT_TIMEOUT:-600}" dbus-run-session -- bash -c "$SESSION_SHELL" "$LAST_LOG" \
+        "$PREFIX/bin/emporium" --test "$REAL/$script" --backends "$backends" > "$LAST_LOG.session" 2>&1 || rc=$?
     judge_script "$script" "$rc"
 }
 
@@ -281,6 +294,10 @@ judge_script() {
     else
         bad "$script: exit code $rc, $(grep -a -c ' MISMATCH: ' "$LAST_LOG" || true) mismatch(es) (log: $LAST_LOG)"
         tail -n 15 "$LAST_LOG" | sed 's/^/    | /'
+    fi
+    if sanitizer_reports "$LAST_LOG" > "$LAST_LOG.sanitizers"; then
+        bad "a sanitizer reported an error while running $script:"
+        head -n 30 "$LAST_LOG.sanitizers" | sed 's/^/    | /'
     fi
     known=$(printf '%s\n' "${KNOWN_WARNINGS[@]}" "${REAL_KNOWN_WARNINGS[@]}")
     if grep -a -E "$QML_ERROR_PATTERN" "$LAST_LOG" | grep -v -E -f <(echo "$known") > "$LAST_LOG.errors"; then
@@ -515,9 +532,9 @@ scenario_flathub-for-all() {
     flathub_state none
     polkit_mark
     LAST_LOG=$LOG_DIR/flathub-for-all.log
-    : > "$LAST_LOG"
-    as_user timeout 600 dbus-run-session -- \
-        "$PREFIX/bin/emporium" --test "$REAL/flathub-switch-system.qml" --backends flatpak-backend > "$LAST_LOG" 2>&1 &
+    as_user touch "$LAST_LOG"
+    as_user timeout 600 dbus-run-session -- bash -c "$SESSION_SHELL" "$LAST_LOG" \
+        "$PREFIX/bin/emporium" --test "$REAL/flathub-switch-system.qml" --backends flatpak-backend > "$LAST_LOG.session" 2>&1 &
     local pid=$!
     # After its first click the script leaves Flathub on for 20 seconds
     while kill -0 "$pid" 2> /dev/null; do
@@ -544,9 +561,9 @@ scenario_flathub-from-terminal() {
     local rc=0 typed=0 command
     flathub_state system
     LAST_LOG=$LOG_DIR/flathub-from-terminal.log
-    : > "$LAST_LOG"
-    as_user timeout 600 dbus-run-session -- \
-        "$PREFIX/bin/emporium" --test "$REAL/flatpak-remotes-watch.qml" --backends flatpak-backend > "$LAST_LOG" 2>&1 &
+    as_user touch "$LAST_LOG"
+    as_user timeout 600 dbus-run-session -- bash -c "$SESSION_SHELL" "$LAST_LOG" \
+        "$PREFIX/bin/emporium" --test "$REAL/flatpak-remotes-watch.qml" --backends flatpak-backend > "$LAST_LOG.session" 2>&1 &
     local pid=$!
     while kill -0 "$pid" 2> /dev/null; do
         # The log is written by the program under test. Only the four commands

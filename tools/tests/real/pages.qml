@@ -69,25 +69,33 @@ Item {
         tag: "pages:"
     }
 
-    // The backends need a moment to load the catalog and the selection
-    Timer {
-        interval: 40000
-        running: true
-        onTriggered: {
-            root.appRoot.currentTopLevel = root.appRoot.topBrowsingComp;
-            explore.start();
-        }
-    }
-
+    // The backends need a moment to load the catalog and the selection, more on a slow
+    // machine: Explore is judged after 40 seconds if it has tiles and cards by then, or after
+    // 3 minutes as it is
+    property int waited: 0
     Timer {
         id: explore
 
-        interval: 3000
+        interval: 1000
+        running: true
+        repeat: true
         onTriggered: {
+            root.waited++;
+            if (root.waited < 40) {
+                return;
+            }
+            if (root.waited === 40) {
+                root.appRoot.currentTopLevel = root.appRoot.topBrowsingComp;
+                return;
+            }
             const categories = root.findItem(root.page, item => root.typeName(item) === "SoukTileGrid");
             const selection = root.findItem(root.page, item => root.typeName(item) === "SoukSelection");
             const tiles = root.countItems(categories, item => root.typeName(item) === "SoukCategoryTile" && item.visible);
             const cards = root.countItems(selection, item => root.typeName(item) === "SoukAppCard" && item.visible);
+            if ((tiles === 0 || cards === 0) && root.waited < 180) {
+                return;
+            }
+            stop();
             console.log("pages: Explore:", tiles, "category tiles,", cards, "cards in the selection");
             verdict.check(categories !== null && categories.visible && tiles > 0, `Explore shows category tiles: ${tiles}`);
             verdict.check(selection !== null && selection.visible && cards > 0, `Explore shows the selection: ${cards} cards`);

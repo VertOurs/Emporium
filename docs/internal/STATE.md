@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Quality lot, point in progress: 4** (branch `claude/lot-qualite`, pull
+- **Quality lot, point in progress: 5** (branch `claude/lot-qualite`, pull
   request 13, "Lot qualité : CI obligatoire, recette automatique,
   sanitizers", into `Main`; never merged by an agent). Started on 15 Dec. from `origin/Main` (`6e0ceff6a`), with
   `origin/chore/github-quality` (pull request 8) merged in: `git merge`,
@@ -18,7 +18,9 @@ proves it, or says "not verified".
   status paragraph and the "Explore" line now say what `Main` says: the
   owner's tests in a VM, categories above the selection). Points done:
   1 (CI green on the unchanged code), 2 (the acceptance test on the real
-  backends, `tools/check-real.sh`, job `real`), 3 (rule 19). Details:
+  backends, `tools/check-real.sh`, job `real`), 3 (rule 19), 4 (sanitizers,
+  `tools/check.sh --sanitizers`, job `sanitizers`; leaks not detected yet).
+  Details:
   "Quality lot (15 Dec.)" below.
 - 15 Dec. 2026: lots 7 to 12 are in `Main`. Proof: on GitHub, pull
   requests #11 (into `claude/lot11-finishing`), #10 and #2 (into `Main`)
@@ -199,6 +201,140 @@ automatic test that fails, then it is fixed; the pull request names the
 test), and rule 1 now ends with "The CI of the pull request must be green
 before the owner merges". The pull request template has a line for the
 test, `CONTRIBUTING.md` a paragraph. Nothing to run.
+
+### Point 4 of the quality lot: address and undefined behaviour sanitizers
+
+- `tools/check.sh --sanitizers`: the same check on a second build, into
+  `build-asan`, configured with `-DECM_ENABLE_SANITIZERS='address;undefined'`
+  (module `ECMEnableSanitizers` of extra-cmake-modules 6.22.0, read in
+  `/usr/share/ECM/modules/ECMEnableSanitizers.cmake`: it is included by
+  `KDECompilerSettings`, which `CMakeLists.txt` already includes, and adds
+  `-fsanitize=address -fno-omit-frame-pointer` and `-fsanitize=undefined`).
+  GCC 15.2.0 with `libasan-devel` and `libubsan-devel` of Mageia; clang is
+  not needed. Checked on the build: `ldd` lists `libasan.so.8` and
+  `libubsan.so.1` for `bin/emporium`, `libDiscoverCommon.so` and
+  `packagekit-backend.so`; `build.ninja` has 171 compilations with
+  `-fsanitize=address`.
+- The options of the runs (`ASAN_OPTIONS`, `UBSAN_OPTIONS`) are set by the
+  script and written to `build-asan/run-env`, which `tools/check-real.sh`
+  reads: `EMPORIUM_BUILD_DIR=build-asan tools/check-real.sh` plays the real
+  scenarios on that build. `halt_on_error=1` for the undefined behaviour
+  sanitizer (GCC's default is to print and go on: a run with a report would
+  pass); both scripts also look for a report in every log
+  (`sanitizer_reports` in `tools/qml-log.sh`).
+- **The detection of leaks is off** (`detect_leaks=0`), as the brief says,
+  to start with. Not tried: how many leaks the leak sanitizer reports, and
+  where. Turning it on is a later step: it needs ptrace, which a container
+  of the CI may not allow (not verified).
+- CI: job `sanitizers` (same image), in `test`.
+- Suppressions: `tools/sanitizers/asan.supp` (empty) and
+  `tools/sanitizers/ubsan.supp` (one line, with its reason).
+
+Found by the sanitizers, 15 Dec., in the bench:
+
+- `libdiscover/backends/FlatpakBackend/FlatpakJobTransaction.cpp:47` (KDE's
+  file, unchanged since `v6.5.6`: `git diff --stat v6.5.6 HEAD` is empty for
+  it): "runtime error: member call on address … which does not point to an
+  object of type 'QThreadPool'", in
+  `FlatpakTransactionsMerger::~FlatpakTransactionsMerger()` called from
+  `exit()`, at the end of every run that had started a Flatpak task
+  (scenarios `flatpak-cancel`, `flatpak-install`, `flatpak-remove-data`).
+  The merger is a static object; its destructor asks
+  `FlatpakThreadPool::instance()`, another static object, which is already
+  destroyed. A defect of Discover at the very end of the program. Not
+  fixed (KDE's file, to report upstream); suppressed with
+  `vptr:FlatpakJobTransaction.cpp`. With the line, the three scenarios
+  pass.
+- Nothing in a file of Emporium: unit tests, 9 headless starts, 27
+  keyboard paths, 17 real scenarios.
+
+What the slower build showed about the test scripts (fixed in the scripts,
+nothing skipped):
+
+- `installed-source.qml`, `selection-cards.qml` and `pages.qml` read their
+  lists after a fixed time (10 to 40 s). Under the sanitizers the answer of
+  the backends came later once (`installed-source`: three empty lists, then
+  the right entry a moment after). They now wait until the lists are as
+  expected, at most 2 or 3 minutes, and judge what is there at that time.
+- `flatpak-remotes-watch.qml` asked every 4 seconds for every application
+  of Flathub (3866) and destroyed the query before its answer. Under the
+  sanitizers one such query takes from 20 to more than 180 seconds
+  (`gdb`, thread "Thread (pooled)": `AppStream::ConcurrentPool::components()`
+  → `as_pool_get_components()` → libxml2 → the quarantine of the address
+  sanitizer), and several at a time never ended. It now makes one search
+  at a time, for "kcolorchooser" in Flathub (the backend answers a search
+  with `m_pool->search()`, `FlatpakBackend.cpp`), which is what the owner's
+  checklist says ("a search finds Flatpak applications"). Same change in
+  `SwitchWatch.qml` for the last check of `flathub-for-me`.
+  `ASAN_OPTIONS=quarantine_size_mb=32` did not help (tried once, removed).
+
+Checked, 15 Dec., bench of the quality lot (the container was made again
+from `docker commit` with `--cap-add SYS_PTRACE` to use `gdb`):
+
+- `tools/check.sh --sanitizers` (user `tester`, English): all checks
+  passed (12 unit tests, 9 headless starts, 27 keyboard paths, identity).
+- `EMPORIUM_BUILD_DIR=build-asan tools/check-real.sh`: "17 passed, 0
+  failed" (about 13 minutes).
+- The normal build after the changes to the scripts: `tools/check.sh
+  --no-build`, all checks passed; `tools/check-real.sh`, "17 passed, 0
+  failed". (A run before the logs were separated failed on `pages`: the
+  line cut in two, see "Things that cost time".) The sanitizer build was
+  not run again after that last change of the two scripts: the CI does it.
+
+Also for the bench: `tools/check-real.sh` asked the system bus
+`org.freedesktop.DBus.Peer.Ping` to know whether it runs; the bus refuses
+that call (AccessDenied). It now calls `GetId`, and removes the socket and
+the pid file a bus that is gone has left (a container started again).
+
+### Point 8 of the quality lot: manual acceptance test of a version (proposal)
+
+For the owner. **Not run yet**: it enters `docs/TESTING.md` once the owner
+has done it (rule 3). It is what no CI can see; everything else is in the
+table "Acceptance test: what is automatic" of `docs/TESTING.md`. Once per
+version, in the Mageia 10 VM with a Plasma session, on the commit to be
+released (`tools/build-mageia.sh`, then `tools/build-mageia.sh run`). Ten
+minutes at most; one line per gesture, then what is expected.
+
+Password windows (4 minutes). The CI counts the requests to polkit; only a
+real session shows how many windows that makes.
+
+- [ ] 1. Install an RPM (kmines): one password window. Remove it right
+      after: one more window, or none once the option chosen in
+      `docs/POLKIT.md` is in place.
+- [ ] 2. Start another installation and close the password window with
+      "Annuler": the page says nothing was installed, the Install button is
+      back.
+- [ ] 3. Sources, "Logiciels non libres et codecs" on: one window for the
+      four repositories, and the sign of work shows behind it. Off: no
+      window.
+- [ ] 4. Flathub off, then on with "Pour moi seulement": no window. Off,
+      then on with "Pour tout l'ordinateur": one window; while it is open
+      the window of Emporium may not answer (known limit, lot 12, point 4).
+
+The look on a real screen (4 minutes). Once in Breeze, once in Breeze Dark
+(System Settings, Colours); the CI only makes pictures with a software
+renderer.
+
+- [ ] 5. Explore, the page of an application, Installed, Sources, About:
+      every icon shows (the one-colour icons are light on the dark theme,
+      the Flatpak logo is on the line of Flathub), no text is cut or
+      overlaps in French, the grey Cancel button of point 1 can be told
+      from the active one.
+- [ ] 6. Maximise the window, remove an application from Installed: the
+      window stays maximised (D4, never checked on a real machine).
+      Un-maximise: the tabs stay at the top (D6).
+
+Next to the rest of Mageia (2 minutes).
+
+- [ ] 7. With Mageia's update applet in the panel showing updates: the
+      Updates tab of Emporium lists them after F5. If it does not, the
+      three commands of `docs/TESTING.md` ("When Mageia's applet shows
+      updates…") say which side is behind.
+- [ ] 8. Start Discover while Emporium is open: two windows, two entries
+      in the task bar with two icons; closing one leaves the other.
+
+A point that fails becomes an automatic test first when a machine can see
+it (rule 19); otherwise it stays on this list.
 
 ## Session of 14 Dec. (lot 12, fixes of the acceptance test of 12 Dec.)
 
@@ -2286,6 +2422,12 @@ decisions; both were set to the most conservative choice.
 
 ## Things that cost time (do not rediscover)
 
+- Fixed on 15 Dec. (quality lot): the program and its session bus no longer
+  write to the same log (`SESSION_SHELL` in `tools/qml-log.sh`; the bus
+  writes to `<log>.session`). It cut a line in two again in a run of
+  `tools/check-real.sh` ("…(left out: 1 medidbus-daemon[12160]: um/media
+  of the installation disc…"), which failed the scenario `pages`. What
+  follows is the note of 14 Dec.
 - `tools/check.sh` can fail once on a known warning cut in two (14 Dec.):
   "…SoukApplicationPage: Created graphical object was not placed
   dbus-daemon[88637]: in the graphics scene." The session bus of the run

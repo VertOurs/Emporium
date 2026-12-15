@@ -83,6 +83,11 @@ Base: KDE Discover `v6.5.6`.
   `tools/tests/real/` checks itself and ends with a non-zero code on a
   mismatch (`docs/TESTING.md`, "Scripts on the real backends"; run in the
   bench on 15 Dec.: 17 passed).
+- `tools/check.sh --sanitizers` and a `sanitizers` job in the CI: a build
+  with the address and undefined behaviour sanitizers
+  (`ECM_ENABLE_SANITIZERS`), on which the unit tests, the headless starts,
+  the keyboard paths and the real scenarios run; a report fails the run.
+  The detection of leaks is off for now.
 - The launcher and the metainfo file carry the translations of Discover for
   the texts they share (`tools/sync-upstream-l10n.py`).
 

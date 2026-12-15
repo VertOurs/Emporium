@@ -122,10 +122,41 @@ jobs:
           path: build-check/real-logs/
           if-no-files-found: ignore
 
+  # A second build, with the address and undefined behaviour sanitizers
+  # (ECM_ENABLE_SANITIZERS, extra-cmake-modules): everything tools/check.sh
+  # runs, then the real scenarios, stop at the first report. The detection
+  # of leaks is off for now (docs/internal/STATE.md, quality lot, point 4).
+  sanitizers:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    container:
+      image: docker.io/library/mageia:10@sha256:384eb924d1eea66f835e87aaed1463316da5e8c4b58fdf96831060e783b3db0c
+    steps:
+      - name: Install git
+        run: dnf install -y git-core
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Install the build dependencies and the sanitizer libraries
+        run: tools/ci-setup.sh libasan-devel libubsan-devel
+      - name: Run tools/check.sh --sanitizers as an unprivileged user
+        run: runuser -u ci -- env HOME=/home/ci EMPORIUM_LOCALE=en_US.UTF-8 tools/check.sh --sanitizers
+      - name: Run tools/check-real.sh on the build with the sanitizers
+        run: EMPORIUM_BUILD_DIR="$PWD/build-asan" EMPORIUM_REAL_USER=ci tools/check-real.sh
+      - name: Keep the logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sanitizers-logs
+          path: |
+            build-asan/check-logs/
+            build-asan/real-logs/
+          if-no-files-found: ignore
+
   # One stable check name for the ruleset of Main to require: "test". It
   # passes only when every job above passed.
   test:
-    needs: [lint, check, real]
+    needs: [lint, check, real, sanitizers]
     if: always()
     runs-on: ubuntu-26.04
     steps:
@@ -133,8 +164,10 @@ jobs:
           LINT: ${{ needs.lint.result }}
           CHECK: ${{ needs.check.result }}
           REAL: ${{ needs.real.result }}
+          SANITIZERS: ${{ needs.sanitizers.result }}
         run: |
-          echo "lint: $LINT, check: $CHECK, real: $REAL"
+          echo "lint: $LINT, check: $CHECK, real: $REAL, sanitizers: $SANITIZERS"
           test "$LINT" = success
           test "$CHECK" = success
           test "$REAL" = success
+          test "$SANITIZERS" = success
