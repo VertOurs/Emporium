@@ -367,12 +367,12 @@ if grep -r -l -E 'Icon(Name)?=plasmadiscover' "$PREFIX/share" > "$LOG_DIR/icon-u
     fail "these installed files still use the icon of Discover"
 fi
 log=$LOG_DIR/run-identity.log
-# shellcheck disable=SC2016
 # The names go to a file, not through $(...): on a machine with a Plasma
 # session the private bus starts xdg-desktop-portal and the kwallet portal,
 # which outlive the timeout and keep the output open, and $(...) then waited
 # forever (owner's machine, 2026-12-08). Not seen in the mageia:10 container.
 names_file=$LOG_DIR/run-identity-names.log
+# shellcheck disable=SC2016  # $0, $1 and $! are for the inner bash
 timeout 30 dbus-run-session -- bash -c '
     "$0" --backends dummy-backend > "$1" 2>&1 &
     sleep 8
