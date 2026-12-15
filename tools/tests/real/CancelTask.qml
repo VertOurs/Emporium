@@ -25,6 +25,11 @@ Item {
     property bool cancel: true
     // true: Cancel is pressed as soon as it can be, before the backend is at work
     property bool cancelAtOnce: false
+    // More than 0: Cancel is pressed once it has been on for that many
+    // milliseconds in a row while the task is active (the simulation that
+    // starts every task lasts far less). For the scenario where polkit holds
+    // its answer, as a password window does: Cancel must be off all that time.
+    property int cancelWhenOnFor: 0
     // Prefix of the lines printed
     property string tag: "cancel-late:"
 
@@ -46,6 +51,9 @@ Item {
     property int stage: 0
     property double startedAt: 0
     property bool pressed: false
+    // Cancel was pressed because it stayed on (cancelWhenOnFor)
+    property bool pressedWhileHeld: false
+    property double onSince: 0
     property bool cancelledSeen: false
     property bool installedAtStart: false
     property string lastLine: ""
@@ -132,6 +140,19 @@ Item {
                     root.lastLine = line;
                     root.say(line);
                 }
+                if (listener.isActive && root.control.cancelAction.enabled) {
+                    if (root.onSince === 0) {
+                        root.onSince = Date.now();
+                    }
+                } else {
+                    root.onSince = 0;
+                }
+                if (root.cancelWhenOnFor > 0 && !root.pressed && root.onSince > 0 && Date.now() - root.onSince >= root.cancelWhenOnFor) {
+                    root.pressed = true;
+                    root.pressedWhileHeld = true;
+                    root.say(`Cancel has been on for ${((Date.now() - root.onSince) / 1000).toFixed(1)} s (progress ${listener.progress} %): pressing Cancel`);
+                    root.control.cancelAction.trigger();
+                }
                 // Left to run: the end is when the task has been seen at work, then stops
                 if (!root.cancel && listener.isActive && listener.progress > 0) {
                     root.pressed = true;
@@ -175,6 +196,10 @@ Item {
             tick.stop();
             const installed = root.control.application.isInstalled;
             root.say(`END: installed: ${installed}, reported as cancelled: ${root.cancelledSeen}`);
+            if (root.cancelWhenOnFor > 0) {
+                verdict.check(!root.pressedWhileHeld,
+                              `Cancel never stayed on for ${root.cancelWhenOnFor / 1000} s while polkit held its answer: ${root.pressedWhileHeld ? "it did, and was pressed" : "it did not"}`);
+            }
             if (root.expectedCancelled) {
                 if (root.expectedCancelReport) {
                     verdict.check(root.cancelledSeen, "the task is reported as cancelled");

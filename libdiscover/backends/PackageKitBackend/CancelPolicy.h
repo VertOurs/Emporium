@@ -74,6 +74,46 @@ inline bool cancellable(bool allowCancel, bool simulated, bool started, const QS
 }
 
 /**
+ * Where a transaction of PackageKit is, as its client can tell from the
+ * statuses it has seen (stage() below).
+ */
+enum class Stage : quint8 {
+    /// "unknown" or "wait", and "waiting for authentication" was not seen
+    /// yet: the call has left, the question to polkit may have left too
+    BeforePassword,
+    /// "waiting for authentication": polkit was asked and has not answered
+    Password,
+    /// "wait" after "waiting for authentication": authorised, it waits for
+    /// its turn behind another transaction
+    Queued,
+    /// any other status: the backend works
+    Started,
+};
+
+/**
+ * @p waiting             the status is "unknown" or "wait"
+ * @p waitingForPassword  the status is "waiting for authentication"
+ * @p passwordSeen        "waiting for authentication" was seen earlier on
+ *                        this transaction
+ */
+inline Stage stage(bool waiting, bool waitingForPassword, bool passwordSeen)
+{
+    if (waitingForPassword) {
+        return Stage::Password;
+    }
+    if (waiting) {
+        return passwordSeen ? Stage::Queued : Stage::BeforePassword;
+    }
+    return Stage::Started;
+}
+
+/// The same question as cancellable() above, asked with a Stage
+inline bool cancellable(bool allowCancel, bool simulated, Stage stage, const QString &backendName)
+{
+    return cancellable(allowCancel, simulated, stage == Stage::Started, backendName);
+}
+
+/**
  * The package names that can be asked back to PackageKit: plain rpm names
  * only (a local file to install is named by its path: left out), each once,
  * bounded in length and count.

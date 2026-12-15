@@ -51,6 +51,7 @@ SCENARIOS=(
     rpm-install-cancel-pressed
     rpm-remove-cancel-pressed
     rpm-cancel-at-once
+    rpm-cancel-password
     flathub-for-me
     installed-source
     selection-with-flathub
@@ -167,11 +168,40 @@ for _ in $(seq 1 50); do
 done
 grep -q 'Connected to the system bus' "$POLKIT_LOG" || { cat "$POLKIT_LOG"; echo "polkitd did not start" >&2; exit 1; }
 
+# polkit_hold ACTION SECONDS: from now on polkit waits that long before it
+# answers the test user about ACTION, as it does while a password window is
+# open. The rule decides nothing: the one above then says yes.
+# polkit.spawn() gives a command 10 seconds at most (polkit 127,
+# polkitbackendduktapeauthority.c).
+POLKIT_HOLD_RULES=/etc/polkit-1/rules.d/00-emporium-bench-hold.rules
+polkit_hold() {
+    cat > "$POLKIT_HOLD_RULES" << EOF
+// Written by tools/check-real.sh of Emporium, for a throw-away test container.
+polkit.addRule(function(action, subject) {
+    if (subject.user == "$BENCH_USER" && action.id == "$1") {
+        polkit.log("emporium-bench hold action=" + action.id + " seconds=$2");
+        polkit.spawn(["/usr/bin/sleep", "$2"]);
+    }
+});
+EOF
+    chmod 644 "$POLKIT_HOLD_RULES"
+    # polkitd watches the directory and reads the rules again
+    sleep 2
+}
+polkit_release() {
+    rm -f "$POLKIT_HOLD_RULES"
+    sleep 2
+}
+# How many times polkit held its answer since the mark
+polkit_holds() {
+    tail -n +"$((POLKIT_MARK + 1))" "$POLKIT_LOG" | grep -c '^emporium-bench hold action=' || true
+}
+
 URPMI_CFG=/etc/urpmi/urpmi.cfg
 URPMI_BACKUP=$RUN_HOME/urpmi.cfg.before
 cleanup() {
     kill "$POLKITD_PID" 2> /dev/null || true
-    rm -f /etc/polkit-1/rules.d/00-emporium-bench.rules
+    rm -f /etc/polkit-1/rules.d/00-emporium-bench.rules "$POLKIT_HOLD_RULES"
     if [ -e "$URPMI_BACKUP" ]; then
         cp "$URPMI_BACKUP" "$URPMI_CFG"
         rm -f "$URPMI_BACKUP"
@@ -446,6 +476,21 @@ scenario_rpm-cancel-at-once() {
     rpm_absent kmines
     run_script rpm-cancel-at-once cancel-early.qml packagekit-backend
     expect_not "rpm says kmines is not installed" rpm -q kmines
+}
+
+# Lot 13, point 1 (acceptance test of 15 Dec.): Cancel pressed while the
+# password window was open left the window open, then packagekitd aborted.
+# Here polkit holds its answer for 8 seconds: Cancel must be off meanwhile.
+scenario_rpm-cancel-password() {
+    local holds
+    rpm_absent kmines
+    polkit_hold org.freedesktop.packagekit.package-install 8
+    polkit_mark
+    run_script rpm-cancel-password cancel-password.qml packagekit-backend
+    holds=$(polkit_holds)
+    polkit_release
+    if [ "$holds" = 1 ]; then good "polkit held its answer once"; else bad "polkit held its answer $holds time(s), expected 1"; fi
+    expect "rpm says kmines is installed" rpm -q kmines
 }
 
 # Points 4 and 12: Flathub is one switch; "for me only" asks no password
