@@ -10,6 +10,15 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
+- **Lot 13: point in progress: 1.** Branch `claude/lot13-recette`, from
+  `origin/Main` at `c2ee35e7b` (15 Dec. evening), pull request into `Main`
+  titled "fix: correct the defects found in the 15 Dec. acceptance test
+  (lot 13)", never merged by an agent. Ten points, in the order of the
+  owner's brief; one section per point under "Lot 13 (defects of the
+  acceptance test of 15 Dec.)" below. Checked at the start (`git fetch
+  origin`, then `grep -n '^20\.' CLAUDE.md` and `ls tools/check-real.sh` on
+  `c2ee35e7b`): `Main` has rule 20 and `tools/check-real.sh`; no branch
+  `claude/lot13-recette` existed on the remote.
 - **Quality lot: last point done: 8, the last one; no point in progress.**
   Next: lot 13 (`ROADMAP.md`), from `Main`, once pull request 13 is merged.
   Left to the owner: merge pull request 13 ("Lot qualité : CI obligatoire,
@@ -64,6 +73,18 @@ proves it, or says "not verified".
   scenarios), `tools/check-cpp.sh` after a change of C++, and, as the CI
   does, `tools/check.sh --sanitizers` and `--coverage` (`CONTRIBUTING.md`,
   "Checks before a pull request").
+
+## Lot 13 (defects of the acceptance test of 15 Dec.)
+
+Brief of the owner (15 Dec. evening): the defects seen in the acceptance
+test of 15 Dec. (fresh Mageia 10 VM, Plasma, commit `356df49`), the
+findings of its log and screenshots, and the choice made for the password.
+Each point follows rule 19: first a test that fails, then the fix. One
+heading per point.
+
+### Bench of lot 13
+
+Not set up yet when this line was written; described here once it runs.
 
 ## Quality lot (15 Dec.)
 
