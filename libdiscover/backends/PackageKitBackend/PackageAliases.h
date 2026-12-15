@@ -57,6 +57,7 @@ constexpr int maxNameLength = 128;
 constexpr int maxAdopted = 64;
 
 inline QStringList packageNames(const QStringList &identifiers);
+inline bool isPackageName(QStringView name);
 
 /**
  * For each component that has no package, in an AppStream pool where no component of the same
@@ -126,6 +127,20 @@ inline QStringList desktopIds(const QStringList &launchables, const QString &pac
         ids += byPackage;
     }
     return ids;
+}
+
+/**
+ * The Icon key of a desktop file, when it is the name of an icon that the theme has
+ * (@p themeHas, QIcon::hasThemeIcon in the program); otherwise nothing. A desktop file may also
+ * give a path: not followed here.
+ */
+template<typename ThemeHas>
+QString desktopFileIconName(const QString &icon, ThemeHas themeHas)
+{
+    if (!isPackageName(icon) || !themeHas(icon)) {
+        return {};
+    }
+    return icon;
 }
 
 /// The first of desktopIds() that @p lookup knows (KService::serviceByStorageId), or its null value

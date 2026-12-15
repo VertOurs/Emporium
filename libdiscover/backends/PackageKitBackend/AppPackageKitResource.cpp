@@ -5,6 +5,7 @@
  */
 
 #include "AppPackageKitResource.h"
+#include "InstalledDesktopIcon.h"
 #include "InstalledMetainfo.h"
 #include "PackageAliases.h"
 #include "utils.h"
@@ -325,7 +326,8 @@ bool AppPackageKitResource::hasResolvedIcon() const
 
 void AppPackageKitResource::resolveIcon()
 {
-    m_icon = componentIcon(m_appdata);
+    // Emporium (lot 13): when the metadata has no icon, the one of the installed desktop file, see InstalledDesktopIcon.h
+    m_icon = InstalledDesktopIcon::orFromDesktopFile(componentIcon(m_appdata), m_appdata.launchable(AppStream::Launchable::KindDesktopId).entries(), packageName());
     Q_EMIT iconChanged();
 }
 

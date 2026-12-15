@@ -336,6 +336,35 @@ private Q_SLOTS:
         QVERIFY(!PackageAliases::firstService({u"org.mozilla.firefox.desktop"_s}, u"thunderbird"_s, asBool));
     }
 
+    // Lot 13, point 8 (owner, 2026-12-15): KColorChooser installed from Mageia showed the generic
+    // icon of a package. Its metainfo file names no icon; its desktop file says
+    // "Icon=kcolorchooser" (read in mageia:10). See InstalledDesktopIcon.h.
+    void testDesktopFileIcon()
+    {
+        const auto themeHas = [](const QString &name) {
+            return name == u"kcolorchooser";
+        };
+        QCOMPARE(PackageAliases::desktopFileIconName(u"kcolorchooser"_s, themeHas), u"kcolorchooser"_s);
+        // An icon the theme does not have
+        QCOMPARE(PackageAliases::desktopFileIconName(u"firefox"_s, themeHas), QString());
+        // Bad input: a path (a desktop file may give one), nothing, blanks, shell characters,
+        // too long. None is looked up in the theme.
+        const auto anything = [](const QString &) {
+            return true;
+        };
+        const QStringList bad{
+            u"/usr/share/pixmaps/kcolorchooser.png"_s,
+            u"../../etc/passwd"_s,
+            QString(),
+            u"two words"_s,
+            u"$(id)"_s,
+            QString(PackageAliases::maxNameLength + 1, u'a'),
+        };
+        for (const QString &icon : bad) {
+            QCOMPARE(PackageAliases::desktopFileIconName(icon, anything), QString());
+        }
+    }
+
     void testPackageAliasesBadInput()
     {
         // Not package names: empty, a space, a shell character, a path, too long
