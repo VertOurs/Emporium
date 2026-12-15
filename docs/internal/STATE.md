@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Quality lot, point in progress: 6** (branch `claude/lot-qualite`, pull
+- **Quality lot, point in progress: 7** (branch `claude/lot-qualite`, pull
   request 13, "Lot qualité : CI obligatoire, recette automatique,
   sanitizers", into `Main`; never merged by an agent). Started on 15 Dec. from `origin/Main` (`6e0ceff6a`), with
   `origin/chore/github-quality` (pull request 8) merged in: `git merge`,
@@ -20,7 +20,8 @@ proves it, or says "not verified".
   1 (CI green on the unchanged code), 2 (the acceptance test on the real
   backends, `tools/check-real.sh`, job `real`), 3 (rule 19), 4 (sanitizers,
   `tools/check.sh --sanitizers`, job `sanitizers`; leaks not detected yet),
-  5 (`tools/check-cpp.sh`: clang-format, compiler warnings, clang-tidy).
+  5 (`tools/check-cpp.sh`: clang-format, compiler warnings, clang-tidy),
+  6 (line coverage of the C++ files, `tools/coverage.sh`, reference 92.0).
   Details:
   "Quality lot (15 Dec.)" below.
 - 15 Dec. 2026: lots 7 to 12 are in `Main`. Proof: on GitHub, pull
@@ -348,6 +349,58 @@ all checks passed, then `tools/check-cpp.sh`: "clang-format … OK",
 source files analysed, no finding in the 25 files of Emporium".
 
 CI: `tools/check-cpp.sh` is a step of the job `check` (the build is there).
+
+CI of pull request 13 on `91e63c91b`: `lint`, `check` (13 min 1 s, with
+`tools/check-cpp.sh`), `real`, `sanitizers` (24 min 54 s) and `test`
+success; 26 minutes from the push to `test`.
+
+### Point 6 of the quality lot: line coverage of the C++ files
+
+- `tools/check.sh --coverage`: a third build, into `build-cov`, with
+  `-DCMAKE_CXX_FLAGS=--coverage` (GCC; CMake gives the flag to the link
+  too). The counts of an earlier run are deleted first.
+- `tools/coverage.sh`: gcovr 8.9 (PyPI, BSD-3-Clause, a tool of the CI that
+  does not enter the repository; pinned in `.github/requirements-ci.txt`)
+  on the C++ files Emporium adds since `v6.5.6`, without the tests
+  themselves (`tests/`, `autotests/`): 16 files. It prints the table,
+  writes it to the summary of the job, and fails when the line coverage is
+  below `tools/coverage-baseline.txt` or when that file holds a lower
+  number than on `origin/Main` (the reference only goes up).
+  `--update-baseline` raises it.
+- What counts: every program that ran to its end on that build. The unit
+  tests and the keyboard paths (`tools/check.sh --coverage`), then the 17
+  real scenarios (`EMPORIUM_BUILD_DIR=build-cov tools/check-real.sh`). The
+  nine headless starts do not count: they are stopped by `timeout`, and a
+  program that is killed writes no count.
+- **Not measured**: the QML (no tool of the bench counts the lines of QML
+  that run; the keyboard paths and the scenarios are what exercises it);
+  the files of KDE, the modified ones included; a function of a header that
+  no program uses (the compiler does not emit it, so it is not in the
+  total).
+
+Measured in the bench, 15 Dec. (user `tester`):
+
+- After `tools/check.sh --coverage` alone (12 unit tests, 27 keyboard
+  paths): 60.9 % (358 of 587 lines). `CancelOutcome.h` and
+  `FlatpakScopeGlue.cpp` at 0 %, `InstalledMetainfo.h` at 1 %: code that
+  only runs with the real backends.
+- After the 17 real scenarios on the same build ("17 passed, 0 failed"):
+  **93.6 %** (550 of 587 lines). Lowest files: `InstalledDuplicate.h` 56 %,
+  `InstalledMetainfo.h` 89 %.
+- The reference is set to **92.0**: under the measure, because which lines
+  of `InstalledDuplicate.h` and `InstalledMetainfo.h` run depends on the
+  order in which the two backends answer (deduced from what these files
+  do, not measured over several runs). To raise once the CI has shown its
+  own numbers.
+- The two refusals, tried in the bench: the reference at 99.9 gives
+  "FAILED: the coverage, 93.6 %, is below the reference, 99.9 %"; a
+  reference of 90.0 in the tree against 95.0 in the commit named by
+  `EMPORIUM_COVERAGE_REF` gives "FAILED: the reference went down".
+- A first version gave gcovr one `--filter` per file with an absolute path
+  and measured nothing ("All coverage data is filtered out"): the filters
+  are now relative to the root of the tree, where gcovr runs.
+
+CI: job `coverage` (same image; `pip install gcovr==8.9`), in `test`.
 
 ### Point 8 of the quality lot: manual acceptance test of a version (proposal)
 

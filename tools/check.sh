@@ -23,11 +23,17 @@
 # tools/check-real.sh reads: EMPORIUM_BUILD_DIR=build-asan tools/check-real.sh
 # then plays the real scenarios on that build.
 #
-# Usage: tools/check.sh [--screenshots] [--no-build] [--sanitizers] [--update-qmllint-baseline]
+# With --coverage the build counts the lines that run (GCC's --coverage),
+# into build-cov. tools/coverage.sh then measures the files of Emporium,
+# after this script and, if wanted, EMPORIUM_BUILD_DIR=build-cov
+# tools/check-real.sh.
+#
+# Usage: tools/check.sh [--screenshots] [--no-build] [--sanitizers | --coverage] [--update-qmllint-baseline]
 #
 # Environment:
-#   EMPORIUM_BUILD_DIR      build directory (default: <repo>/build-check, or
-#                           <repo>/build-asan with --sanitizers)
+#   EMPORIUM_BUILD_DIR      build directory (default: <repo>/build-check,
+#                           <repo>/build-asan with --sanitizers,
+#                           <repo>/build-cov with --coverage)
 #   EMPORIUM_UPSTREAM_BASE  upstream tag the fork is based on (default: v6.5.6)
 #   EMPORIUM_RUN_SECONDS    how long each headless run lasts (default: 12)
 #   EMPORIUM_LOCALE         locale of the headless runs, e.g. fr_FR.UTF-8
@@ -42,12 +48,14 @@ DO_BUILD=1
 DO_SCREENSHOTS=0
 UPDATE_LINT_BASELINE=0
 SANITIZERS=0
+COVERAGE=0
 for arg in "$@"; do
     case $arg in
         --screenshots) DO_SCREENSHOTS=1 ;;
         --update-qmllint-baseline) UPDATE_LINT_BASELINE=1 ;;
         --no-build) DO_BUILD=0 ;;
         --sanitizers) SANITIZERS=1 ;;
+        --coverage) COVERAGE=1 ;;
         -h|--help) sed -n '4,/^$/{/^$/!p}' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "Unknown option: $arg" >&2; exit 2 ;;
     esac
@@ -61,6 +69,13 @@ if [ "$SANITIZERS" = 1 ]; then
     DEFAULT_BUILD_DIR=$ROOT/build-asan
     CMAKE_VARIANT=('-DECM_ENABLE_SANITIZERS=address;undefined')
     PATHS_TIMEOUT=900
+fi
+if [ "$COVERAGE" = 1 ]; then
+    [ "$SANITIZERS" = 0 ] || { echo "--sanitizers and --coverage are two builds: one at a time" >&2; exit 2; }
+    DEFAULT_BUILD_DIR=$ROOT/build-cov
+    # CMake gives CMAKE_CXX_FLAGS to the link too, which --coverage needs
+    CMAKE_VARIANT=('-DCMAKE_CXX_FLAGS=--coverage')
+    PATHS_TIMEOUT=600
 fi
 BUILD_DIR=${EMPORIUM_BUILD_DIR:-$DEFAULT_BUILD_DIR}
 PREFIX=$BUILD_DIR/prefix
@@ -269,6 +284,11 @@ if [ "$SANITIZERS" = 1 ]; then
     printf '%s\n' "ASAN_OPTIONS=$ASAN_OPTIONS" "UBSAN_OPTIONS=$UBSAN_OPTIONS" > "$BUILD_DIR/run-env"
 fi
 
+# The counts of an earlier run would be added to the ones of this run
+if [ "$COVERAGE" = 1 ]; then
+    find "$BUILD_DIR" -name '*.gcda' -delete
+fi
+
 # Unit tests (they need the environment set above: no display, UTF-8 locale)
 
 # The upstream tests that pass without services (PackageKit, Flatpak, a
@@ -310,6 +330,9 @@ color_scheme() {
     [ -f "$scheme" ] || fail "colour scheme $1 not found (Mageia: dnf install breeze)"
     cp "$scheme" "$XDG_CONFIG_HOME/kdeglobals"
     cp "$scheme" "$HOME/.qttest/config/kdeglobals"
+    # No blinking cursor: the search field has one, and it was on some
+    # screenshots and not on others from one run to the next
+    printf '\n[KDE]\nCursorBlinkRate=0\n' | tee -a "$XDG_CONFIG_HOME/kdeglobals" >> "$HOME/.qttest/config/kdeglobals"
 }
 
 color_scheme BreezeLight
@@ -434,6 +457,11 @@ echo "Identity OK: emporium, io.github.vertours.Emporium, D-Bus name io.github.v
 if [ "$DO_SCREENSHOTS" = 1 ]; then
     step "Screenshots in docs/screenshots/"
     mkdir -p "$ROOT/docs/screenshots"
+    # The same order from one run to the next: the test backend lists its
+    # applications in the order of a QHash, which Qt shuffles at each start
+    # unless this is set (QHash documentation, "Algorithmic complexity
+    # attacks")
+    export QT_HASH_SEED=0
     for scheme in BreezeLight BreezeDark; do
         suffix=light
         [ "$scheme" = BreezeDark ] && suffix=dark

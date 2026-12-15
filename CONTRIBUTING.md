@@ -87,6 +87,15 @@ on that build. A report in a file of Emporium is fixed; a report in a file
 of KDE or of a library may be listed in `tools/sanitizers/*.supp`, with its
 reason.
 
+New C++ code comes with a test that runs it: the line coverage of the C++
+files Emporium adds is measured (`tools/check.sh --coverage`, then
+`EMPORIUM_BUILD_DIR=build-cov tools/check-real.sh` in a throw-away
+container, then `tools/coverage.sh`; gcovr from
+`.github/requirements-ci.txt`) and must not go below
+`tools/coverage-baseline.txt`. That reference only goes up
+(`tools/coverage.sh --update-baseline`); the CI refuses a lower one than on
+`Main`.
+
 A change to the PackageKit or Flatpak code, or to a page that talks to them,
 is also checked on the real backends, in a throw-away `mageia:10` container
 only (it installs and removes packages): `tools/check-real.sh`, as root,
@@ -123,6 +132,7 @@ request and on `Main`:
 | `check` | `tools/check.sh` in a `mageia:10` container, as an unprivileged user, with the test backend; then `tools/check-cpp.sh` on that build: clang-format, compiler warnings and clang-tidy on the C++ files Emporium adds |
 | `real` | `tools/check-real.sh` in the same container image, on the build of `check`: the scenarios of `docs/TESTING.md` ("Scripts on the real backends") on the real PackageKit and Flatpak |
 | `sanitizers` | a second build with the address and undefined behaviour sanitizers (`tools/check.sh --sanitizers`), then `tools/check-real.sh` on it: a report fails the job. The detection of leaks is off for now |
+| `coverage` | a third build that counts the lines that run (`tools/check.sh --coverage`), `tools/check-real.sh` on it, then `tools/coverage.sh`: the line coverage of the C++ files Emporium adds must not be below `tools/coverage-baseline.txt`, a number that only goes up. The summary of the job has the table. The QML is not measured |
 | `test` | passes only when every job above passed: the one check for the ruleset of `Main` to require |
 
 What stays manual is listed in `docs/TESTING.md` ("Acceptance test: what is

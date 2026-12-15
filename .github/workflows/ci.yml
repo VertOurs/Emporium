@@ -161,10 +161,55 @@ jobs:
             build-asan/real-logs/
           if-no-files-found: ignore
 
+  # A third build, which counts the lines that run (GCC's --coverage) during
+  # everything tools/check.sh runs and the real scenarios. tools/coverage.sh
+  # measures the C++ files of Emporium with gcovr and fails below the
+  # reference, tools/coverage-baseline.txt, which only goes up. The QML is
+  # not measured.
+  coverage:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    container:
+      image: docker.io/library/mageia:10@sha256:384eb924d1eea66f835e87aaed1463316da5e8c4b58fdf96831060e783b3db0c
+    steps:
+      - name: Install git
+        run: dnf install -y git-core
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Install the build dependencies
+        run: tools/ci-setup.sh python3-pip
+      # gcovr at the version of .github/requirements-ci.txt (Mageia has no
+      # package of it)
+      - name: Install gcovr
+        run: pip install "$(grep '^gcovr==' .github/requirements-ci.txt)"
+      - name: Run tools/check.sh --coverage as an unprivileged user
+        run: runuser -u ci -- env HOME=/home/ci EMPORIUM_LOCALE=en_US.UTF-8 tools/check.sh --coverage
+      - name: Run tools/check-real.sh on the build that counts the lines
+        run: EMPORIUM_BUILD_DIR="$PWD/build-cov" EMPORIUM_REAL_USER=ci tools/check-real.sh
+      # The summary goes through a file of the build directory: the user "ci"
+      # cannot write the one of the runner
+      - name: Measure, and compare with the reference
+        run: |
+          status=0
+          runuser -u ci -- env HOME=/home/ci GITHUB_STEP_SUMMARY="$PWD/build-cov/coverage-summary.md" tools/coverage.sh || status=$?
+          cat build-cov/coverage-summary.md >> "$GITHUB_STEP_SUMMARY" || true
+          exit "$status"
+      - name: Keep the logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-logs
+          path: |
+            build-cov/check-logs/
+            build-cov/real-logs/
+            build-cov/coverage/
+          if-no-files-found: ignore
+
   # One stable check name for the ruleset of Main to require: "test". It
   # passes only when every job above passed.
   test:
-    needs: [lint, check, real, sanitizers]
+    needs: [lint, check, real, sanitizers, coverage]
     if: always()
     runs-on: ubuntu-26.04
     steps:
@@ -173,9 +218,11 @@ jobs:
           CHECK: ${{ needs.check.result }}
           REAL: ${{ needs.real.result }}
           SANITIZERS: ${{ needs.sanitizers.result }}
+          COVERAGE: ${{ needs.coverage.result }}
         run: |
-          echo "lint: $LINT, check: $CHECK, real: $REAL, sanitizers: $SANITIZERS"
+          echo "lint: $LINT, check: $CHECK, real: $REAL, sanitizers: $SANITIZERS, coverage: $COVERAGE"
           test "$LINT" = success
           test "$CHECK" = success
           test "$REAL" = success
           test "$SANITIZERS" = success
+          test "$COVERAGE" = success

@@ -96,6 +96,12 @@ Base: KDE Discover `v6.5.6`.
   types, a copy in a loop, a copy instead of a move, the size of an enum)
   and one warning of GCC about a lambda of `PackageAliases.h`. No change of
   behaviour.
+- `tools/check.sh --coverage`, `tools/coverage.sh` and a `coverage` job in
+  the CI: the line coverage of the C++ files Emporium adds (the tests
+  themselves left out), measured with gcovr during the unit tests, the
+  keyboard paths and the real scenarios, must not go below
+  `tools/coverage-baseline.txt`, which only goes up. The QML is not
+  measured.
 - The launcher and the metainfo file carry the translations of Discover for
   the texts they share (`tools/sync-upstream-l10n.py`).
 
