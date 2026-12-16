@@ -122,6 +122,40 @@ Item {
         return found;
     }
 
+    // The shortcuts the program declares: the actions of the window and of its header that have
+    // one, and their Shortcut objects. Only what Emporium declares: its window, its header and
+    // its footer, not the insides of Kirigami.
+    function declaredShortcuts(): var {
+        const found = [];
+        const add = keys => {
+            if (keys && keys.length > 0 && !found.includes(keys)) {
+                found.push(keys);
+            }
+        };
+        const read = object => {
+            if (!object) {
+                return;
+            }
+            if (object.nativeText !== undefined && object.sequences !== undefined) {
+                // a Shortcut
+                add(object.nativeText);
+            } else if (object.shortcut !== undefined && object.shortcut !== null) {
+                // an action: a key sequence written as text, or a Shortcut of its own
+                const keys = object.shortcut;
+                add(typeof keys === "string" ? keys : (keys.nativeText ?? ""));
+            }
+        };
+        for (const owner of [appRoot, appRoot.header, appRoot.footer]) {
+            for (const object of owner?.data ?? []) {
+                read(object);
+            }
+        }
+        for (const action of [...Array.from(appRoot.header.menuActions), ...Array.from(appRoot.tabActions)]) {
+            read(action);
+        }
+        return found;
+    }
+
     function search(text: string): void {
         key(Qt.Key_F, Qt.ControlModifier);
         verify(searchField.activeFocus, "Ctrl+F gives the focus to the search field");
@@ -1433,7 +1467,9 @@ Item {
         },
         {
             // Last: the dummy backend answers a refresh with a message, shown in a dialog
-            name: "F5 refreshes from any page; the menu has Preferences, Sources, Keyboard Shortcuts and About; Ctrl+Alt+, lists the shortcuts",
+            // Lot 14, point 10 (owner: the window of the shortcuts was "very spartan"): a page in
+            // the style of Preferences, the shortcuts in groups, the keys drawn as keys
+            name: "F5 refreshes from any page; the menu has Preferences, Sources, Keyboard Shortcuts and About; Ctrl+Alt+, opens the page of the shortcuts: groups, keys drawn as keys, and every shortcut the program declares is on it",
             steps: [
                 () => {
                     appRoot.currentTopLevel = appRoot.topInstalledComp;
@@ -1442,11 +1478,33 @@ Item {
                     key(Qt.Key_Comma, Qt.ControlModifier | Qt.AltModifier);
                 },
                 () => {
-                    verify(appRoot.shortcutsDialog.visible, "Ctrl+Alt+, opens the list of the shortcuts");
-                    key(Qt.Key_Escape);
+                    compare(typeName(page), "SoukShortcutsPage", "Ctrl+Alt+, opens the page of the keyboard shortcuts");
+                    const groups = findItems(page, item => item.objectName === "shortcutGroup" && item.visible);
+                    verify(groups.length >= 3, "the shortcuts are in groups: " + groups.map(group => group.title).join(", "));
+                    const rows = findItems(page, item => item.objectName === "shortcutRow" && item.visible);
+                    const listed = rows.map(row => row.keys);
+                    verify(rows.length >= 8 && rows.every(row => row.text.length > 0 && row.keys.length > 0), "each row says what its keys do: " + listed.join(", "));
+                    const preferences = rows.find(row => row.keys === "Ctrl+Shift+,");
+                    verify(preferences !== undefined, "Preferences is listed with Ctrl+Shift+,");
+                    compare(findItems(preferences, item => item.objectName === "keyCap" && item.visible).map(cap => cap.text).join(" "), "Ctrl Shift ,",
+                            "its keys are drawn one by one, as keys");
+                    // Every shortcut the program declares (the actions of the window with a
+                    // shortcut, the Shortcut objects of the window and of its header) is listed
+                    const declared = root.declaredShortcuts();
+                    verify(declared.length >= 5, "the program declares its shortcuts: " + declared.join(", "));
+                    const missing = declared.filter(keys => !listed.includes(keys));
+                    compare(missing.join(", "), "", `every shortcut the program declares is on the page (declared: ${declared.join(", ")}; listed: ${listed.join(", ")})`);
+                    // And the tabs, by Alt and their letter
+                    const tabs = Array.from(appRoot.tabActions).map(action => appRoot.mnemonicKeys(action.text));
+                    verify(tabs.length >= 3 && tabs.every(keys => listed.includes(keys)), "the tabs are listed with their Alt key: " + tabs.join(", "));
+                    key(Qt.Key_E, Qt.AltModifier);
                 },
                 () => {
-                    verify(!appRoot.shortcutsDialog.visible, "Escape closes it");
+                    compare(appRoot.currentTopLevel, appRoot.topBrowsingComp, "Alt+E leaves the page for Explore");
+                    key(Qt.Key_Comma, Qt.ControlModifier | Qt.AltModifier);
+                },
+                () => {
+                    compare(typeName(page), "SoukShortcutsPage", "Ctrl+Alt+, opens it again");
                 },
                 () => {
                     root.messages = [];
