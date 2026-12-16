@@ -89,12 +89,57 @@ Item {
     }
     property bool searching: false
 
+    // Lot 14, point 6: Flathub is not there when the program starts; the script first turns it
+    // on, on the Sources page, as a person does (answer: for me only), and the lists are read
+    // afterwards, without starting the program again
+    property bool addFlathubFirst: false
+
     // The backends need a moment: PackageKit loads the catalog, then asks which package owns
     // the metainfo files the catalog does not know
     Timer {
         interval: 20000
         running: true
         onTriggered: {
+            if (root.addFlathubFirst) {
+                root.appRoot.currentTopLevel = root.appRoot.topSourcesComp;
+                addFlathub.start();
+                return;
+            }
+            root.searching = true;
+            afterSearch.start();
+        }
+    }
+    Timer {
+        id: addFlathub
+        interval: 1000
+        repeat: true
+        property int waited: 0
+        property bool asked: false
+        onTriggered: {
+            const sources = root.page;
+            if (!asked) {
+                if (sources?.flathubBackend === undefined || sources.flathubBackend === null) {
+                    if (++waited > 30) {
+                        stop();
+                        verdict.check(false, "the Sources page has the line of Flathub");
+                        verdict.end();
+                    }
+                    return;
+                }
+                verdict.check(!sources.flathubOn, "Flathub is off when the program starts");
+                console.log(root.tag, "turning Flathub on, for me only");
+                // What the dialog "Where to Install Flatpak Applications" does when "For me only" is accepted
+                sources.setFlathub(true, true);
+                asked = true;
+                waited = 0;
+                return;
+            }
+            if ((sources.flathubAdding || !sources.flathubOn) && ++waited < 300) {
+                return;
+            }
+            stop();
+            verdict.check(sources.flathubOn, `Flathub is on after ${waited} seconds`);
+            console.log(root.tag, "Flathub is on after", waited, "seconds: searching, in the same run of the program");
             root.searching = true;
             afterSearch.start();
         }

@@ -57,6 +57,7 @@ SCENARIOS=(
     flathub-for-me
     installed-source
     installed-firefox
+    firefox-after-flathub
     source-button-logo
     preferred-source
     selection-with-flathub
@@ -584,6 +585,15 @@ scenario_installed-firefox() {
     # once, at the start (docs/internal/STATE.md, lot 13, point 3, "Limits")
     user_flatpak update --appstream flathub >> "$LOG_DIR/flatpak.log" 2>&1 || bad "could not download the catalog of Flathub (see $LOG_DIR/flatpak.log)"
     run_script installed-firefox installed-firefox.qml packagekit-backend,flatpak-backend
+}
+
+# Lot 14, point 6: the same when Flathub is added while Emporium runs (the
+# limit lot 13 left: one entry only after a restart)
+scenario_firefox-after-flathub() {
+    rpm_installed firefox
+    flathub_state none
+    SCRIPT_TIMEOUT=900 run_script firefox-after-flathub firefox-after-flathub.qml packagekit-backend,flatpak-backend
+    expect '"flatpak remotes --user" lists flathub' flathub_for_user
 }
 
 # Lot 14, point 2 (log of the acceptance test of 16 Dec.): the logo of
