@@ -62,6 +62,7 @@ SCENARIOS=(
     flatpak-install
     flatpak-remove-data
     flatpak-add-repo
+    flatpak-add-repo-simple
     flathub-for-all
     flathub-from-terminal
 )
@@ -386,6 +387,7 @@ rpm_absent() {
 }
 user_flatpak() { as_user flatpak --user "$@"; }
 flathub_for_user() { user_flatpak remotes --columns=name 2> /dev/null | grep -q -x flathub; }
+flathub_beta_for_user() { user_flatpak remotes --columns=name 2> /dev/null | grep -q -x flathub-beta; }
 flathub_for_system() { flatpak --system remotes --columns=name 2> /dev/null | grep -q -x flathub; }
 # flathub_state none|user|system
 flathub_state() {
@@ -640,6 +642,21 @@ scenario_flatpak-add-repo() {
     polkit_mark
     run_script flatpak-add-repo add-flatpak-repo.qml flatpak-backend
     expect_no_password
+    rm -f /tmp/flathub-beta.flatpakrepo
+}
+
+# Lot 14, point 1 (acceptance test of 16 Dec.): the same from "Add Source…"
+# of the simple Sources page, whose list only showed the new repository
+# after a restart
+scenario_flatpak-add-repo-simple() {
+    flathub_state user
+    if user_flatpak remotes --columns=name | grep -q -x flathub-beta; then user_flatpak remote-delete --force flathub-beta; fi
+    as_user curl --silent --show-error --fail --location --max-time 60 -o /tmp/flathub-beta.flatpakrepo "$FLATHUB_BETA" \
+        || { bad "could not download $FLATHUB_BETA"; return; }
+    polkit_mark
+    run_script flatpak-add-repo-simple add-repo-simple-page.qml packagekit-backend,flatpak-backend
+    expect_no_password
+    expect_not 'at the end "flatpak remotes --user" does not list flathub-beta' flathub_beta_for_user
     rm -f /tmp/flathub-beta.flatpakrepo
 }
 
