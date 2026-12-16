@@ -121,6 +121,12 @@ Base: KDE Discover `v6.5.6`.
 
 ### Fixed
 
+- Page of an application: the button that says where the application comes
+  from no longer hands the address of the logo of Flathub to the desktop
+  style, which opened it as a file of the current directory ("qt.svg:
+  Cannot open file '…/https:/dl.flathub.org/repo/logo.svg'", 24 times in
+  the owner's log of 16 Dec.). It shows the icon of Flatpak; the entries of
+  its menu keep the logo.
 - Sources pages, "Add Source…" for Flatpak: as soon as the dialog closes, a
   line of the card says that the repository is being added, with a sign of
   work, until its own line comes. The line of a repository only comes once

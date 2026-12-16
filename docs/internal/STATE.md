@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Lot 14: last point done: 1; point in progress: 2.** Branch `claude/lot14-finitions`, from
+- **Lot 14: last point done: 2; point in progress: 3.** Branch `claude/lot14-finitions`, from
   `origin/Main` at `3f1aae1d3` (16 Dec., lot 13 merged as pull request 15),
   pull request into `Main`, "fix: correct the defects of the 16 Dec.
   acceptance test and finish the pages (lot 14)", never merged by an agent.
@@ -237,6 +237,83 @@ line "Ajout de …" now says how far it went (it stays for three minutes at
 most), and the log has the two lines of `SoukAddingSourceRow`: it is on the
 list of "Lot 14 acceptance test". "View Applications" of the line of
 Flathub Beta was not touched (owner's choice).
+
+### Point 2 of lot 14: the logo of Flathub on the button of the source
+
+Owner's log (16 Dec.), 24 times: "qt.svg: Cannot open file
+'/home/vertours/Emporium/https:/dl.flathub.org/repo/logo.svg', because:
+Aucun fichier ou dossier". Lot 13 gave the address of the logo to
+`icon.source` instead of `icon.name`, for the entries of the menu of the
+sources and for the button that opens it (`originsButton` of
+`SoukApplicationPage.qml`): enough for the menu, not for the button.
+
+Cause, read again in the source packages of Mageia 10 (checked,
+`qqc2-desktop-style-6.22.0-1.mga10.src.rpm` and
+`kirigami-6.22.0-1.mga10.src.rpm`, the versions `rpm -q` lists on the
+bench; the lines are those of the brief):
+
+- `org.kde.desktop/Button.qml`, lines 58 and 59: the style item gets
+  `icon.name`, or `icon.source` when the name is empty (`ToolButton.qml`,
+  line 86: the same).
+- `plugin/kquickstyleitem.cpp`, `iconFromIconProperty()`, lines 891 to 905:
+  the value is turned into a text; "qrc:/" and "file:/" are handled; any
+  other text with a "/" goes to `QIcon(text)`, which reads it as a file,
+  relative to the current directory.
+- `org.kde.desktop/MenuItem.qml`, line 61, and `ItemDelegate.qml`, line 68:
+  drawn by `Kirigami.Icon`, which downloads an address
+  (`src/primitives/icon.cpp` of Kirigami 6.22.0, line 460, "http://" or
+  "https://"): the menu was right.
+
+Test written first (rule 19), failed on `167dbeb80` (checked, PackageKit
+and Flatpak, Flathub for the user): new scenario `source-button-logo` of
+`tools/check-real.sh` (`tools/tests/real/source-button-logo.qml`). The page
+of KMines, which the catalogs of Mageia and of Flathub both have
+(`appstreamcli get org.kde.kmines`: "Package: kmines"), shows the source
+Flathub, whose icon is `https://dl.flathub.org/repo/logo.svg`. The failure:
+`MISMATCH: the button gives its style no address to draw: name "", address
+"https://dl.flathub.org/repo/logo.svg"`, "RESULT: FAIL (2 of 6 checks)",
+and `tools/check-real.sh` found the line of the owner's log 6 times in the
+log of the run ("qt.svg: Cannot open file
+'/home/tester/Emporium/https:/dl.flathub.org/repo/logo.svg'"): it shows
+without a screen too. The keyboard path "Application page: an icon given as
+an address stays an address…" asks the page the same (`buttonIconName()`,
+which did not exist: it fails by construction, not run on the old page).
+A first try with KColorChooser found no button: not installed, it only has
+the source Flathub (its RPM is known by its installed metainfo file, lot
+12).
+
+Fix (`SoukApplicationPage.qml`, commit `ce313f636`): `buttonIconName()`,
+the icon of a button of the desktop style: a name of the theme as it is;
+for an address, "flatpak-discover", the icon
+`FlatpakResource::sourceIcon()` gives a remote that has no logo (only a
+Flatpak remote gives an address). The button of the source uses it and no
+longer sets `icon.source`. The entries of the menu keep the address, hence
+the real logo.
+
+Every Qt Quick control that gets an icon from data (`grep -n` for
+`icon.name:` and `icon.source:` followed by anything but a quoted name, in
+the QML files of `discover/qml` and `libdiscover`, 16 Dec.), and whether
+an address can reach it:
+
+| Where | Control | An address? |
+|---|---|---|
+| `SoukApplicationPage.qml`, button of the source | `QQC2.Button` (style item, `QIcon`) | it could: fixed here |
+| `SoukApplicationPage.qml`, one `QQC2.Action` per source (`icon.source`) | shown by `QQC2.MenuItem` only (`Kirigami.Icon`); also children of `originsMenuAction`, which the page puts in no toolbar | yes, and it is drawn right |
+| `ApplicationDelegate.qml` line 104, `UpdatesPage.qml` line 541 (`sourceIcon`) | `Kirigami.Icon` | yes, and it is drawn right |
+| `ApplicationPage.qml` line 184, `SourcesPage.qml` line 349 | pages of Discover that Emporium does not load (`Navigation.qml`, `SoukWindow.qml`) | not reached |
+| `SoukSourcesPage.qml` (actions and messages of a backend), `SoukBrowsingPage.qml`, `DiscoverInlineMessage.qml`, `ConvertDiscoverAction.qml`, `SoukCategoryPage.qml`, `SoukWindow.qml` (error page), `InstallApplicationButton.qml`, `PermissionsList.qml` | buttons and messages | no: names written in the code of the backends or in the category files |
+
+Checked, with the fix:
+
+- `tools/check-real.sh source-button-logo installed-source` (as root): "2
+  passed, 0 failed"; "the button gives its style the name
+  "flatpak-discover" and the address """, "RESULT: PASS (6 checks)", and
+  `grep -c qt.svg` on the log of the run: 0.
+- `tools/check.sh` (user `tester`): "All checks passed" (qmllint 62 files,
+  1080 notes, none new; 14 unit tests; 31 keyboard paths).
+
+Not verified: the look of the button in a Plasma session (it is on the
+list of "Lot 14 acceptance test").
 
 ## Lot 13 (defects of the acceptance test of 15 Dec.)
 

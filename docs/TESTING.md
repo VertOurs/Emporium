@@ -205,6 +205,7 @@ The scenarios, in order, and what each one expects:
 | `flathub-for-me` | `flathub-switch.qml`, Flatpak, no Flathub | three clicks on the switch of Flathub (on, off, on): the page asks where to install (answer: "For me only"), the sign of work shows while Flathub is added, the switch moves once per click; then a search finds an application of Flathub; `flatpak remotes --user` lists flathub, `--system` does not; no request to polkit that needs a password |
 | `installed-source` | `installed-source.qml`, PackageKit and Flatpak, kcolorchooser installed as an RPM, Flathub added | a search for kcolorchooser lists it once, "from Mageia (installed)"; both sources exist; Installed lists it once; its page is named "KColorChooser", shows Mageia and Remove, and can launch it |
 | `installed-firefox` | `installed-firefox.qml` (the same script, `InstalledSource.qml`), PackageKit and Flatpak, firefox installed as an RPM (it has no AppStream metadata), Flathub added and its catalog downloaded | a search for firefox lists Firefox once, "from Mageia (installed)"; both sources exist; Installed lists it once; its page is named "Firefox", shows Mageia and Remove, and can launch it |
+| `source-button-logo` | `source-button-logo.qml`, PackageKit and Flatpak, KMines not installed (the catalogs of Mageia and of Flathub both have it), Flathub added and its catalog downloaded | the page of KMines shows the source Flathub, whose icon is the address of its logo; the button that says "From Flathub" gives its style a name of the theme, never an address; the button is drawn; no line "qt.svg: Cannot open file" in the log |
 | `selection-with-flathub` | `selection-cards.qml`, PackageKit and Flatpak, firefox installed (RPM), Flathub added and its catalog downloaded | 20 cards, none with the generic icon; Firefox, installed, is shown from Mageia; Thunderbird, GIMP and Krita are shown from Flathub |
 | `flatpak-cancel` | `cancel-flatpak.qml`, Flatpak, Flathub added, KColorChooser not installed | Cancel is on during the download and pressed; nothing is installed; no "TypeError" in the log |
 | `flatpak-install` | `install-flatpak.qml`, Flatpak, Flathub added for the user | the page says "Flathub (user)"; the task ends as done; `flatpak list --user --app` lists KColorChooser, `--system` does not; no request to polkit that needs a password |
@@ -260,6 +261,7 @@ list ("Lot 14" in `docs/internal/STATE.md`):
 | Point | Covered by | Still manual, and why |
 |---|---|---|
 | 1. A Flatpak repository added from the simple Sources page | scenario `flatpak-add-repo-simple`; keyboard path "Sources: "Add Source" for Flatpak is on the simple page too…" | the owner's VM, where the list did not follow: not reproduced on the bench |
+| 2. The logo of Flathub on the button of the source | scenario `source-button-logo`; keyboard path "Application page: an icon given as an address stays an address…" | the look of the button in a Plasma session |
 
 What no script sees, on any point: the real password window and how many
 times it shows, the look on a real screen in the light and the dark theme,
