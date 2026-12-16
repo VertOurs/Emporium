@@ -18,6 +18,17 @@ proves it, or says "not verified".
   16 Dec. and the end of lot 13, then five finishing points (B, 7 to 11).
   One section per point under "Lot 14" below; every point has a test that
   failed first (rule 19).
+- Lot 14, what is left to the owner: the list "Lot 14 acceptance test"
+  below (what no CI can see: the look of the Updates, Installed,
+  application and shortcuts pages on a real screen, the source added from
+  the simple Sources page, the button of the source, the line of the tasks
+  during a real update of RPMs); then read and merge the pull request.
+  Known limits of the lot: the defect of point 1 was not reproduced on the
+  bench, the page now says that the source is being added (to confirm in
+  the VM); point 11 only helps an installed application whose desktop file
+  has a comment in the language of the session (on the bench: Firefox).
+  The full run of the real scenarios and the jobs that failed in CI during
+  the lot: "End of lot 14" below.
 - Lot 13 is merged (`Main` at `3f1aae1d3`, "fix: correct the defects found
   in the 15 Dec. acceptance test (lot 13) (#15)"); the owner ran its
   acceptance test on 16 Dec.: "Lot 13 acceptance test" below.
@@ -1052,6 +1063,112 @@ under `exports/share/applications` of the installation, which is in
 `XDG_DATA_DIRS` in a real session; no translated Flatpak without a French
 description was installed on the bench); the look of the line on a real
 screen; languages other than French and German for `looksEnglish()`.
+
+### End of lot 14: the full run, and two scenarios that failed once in CI
+
+Full run of the real scenarios (checked, 16 Dec., bench of lot 14, root,
+`tools/check-real.sh` without a name, tree of `aba6ecef6`): "Scenarios on
+the real backends: 27 passed, 0 failed". An earlier full run, at the end of
+point 6 (tree of `71624a98f`, 25 scenarios at that time): "25 passed, 0
+failed".
+
+CI read at the start of each point (`gh api
+repos/VertOurs/Emporium/commits/<sha>/check-runs`). Jobs that failed, not
+counting the runs a later push cancelled:
+
+- `4d5bf5946`, jobs "real", "sanitizers" and "coverage": scenario
+  `source-button-logo`, its starting state (point 2 above: a Flathub added
+  by Emporium has no address of a logo). Fixed in `7b3510c48`.
+- `71624a98f`, job "coverage": 92.9 % for a baseline of 93.0 % (point 3
+  above). Fixed in `ef0617187`; "coverage" passed on `805dc0ce6` and
+  `3b23d98c1`.
+- `ae83b694c`, job "sanitizers": `source-button-logo`, "RESULT: FAIL (2 of
+  6 checks): the page shows the source Flathub: "Mageia"". The job "real"
+  passed the same scenario on the same commit. Read in the log of the job:
+  with the build of the sanitizers the page of KMines opened, 20 seconds
+  after the start, before the Flatpak backend had read the catalog of
+  Flathub (added a moment before by the scenario), and the script looked at
+  the first page it got. The script now opens the application again every
+  10 seconds until the page shows Flathub, for two minutes at most. Not
+  verified: whether an open page follows by itself when the preferred
+  source answers later (not the object of this scenario; the log of the job
+  only shows the first look).
+- `ae83b694c`, job "coverage": `rpm-cancel-at-once` (a scenario of lot 13),
+  "RESULT: FAIL (1 of 1 checks): the task ended within 4 minutes (stopped
+  at stage 1)". The jobs "real" of the same commit and "coverage" of the
+  next two passed it. Read in the log: the backend said "waiting for its
+  turn - Cancel is on" then "at work - Cancel is off" between two looks of
+  the script (a timer of 50 ms), so the script never saw the button on,
+  never pressed it, and kmines was installed. `CancelTask.qml` now presses
+  Cancel when the button says it is on (`enabledChanged`, then
+  `Qt.callLater`), not when its timer next looks. A first version pressed
+  inside the signal: "RESULT: PASS (3 checks)" but "QML Action: Binding
+  loop detected for property "enabled"", which `tools/check-real.sh`
+  refuses; hence `Qt.callLater`.
+
+Both failures came from the scripts, on slow builds; no code of the program
+changed, and no scenario is skipped. Checked after the change (bench, root):
+`tools/check-real.sh rpm-cancel-at-once` three times, "PASS" each time (12,
+19 and 13 s); `tools/check-real.sh rpm-install rpm-remove
+rpm-install-cancel-pressed rpm-remove-cancel-pressed rpm-cancel-password
+flatpak-cancel flatpak-install source-button-logo`: every one "PASS" (the
+scenarios that use `CancelTask.qml`, and the other script). Not reproduced
+on the bench: the two failures themselves (they need the slow builds of the
+CI).
+
+### Lot 14 acceptance test
+
+For the owner, in the Mageia 10 VM with a Plasma session, on
+`claude/lot14-finitions` (`tools/build-mageia.sh`, then `tools/build-mageia.sh
+run`). Only what the CI cannot see: the look of pages 7 to 10 on a real
+screen, the source added from the simple page, the button of the source in
+a Plasma session, and the line of the tasks during a real update of RPMs.
+One line per point: the gesture, then what is expected. The window is
+maximised only where the line says so. Not run yet.
+
+- [ ] 1. Sources (the simple page), card "Flatpak", "Ajouter une source…",
+      the address `https://dl.flathub.org/beta-repo/flathub-beta.flatpakrepo`,
+      "Ajouter": a line "Ajout de …" with a turning indicator shows at
+      once in the card; a few seconds later it is replaced by the new
+      source, without starting Emporium again. (Not reproduced on the
+      bench: if the source still only shows after a restart, keep the
+      output of the terminal.)
+- [ ] 2. Start from a terminal (`QT_FORCE_STDERR_LOGGING=1
+      tools/build-mageia.sh run`), with Flathub added, open the page of
+      KMines: the button "De Flathub" of the banner has the icon of
+      Flatpak, not an empty square; the terminal has no line "qt.svg:
+      Cannot open file".
+- [ ] 4. With updates of RPMs pending, Updates, "Tout mettre à jour": the
+      line at the bottom first says "Tâches" with a turning indicator and
+      no bar; once a percentage is known, "Tâches (n %)" with a bar that
+      fills. Nothing looks "full" before the end.
+- [ ] 7. Updates, window maximised, with updates pending: the rows are in
+      the middle, not stretched to the edges; the versions are in a column
+      at the right of the names; each row has its badge "RPM" or "Flatpak".
+      Window made narrow: the rows take the width and the versions go under
+      the names.
+- [ ] 8. Installed, window maximised: the list is in the middle. "Tuiles":
+      tiles in the style of the cards of Explore, each with the badge of
+      its source and "Supprimer"; "Liste" brings the rows back. Choose
+      "Tuiles", quit, start again: Installed opens with the tiles. Window
+      made narrow: the tiles take the width.
+- [ ] 9. The page of an application of Flathub (GIMP) and of one installed
+      from Mageia, window maximised: a banner that stands out, the icon,
+      the name and the author in its middle, "Installer" or "Supprimer" at
+      its bottom left, the text readable; under it the content is in the
+      middle, and the description has its paragraphs and lists. Same in the
+      dark theme. Window made narrow: nothing is cut.
+- [ ] 10. Menu, "Raccourcis clavier" (or Ctrl+Alt+,): a page like
+      "Préférences", four cards ("Onglets", "Rechercher", "Fenêtre", "Dans
+      les listes et les pages"), the keys drawn as keys. Ctrl+Q quits.
+- [ ] 11. With firefox installed as an RPM and Flathub added: the page of
+      Firefox has "Navigue sur Internet" as the heading of the description,
+      and the English text of the publisher under it.
+
+Points 3, 5 and 6 need no gesture: scenarios `preferred-source`,
+`rpm-update` and `firefox-after-flathub` check them on the real backends. A
+point that fails becomes an automatic test first when a machine can see it
+(rule 19).
 
 ## Lot 13 (defects of the acceptance test of 15 Dec.)
 

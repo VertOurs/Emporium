@@ -85,7 +85,18 @@ Item {
             const resource = root.page?.application;
             const button = resource ? root.sourceButton(resource) : null;
             // The second source comes a moment after the first
-            if ((!resource || !button) && ++waited < 60) {
+            if ((!resource || !button) && ++waited < 120) {
+                return;
+            }
+            // Flathub was added a moment before the program started: on a slow build its
+            // catalog is not read yet when the page opens, and the page then shows Mageia. Seen
+            // in CI on 16 Dec. (job "sanitizers", commit ae83b694c). The application is opened
+            // again every 10 seconds until Flathub answers, for two minutes at most.
+            if (resource && !resource.displayOrigin.startsWith("Flathub") && ++waited < 120) {
+                if (waited % 10 === 0) {
+                    console.log("source-button: after", waited, "s the page shows", resource.displayOrigin, "- Flathub has not answered yet, opening the application again");
+                    app.openApplication(root.application);
+                }
                 return;
             }
             stop();
