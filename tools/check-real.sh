@@ -58,6 +58,7 @@ SCENARIOS=(
     installed-source
     installed-firefox
     source-button-logo
+    preferred-source
     selection-with-flathub
     flatpak-cancel
     flatpak-install
@@ -595,6 +596,16 @@ scenario_source-button-logo() {
     user_flatpak update --appstream flathub >> "$LOG_DIR/flatpak.log" 2>&1 || bad "could not download the catalog of Flathub (see $LOG_DIR/flatpak.log)"
     run_script source-button-logo source-button-logo.qml packagekit-backend,flatpak-backend
     expect_no_log 'no "qt.svg: Cannot open file" in the log' 'qt.svg: Cannot open file'
+}
+
+# Lot 14, point 3 (acceptance test of 16 Dec.): three applications that
+# Mageia and Flathub both have were listed from Mageia, or twice
+scenario_preferred-source() {
+    rpm_absent 0ad aisleriot solarus
+    flathub_state user
+    user_flatpak update --appstream flathub >> "$LOG_DIR/flatpak.log" 2>&1 || bad "could not download the catalog of Flathub (see $LOG_DIR/flatpak.log)"
+    # In French: the word "jeu" is in the summaries Mageia translated
+    RUN_LOCALE=fr_FR.UTF-8 RUN_LOCALE_LANGUAGE=fr run_script preferred-source preferred-source.qml packagekit-backend,flatpak-backend
 }
 
 # Point 6, with Flathub
