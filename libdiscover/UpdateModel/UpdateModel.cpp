@@ -36,6 +36,7 @@ UpdateModel::UpdateModel(QObject *parent)
     m_updateSizeTimer->setInterval(100);
     m_updateSizeTimer->setSingleShot(true);
     connect(m_updateSizeTimer, &QTimer::timeout, this, &UpdateModel::updateSizeChanged);
+    watchBackends(); // Emporium (lot 14): a backend that says it has updates while the list has none of its own, see UpdatesRecheck.h
 }
 
 UpdateModel::~UpdateModel()
@@ -408,5 +409,7 @@ void UpdateModel::uncheckAll()
     Q_EMIT dataChanged(index(0), index(rowCount() - 1), {Qt::CheckStateRole});
     Q_EMIT toUpdateChanged();
 }
+
+#include "UpdatesRecheck.h" // Emporium (lot 14): UpdateModel::watchBackends(), UpdateModel::recheckBackends()
 
 #include "moc_UpdateModel.cpp"

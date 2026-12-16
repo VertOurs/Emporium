@@ -121,6 +121,10 @@ Base: KDE Discover `v6.5.6`.
 
 ### Fixed
 
+- Updates page: opened while the backend was still adding applications
+  (Explore loading its selection, a search), it said "Up to date" although
+  an update was known, until "Refresh". The list is now read again when a
+  backend says it has updates and the list has none of its own.
 - One entry per application, from the preferred source, for every
   application (owner, 16 Dec.: Aisleriot, Solarus Launcher and 0 A.D. were
   listed from Mageia, or twice). Two causes. The identifiers an application

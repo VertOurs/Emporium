@@ -12,6 +12,7 @@ ecm_add_test(ForeignCatalogsTest.cpp TEST_NAME ForeignCatalogsTest LINK_LIBRARIE
 ecm_add_test(FlatpakRemotesDiffTest.cpp TEST_NAME FlatpakRemotesDiffTest LINK_LIBRARIES Qt::Test)
 ecm_add_test(InstalledMetainfoTest.cpp TEST_NAME InstalledMetainfoTest LINK_LIBRARIES Qt::Test)
 ecm_add_test(FlatpakScopeTest.cpp TEST_NAME FlatpakScopeTest LINK_LIBRARIES Qt::Test)
+ecm_add_test(UpdatesRecheckTest.cpp TEST_NAME UpdatesRecheckTest LINK_LIBRARIES Qt::Test)
 if(TARGET AppStreamQt)
     ecm_add_test(ProvidedIdsTest.cpp TEST_NAME ProvidedIdsTest LINK_LIBRARIES Qt::Test AppStreamQt)
 endif()

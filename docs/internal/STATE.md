@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Lot 14: last point done: 4; point in progress: 5.** Branch `claude/lot14-finitions`, from
+- **Lot 14: last point done: 5; point in progress: 6.** Branch `claude/lot14-finitions`, from
   `origin/Main` at `3f1aae1d3` (16 Dec., lot 13 merged as pull request 15),
   pull request into `Main`, "fix: correct the defects of the 16 Dec.
   acceptance test and finish the pages (lot 14)", never merged by an agent.
@@ -496,6 +496,64 @@ Not verified: a real update large enough for a percentage to come during
 the run (the update of the scenario is one small package: 0 samples with a
 percentage); the look on a real screen. Both are on the list of "Lot 14
 acceptance test".
+
+### Point 5 of lot 14: the Updates page said "Up to date" although an update was known
+
+Found at the end of lot 13 ("Point 2 of lot 13", "Found, not fixed"): the
+Updates page, opened while the backend still adds applications, says "Up
+to date" although the tab says "Updates (1)"; "Refresh" (F5) lists the
+update.
+
+Test written first (rule 19), failed on `e3ae8979c` (checked, real
+PackageKit, one update of rootcerts pending): the scenario `rpm-update`
+now starts a search once the number of updates is known and opens the
+Updates page as soon as the search has its first answers, that is while
+the backend is adding them; it still presses "Refresh" when the page says
+"Up to date", to go on, but the count of the presses must stay 0. First
+run: "the search has 175 answer(s) after 320 ms: opening the Updates page
+now", "waiting for the updates: page state "uptodate", 1 update(s) known",
+"pressing "Refresh" (1)", then "MISMATCH: the Updates page listed the
+update by itself, although it was opened while the backend was adding
+applications: "Refresh" was pressed 1 time(s)", "RESULT: FAIL (1 of 4
+checks)". The defect, reproduced at the first try: before, it came now and
+then.
+
+Cause (lot 13 had read it; confirmed by the fix):
+`PackageKitBackend::upgradeablePackages()` (from Discover) answers nothing
+while the backend has applications to add; the list of the page is read
+when the page opens and when `ResourcesModel` announces that the number of
+updates changed; that number was 1 before and 1 after, so nothing made the
+page read its list again. The guard of `upgradeablePackages()` was left as
+it is.
+
+Fix:
+
+- `libdiscover/UpdateModel/UpdatesRecheck.h` (new), `UpdateModel::watchBackends()`
+  and `recheckBackends()`, one call in the constructor of `UpdateModel`
+  (KDE's file): the model listens to `updatesCountChanged()` of each
+  backend, which PackageKit emits each time it has finished adding
+  applications, and reads its list again when a backend says it has
+  updates while no row of the list is one of its own.
+- Only then (`UpdatesRecheckPolicy::missesBackend()`, new, tested by
+  `UpdatesRecheckTest`): reading the list again resets what the user
+  ticked, so a list that already has the rows of the backend is left
+  alone, and nothing is read again while an update runs. Each time it
+  happens the log says so at info level.
+
+Checked, with the fix:
+
+- `tools/check-real.sh rpm-update rpm-install` (as root): "2 passed, 0
+  failed". `rpm-update`: "the search has 175 answer(s) after 320 ms:
+  opening the Updates page now", "UpdateModel: "packagekit-backend" knows 1
+  update(s) and the list has none of its own - reading the updates again",
+  "1.41 the Updates page is ready", "Refresh" pressed 0 time(s), "RESULT:
+  PASS (4 checks)".
+- `tools/check.sh` (user `tester`): "All checks passed" (qmllint 63 files,
+  1091 notes, none new; 16 unit tests; 32 keyboard paths).
+  `tools/check-cpp.sh`: "All C++ checks passed".
+
+Not verified: the same with updates of Flatpak (the code is not about one
+backend, but only PackageKit was run); the page on the owner's machine.
 
 ## Lot 13 (defects of the acceptance test of 15 Dec.)
 
@@ -4044,6 +4102,7 @@ scratch tree; the other steps were never run as a whole.
 | `libdiscover/resources/ResourcesModel.cpp` | Flatpak preferred by default; the choice is written at once |
 | `libdiscover/resources/ResourcesProxyModel.cpp` | applications merged by normalised identifier and by the list of pairs; one upstream condition corrected in `removeDuplicates()`; role `type` and property `grouped` (sorted by type first, for the sections of Installed); the two conditions that choose between two sources call `PreferredDuplicate.h`; `showInstalledDuplicate()` declared, its body in `InstalledDuplicate.h` (included at the end of the `.cpp`), one call in `refreshResource()`; `lookForPreferredSource()` declared, its body in `PreferredSourceLookup.h` (included at the end of the `.cpp`), one call in `addResources()` (lot 14) |
 | `libdiscover/resources/ResourcesProxyModel.h` | same |
+| `libdiscover/UpdateModel/UpdateModel.cpp`, `libdiscover/UpdateModel/UpdateModel.h` | `watchBackends()` and `recheckBackends()` declared, their bodies in `UpdatesRecheck.h` (included at the end of the `.cpp`), one call in the constructor: the list of the Updates page is read again when a backend says it has updates and the list has none of its own (lot 14) |
 | `libdiscover/resources/ResourcesUpdatesModel.cpp` | `UseOfflineUpdates` read from `discoverrc` |
 | `libdiscover/tests/CMakeLists.txt` | `DuplicateKeyTest`, `RemovalConfirmationTest`, `FlatpakProgressTest`, `UrpmiMediaTest`, `CancelPolicyTest`, `FlatpakRemotesDiffTest`, `InstalledMetainfoTest`, `FlatpakScopeTest` |
 | `libdiscover/resources/discoverabstractnotifier.notifyrc` | icon and desktop entry of Emporium |
