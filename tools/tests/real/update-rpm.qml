@@ -19,9 +19,10 @@ import org.kde.discover as Discover
  * presses "Update All" and watches the line of the tasks at the bottom of
  * the window until the update ends. Owner's acceptance test of 2026-12-15:
  * "Tâches (0 %)" stayed at 0 % from the start to the end. Expected (checked
- * by the script, code 1 otherwise): the line never shows a percentage while
- * its bar says that the progress is not known, and the reverse; the update
- * ends and nothing is left to update. Lines start with "update-rpm:".
+ * by the script, code 1 otherwise): the line shows a percentage and its bar
+ * together, or neither with a sign that turns (lot 14: no bar while the
+ * percentage is not known); the update ends and nothing is left to update.
+ * Lines start with "update-rpm:".
  */
 Item {
     id: root
@@ -137,10 +138,13 @@ Item {
                     }
                     return;
                 }
+                // Lot 14: while the percentage is not known the bar is not drawn and a sign turns
+                // next to the label; lot 13 drew a bar without a value
                 const label = root.findItem(view, item => item instanceof QQC2.Label);
-                const bar = root.findItem(view, item => item instanceof QQC2.ProgressBar);
+                const bar = root.findItem(view, item => item.objectName === "tasksBar");
+                const sign = root.findItem(view, item => item.objectName === "tasksBusy");
                 const withPercentage = /[0-9]/.test(label.text);
-                const line = `"${label.text}", bar ${bar.indeterminate ? "not known" : Math.round(bar.value * 100) + " %"}, Cancel ${root.page.actions[0]?.enabled ? "on" : "off"}`;
+                const line = `"${label.text}", ${bar.visible ? "bar at " + Math.round(bar.value * 100) + " %" : "no bar"}, sign ${sign.visible ? "turning" : "off"}, Cancel ${root.page.actions[0]?.enabled ? "on" : "off"}`;
                 if (line !== root.lastLine) {
                     root.lastLine = line;
                     root.say(line);
@@ -151,7 +155,7 @@ Item {
                 } else {
                     root.samplesWithoutPercentage++;
                 }
-                if (withPercentage === bar.indeterminate && !root.contradictions.includes(line)) {
+                if ((withPercentage !== bar.visible || sign.visible === bar.visible) && !root.contradictions.includes(line)) {
                     root.contradictions = root.contradictions.concat([line]);
                 }
                 return;
@@ -170,7 +174,7 @@ Item {
             root.say(`END: page state "${root.page.state}", ${root.samples} samples, ${root.samplesWithPercentage} with a percentage, ${root.samplesWithoutPercentage} without; "Refresh" pressed ${root.refreshed} time(s) before the update was listed`);
             verdict.check(root.samples > 0, "the line of the tasks was seen while the update ran");
             verdict.check(root.contradictions.length === 0,
-                          `the line never shows a percentage that its bar does not know: ${root.contradictions.length === 0 ? "it did not" : root.contradictions.join(" | ")}`);
+                          `the line shows a percentage and its bar together, or neither and a sign that turns: ${root.contradictions.length === 0 ? "always" : root.contradictions.join(" | ")}`);
             verdict.check(root.page.state !== "has-updates" && root.page.state !== "progressing", `nothing is left to update: the page is in the state "${root.page.state}"`);
             verdict.end();
         }

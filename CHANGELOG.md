@@ -305,6 +305,11 @@ Base: KDE Discover `v6.5.6`.
 
 ### Changed
 
+- The line of the tasks, at the bottom of the window: while the percentage
+  is not known, a small sign turns next to "Tasks" and no bar is drawn; the
+  bar comes with the first percentage. The bar without a value of Breeze
+  (stripes over the whole width) read as a full bar (owner, 16 Dec.). Same
+  in the list of tasks.
 - Sources: Flathub is one switch (on: the remote is added, off: it is
   removed), with the Flatpak logo; the "Add Flathub" button is gone.
 - Explore: the categories come first, the selection of the distribution

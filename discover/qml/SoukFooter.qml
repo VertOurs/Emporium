@@ -27,7 +27,9 @@ ColumnLayout {
     // Whether the tabs are shown here (true) or in the window header (false)
     property bool showTabs: false
 
-    readonly property int transactions: Discover.TransactionModel.count
+    // How many tasks run. A property that can be set: tools/screenshots.qml shows the line of the
+    // tasks without a task
+    property int transactions: Discover.TransactionModel.count
     readonly property bool currentPageShowsTransactionProgressInline:
            // only while its header, where the progress is, is on screen
            (applicationWindow().pageStack.currentItem instanceof SoukApplicationPage && applicationWindow().pageStack.currentItem.showsProgressInline)
@@ -49,6 +51,7 @@ ColumnLayout {
 
         objectName: "tasksProgress"
         Layout.fillWidth: true
+        tasks: root.transactions
         visible: root.transactions > 1 || (root.transactions === 1 && !root.currentPageShowsTransactionProgressInline)
     }
 

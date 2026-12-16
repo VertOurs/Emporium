@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Lot 14: last point done: 3; point in progress: 4.** Branch `claude/lot14-finitions`, from
+- **Lot 14: last point done: 4; point in progress: 5.** Branch `claude/lot14-finitions`, from
   `origin/Main` at `3f1aae1d3` (16 Dec., lot 13 merged as pull request 15),
   pull request into `Main`, "fix: correct the defects of the 16 Dec.
   acceptance test and finish the pages (lot 14)", never merged by an agent.
@@ -443,6 +443,59 @@ Limits and what is not verified:
 - The fix of cause A concerns every distribution with AppStream 1.x; it
   could be proposed to KDE. Whether a later Discover fixed it was not
   checked (the repositories of KDE cannot be read from this session).
+
+### Point 4 of lot 14: the progress while the percentage is not known
+
+Owner's report (16 Dec., point 2 of "Lot 13 acceptance test"): the bar
+without a value still looks full. Lot 13 kept the bar of Breeze for a
+progress that is not known: stripes over the whole width.
+
+Test written first (rule 19), failed on `67c84aac0` (checked, test backend):
+new keyboard path "The line of the tasks: while the percentage is not
+known, no bar and a sign that turns next to "Tasks"; once it is known, the
+bar and the percentage". "FAIL: … step 1: the line can be told how many
+tasks run and how far they are", "31 passed, 1 failed".
+
+Done (the simplest answer of the brief):
+
+- `ProgressView.qml`: while the percentage is not known (0, the rule of
+  `ProgressPolicy.h`, whose comment now says what the interface does), a
+  small `QQC2.BusyIndicator` turns next to "Tasks" and no bar is drawn. The
+  bar comes with the first percentage, and "Tasks (n%)" with it. The place
+  of the bar is kept while it is not drawn: the line keeps its height
+  (the path checks it), so the page above does not move when the first
+  percentage comes. Same for each task of the list of tasks (the sheet
+  that a click on the line opens): the sign next to the icon, the bar only
+  once a percentage is known.
+- `tasks` and `progress` are now properties of the line (bound to
+  `Discover.TransactionModel`), and `transactions` of `SoukFooter.qml` can
+  be set: the keyboard path and the screenshots show each state without a
+  task that runs.
+- Screenshots (`tools/screenshots.qml`, four new steps, under the Updates
+  page): `tasks-unknown-*` and `tasks-progress-*`, light and dark, wide and
+  narrow. The line paints no background, and a part of the window grabbed
+  on its own comes out black: the script puts the colour of the window
+  under the line for the picture. `tools/screenshot-variation.txt`: the
+  two `tasks-unknown` kinds, whose sign turns.
+- `tools/tests/real/update-rpm.qml` read `bar.indeterminate`: it now reads
+  whether the bar is drawn and whether the sign turns, and the two must
+  never disagree with the text.
+
+Checked, with the change:
+
+- `tools/check.sh --screenshots` (user `tester`): "All checks passed"
+  (qmllint 63 files, 1087 notes, none new; 15 unit tests; 32 keyboard
+  paths; screenshots light and dark).
+- `tools/check-real.sh rpm-update` (as root): "1 passed"; "update-rpm: 1.60
+  "Tasks", no bar, sign turning, Cancel on" for the 75 samples, "RESULT:
+  PASS (3 checks)", "Refresh" pressed 0 times.
+- Looked at: the four wide pictures and two narrow ones. Light and dark:
+  the sign and "Tasks" alone, then "Tasks (40%)" over a bar at 40 %.
+
+Not verified: a real update large enough for a percentage to come during
+the run (the update of the scenario is one small package: 0 samples with a
+percentage); the look on a real screen. Both are on the list of "Lot 14
+acceptance test".
 
 ## Lot 13 (defects of the acceptance test of 15 Dec.)
 
@@ -3967,7 +4020,7 @@ scratch tree; the other steps were never run as a whole.
 | `libdiscover/backends/FlatpakBackend/CMakeLists.txt` | `FlatpakScopeGlue.cpp` |
 | `discover/qml/TransactionProgressIndicator.qml` | `busy`: frame at 0 %, sliding segment, light over the bar |
 | `discover/qml/InstallApplicationButton.qml` | the indicator is `busy` while the task runs; Cancel follows `isCancellable` (no assignment to `enabled`), can be reached with Tab and keeps the keyboard focus of the button it replaces |
-| `discover/qml/ProgressView.qml` | the bar is indeterminate while a task runs at 0 %, and the line then says "Tasks" without a percentage; same bar for each task of the list (lot 13) |
+| `discover/qml/ProgressView.qml` | while a task runs at 0 % (not known), the line says "Tasks" without a percentage (lot 13), a sign turns next to it and no bar is drawn (lot 14; lot 13 drew a bar without a value); same for each task of the list; `tasks` and `progress` are properties |
 | `discover/qml/DiscoverInlineMessage.qml` | the icon of a message about work in progress (`view-refresh`) turns |
 | `discover/qml/ApplicationDelegate.qml` | no Install button in list rows, only the progress of a running task |
 | `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.cpp` | compares the Tainted and Nonfree media of urpmi with the dnf repositories, warning with "Enable for Emporium" (`UrpmiMedia.h`); the log line when there is nothing to align comes from `UrpmiMedia::nothingToAlign()` |

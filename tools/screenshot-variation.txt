@@ -15,6 +15,7 @@
 # depends on the moment. It is 18 pixels wide at most (324 pixels).
 sources-busy-*.png 400 the sign of work turns: its angle depends on the moment of the picture
 sources-narrow-*.png 400 the sign of work turns: its angle depends on the moment of the picture
+tasks-unknown-*.png 400 the sign of work turns next to "Tasks": its angle depends on the moment of the picture
 
 # The test backend of Discover gives its applications random ratings and
 # icons (DummyResource.cpp, DummyReviewsBackend.cpp, files of KDE), and these
