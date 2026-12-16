@@ -457,6 +457,15 @@ Item {
                     compare(page.iconAddress("/usr/share/icons/a.svg"), "/usr/share/icons/a.svg", "a path too");
                     compare(page.iconName(""), "", "no icon: no name");
                     compare(page.iconAddress(""), "", "and no address");
+                    // Lot 14 (owner's log of 2026-12-16): the button of the source is drawn by the desktop
+                    // style, which takes an address for a file: it only gets a name of the theme
+                    verify(typeof page.buttonIconName === "function", "the page says which icon a button of the desktop style gets");
+                    compare(page.buttonIconName("package-x-generic"), "package-x-generic", "a button gets a name of the theme as it is");
+                    verify(!page.buttonIconName("https://dl.flathub.org/repo/logo.svg").includes("/"), "and never an address");
+                    verify(page.buttonIconName("https://dl.flathub.org/repo/logo.svg").length > 0, "but a name of the theme in its place");
+                    const sourceButton = findItem(page, item => item.objectName === "sourceButton");
+                    verify(sourceButton !== null, "the button of the source is there");
+                    compare(sourceButton.icon.source.toString(), "", "it gives its style no address");
                     const links = findItem(page, item => item.objectName === "externalLinks");
                     verify(links !== null && links.visible, "an application shows its links");
                     compare(links.visibleButtons, 5, "the five links of the test backend");

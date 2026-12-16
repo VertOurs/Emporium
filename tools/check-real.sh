@@ -57,6 +57,7 @@ SCENARIOS=(
     flathub-for-me
     installed-source
     installed-firefox
+    source-button-logo
     selection-with-flathub
     flatpak-cancel
     flatpak-install
@@ -582,6 +583,18 @@ scenario_installed-firefox() {
     # once, at the start (docs/internal/STATE.md, lot 13, point 3, "Limits")
     user_flatpak update --appstream flathub >> "$LOG_DIR/flatpak.log" 2>&1 || bad "could not download the catalog of Flathub (see $LOG_DIR/flatpak.log)"
     run_script installed-firefox installed-firefox.qml packagekit-backend,flatpak-backend
+}
+
+# Lot 14, point 2 (log of the acceptance test of 16 Dec.): the logo of
+# Flathub on the button of the source was looked for as a file of the
+# current directory
+scenario_source-button-logo() {
+    # KMines: in the catalog of Mageia and in the one of Flathub, so its page has two sources
+    rpm_absent kmines
+    flathub_state user
+    user_flatpak update --appstream flathub >> "$LOG_DIR/flatpak.log" 2>&1 || bad "could not download the catalog of Flathub (see $LOG_DIR/flatpak.log)"
+    run_script source-button-logo source-button-logo.qml packagekit-backend,flatpak-backend
+    expect_no_log 'no "qt.svg: Cannot open file" in the log' 'qt.svg: Cannot open file'
 }
 
 # Point 6, with Flathub
