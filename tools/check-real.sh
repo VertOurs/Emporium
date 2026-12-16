@@ -592,6 +592,11 @@ scenario_installed-firefox() {
 scenario_source-button-logo() {
     # KMines: in the catalog of Mageia and in the one of Flathub, so its page has two sources
     rpm_absent kmines
+    # Flathub added again, by the flatpak command: it copies the address of the logo ("Icon=" of
+    # the .flatpakrepo file) into the remote. A remote added by Emporium has no logo
+    # (populateRemote() of FlatpakBackend.cpp only sets its title, address and key), and an
+    # earlier scenario may have left such a one.
+    flathub_state none
     flathub_state user
     user_flatpak update --appstream flathub >> "$LOG_DIR/flatpak.log" 2>&1 || bad "could not download the catalog of Flathub (see $LOG_DIR/flatpak.log)"
     run_script source-button-logo source-button-logo.qml packagekit-backend,flatpak-backend

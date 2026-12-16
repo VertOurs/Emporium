@@ -312,6 +312,19 @@ Checked, with the fix:
 - `tools/check.sh` (user `tester`): "All checks passed" (qmllint 62 files,
   1080 notes, none new; 14 unit tests; 31 keyboard paths).
 
+In the CI (first complete pass with this scenario, commit `4d5bf5946`):
+`real`, `sanitizers` and `coverage` failed on it, "22 passed, 1 failed":
+"MISMATCH: the icon of that source is an address: "flatpak-discover"". The
+address of the logo is only in a remote added by the `flatpak` command,
+which copies "Icon=" of the `.flatpakrepo` file; a remote added by
+Emporium has none (`populateRemote()` of `FlatpakBackend.cpp` sets the
+title, the address and the key, nothing else), and in a full run an earlier
+scenario (`flathub-for-me`) leaves such a Flathub. So the line of the
+owner's log only shows on a machine whose Flathub was added from a
+terminal or by another program. The scenario now removes Flathub and adds
+it again with the command. Checked: `tools/check-real.sh flathub-for-me
+source-button-logo` (as root): "2 passed, 0 failed".
+
 Not verified: the look of the button in a Plasma session (it is on the
 list of "Lot 14 acceptance test").
 
@@ -352,8 +365,9 @@ Two causes, none of them in the data:
   ever merged through `<provides>`, and the page of an application never
   asked for its other identifiers. (The sentence of 8 Dec. below, "22
   differ by `.desktop` and are merged anyway, because Flathub names the
-  other identifier in `<provides>`", was wrong about the reason: these 22
-  were one entry in AppStream's own lookup, which ignores `.desktop`.)
+  other identifier in `<provides>`", cannot be right about the reason,
+  since that list was always empty. Why these 22 were one entry on 8 Dec.
+  was not looked for again: not verified.)
   Counted with the same script: of 800 applications of Mageia, 422 have the
   identifier of Flathub once normalised, 28 are linked by
   `emporium-same-applications.txt` only, and 55 by `<provides>` only
@@ -3781,6 +3795,15 @@ decisions; both were set to the most conservative choice.
 
 ## Things that cost time (do not rediscover)
 
+- Lot 14: run a new scenario after the ones that come before it in
+  `tools/check-real.sh`, not only alone: they share the Flatpak remotes and
+  the packages of the container. `source-button-logo` passed alone and
+  failed in the CI, where Flathub had been added by an earlier scenario,
+  without a logo.
+- Lot 14: a Python heredoc that holds three double quotes in a row inside
+  its text ends the string there: the script stops on a syntax error and
+  the commands chained after it with `;` still run (a commit without its
+  documentation, `ce313f636`). Write long texts to files.
 - Lot 13: in a `ListView`, the `x` set on a delegate only holds for the
   current item; use the insets and paddings of the row, or the margins of
   the list. `availableWidth` is a FINAL property of a Qt Quick control: a
