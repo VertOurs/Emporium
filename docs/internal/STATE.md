@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Lot 14: last point done: 10; point in progress: 11.** Branch `claude/lot14-finitions`, from
+- **Lot 14: last point done: 11, the last one; no point in progress.** Branch `claude/lot14-finitions`, from
   `origin/Main` at `3f1aae1d3` (16 Dec., lot 13 merged as pull request 15),
   pull request into `Main`, "fix: correct the defects of the 16 Dec.
   acceptance test and finish the pages (lot 14)", never merged by an agent.
@@ -956,6 +956,102 @@ Checked:
 Not verified: that Ctrl+Q quits (the path cannot press it: the program
 would end; it is Kirigami's code); the page in French on a screen (the
 strings are in the catalogue, `tools/check-po.py`).
+
+### Point 11 of lot 14: a description in French when the publisher wrote none
+
+Owner's request (16 Dec.): the page of Firefox is in English in a French
+session. First, check whether Emporium picks the wrong language; if the
+publisher has no French text, show the `Comment[fr]` of the installed
+desktop file at the top, with the original description under it; never a
+translation written by an agent or by a service.
+
+Is it a selection bug? No (checked, 16 Dec., bench, French session,
+PackageKit and Flatpak backends, a probe script run with `emporium --test`):
+
+- The catalogs: Flathub has 3390 applications, 606 with a French
+  description; Mageia has 867, 329 with one (counted in the AppStream
+  catalogs of the bench, `xml:lang="fr"` under `<description>`).
+- KMines, which has a French description in both catalogs, shows it in
+  French from both sources: the language is chosen well.
+- Firefox on Flathub has one `<description>`, without `xml:lang`: English
+  only. The RPM of Mageia 10 has no AppStream metadata, so its page shows
+  the text of Flathub (lot 13). GIMP: English only too. Nothing to select.
+- `/usr/share/applications/firefox.desktop`, installed by the RPM, has
+  `Comment[fr]=Navigue sur Internet` (20 translated comments).
+
+Test written first (rule 19), failed on `0809257cc` (checked, real
+backends, `tools/check-real.sh french-comment` as root, firefox installed as
+an RPM, Flathub added for the user, `fr_FR.UTF-8`): new scenario
+`french-comment` (`tools/tests/real/french-comment.qml`). "french-comment:
+RESULT: FAIL (1 of 3 checks): the top of the description has a line in the
+language of the session", and `tools/check-real.sh` found no line
+"french-comment: the line says: Navigue sur Internet" in the log.
+
+Done:
+
+- `discover/InstalledDesktopComment.h` (new): reads the comment of a
+  desktop file in a language with `KDesktopFile` (`setLocale()`, then
+  `readEntry("Comment")` against `readEntryUntranslated("Comment")`, KConfig
+  6.22.0, `kconfig.h` line 306 and `kconfiggroup.h` line 449 of the
+  installed headers): nothing when the file has no comment of its own for that
+  language. The files are looked for with
+  `QStandardPaths::locate(ApplicationsLocation, id)`: the applications
+  directories of the session (`XDG_DATA_DIRS` and `XDG_DATA_HOME`), written
+  by the packages, by Flatpak's exports and by the user. Bounds (rule 12): a
+  name of a desktop file only (no "/" and no ".."), 8 names at most, a file
+  of 1 MiB at most, a comment of 300 characters at most.
+  `InstalledDesktopCommentTest` (new): an extract of the file of Firefox, a
+  file without a comment in the language, a missing file, a file that is not
+  a desktop file, a comment of 5000 characters, a file of 2 MiB, names with
+  a path.
+- `DiscoverObject::installedDesktopComment(ids)`: one line that calls it
+  with the language of the session (`QLocale().name()`), for QML.
+- `SoukDescription.qml`, `looksEnglish()`: AppStream gives the text in the
+  language of the session or in English and does not say which, so the page
+  counts the twenty most common words of English: at least 12 words, and
+  one in twelve must be one of them. The keyboard path of the description
+  checks it on the English text of Firefox (yes), the French and a German
+  text of KMines (no), three words and an empty text (no), 200000
+  characters (no).
+- `SoukApplicationPage.qml`: when the application is installed, the session
+  is not in English and the description looks English, the page asks for
+  the comment of `<appstream id>.desktop`, then of
+  `<package name>.desktop`. A comment that differs from the summary is
+  shown as the heading of the description (`translatedComment`); the
+  summary of the publisher then becomes a plain line under it, and the
+  description stays as it is. The decision is logged at info level. In an
+  English session, or without such a comment, the page is what it was.
+- Nothing is translated by Emporium, and no new string: the line is the
+  text of the desktop file.
+
+What it does, and for which applications (checked, bench, French session,
+the probe `probe-comment.qml` run with `emporium --test` on the installed
+applications): of 19 installed applications, 10 have a description in
+French, 3 have none, 6 have one in English; of these 6, one gets the line,
+Firefox ("Navigue sur Internet"). The 5 others (colord, media-player-info,
+three demonstration programs of GTK 4) have no desktop file with a French
+comment: their page is unchanged. On the bench 16 of the 45 desktop files of
+`/usr/share/applications` have a `Comment[fr]`. So the fallback helps for an
+installed application whose desktop file is translated and whose AppStream
+description is not; it does nothing for an application that is not
+installed (there is no desktop file to read), which stays in English.
+
+Checked:
+
+- `tools/check-real.sh french-comment installed-firefox` (root): "2 passed,
+  0 failed"; `french-comment`: "RESULT: PASS (5 checks)", "ok: the line is
+  the Comment[fr] of the desktop file: Navigue sur Internet".
+- `tools/check.sh` (user `tester`): "All checks passed" (qmllint 71 files,
+  1270 notes, none new; 17 unit tests, `InstalledDesktopCommentTest` among
+  them; 35 keyboard paths). The pictures did not change: they are taken in
+  English, where the page adds nothing.
+- `tools/check-cpp.sh`: "All C++ checks passed" (39 files of Emporium).
+
+Not verified: an application installed as a Flatpak (its desktop file is
+under `exports/share/applications` of the installation, which is in
+`XDG_DATA_DIRS` in a real session; no translated Flatpak without a French
+description was installed on the bench); the look of the line on a real
+screen; languages other than French and German for `looksEnglish()`.
 
 ## Lot 13 (defects of the acceptance test of 15 Dec.)
 
@@ -4468,7 +4564,8 @@ scratch tree; the other steps were never run as a whole.
 |---|---|
 | `CMakeLists.txt` (root) | `WITH_KCM` and `WITH_NOTIFIER` off by default |
 | `discover/CMakeLists.txt` | program name, desktop and metainfo files, icon, no `snap:` and `apt:` handlers; includes `EmporiumVersion.cmake` |
-| `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews`, `flatpakForAllUsers` and `installedPageTiles` (lot 14) saved when changed; `restore()` keeps the maximised state; `openApplication()` does not open a plain package in place of the application; with `--test`, `Qt.exit(code)` of the script ends the program with that code (one `connect` in `DiscoverTestExecutor`, quality lot) |
+| `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews`, `flatpakForAllUsers` and `installedPageTiles` (lot 14) saved when changed; `restore()` keeps the maximised state; `openApplication()` does not open a plain package in place of the application; with `--test`, `Qt.exit(code)` of the script ends the program with that code (one `connect` in `DiscoverTestExecutor`, quality lot); `installedDesktopComment()`, one line that calls `InstalledDesktopComment.h` (lot 14) |
+| `discover/DiscoverObject.h` | `installedDesktopComment()` declared (lot 14) |
 | `libdiscover/backends/PackageKitBackend/PKTransaction.cpp` | removal asks for confirmation only when other applications go too, with a text for beginners; raw status logged at debug level; four one-line calls into `CancelOutcome.h` (when Cancel is allowed, what a "cancelled" transaction really did); two calls into `ProgressPolicy.h` in place of the made-up 50 % (lot 13) |
 | `libdiscover/DiscoverBackendsFactory.cpp` | `--test` with `--backends` uses the backends named instead of the dummy one (one condition) |
 | `libdiscover/backends/DummyBackend/DummyTransaction.cpp` | one call into `DummyHold.h`: transactions paced for the keyboard paths when `EMPORIUM_DUMMY_PHASE_MS` is set |
@@ -4486,7 +4583,7 @@ scratch tree; the other steps were never run as a whole.
 | `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.cpp` | compares the Tainted and Nonfree media of urpmi with the dnf repositories, warning with "Enable for Emporium" (`UrpmiMedia.h`); the log line when there is nothing to align comes from `UrpmiMedia::nothingToAlign()` |
 | `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.h` | same |
 | `discover/FeaturedModel.cpp`, `discover/FeaturedModel.h` | the featured applications are the local selection file; `selection` property; vendor file `emporium/featuredurlrc` |
-| `discover/autotests/CMakeLists.txt` | `SelectionParserTest` |
+| `discover/autotests/CMakeLists.txt` | `SelectionParserTest`, `InstalledDesktopCommentTest` (lot 14) |
 | `discover/discoversettings.kcfg` | `showReviews`, `flatpakForAllUsers`, `installedPageTiles` (lot 14) |
 | `discover/qml/ApplicationsListPage.qml` | `listDelegate` alias; `maximumRowWidth`: the default rows keep a maximal width and are centred (lot 13) |
 | `discover/main.cpp` | `KAboutData`: identity, version of Emporium (`EmporiumVersion.h`); "Based on KDE Discover" also as `otherText` |

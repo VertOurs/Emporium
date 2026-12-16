@@ -1022,6 +1022,19 @@ Item {
                     const huge = text.format("<p>" + "word ".repeat(40000) + "</p>");
                     verify(huge.length < 40000, `a description of 200000 characters is cut: ${huge.length}`);
                     verify(text.format("<p>unclosed <em>markup").includes("unclosed"), "markup that is not closed still shows its text");
+                    // Lot 14, point 11: the page tells a description in English from one in the
+                    // language of the session. The texts are those of Flathub for Firefox and
+                    // for KMines in French (the catalog read on the bench, 2026-12-16).
+                    verify(text.looksEnglish("<p>When it comes to your life online, you have a choice: accept the factory settings or put your privacy first. When you choose Firefox as your default browser, you're choosing to protect your data while supporting an independent tech company.</p>"),
+                           "the description of Firefox on Flathub is in English");
+                    verify(!text.looksEnglish("<p>KMines est un jeu dans le style du démineur. L'objectif est de révéler tous les carrés sans faire exploser de mine. Lorsqu'une mine explose, la partie est terminée.</p>"),
+                           "the French description of KMines is not");
+                    verify(!text.looksEnglish("<p>KMines ist ein klassisches Minesweeper-Spiel. Das Ziel ist es, alle Felder aufzudecken, ohne eine Mine auszulösen. Wenn eine Mine explodiert, ist das Spiel vorbei.</p>"),
+                           "nor a German one");
+                    verify(!text.looksEnglish("Browse the Web") && !text.looksEnglish(""), "a few words are not enough to tell: nothing is said");
+                    verify(!text.looksEnglish("<p>" + "x ".repeat(100000) + "</p>"), "a text of 200000 characters without a word of English is not English either");
+                    const translated = findItem(page, item => item.objectName === "translatedComment");
+                    verify(translated !== null && !translated.visible, "in an English session the page adds no line above the description");
                     appRoot.width = root.widthBefore;
                     appRoot.currentTopLevel = appRoot.topBrowsingComp;
                 },

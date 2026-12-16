@@ -822,6 +822,49 @@ DiscoverPage {
             Layout.alignment: Qt.AlignHCenter
             spacing: Kirigami.Units.largeSpacing
 
+            // Emporium (lot 14, point 11): an installed application whose publisher wrote no
+            // description in the language of the session (Firefox: English only on Flathub, and
+            // no metadata in the RPM of Mageia). The desktop file it installed often has a comment
+            // in that language ("Comment[fr]=Navigue sur Internet"): it is shown first, and the
+            // text of the publisher stays under it, as it is. Nothing is translated here.
+            readonly property string translatedComment: {
+                const application = appInfo.application;
+                const language = Qt.locale().name;
+                if (!application.isInstalled || language === "C" || language.startsWith("en") || !descriptionText.looksEnglish(application.longDescription)) {
+                    return "";
+                }
+                // The desktop file the metadata names, then the one named like the package
+                const ids = [];
+                if (application.appstreamId.length > 0) {
+                    ids.push(application.appstreamId.endsWith(".desktop") ? application.appstreamId : application.appstreamId + ".desktop");
+                }
+                if (application.packageName.length > 0) {
+                    ids.push(application.packageName + ".desktop");
+                }
+                const comment = app.installedDesktopComment(ids);
+                if (comment.length > 0 && comment !== application.comment) {
+                    console.info("SoukApplicationPage:", application.name, "has no description in the language of the session (" + language
+                                 + ") - showing the comment of its desktop file above it:", comment);
+                    return comment;
+                }
+                return "";
+            }
+
+            Kirigami.SelectableLabel {
+                objectName: "translatedComment"
+                Layout.fillWidth: true
+                visible: text.length > 0
+                text: parent.translatedComment
+                textFormat: TextEdit.PlainText
+                wrapMode: Text.Wrap
+
+                // Match `level: 1` in Kirigami.Heading
+                font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.35
+                font.weight: Font.DemiBold
+
+                Accessible.role: Accessible.Heading
+            }
+
             // Short description
             // Not using Kirigami.Heading here because that component doesn't
             // support selectable text, and we want this to be selectable because
@@ -835,8 +878,9 @@ DiscoverPage {
                 text: appInfo.application.comment
                 wrapMode: Text.Wrap
 
-                // Match `level: 1` in Kirigami.Heading
-                font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.35
+                // Match `level: 1` in Kirigami.Heading; a plain line when the comment in the
+                // language of the session is the heading (Emporium, lot 14)
+                font.pointSize: Kirigami.Theme.defaultFont.pointSize * (parent.translatedComment.length > 0 ? 1.1 : 1.35)
                 font.weight: Font.DemiBold
 
                 Accessible.role: Accessible.Heading
@@ -846,6 +890,8 @@ DiscoverPage {
             // (paragraphs, lists, the plain text of a package), in a column that is not as wide
             // as the window: lines of 100 characters and more are hard to read
             SoukDescription {
+                id: descriptionText
+
                 objectName: "applicationDescription" // for appium tests
                 Layout.fillWidth: true
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 44

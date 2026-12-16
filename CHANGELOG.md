@@ -15,6 +15,12 @@ Base: KDE Discover `v6.5.6`.
 
 ### Added
 
+- Page of an installed application whose publisher wrote no description in
+  the language of the session (Firefox in French): the comment of its
+  installed desktop file in that language ("Comment[fr]") is shown at the
+  top of the description, and the text of the publisher stays under it, as
+  it is. Emporium translates nothing itself. An application that is not
+  installed, or whose desktop file has no such comment, is unchanged.
 - Installed page: next to the sorting, "List" and "Tiles". The tiles have
   the style of the cards of Explore, with the badge of the source and the
   Remove button; the sections by type are in both views; the choice is

@@ -140,6 +140,23 @@ Kirigami.SelectableLabel {
         return output;
     }
 
+    // Whether a description is written in English (lot 14, point 11): the page of an installed
+    // application then shows, above it, the comment of its desktop file in the language of the
+    // session, when there is one. AppStream gives a text in the language of the session or, when
+    // the publisher did not translate it, in English, and does not say which it gave: the most
+    // common words of English are counted. At least 12 words are needed to tell, and one word in
+    // twelve must be one of them (a third are in plain English, none in French or German).
+    readonly property list<string> englishWords: ["the", "and", "of", "to", "is", "for", "with", "your", "you", "that", "it", "are", "this", "can", "be", "from", "which", "has", "have", "will"]
+
+    function looksEnglish(raw: string): bool {
+        const words = raw.slice(0, maximumLength).replace(/<[^>]*>/g, " ").toLowerCase().split(/[^a-zà-öø-ÿœ']+/).filter(word => word.length > 0);
+        if (words.length < 12) {
+            return false;
+        }
+        const english = words.filter(word => englishWords.includes(word)).length;
+        return english * 12 >= words.length;
+    }
+
     function format(raw: string): string {
         const text = raw.slice(0, maximumLength).trim();
         if (text.length === 0) {
