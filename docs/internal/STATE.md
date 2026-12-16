@@ -26,8 +26,9 @@ proves it, or says "not verified".
   only once Emporium was started again after Flathub was added (point 3);
   the binding loops of two unchanged files of KDE stay (point 9). Found at
   the end of the lot, not fixed: the Updates page can say "Up to date"
-  although an update is known, seen with PackageKit alone and a catalog of
-  Flathub on the disk (point 2, "Found, not fixed").
+  although an update is known, when it is opened while the backend still
+  adds applications; "Refresh" (F5) then lists it (point 2, "Found, not
+  fixed").
 - Next after the merge: lot 14 (`ROADMAP.md`), from `Main`.
 - **Quality lot: last point done: 8, the last one; no point in progress.**
   Next: lot 13 (`ROADMAP.md`), from `Main`, once pull request 13 is merged.
@@ -324,12 +325,32 @@ date" although an update is known.
   waiting at that moment. Why it stays so afterwards in that state was not
   found. The adoption of point 3 is not the cause: same result with the
   "package:" lines taken out of the installed table.
-- What was done: the scenario `rpm-update` removes Flathub first, like the
-  other scenarios of PackageKit alone, and opens the Updates page once the
-  count of updates is known; it then passed in the sequence that failed
-  (`tools/check-real.sh installed-source rpm-update rpm-cancel-password`:
-  "3 passed"). The defect itself is open: a candidate for lot 14, with a
-  test first (a scenario with both backends and an update pending).
+- It is not only that state: in the CI the job `sanitizers` failed on it
+  without any catalog of Flathub (commit `f201f3a4e`, the same lines:
+  "page state "uptodate", 1 update(s) known", for 5 minutes), while `real`
+  and `coverage` passed on the same commit. It depends on the moment the
+  page opens; the instrumented build is slower.
+- Why the page stays so (read in the code): `ResourcesModel` keeps the
+  count and only announces it when it changes; the list of the page
+  (`UpdateModel::activityChanged()`) is only asked again on that
+  announcement. A page that opened while applications were being added
+  got an empty list, the count was 1 before and after, so nothing asks
+  again. The guard of `upgradeablePackages()` is from Discover; its reason
+  could not be read (the history of upstream is not in this clone), and it
+  was not removed.
+- What a person can do, and what the scenario now does: press "Refresh"
+  (F5). Checked on the bench in the state that reproduces it (Flathub left
+  in place for the trial, `tools/check-real.sh installed-source
+  rpm-update`): "the page says "Up to date" although 1 update(s) are known:
+  pressing "Refresh" (1)", and 3 seconds later "the Updates page is ready";
+  the update then runs and the scenario passes. The script says in its
+  last line how many times it had to press it.
+- Also done: the scenario removes Flathub first, like the other scenarios
+  of PackageKit alone, and opens the Updates page once the count of
+  updates is known.
+- The defect itself is open: a candidate for lot 14, with a test first
+  (the Updates page opened right at the start, with an update pending,
+  must list it without "Refresh").
 
 ### Point 3 of lot 13: Firefox had two pages
 

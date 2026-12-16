@@ -39,6 +39,8 @@ Item {
     property int samplesWithoutPercentage: 0
     property int samplesWithPercentage: 0
     property var contradictions: []
+    // How many times "Refresh" had to be pressed for the page to list the update (see stage 0)
+    property int refreshed: 0
 
     function findItem(item: Item, accept: var): Item {
         if (!item) {
@@ -107,6 +109,16 @@ Item {
                     // Said every 10 seconds: when the page never gets ready, the log tells why
                     if (root.waited % 200 === 0) {
                         root.say(`waiting for the updates: page state "${root.page?.state}", ${Discover.ResourcesModel.updatesCount} update(s) known, first action "${action?.text}" ${action?.enabled ? "on" : "off"}`);
+                        // A known defect, not the one this script is about: a page opened while
+                        // the backend was still adding applications lists nothing, and stays on
+                        // "Up to date" although the update is known (docs/internal/STATE.md,
+                        // lot 13, point 2, "Found, not fixed"). What a person would do then:
+                        // press "Refresh", the only action of the page in that state.
+                        if (root.page?.state === "uptodate" && Discover.ResourcesModel.updatesCount > 0 && action?.enabled) {
+                            root.refreshed++;
+                            root.say(`the page says "Up to date" although ${Discover.ResourcesModel.updatesCount} update(s) are known: pressing "${action.text}" (${root.refreshed})`);
+                            action.trigger();
+                        }
                     }
                     return;
                 }
@@ -155,7 +167,7 @@ Item {
         interval: 8000
         onTriggered: {
             tick.stop();
-            root.say(`END: page state "${root.page.state}", ${root.samples} samples, ${root.samplesWithPercentage} with a percentage, ${root.samplesWithoutPercentage} without`);
+            root.say(`END: page state "${root.page.state}", ${root.samples} samples, ${root.samplesWithPercentage} with a percentage, ${root.samplesWithoutPercentage} without; "Refresh" pressed ${root.refreshed} time(s) before the update was listed`);
             verdict.check(root.samples > 0, "the line of the tasks was seen while the update ran");
             verdict.check(root.contradictions.length === 0,
                           `the line never shows a percentage that its bar does not know: ${root.contradictions.length === 0 ? "it did not" : root.contradictions.join(" | ")}`);

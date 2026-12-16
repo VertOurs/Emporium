@@ -125,11 +125,11 @@ une vraie machine ; puis la fusion.
 - Page Mises à jour : contenu centré, colonne de version, badge RPM ou
   Flatpak.
 - Page Mises à jour, défaut trouvé à la fin du lot 13 et non corrigé : elle
-  peut dire « À jour » alors qu'une mise à jour est connue. Vu dans le
-  conteneur avec PackageKit chargé seul et un catalogue de Flathub resté
-  sur le disque, pas avec les deux ensemble (`docs/internal/STATE.md`,
-  lot 13, point 2). À reproduire d'abord par un test avec les deux, puis à
-  corriger.
+  peut dire « À jour » alors qu'une mise à jour est connue, quand on
+  l'ouvre pendant que la logithèque charge encore ses applications (vu
+  dans le conteneur et dans la CI ; `docs/internal/STATE.md`, lot 13,
+  point 2). « Rafraîchir » (F5) fait alors apparaître la mise à jour. À
+  reproduire d'abord par un test, puis à corriger.
 - Firefox en une seule fiche sans relancer Emporium après l'ajout de
   Flathub (limite du lot 13, point 3).
 - Page Installé : contenu centré, bascule Liste ou Tuiles.
