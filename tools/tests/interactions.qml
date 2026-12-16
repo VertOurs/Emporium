@@ -28,6 +28,7 @@ Item {
     readonly property int settle: 700
     property real widthBefore: 0
     property real heightBefore: 0
+    property int toUpdateBefore: 0
     property Item indicator: null
     property Item inlineMessage: null
     property var installedTypes: []
@@ -672,6 +673,93 @@ Item {
                     verify(!sign.visible && !bar.visible, "no task: neither the sign nor the bar");
                     root.indicator.destroy();
                     root.indicator = null;
+                },
+            ],
+        },
+        {
+            // Lot 14, point 7 (owner, 2026-12-10: "it still looks too much like the layout of
+            // Mageia"): content in the middle with a maximal width, the versions in a column at
+            // the right of the name, the badge of the source on each row. The page keeps what
+            // UpdatesPage.qml of Discover does: sections, tick boxes, details, "Update All".
+            name: "Updates: the rows are centred with a maximal width, each with the badge of its source and its versions in a column; Tab reaches the list, Space unticks a row, Return opens its details; on a narrow window the rows take the width and the versions go under the name",
+            steps: [
+                () => {
+                    root.widthBefore = appRoot.width;
+                    appRoot.width = Kirigami.Units.gridUnit * 80;
+                    appRoot.currentTopLevel = appRoot.topUpdateComp;
+                },
+                () => {
+                    if (page.state === "fetching") {
+                        return "again";
+                    }
+                    compare(page.state, "has-updates", "the test backend has updates");
+                    const rows = findItems(page, item => item.extended !== undefined && item.model?.resource && item.visible);
+                    verify(rows.length > 3, "the page lists the updates: " + rows.length);
+                    const row = rows[0];
+                    const limit = Kirigami.Units.gridUnit * 50;
+                    // What a row draws: from its tick box to the size, at the right
+                    const drawn = row.contentItem.width;
+                    verify(drawn <= limit, `wide window: what a row draws is at most 50 grid units wide: ${drawn} (limit ${limit}, window ${appRoot.width})`);
+                    const left = row.contentItem.mapToItem(page, 0, 0).x;
+                    const right = page.width - left - drawn;
+                    verify(Math.abs(left - right) <= Kirigami.Units.gridUnit * 1.5, `and it is in the middle: ${left} at the left, ${right} at the right`);
+                    const badge = findItem(row, item => typeName(item) === "SoukSourceBadge" && item.visible);
+                    verify(badge !== null && badge.text.length > 0, "each row has the badge of its source");
+                    const name = findItem(row, item => item.objectName === "updateName");
+                    const versions = findItem(row, item => item.objectName === "updateVersions" && item.visible);
+                    verify(versions !== null && versions.text.includes("→"), "the versions, old → new, are shown: " + (versions?.text ?? "nothing"));
+                    const nameAt = name.mapToItem(row, 0, 0);
+                    const versionsAt = versions.mapToItem(row, 0, 0);
+                    verify(versionsAt.x > nameAt.x + name.width, "in a column at the right of the name");
+                    verify(versionsAt.y < nameAt.y + name.height && versionsAt.y + versions.height > nameAt.y, "on the line of the name, not under it");
+                    const others = rows.slice(1, 4).map(other => findItem(other, item => item.objectName === "updateVersions").mapToItem(page, 0, 0).x);
+                    verify(others.every(x => Math.abs(x - versions.mapToItem(page, 0, 0).x) < 1), "the versions of the rows are one under the other: a column");
+                    const section = findItem(page, item => item.objectName === "updateSection" && item.visible);
+                    verify(section !== null && section.text.length > 0, "the list is in sections: " + (section?.text ?? "none"));
+                    root.toUpdateBefore = page.updateModel.toUpdateCount;
+                    // The keyboard: Tab to the list, whose first row gets the focus
+                    key(Qt.Key_F, Qt.ControlModifier);
+                    let reached = false;
+                    for (let presses = 0; presses < 30 && !reached; presses++) {
+                        key(Qt.Key_Tab);
+                        reached = appRoot.activeFocusItem?.objectName === "updateRow";
+                    }
+                    verify(reached, "Tab reaches a row of the list");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    compare(page.updateModel.toUpdateCount, root.toUpdateBefore - 1, "Space unticked the row: one update less is selected");
+                    const action = page.actions[0];
+                    compare(action.text, i18ndc("plasma-discover", "@action:button as in, 'update the selected items' ", "Update Selected"), "the action says \"Update Selected\"");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    compare(page.updateModel.toUpdateCount, root.toUpdateBefore, "Space ticked it again");
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    const row = appRoot.activeFocusItem;
+                    verify(row.objectName === "updateRow" && row.extended, "Return opens the details of the row");
+                    const more = findItem(row, item => item.text === i18nd("plasma-discover", "More Information…") && item.visible);
+                    verify(more !== null, "with \"More Information…\"");
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    verify(!appRoot.activeFocusItem.extended, "Return closes them");
+                    appRoot.width = Kirigami.Units.gridUnit * 26;
+                },
+                () => {
+                    const rows = findItems(page, item => item.objectName === "updateRow" && item.visible);
+                    const row = rows[0];
+                    verify(row.contentItem.width > page.width - Kirigami.Units.gridUnit * 3, `narrow window: the rows take the width: ${row.contentItem.width} of ${page.width}`);
+                    const name = findItem(row, item => item.objectName === "updateName");
+                    const below = findItem(row, item => item.objectName === "updateVersionsBelow" && item.visible);
+                    verify(below !== null && below.text.includes("→"), "the versions are still shown");
+                    verify(below.mapToItem(row, 0, 0).y >= name.mapToItem(row, 0, 0).y + name.height - 1, "under the name");
+                    verify(findItem(row, item => item.objectName === "updateVersions" && item.visible) === null, "and no longer in a column");
+                    verify(findItem(row, item => typeName(item) === "SoukSourceBadge" && item.visible) !== null, "the badge stays");
+                    appRoot.width = root.widthBefore;
+                    appRoot.currentTopLevel = appRoot.topBrowsingComp;
                 },
             ],
         },
