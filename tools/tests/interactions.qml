@@ -764,6 +764,133 @@ Item {
             ],
         },
         {
+            // Lot 14, point 8 (owner, 2026-12-10): content in the middle with a maximal width, and
+            // next to the sorting a choice between a list and tiles, kept in the settings.
+            name: "Installed: the rows are centred with a maximal width; Tab and Space switch to tiles, in sections, several per row, with the badge of the source; the arrows go from a tile to the next, Return opens its application, Tab and Space on its button remove it; Tab and Space switch back to the list",
+            steps: [
+                () => {
+                    root.widthBefore = appRoot.width;
+                    appRoot.width = Kirigami.Units.gridUnit * 80;
+                    appRoot.currentTopLevel = appRoot.topInstalledComp;
+                },
+                () => {
+                    compare(typeName(page), "SoukInstalledPage", "page of the installed applications");
+                    const row = findItem(page, item => typeName(item) === "SoukInstalledDelegate" && item.visible);
+                    verify(row !== null, "the list has rows");
+                    const limit = Kirigami.Units.gridUnit * 50;
+                    const drawn = row.contentItem.width;
+                    verify(drawn <= limit, `wide window: what a row draws is at most 50 grid units wide: ${drawn} (limit ${limit}, window ${appRoot.width})`);
+                    const left = row.contentItem.mapToItem(page, 0, 0).x;
+                    const right = page.width - left - drawn;
+                    verify(Math.abs(left - right) <= Kirigami.Units.gridUnit * 2, `and it is in the middle: ${left} at the left, ${right} at the right`);
+                    verify(page.tiles === false && DiscoverApp.DiscoverSettings.installedPageTiles === false, "a list by default");
+                    const tilesText = i18ndc("emporium", "@action:button shows the installed applications as tiles", "Tiles");
+                    key(Qt.Key_F, Qt.ControlModifier);
+                    let reached = false;
+                    for (let presses = 0; presses < 40 && !reached; presses++) {
+                        key(Qt.Key_Tab);
+                        reached = appRoot.activeFocusItem?.text === tilesText;
+                    }
+                    verify(reached, "Tab reaches \"Tiles\", next to the sorting");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    verify(DiscoverApp.DiscoverSettings.installedPageTiles === true, "Space on \"Tiles\": the choice is in the settings of Emporium");
+                    const tiles = findItems(page, item => item.objectName === "installedTile" && item.visible);
+                    verify(tiles.length >= 2, "the applications are tiles: " + tiles.length);
+                    const top = tiles[0].mapToItem(page, 0, 0).y;
+                    const inFirstRow = tiles.filter(tile => Math.abs(tile.mapToItem(page, 0, 0).y - top) < 1);
+                    verify(inFirstRow.length >= 2, "several tiles per row on a wide window: " + inFirstRow.length);
+                    const first = inFirstRow[0];
+                    const last = inFirstRow[inFirstRow.length - 1];
+                    const span = last.mapToItem(page, 0, 0).x + last.width - first.mapToItem(page, 0, 0).x;
+                    verify(span <= Kirigami.Units.gridUnit * 50, `a row of tiles is at most 50 grid units wide: ${span}`);
+                    verify(findItem(first, item => typeName(item) === "SoukSourceBadge" && item.visible) !== null, "a tile has the badge of its source");
+                    verify(findItem(first, item => item.objectName === "installOrRemoveButton" && item.visible) !== null, "and its Remove button");
+                    compare(page.flickable.section.property, "section", "the tiles are in sections");
+                    const sections = findItems(page, item => item.objectName === "installedSection" && item.visible);
+                    verify(sections.length >= 1 && sections[0].text.length > 0, "by type, as the list: " + sections.map(section => section.text).join(", "));
+                    key(Qt.Key_F, Qt.ControlModifier);
+                    let reached = false;
+                    for (let presses = 0; presses < 40 && !reached; presses++) {
+                        key(Qt.Key_Tab);
+                        reached = appRoot.activeFocusItem?.objectName === "installedTile";
+                    }
+                    verify(reached, "Tab reaches a tile");
+                    root.otherResource = appRoot.activeFocusItem.application;
+                    key(Qt.Key_Right);
+                },
+                () => {
+                    verify(appRoot.activeFocusItem.objectName === "installedTile" && appRoot.activeFocusItem.application !== root.otherResource, "Right goes to the next tile");
+                    key(Qt.Key_Left);
+                },
+                () => {
+                    compare(appRoot.activeFocusItem.application, root.otherResource, "Left goes back");
+                    key(Qt.Key_Down);
+                },
+                () => {
+                    verify(appRoot.activeFocusItem.objectName === "installedTile" && appRoot.activeFocusItem.gridRow === 1, "Down goes to the row below");
+                    key(Qt.Key_Up);
+                },
+                () => {
+                    compare(appRoot.activeFocusItem.application, root.otherResource, "Up goes back");
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    compare(typeName(page), "SoukApplicationPage", "Return on a tile opens the page of its application");
+                    compare(page.application, root.otherResource, "the one of the tile");
+                    appRoot.pageStack.pop();
+                },
+                () => {
+                    compare(typeName(page), "SoukInstalledPage", "back on the Installed page");
+                    key(Qt.Key_F, Qt.ControlModifier);
+                    let reached = false;
+                    for (let presses = 0; presses < 40 && !reached; presses++) {
+                        key(Qt.Key_Tab);
+                        reached = appRoot.activeFocusItem?.objectName === "installedTile";
+                    }
+                    verify(reached, "Tab reaches the first tile again");
+                    root.otherResource = appRoot.activeFocusItem.application;
+                    verify(root.otherResource.isInstalled, "its application is installed");
+                    key(Qt.Key_Tab);
+                    compare(appRoot.activeFocusItem.objectName, "installOrRemoveButton", "Tab goes from a tile to its Remove button");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    if (root.otherResource.isInstalled) {
+                        return "again";
+                    }
+                    verify(!root.otherResource.isInstalled, "Space on the button removed the application");
+                },
+                () => {
+                    const tiles = findItems(page, item => item.objectName === "installedTile" && item.visible);
+                    verify(tiles.length >= 1 && tiles.every(tile => tile.application !== root.otherResource), "its tile is gone, the others stay: " + tiles.length);
+                    const listText = i18ndc("emporium", "@action:button shows the installed applications as a list", "List");
+                    key(Qt.Key_F, Qt.ControlModifier);
+                    let reached = false;
+                    for (let presses = 0; presses < 40 && !reached; presses++) {
+                        key(Qt.Key_Tab);
+                        reached = appRoot.activeFocusItem?.text === listText;
+                    }
+                    verify(reached, "Tab reaches \"List\"");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    verify(DiscoverApp.DiscoverSettings.installedPageTiles === false && !page.tiles, "Space on \"List\": the list is back");
+                    compare(page.flickable.section.property, "type", "in its sections");
+                    verify(findItem(page, item => typeName(item) === "SoukInstalledDelegate" && item.visible) !== null, "with its rows");
+                    verify(findItem(page, item => item.objectName === "installedTile" && item.visible) === null, "and no tile");
+                    appRoot.width = Kirigami.Units.gridUnit * 26;
+                },
+                () => {
+                    const row = findItem(page, item => typeName(item) === "SoukInstalledDelegate" && item.visible);
+                    verify(row.contentItem.width > page.width - Kirigami.Units.gridUnit * 5, `narrow window: the rows take the width: ${row.contentItem.width} of ${page.width}`);
+                    appRoot.width = root.widthBefore;
+                    appRoot.currentTopLevel = appRoot.topBrowsingComp;
+                },
+            ],
+        },
+        {
             name: "The icon of an inline message can be found, so that a message about work in progress can turn it",
             steps: [
                 () => {
