@@ -63,6 +63,7 @@ SCENARIOS=(
     selection-with-flathub
     flatpak-cancel
     flatpak-install
+    flatpak-update-listed
     flatpak-remove-data
     flatpak-add-repo
     flatpak-add-repo-simple
@@ -650,6 +651,29 @@ scenario_flatpak-install() {
     expect '"flatpak list --user --app" lists KColorChooser' kcolorchooser_flatpak_installed
     expect_not '"flatpak list --system --app" does not' bash -c "flatpak --system list --app --columns=application | grep -q -x $KCOLORCHOOSER"
     expect_no_password
+}
+
+# Lot 14, point 7: an update of a Flatpak application is listed on the
+# Updates page, with its badge. KColorChooser is put back to the commit
+# before the last one of Flathub; nothing is updated by the scenario.
+scenario_flatpak-update-listed() {
+    local commit
+    flathub_state user
+    if ! kcolorchooser_flatpak_installed; then
+        user_flatpak install -y --noninteractive flathub "$KCOLORCHOOSER" >> "$LOG_DIR/flatpak.log" 2>&1 \
+            || { bad "could not install KColorChooser to prepare the scenario (see $LOG_DIR/flatpak.log)"; return; }
+    fi
+    # "flatpak remote-info --log" lists the commits, the last one first
+    commit=$(user_flatpak remote-info --log flathub "$KCOLORCHOOSER" 2>> "$LOG_DIR/flatpak.log" | sed -n 's/^ *Commit: *\([0-9a-f]\{64\}\)$/\1/p' | sed -n 2p)
+    if [ -z "$commit" ]; then
+        bad "could not prepare the scenario: Flathub lists no older commit of KColorChooser (see $LOG_DIR/flatpak.log)"
+        return
+    fi
+    user_flatpak update -y --noninteractive --commit="$commit" "$KCOLORCHOOSER" >> "$LOG_DIR/flatpak.log" 2>&1 \
+        || { bad "could not put KColorChooser back to the commit $commit (see $LOG_DIR/flatpak.log)"; return; }
+    echo "  KColorChooser put back to the commit ${commit:0:12} of Flathub"
+    run_script flatpak-update-listed update-flatpak-listed.qml packagekit-backend,flatpak-backend
+    expect '"flatpak list --user --app" still lists KColorChooser' kcolorchooser_flatpak_installed
 }
 
 # Point 9: what the page says once a Flatpak that left data is removed

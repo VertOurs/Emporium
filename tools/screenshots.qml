@@ -53,6 +53,10 @@ Item {
         // Lot 13: the rows of a list of applications on a narrow window (they take the width)
         { name: "search-narrow", width: 480, run: () => { app.openMode("Browsing"); app.openSearch("dummy"); } },
         { name: "sources-narrow", width: 480, run: () => app.openMode("Sources"), then: () => { root.showFlathub(); root.showGroupBusy(); } },
+        // Lot 14: the Updates page on a narrow window (the versions go under the name), and with
+        // the details of a row open
+        { name: "updates-narrow", width: 480, run: () => app.openMode("Update") },
+        { name: "updates-details", width: 1280, run: () => app.openMode("Update"), then: () => root.openFirstUpdate() },
         // Lot 14: the line of the tasks at the bottom of the window, while the percentage is not
         // known, then at 40 %, under the Updates page (the page of an application and the lists
         // show the progress themselves). Last: the footer keeps what is set here.
@@ -114,6 +118,13 @@ Item {
         page.chainQueue = ["mageia-x86_64-nonfree", "updates-x86_64-tainted", "mageia-x86_64-tainted"];
         page.chainWaitingFor = "mageia-x86_64-nonfree";
         page.chainGroup = "nonfree";
+    }
+
+    // The details of the first update of the list, as Return or a click opens them
+    function openFirstUpdate(): void {
+        const view = appRoot.pageStack.currentItem.updatesView;
+        view.currentIndex = 0;
+        view.currentItem.model.extended = true;
     }
 
     // The line of the tasks as it is while one task runs; no task runs

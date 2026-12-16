@@ -28,6 +28,8 @@ KNOWN_WARNINGS=(
     #   SoukApplicationPage.qml: the reviews and add-ons sheets, as in
     #   ApplicationPage.qml, and the license and content rating dialogs
     'qml/SoukApplicationPage\.qml:[0-9]+:[0-9]+: QML (ReviewsPage|AddonsView|Dialog|PromptDialog): Binding loop detected for property "(y|implicitHeight)"'
+    #   SoukUpdatesPage.qml: the sheet of an update that failed, as in UpdatesPage.qml
+    'qml/SoukUpdatesPage\.qml:[0-9]+:[0-9]+: QML OverlaySheet: Binding loop detected for property "(y|implicitHeight)"'
     #   SoukAboutPage.qml: the dialog that shows the text of the license
     'qml/SoukAboutPage\.qml:[0-9]+:[0-9]+: QML Dialog: Binding loop detected for property "(y|implicitHeight)"'
     'kirigami/private/PrivateActionToolButton\.qml:[0-9]+:[0-9]+: QML Binding: Binding loop detected for property "value"'

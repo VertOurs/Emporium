@@ -314,6 +314,14 @@ Base: KDE Discover `v6.5.6`.
 
 ### Changed
 
+- Updates page (`SoukUpdatesPage.qml`, derived from `UpdatesPage.qml`): the
+  content is in the middle, at most 50 grid units wide; the versions (old →
+  new) are in a column at the right of the name, and under it on a narrow
+  window; each row has the badge of its source, "RPM" or "Flatpak". Kept
+  from `UpdatesPage.qml`: the sections, the tick boxes, "Update All" and
+  "Update Selected", "Select All" and "Select None", the details of a row
+  (change log, source, "More Information…"), the progress, Cancel, the
+  error sheet, the states of the page. Dropped: nothing.
 - The line of the tasks, at the bottom of the window: while the percentage
   is not known, a small sign turns next to "Tasks" and no bar is drawn; the
   bar comes with the first percentage. The bar without a value of Breeze
@@ -479,8 +487,8 @@ table A; `tools/check.sh` fails when that table misses one.
 
 ### Unchanged
 
-- The Installed, Updates, Settings (sources) and About pages, and the search
-  results list.
+- The Installed, Settings (sources) and About pages, and the search
+  results list (the Updates page: see "Changed", lot 14).
 - Command line options, and the names of everything internal (plugins,
   libraries, QML modules).
 

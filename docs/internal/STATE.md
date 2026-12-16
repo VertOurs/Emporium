@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Lot 14: last point done: 6 (the six defects of part A); point in progress: 7.** Branch `claude/lot14-finitions`, from
+- **Lot 14: last point done: 7; point in progress: 8.** Branch `claude/lot14-finitions`, from
   `origin/Main` at `3f1aae1d3` (16 Dec., lot 13 merged as pull request 15),
   pull request into `Main`, "fix: correct the defects of the 16 Dec.
   acceptance test and finish the pages (lot 14)", never merged by an agent.
@@ -619,6 +619,90 @@ Checked, with the fix:
 Limits: without any catalog that describes it (no Flathub), Firefox is
 still a bare package. Not verified: Flathub added from a terminal while
 Emporium runs (the same signal, not run); the owner's machine.
+
+### Point 7 of lot 14: the Updates page
+
+Owner's request (10 Dec.): "visually it is ugly, it still looks too much
+like the layout of Mageia". Asked for: content in the middle with a
+maximal width; the versions (old → new) in a column at the right, no
+longer under the name; the badge "RPM" or "Flatpak" of the Installed page
+on each row; every behaviour of the page kept.
+
+What `UpdatesPage.qml` of Discover v6.5.6 does, listed before the change
+(rule 8). All of it is kept: `SoukUpdatesPage.qml` is that file with other
+rows (`diff` of the two: 82 lines differ, all in the header comment, four
+properties, the section header and the row).
+
+| Behaviour | Kept |
+|---|---|
+| The models: `ResourcesUpdatesModel` (`prepare()` when no update runs), `UpdateModel`; a message of a backend opens the sheet "Update Issue" with "See Technical Details", "Copy Text" and "Report Issue to <distribution>" | yes, unchanged |
+| Actions: "Update All" or "Update Selected" (shown when something is ticked, off while fetching, updating or with an error), "Refresh", and "Cancel" while an update runs (on when the transaction allows it) | yes, unchanged |
+| An update started without a window (`startHeadlessUpdate`), `hasErrors`, `readyToUpdate` | yes, unchanged |
+| Header: the message of the backends, and one red message per error with "Ignore" | yes, unchanged |
+| Footer: "Select All", "Select None", "Total size", and while an update that needs a restart runs, "On completion, automatically:" (restart, shut down); the log of pacman (Arch only) | yes, unchanged |
+| Pull to refresh (`supportsRefreshing`) | yes, unchanged |
+| The placeholder in the middle of the page ("Fetching updates…" with a bar, "Up to date", "Updates will be installed after the system is restarted" with its button) and the nine states of the page | yes, unchanged |
+| The list: sections ("Applications", "System Software"…), rows sorted by section and progress, a finished row leaves the list; Tab reaches the list and its first row | yes; the section headers are in line with the rows |
+| A row: tick box (off while an update runs; Space ticks and unticks), icon, name, versions, size or "Installing" with the progress; a click or Return opens the details (change log, "Update from:" with the icon and the name of the source, "More Information…" which opens the page of the application); holding Alt shows them for a moment | yes; the versions moved, a badge was added (below) |
+
+What changed, in the rows only:
+
+- What a row draws (highlight and contents) is at most 50 grid units wide,
+  in the middle of the list: the insets and paddings of the row, as for the
+  rows of a search (lot 13). On a narrow window a row takes the width.
+- The versions are in a column of their own at the right of the name (14
+  grid units, the same place on every row), when the content is at least 34
+  grid units wide; under the name otherwise. The text is still
+  `AbstractResource::upgradeText()`.
+- `SoukSourceBadge.qml` after the name.
+- `SoukWindow.qml` opens `SoukUpdatesPage.qml`. Consumers of the old name
+  (rule 6; `grep -rn UpdatesPage discover libdiscover tools`):
+  `DiscoverWindow.qml` and `DiscoverDrawer.qml` (the window of Discover,
+  which Emporium does not load), `discover/autotests/*.qml` (tests of that
+  window, not run by `tools/check.sh`), `resources.qrc` (both files are in
+  the program), and `tools/qml-log.sh`, which now also accepts the known
+  warning of the error sheet under the new name. No outward effect: the
+  name of a page is not in a file, an address or a D-Bus name.
+
+Test written first (rule 19), failed on `587d8fe33` (checked, test backend):
+new keyboard path "Updates: the rows are centred with a maximal width…".
+"FAIL: … step 2: wide window: what a row draws is at most 50 grid units
+wide: 1399 (limit 900, window 1440)", "32 passed, 1 failed". With the page:
+"33 passed, 0 failed" (Tab reaches the list, Space unticks a row and the
+action says "Update Selected", Return opens and closes the details; narrow
+window: the versions under the name).
+
+Two things seen while building it: binding the width of the name to the
+width of its own row made Qt Quick Layouts say "Detected recursive
+rearrange" (the name now has its text width as a maximum and an empty item
+takes the rest); a name was cut by one fraction of a pixel ("Dummy 1…")
+until that maximum was rounded up.
+
+A Flatpak update on this page (the brief asked): new scenario
+`flatpak-update-listed` of `tools/check-real.sh`
+(`tools/tests/real/update-flatpak-listed.qml`). KColorChooser is installed
+from Flathub and put back to the commit before the last one (`flatpak
+update --commit=4239942d7b3b…`, 5 Nov.; the last one is of 14 Dec.).
+Checked (PackageKit and Flatpak, as root): "row 0 of 22 - KColorChooser
+from Flathub (user) - backend flatpak-backend - versions: 26.08.3 ->
+26.12.0", its row has the badge "Flatpak", "RESULT: PASS (5 checks)". (A
+first run looked for the identifier `org.kde.kcolorchooser` and found
+nothing: the installed application is `org.kde.kcolorchooser.desktop`.)
+The scenario lists the update, it does not install it.
+
+Checked, with the page:
+
+- `tools/check.sh --screenshots` (user `tester`): "All checks passed"
+  (qmllint 66 files, 1207 notes, none new: the 108 new ones are the notes
+  of the lines of `UpdatesPage.qml`, now in a file that is linted; 16 unit
+  tests; 33 keyboard paths; screenshots).
+- Pictures looked at: `updates-light`, `updates-dark`, `updates-narrow-light`,
+  `updates-details-light` (the details of a row open).
+
+Not verified: the look on a real screen with real names and versions (long
+version strings of RPMs are cut at the left of the column); an update that
+runs from this page with Flatpak (the scenario `rpm-update` runs one with
+PackageKit).
 
 ## Lot 13 (defects of the acceptance test of 15 Dec.)
 
@@ -4184,6 +4268,7 @@ untouched: upstream changes them at every translation sync.
 | `SoukApplicationPage.qml` | `ApplicationPage.qml` | v6.5.6 |
 | `SoukBrowsingPage.qml` | `BrowsingPage.qml` (placeholder, the two rated rows) | v6.5.6 |
 | `SoukInstalledPage.qml`, `SoukInstalledDelegate.qml` | `InstalledPage.qml`, `ApplicationDelegate.qml` | v6.5.6 |
+| `SoukUpdatesPage.qml` | `UpdatesPage.qml` (the whole file; only the section header and the row differ: `diff discover/qml/UpdatesPage.qml discover/qml/SoukUpdatesPage.qml`) | v6.5.6 |
 | `SoukPlasmaPage.qml`, `SoukCategories.qml` | the add-on categories of `DiscoverDrawer.qml` | v6.5.6 |
 | `SoukAppCard.qml` | `GridApplicationDelegate.qml` (keyboard navigation) | v6.5.6 |
 | `SoukHeader.qml` | `DiscoverDrawer.qml` (search field, top-level actions) | v6.5.6 |

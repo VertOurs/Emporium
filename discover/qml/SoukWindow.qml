@@ -32,7 +32,7 @@ Kirigami.ApplicationWindow {
     readonly property string topBrowsingComp: "SoukBrowsingPage.qml"
     readonly property string topInstalledComp: "SoukInstalledPage.qml"
     readonly property string topSearchComp: "SearchPage.qml"
-    readonly property string topUpdateComp: "UpdatesPage.qml"
+    readonly property string topUpdateComp: "SoukUpdatesPage.qml"
     readonly property string topSourcesComp: "SoukSourcesPage.qml"
     readonly property string topPreferencesComp: "SoukPreferencesPage.qml"
     readonly property string topAboutComp: "SoukAboutPage.qml"
