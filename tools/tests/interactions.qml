@@ -27,6 +27,7 @@ Item {
 
     readonly property int settle: 700
     property real widthBefore: 0
+    property real heightBefore: 0
     property Item indicator: null
     property Item inlineMessage: null
     property var installedTypes: []
@@ -624,6 +625,51 @@ Item {
                 () => {
                     verify(!root.indicator.background.visible, "not busy at 0 % (an update row that waits): nothing shown");
                     verify(!root.indicator.animate, "and nothing moves");
+                    root.indicator.destroy();
+                    root.indicator = null;
+                },
+            ],
+        },
+        {
+            // Lot 14 (owner, 2026-12-16): the bar of Breeze without a value (stripes over the whole
+            // width) reads as "full". While the percentage is not known: no bar, and a sign that
+            // turns next to "Tasks"; the bar comes with the first percentage.
+            name: "The line of the tasks: while the percentage is not known, no bar and a sign that turns next to \"Tasks\"; once it is known, the bar and the percentage",
+            steps: [
+                () => {
+                    const component = Qt.createComponent("qrc:/qt/qml/org/kde/discover/qml/ProgressView.qml");
+                    verify(component.status === Component.Ready, `the line of the tasks loads: ${component.errorString()}`);
+                    root.indicator = component.createObject(appRoot.contentItem, { width: 400 });
+                    verify(root.indicator !== null, "the line is created");
+                    verify("tasks" in root.indicator && "progress" in root.indicator, "the line can be told how many tasks run and how far they are");
+                    // One task, percentage not known (0, see ProgressPolicy.h)
+                    root.indicator.tasks = 1;
+                    root.indicator.progress = 0;
+                },
+                () => {
+                    const sign = findItem(root.indicator, item => item.objectName === "tasksBusy");
+                    const bar = findItem(root.indicator, item => item.objectName === "tasksBar");
+                    verify(sign !== null && sign.visible && sign.running, "not known: a sign turns next to \"Tasks\"");
+                    verify(bar !== null && !bar.visible, "and no bar is drawn");
+                    verify(findItem(root.indicator, item => item.text === i18nd("plasma-discover", "Tasks")) !== null, "the text is \"Tasks\", without a percentage");
+                    root.heightBefore = root.indicator.height;
+                    root.indicator.progress = 40;
+                },
+                () => {
+                    const sign = findItem(root.indicator, item => item.objectName === "tasksBusy");
+                    const bar = findItem(root.indicator, item => item.objectName === "tasksBar");
+                    verify(bar.visible, "40 %: the bar is drawn");
+                    verify(!bar.indeterminate && Math.abs(bar.value - 0.4) < 0.001, `with its value: ${bar.value}`);
+                    verify(!sign.visible && !sign.running, "and the sign is gone");
+                    verify(findItem(root.indicator, item => item.text === i18nd("plasma-discover", "Tasks (%1%)", 40)) !== null, "the text has the percentage");
+                    compare(root.indicator.height, root.heightBefore, "the line keeps its height when the bar comes");
+                    root.indicator.tasks = 0;
+                    root.indicator.progress = 0;
+                },
+                () => {
+                    const sign = findItem(root.indicator, item => item.objectName === "tasksBusy");
+                    const bar = findItem(root.indicator, item => item.objectName === "tasksBar");
+                    verify(!sign.visible && !bar.visible, "no task: neither the sign nor the bar");
                     root.indicator.destroy();
                     root.indicator = null;
                 },
