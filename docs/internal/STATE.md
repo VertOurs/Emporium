@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Lot 14: last point done: 7; point in progress: 8.** Branch `claude/lot14-finitions`, from
+- **Lot 14: last point done: 8; point in progress: 9.** Branch `claude/lot14-finitions`, from
   `origin/Main` at `3f1aae1d3` (16 Dec., lot 13 merged as pull request 15),
   pull request into `Main`, "fix: correct the defects of the 16 Dec.
   acceptance test and finish the pages (lot 14)", never merged by an agent.
@@ -725,6 +725,88 @@ Not verified: the look on a real screen with real names and versions (long
 version strings of RPMs are cut at the left of the column); an update that
 runs from this page with Flatpak (the scenario `rpm-update` runs one with
 PackageKit).
+
+### Point 8 of lot 14: the Installed page, a list or tiles
+
+Owner's request (10 Dec.): content in the middle with a maximal width;
+next to the sorting, a choice between "Liste" and "Tuiles", a list by
+default, the choice kept in the settings of Emporium; the sections by type
+in both views; the tiles in the style of the cards of Explore, with the
+badge of the source and the Remove button.
+
+What the page did before (rule 8; `SoukInstalledPage.qml` is
+`ApplicationsListPage.qml` with its own row), all kept: the list of what is
+installed, from every source; the sections by type; the sorting (name,
+rating, size, release date) and its menu; the search of the header limited
+to the page; a click or Return on a row opens the page of the application;
+Down and Up go from row to row and from one section to the next; the
+Remove button of each row, with the progress and Cancel; pull to refresh;
+the placeholder when nothing is found.
+
+Test written first (rule 19), failed on `f4a5aa78b` (checked, test backend):
+new keyboard path "Installed: the rows are centred with a maximal width;
+Tab and Space switch to tiles…". "FAIL: … step 2: wide window: what a row
+draws is at most 50 grid units wide: 1355 (limit 900, window 1440)", "33
+passed, 1 failed".
+
+Done:
+
+- The rows of the list: what a row draws is at most 50 grid units wide, in
+  the middle (`SoukInstalledDelegate.qml`, the insets and paddings of the
+  row, as on the Updates page); the section headers are in line.
+- Two actions next to "Sort": "List" and "Tiles" (`SoukInstalledPage.qml`),
+  the one in use shown pressed. New setting `installedPageTiles`
+  (`discoversettings.kcfg`, group `[Emporium]` of `emporiumrc`, false by
+  default), saved when it changes (one line in `DiscoverObject.cpp`, as for
+  the other settings).
+- The tiles (`SoukInstalledTile.qml`, new): the surface and the highlight
+  of `SoukAppCard.qml`; icon, name, badge, version and size, and the Remove
+  button over the width of the tile. As many per row as fit (14 grid units
+  at least each, 4 at most), within the same 50 grid units: 3 on a wide
+  window, 1 on a narrow one.
+- The tiles are in the list of the page, which only makes what is on
+  screen: in the tiles view the list shows one element per row of tiles
+  (section, first application, how many), made again when the applications
+  or the number of columns change. So the sections are the ones of the
+  list, and a machine with hundreds of packages does not make hundreds of
+  tiles at once.
+- Keyboard: Tab goes from a tile to its Remove button, then to the next
+  tile; the arrows go from a tile to its neighbours (a shorter row: its
+  last tile); Return opens the application; Space on the button removes.
+
+Two defects of the first version, found by the keyboard path and fixed
+before the commit: the list reuses its rows, and a row of tiles that kept
+its numbers kept its applications after a removal (the tile of the removed
+application stayed; no reuse in the tiles view now, and a tile reads its
+application again each time the rows are made); switching back to the list
+made rows of tiles for the model of the list for an instant ("Required
+property first was not initialized"; the list now has no model while its
+delegate changes).
+
+Checked:
+
+- `tools/check.sh --screenshots` (user `tester`): "All checks passed"
+  (qmllint 67 files, 1239 notes, none new; 16 unit tests; 34 keyboard
+  paths; screenshots). The path: centred rows, Tab and Space on "Tiles"
+  (the setting follows), three tiles in the first row, badge and button on
+  a tile, sections, Right, Left, Down, Up, Return (the page of the
+  application), Tab and Space on the button (the application is removed
+  and its tile goes when the model drops it), Tab and Space on "List".
+- `tools/check-real.sh installed-icon installed-source pages` (as root):
+  "3 passed".
+- Looked at: `installed-light`, `installed-narrow-light`,
+  `installed-tiles-light`, `installed-tiles-narrow-dark`; and, in a real
+  window with PackageKit and Flatpak, in French (Xvfb, a throw-away
+  script): "Installé(s) - 42 éléments", "Tri : Nom", "Liste", "Tuiles", 15
+  rows of 3 tiles with the badge "RPM" and "Supprimer".
+
+Limits and what is not verified: the choice was checked in the running
+program (`DiscoverSettings.installedPageTiles`), not by reading
+`emporiumrc` after a restart (the setting is saved by the same line as the
+others); after a removal the tiles view is made again and goes back to the
+row it showed, the keyboard focus is not on a tile any more; on a narrow
+window "Tiles" is in the menu of the header (three dots), as every action
+that does not fit; a real Plasma session.
 
 ## Lot 13 (defects of the acceptance test of 15 Dec.)
 
@@ -4237,7 +4319,7 @@ scratch tree; the other steps were never run as a whole.
 |---|---|
 | `CMakeLists.txt` (root) | `WITH_KCM` and `WITH_NOTIFIER` off by default |
 | `discover/CMakeLists.txt` | program name, desktop and metainfo files, icon, no `snap:` and `apt:` handlers; includes `EmporiumVersion.cmake` |
-| `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews` and `flatpakForAllUsers` saved when changed; `restore()` keeps the maximised state; `openApplication()` does not open a plain package in place of the application; with `--test`, `Qt.exit(code)` of the script ends the program with that code (one `connect` in `DiscoverTestExecutor`, quality lot) |
+| `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews`, `flatpakForAllUsers` and `installedPageTiles` (lot 14) saved when changed; `restore()` keeps the maximised state; `openApplication()` does not open a plain package in place of the application; with `--test`, `Qt.exit(code)` of the script ends the program with that code (one `connect` in `DiscoverTestExecutor`, quality lot) |
 | `libdiscover/backends/PackageKitBackend/PKTransaction.cpp` | removal asks for confirmation only when other applications go too, with a text for beginners; raw status logged at debug level; four one-line calls into `CancelOutcome.h` (when Cancel is allowed, what a "cancelled" transaction really did); two calls into `ProgressPolicy.h` in place of the made-up 50 % (lot 13) |
 | `libdiscover/DiscoverBackendsFactory.cpp` | `--test` with `--backends` uses the backends named instead of the dummy one (one condition) |
 | `libdiscover/backends/DummyBackend/DummyTransaction.cpp` | one call into `DummyHold.h`: transactions paced for the keyboard paths when `EMPORIUM_DUMMY_PHASE_MS` is set |
@@ -4289,7 +4371,7 @@ untouched: upstream changes them at every translation sync.
 | `SoukWindow.qml` | `DiscoverWindow.qml` | v6.5.6 (no upstream change since v6.5.5: `git diff v6.5.5 v6.5.6 -- discover/qml` is empty) |
 | `SoukApplicationPage.qml` | `ApplicationPage.qml` | v6.5.6 |
 | `SoukBrowsingPage.qml` | `BrowsingPage.qml` (placeholder, the two rated rows) | v6.5.6 |
-| `SoukInstalledPage.qml`, `SoukInstalledDelegate.qml` | `InstalledPage.qml`, `ApplicationDelegate.qml` | v6.5.6 |
+| `SoukInstalledPage.qml`, `SoukInstalledDelegate.qml`, `SoukInstalledTile.qml` | `InstalledPage.qml`, `ApplicationDelegate.qml`; the tile also follows `SoukAppCard.qml` | v6.5.6 |
 | `SoukUpdatesPage.qml` | `UpdatesPage.qml` (the whole file; only the section header and the row differ: `diff discover/qml/UpdatesPage.qml discover/qml/SoukUpdatesPage.qml`) | v6.5.6 |
 | `SoukPlasmaPage.qml`, `SoukCategories.qml` | the add-on categories of `DiscoverDrawer.qml` | v6.5.6 |
 | `SoukAppCard.qml` | `GridApplicationDelegate.qml` (keyboard navigation) | v6.5.6 |

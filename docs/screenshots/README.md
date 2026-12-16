@@ -20,7 +20,8 @@ the repositories of Mageia 10 and the remotes of fwupd, in the state of a
 new system; the line of Flathub, which belongs to the Flatpak backend, is
 pointed at the dummy backend, and `sources-busy` and `sources-narrow` show a
 group while its second repository is being changed (a state set by the
-script: the dummy backend changes a source at once). `updates-details` shows the Updates page with
+script: the dummy backend changes a source at once). `installed-tiles` shows the Installed page with its choice set to
+tiles (the other pictures show the list). `updates-details` shows the Updates page with
 the details of its first row open. `tasks-unknown` and
 `tasks-progress` show the line of the tasks at the bottom of the window, under
 the Updates page, while the percentage is not known and at 40 % (set by the

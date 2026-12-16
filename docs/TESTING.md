@@ -270,6 +270,7 @@ list ("Lot 14" in `docs/internal/STATE.md`):
 | 5. The Updates page said "Up to date" although an update was known | `UpdatesRecheckTest`; scenario `rpm-update` (the page is opened while the backend adds the answers of a search; "Refresh" must be pressed 0 times) | nothing |
 | 6. Firefox is one entry right after Flathub is added | `ForeignCatalogsTest`; scenario `firefox-after-flathub` | nothing |
 | 7. The Updates page | keyboard path "Updates: the rows are centred with a maximal width…"; scenario `flatpak-update-listed`; pictures `updates-*`, `updates-narrow-*`, `updates-details-*` | the look on a real screen, with real names and versions |
+| 8. The Installed page, a list or tiles | keyboard path "Installed: the rows are centred with a maximal width; Tab and Space switch to tiles…"; pictures `installed-*`, `installed-tiles-*` | the choice after a restart; the look on a real screen |
 
 What no script sees, on any point: the real password window and how many
 times it shows, the look on a real screen in the light and the dark theme,

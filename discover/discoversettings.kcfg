@@ -11,5 +11,7 @@
     <!-- Lot 12. Read by libdiscover/backends/FlatpakBackend/FlatpakScopeGlue.cpp: where a Flatpak
          remote is added (false: for this user only, no password; true: for the whole computer) -->
     <entry name="flatpakForAllUsers" type="Bool"><default>false</default></entry>
+    <!-- Lot 14. The Installed page: a list (false, the default) or tiles (true) -->
+    <entry name="installedPageTiles" type="Bool"><default>false</default></entry>
   </group>
 </kcfg>

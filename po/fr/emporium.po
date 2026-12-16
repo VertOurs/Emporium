@@ -686,3 +686,13 @@ msgctxt "@info"
 msgid "Another Flatpak repository, from its address or from a .flatpakrepo file."
 msgstr ""
 "Un autre dépôt Flatpak, à partir de son adresse ou d'un fichier .flatpakrepo."
+
+#: discover/qml/SoukInstalledPage.qml
+msgctxt "@action:button shows the installed applications as a list"
+msgid "List"
+msgstr "Liste"
+
+#: discover/qml/SoukInstalledPage.qml
+msgctxt "@action:button shows the installed applications as tiles"
+msgid "Tiles"
+msgstr "Tuiles"

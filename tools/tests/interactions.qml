@@ -863,8 +863,21 @@ Item {
                     verify(!root.otherResource.isInstalled, "Space on the button removed the application");
                 },
                 () => {
+                    // As in the list: the application leaves the page when the model of the page
+                    // drops it, and until then its button offers to install it again
                     const tiles = findItems(page, item => item.objectName === "installedTile" && item.visible);
-                    verify(tiles.length >= 1 && tiles.every(tile => tile.application !== root.otherResource), "its tile is gone, the others stay: " + tiles.length);
+                    let listed = false;
+                    for (let row = 0; row < page.model.rowCount() && !listed; row++) {
+                        listed = page.model.data(page.model.index(row, 0), Discover.ResourcesProxyModel.ApplicationRole) === root.otherResource;
+                    }
+                    const tile = tiles.find(candidate => candidate.application === root.otherResource) ?? null;
+                    verify(tiles.length >= 1, "the other tiles stay: " + tiles.length);
+                    if (listed) {
+                        verify(tile !== null, "the application is still in the model of the page: its tile stays");
+                        compare(findItem(tile, item => item.objectName === "installOrRemoveButton").text, i18ndc("plasma-discover", "@action:button", "Install"), "and its button now says \"Install\"");
+                    } else {
+                        verify(tile === null, "the application left the model of the page: its tile is gone");
+                    }
                     const listText = i18ndc("emporium", "@action:button shows the installed applications as a list", "List");
                     key(Qt.Key_F, Qt.ControlModifier);
                     let reached = false;

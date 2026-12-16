@@ -6,6 +6,7 @@
 
 import QtQuick
 import org.kde.discover as Discover
+import org.kde.discover.app as DiscoverApp
 import org.kde.kirigami as Kirigami
 
 /*
@@ -53,6 +54,10 @@ Item {
         // Lot 13: the rows of a list of applications on a narrow window (they take the width)
         { name: "search-narrow", width: 480, run: () => { app.openMode("Browsing"); app.openSearch("dummy"); } },
         { name: "sources-narrow", width: 480, run: () => app.openMode("Sources"), then: () => { root.showFlathub(); root.showGroupBusy(); } },
+        // Lot 14: the Installed page as tiles ("tiles" sets the choice of the page for the step;
+        // every other step shows the list)
+        { name: "installed-tiles", width: 1280, tiles: true, run: () => app.openMode("Installed") },
+        { name: "installed-tiles-narrow", width: 480, tiles: true, run: () => app.openMode("Installed") },
         // Lot 14: the Updates page on a narrow window (the versions go under the name), and with
         // the details of a row open
         { name: "updates-narrow", width: 480, run: () => app.openMode("Update") },
@@ -152,6 +157,7 @@ Item {
         const step = steps[currentStep];
         appRoot.width = step.width;
         appRoot.height = 800;
+        DiscoverApp.DiscoverSettings.installedPageTiles = step.tiles === true;
         step.run();
         if (step.then) {
             afterRun.restart();

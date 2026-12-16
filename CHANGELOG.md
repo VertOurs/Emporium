@@ -15,6 +15,11 @@ Base: KDE Discover `v6.5.6`.
 
 ### Added
 
+- Installed page: next to the sorting, "List" and "Tiles". The tiles have
+  the style of the cards of Explore, with the badge of the source and the
+  Remove button; the sections by type are in both views; the choice is
+  kept (`emporiumrc`, `[Emporium] installedPageTiles`; a list by default).
+  Keyboard: Tab, the arrows from tile to tile, Return, Space on the button.
 - `docs/POLKIT.md` (in French): the owner's choice of 15 Dec., keep the
   authorisation for one hour, per machine and never by default; where
   polkit 127 reads the setting, how to apply it, check it
@@ -314,6 +319,8 @@ Base: KDE Discover `v6.5.6`.
 
 ### Changed
 
+- Installed page: the content is in the middle, at most 50 grid units wide
+  (rows, section headers, tiles); on a narrow window it takes the width.
 - Updates page (`SoukUpdatesPage.qml`, derived from `UpdatesPage.qml`): the
   content is in the middle, at most 50 grid units wide; the versions (old →
   new) are in a column at the right of the name, and under it on a narrow
