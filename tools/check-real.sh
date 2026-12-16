@@ -58,6 +58,7 @@ SCENARIOS=(
     installed-source
     installed-firefox
     firefox-after-flathub
+    french-comment
     source-button-logo
     preferred-source
     selection-with-flathub
@@ -595,6 +596,23 @@ scenario_firefox-after-flathub() {
     flathub_state none
     SCRIPT_TIMEOUT=900 run_script firefox-after-flathub firefox-after-flathub.qml packagekit-backend,flatpak-backend
     expect '"flatpak remotes --user" lists flathub' flathub_for_user
+}
+
+# Lot 14, point 11: Firefox has no French description; the page shows the
+# translated comment of the desktop file its RPM installs, above it
+scenario_french-comment() {
+    local comment
+    rpm_installed firefox
+    flathub_state user
+    user_flatpak update --appstream flathub >> "$LOG_DIR/flatpak.log" 2>&1 || bad "could not download the catalog of Flathub (see $LOG_DIR/flatpak.log)"
+    # What the desktop file of the package says in French
+    comment=$(sed -n 's/^Comment\[fr\]=//p' /usr/share/applications/firefox.desktop | head -n 1)
+    if [ -z "$comment" ]; then
+        bad "could not prepare the scenario: /usr/share/applications/firefox.desktop has no Comment[fr]"
+        return
+    fi
+    RUN_LOCALE=fr_FR.UTF-8 RUN_LOCALE_LANGUAGE=fr run_script french-comment french-comment.qml packagekit-backend,flatpak-backend
+    expect_log "the line is the Comment[fr] of the desktop file: $comment" "french-comment: the line says: $comment"
 }
 
 # Lot 14, point 2 (log of the acceptance test of 16 Dec.): the logo of
