@@ -87,14 +87,25 @@ public:
     {
         return m_asked.size() >= MaximumQuestions;
     }
+    /// True the first time it is called once the list is full: the moment to say so in the log
+    bool saysFull()
+    {
+        if (!full() || m_saidFull) {
+            return false;
+        }
+        m_saidFull = true;
+        return true;
+    }
     void reset()
     {
         m_asked.clear();
+        m_saidFull = false;
     }
 
 private:
     // Only compared, never read through
     QSet<const void *> m_asked;
+    bool m_saidFull = false;
 };
 
 /// Whether @p candidate takes the place of @p shown in a list

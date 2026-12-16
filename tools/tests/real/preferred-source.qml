@@ -30,8 +30,10 @@ import org.kde.discover as Discover
  * words and reads what a list shows (one entry per application) and what
  * every source has. Expected, and checked by the script (code 1 otherwise):
  * each of the three is listed once, from Flathub, while both sources have
- * it; Auralquiz, which only Mageia has, is listed from Mageia. Lines start
- * with "preferred-source:".
+ * it; Auralquiz, which only Mageia has, is listed from Mageia. A last search,
+ * for "de", makes a list of several hundred applications of Mageia: the
+ * list asks Flathub about 256 of them at most (PreferredSourceLookup.h).
+ * Lines start with "preferred-source:".
  */
 Item {
     id: root
@@ -46,6 +48,10 @@ Item {
         // "every": what is typed to see every source of the application (its name: the word "jeu"
         // only finds the entry of Mageia)
         { word: "jeu", every: "0 a.d", flathub: "com.play0ad.zeroad", mageia: "com.play0ad.zeroad" },
+        // A word of nearly every French summary: several hundred applications only Mageia
+        // answers for. The list asks Flathub about 256 of them and says so in the log, which
+        // tools/check-real.sh reads; here only the size of the list is checked.
+        { word: "de", many: 256 },
     ]
     readonly property string onlyMageia: "org.nongnu.auralquiz"
 
@@ -53,6 +59,18 @@ Item {
     property string word: ""
     property int waited: 0
     property int steady: 0
+    property int lastSize: -1
+
+    function countFromMageia(model: var): int {
+        let found = 0;
+        for (let row = 0; row < model.rowCount(); row++) {
+            const resource = model.data(model.index(row, 0), Discover.ResourcesProxyModel.ApplicationRole);
+            if (resource.backend.name === "packagekit-backend") {
+                found++;
+            }
+        }
+        return found;
+    }
 
     // The rows of a model whose identifier is one of these, as "identifier from origin"
     function rows(model: var, identifiers: var): var {
@@ -111,6 +129,22 @@ Item {
         repeat: true
         onTriggered: {
             const search = root.searches[root.at];
+            if (search.many !== undefined) {
+                // Judged once the list has stopped growing for 5 seconds
+                const size = merged.rowCount();
+                root.waited++;
+                root.steady = size > 0 && size === root.lastSize ? root.steady + 1 : 0;
+                root.lastSize = size;
+                if (root.steady < 5 && root.waited < 60) {
+                    return;
+                }
+                stop();
+                const fromMageia = root.countFromMageia(merged);
+                console.log("preferred-source:", JSON.stringify(search.word), "read after", root.waited, "seconds -", size, "entries,", fromMageia, "from Mageia");
+                verdict.check(size > search.many, `"${search.word}": the list has more than ${search.many} entries: ${size}`);
+                root.next();
+                return;
+            }
             const shown = root.rows(merged, [search.flathub, search.mageia]);
             const all = root.rows(everySource, [search.flathub, search.mageia]);
             const expected = shown.length === 1 && shown[0].startsWith(search.flathub + " from Flathub") && all.length === 2;

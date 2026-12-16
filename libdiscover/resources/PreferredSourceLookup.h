@@ -74,46 +74,16 @@ void ResourcesProxyModel::lookForPreferredSource(const QVector<StreamResult> &ad
         return keys;
     };
 
-    PreferredSourceQuestions *questions = nullptr;
-    for (const StreamResult &result : added) {
-        AbstractResource *row = result.resource;
-        if (!PreferredDuplicate::asksPreferredSource(m_filters.allBackends,
-                                                     true,
-                                                     row->backend() == preferred,
-                                                     row->isInstalled(),
-                                                     !row->appstreamId().isEmpty())) {
-            continue;
-        }
-        if (indexOf(row) < 0) {
-            // not listed: another source of the same application took its place
-            continue;
-        }
-        if (!questions) {
-            // The only child with that name is the one made here (no Q_OBJECT: found as a QObject)
-            questions = static_cast<PreferredSourceQuestions *>(findChild<QObject *>(PreferredSourceQuestions::name(), Qt::FindDirectChildrenOnly));
-            if (!questions) {
-                questions = new PreferredSourceQuestions(this);
-            }
-        }
-        if (!questions->asked.take(row)) {
-            if (questions->asked.full()) {
-                qCInfo(LIBDISCOVER_LOG) << "ResourcesProxyModel: the preferred source was asked about" << PreferredDuplicate::Questions::MaximumQuestions
-                                        << "rows of this list - the other rows stay as they are";
-                break;
-            }
-            continue;
-        }
-
+    // The preferred source is asked for the application of this row; its answer, if it is the
+    // same application and the list may show it, takes the place of the row
+    auto ask = [this, preferred, keysOf](AbstractResource *row) {
         AbstractResourcesBackend::Filters question;
         question.resourceUrl = row->url();
         ResultsStream *stream = preferred->search(question);
         const QPointer<AbstractResource> shown(row);
         connect(stream, &ResultsStream::resourcesFound, this, [this, shown, keysOf](const QVector<StreamResult> &answers) {
-            if (!shown) {
-                return;
-            }
             // The row may be gone, or taken by its installed source meanwhile
-            const auto at = indexOf(shown);
+            const auto at = shown ? indexOf(shown) : -1;
             if (at < 0 || shown->isInstalled()) {
                 return;
             }
@@ -128,26 +98,43 @@ void ResourcesProxyModel::lookForPreferredSource(const QVector<StreamResult> &ad
             ofTheList.extends.clear();
             for (const StreamResult &answer : answers) {
                 AbstractResource *candidate = answer.resource;
-                if (candidate == shown || candidate->backend() != preferredNow || candidate->appstreamId().isEmpty()) {
-                    continue;
+                // From the preferred source, the same application, not listed already (there
+                // would be nothing to put in its place), and wanted by the list
+                const bool takesThePlace = candidate != shown && candidate->backend() == preferredNow && !candidate->appstreamId().isEmpty()
+                    && PreferredDuplicate::sameApplication(key,
+                                                           providedKeys,
+                                                           installedKey(candidate->appstreamId()),
+                                                           keysOf(candidate->alternativeAppstreamIds()))
+                    && indexOf(candidate) < 0 && ofTheList.shouldFilter(candidate) && PreferredDuplicate::replaces(candidate, shown, preferredNow);
+                if (takesThePlace) {
+                    qCInfo(LIBDISCOVER_LOG) << "ResourcesProxyModel:" << shown->name() << "is also in" << candidate->displayOrigin()
+                                            << ", the preferred source - shown instead of the entry from" << shown->displayOrigin();
+                    m_displayedResources[at].resource = candidate;
+                    const QModelIndex position = index(at, 0);
+                    Q_EMIT dataChanged(position, position);
+                    return;
                 }
-                if (!PreferredDuplicate::sameApplication(key,
-                                                         providedKeys,
-                                                         installedKey(candidate->appstreamId()),
-                                                         keysOf(candidate->alternativeAppstreamIds()))) {
-                    continue;
-                }
-                // Already listed: nothing to put in its place
-                if (indexOf(candidate) >= 0 || !ofTheList.shouldFilter(candidate) || !PreferredDuplicate::replaces(candidate, shown, preferredNow)) {
-                    continue;
-                }
-                qCInfo(LIBDISCOVER_LOG) << "ResourcesProxyModel:" << shown->name() << "is also in" << candidate->displayOrigin()
-                                        << ", the preferred source - shown instead of the entry from" << shown->displayOrigin();
-                m_displayedResources[at].resource = candidate;
-                const QModelIndex position = index(at, 0);
-                Q_EMIT dataChanged(position, position);
-                return;
             }
         });
+    };
+
+    // The only child with that name is the one made here (no Q_OBJECT: found as a QObject)
+    auto questions = static_cast<PreferredSourceQuestions *>(findChild<QObject *>(PreferredSourceQuestions::name(), Qt::FindDirectChildrenOnly));
+    if (!questions) {
+        questions = new PreferredSourceQuestions(this);
+    }
+    for (const StreamResult &result : added) {
+        AbstractResource *row = result.resource;
+        // Not listed: another source of the same application took its place
+        const bool worthAsking =
+            PreferredDuplicate::asksPreferredSource(m_filters.allBackends, true, row->backend() == preferred, row->isInstalled(), !row->appstreamId().isEmpty())
+            && indexOf(row) >= 0;
+        if (worthAsking && questions->asked.take(row)) {
+            ask(row);
+        }
+    }
+    if (questions->asked.saysFull()) {
+        qCInfo(LIBDISCOVER_LOG) << "ResourcesProxyModel: the preferred source was asked about" << PreferredDuplicate::Questions::MaximumQuestions
+                                << "rows of this list - the other rows stay as they are";
     }
 }

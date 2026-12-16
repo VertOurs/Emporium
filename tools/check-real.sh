@@ -622,6 +622,7 @@ scenario_preferred-source() {
     user_flatpak update --appstream flathub >> "$LOG_DIR/flatpak.log" 2>&1 || bad "could not download the catalog of Flathub (see $LOG_DIR/flatpak.log)"
     # In French: the word "jeu" is in the summaries Mageia translated
     RUN_LOCALE=fr_FR.UTF-8 RUN_LOCALE_LANGUAGE=fr run_script preferred-source preferred-source.qml packagekit-backend,flatpak-backend
+    expect_log 'a list of several hundred applications of Mageia asks Flathub about 256 of them, not more' 'the preferred source was asked about 256 rows of this list'
 }
 
 # Point 6, with Flathub

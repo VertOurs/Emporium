@@ -428,6 +428,28 @@ Checked, with the fix:
   makes on purpose: clang-tidy says of it "not in the valid range of values
   for 'Kind'").
 
+After the first complete pass of the CI with points 3, 5 and 6 (commit
+`71624a98f`: `lint`, `check`, `real` and `sanitizers` green, "25 passed, 0
+failed"), the job `coverage` failed: "Line coverage of the C++ files of
+Emporium: 92.9 % (862 of 927 lines, 24 files); reference: 93.0 %". The
+lines that never ran were in `PreferredSourceLookup.h`: the bound of 256
+questions and three ways of leaving an answer out. Done:
+
+- the bound is now run for real: the scenario `preferred-source` ends with
+  a search for "de", a word of nearly every French summary, and
+  `tools/check-real.sh` reads the line of the log. Checked (as root):
+  ""de" read after 7 seconds - 2686 entries, 372 from Mageia", "ok: a list
+  of several hundred applications of Mageia asks Flathub about 256 of them,
+  not more", "RESULT: PASS (8 checks)";
+- the loop is one condition instead of three, and the count of the
+  questions says once that it is full (`PreferredDuplicate::Questions::saysFull()`,
+  tested by `DuplicateKeyTest`).
+
+`tools/check.sh` and `tools/check-cpp.sh` on that tree: "All checks
+passed", "All C++ checks passed". The coverage itself was not measured on
+the bench (it takes a third build and a full run of the real scenarios):
+the job `coverage` of the CI says it; not verified here.
+
 Limits and what is not verified:
 
 - A list of more than 256 rows from the other source only asks about the

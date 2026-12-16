@@ -304,9 +304,13 @@ private Q_SLOTS:
         }
         QCOMPARE(taken, PreferredDuplicate::Questions::MaximumQuestions);
         QVERIFY(questions.full());
+        // The log says so once
+        QVERIFY(questions.saysFull());
+        QVERIFY(!questions.saysFull());
         // A new question of the list: the count starts again
         questions.reset();
         QVERIFY(!questions.full());
+        QVERIFY(!questions.saysFull());
         QVERIFY(questions.take(&rows[0]));
     }
 
