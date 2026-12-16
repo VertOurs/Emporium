@@ -904,6 +904,84 @@ Item {
             ],
         },
         {
+            // Lot 14, point 9 (owner, 2026-12-10): "a harmonious banner that stands out, the logo
+            // in the middle, the install button at the bottom left of the banner; under the
+            // screenshots the text looks like old HTML without formatting".
+            name: "Application page: the icon is in the middle of the banner and the Install button at its bottom left, reached first by Tab; the banner stands out and its text stays readable in light and dark; the description is formatted (paragraphs, lists, the plain text of a package) in a column of limited width",
+            steps: [
+                () => {
+                    root.widthBefore = appRoot.width;
+                    appRoot.width = Kirigami.Units.gridUnit * 80;
+                    app.openApplication("dummy://dummy.1");
+                },
+                () => {
+                    compare(typeName(page), "SoukApplicationPage", "page of the application");
+                    const icon = findItem(page, item => item.source !== undefined && item.source === page.application.icon && item.width >= Kirigami.Units.iconSizes.huge && item.visible);
+                    verify(icon !== null, "the banner shows the icon of the application");
+                    // The banner: the coloured surface behind the icon, as wide as the page
+                    let banner = icon.parent;
+                    while (banner && !(banner.color !== undefined && banner.border !== undefined && banner.width >= page.width * 0.9)) {
+                        banner = banner.parent;
+                    }
+                    verify(banner !== null, "the icon is on the banner");
+                    const iconMiddle = icon.mapToItem(banner, icon.width / 2, 0).x;
+                    verify(Math.abs(iconMiddle - banner.width / 2) <= 2, `the icon is in the middle of the banner: its middle is at ${iconMiddle}, the middle of the banner at ${banner.width / 2}`);
+                    const button = findItem(page, item => item.objectName === "installOrRemoveButton" && item.visible);
+                    verify(button !== null, "the banner has the Install or Remove button");
+                    const buttonAt = button.mapToItem(banner, 0, 0);
+                    verify(buttonAt.x < banner.width / 3, `the button is at the left of the banner: ${buttonAt.x} of ${banner.width}`);
+                    verify(buttonAt.y > icon.mapToItem(banner, 0, icon.height).y, "under the icon and the name");
+                    verify(buttonAt.y + button.height > banner.height * 0.6, `at the bottom of the banner: ${buttonAt.y + button.height} of ${banner.height}`);
+                    // Colours: the banner is not the plain background, and its text can be read
+                    verify(!Qt.colorEqual(banner.color, page.Kirigami.Theme.backgroundColor), "the banner stands out from the background of the page");
+                    verify(page.contrast(banner.color, Kirigami.Theme.textColor) >= 4.5, `the text of the banner has a contrast of at least 4.5 to 1: ${page.contrast(banner.color, Kirigami.Theme.textColor)}`);
+                    // The same for the worst colours an icon can have, on the light and the dark Breeze
+                    const light = { background: "#fcfcfc", text: "#232629" };
+                    const dark = { background: "#1b1e20", text: "#fcfcfc" };
+                    for (const scheme of [light, dark]) {
+                        for (const accent of ["#000000", "#ffffff", "#ffff00", "#0000ff", "#ff0000", "#3daee9"]) {
+                            const tinted = page.bannerTint(scheme.background, accent, scheme.text);
+                            verify(page.contrast(tinted, scheme.text) >= 4.5, `contrast of ${scheme.text} on a banner tinted with ${accent} over ${scheme.background}: ${page.contrast(tinted, scheme.text)}`);
+                        }
+                    }
+                    verify(Math.abs(page.contrast("#000000", "#ffffff") - 21) < 0.01, "the contrast of black on white is 21 to 1");
+                    // Tab reaches the Install or Remove button first
+                    page.forceActiveFocus(Qt.TabFocusReason);
+                    key(Qt.Key_Tab);
+                    compare(appRoot.activeFocusItem, button, "Tab reaches the Install or Remove button first");
+                },
+                () => {
+                    const text = findItem(page, item => item.objectName === "applicationDescription");
+                    verify(text !== null && text.visible, "the page has the description");
+                    verify(text.width <= Kirigami.Units.gridUnit * 50, `wide window: the description is a column of limited width: ${text.width}`);
+                    verify(typeof text.format === "function", "the description is formatted by the page");
+                    // What AppStream gives: paragraphs and lists
+                    const markup = text.format("<p>One &amp; two</p><ul><li>First</li><li>Second</li></ul><p>Three <em>four</em> <code>five</code></p>");
+                    compare((markup.match(/<p /g) ?? []).length, 2, "two paragraphs stay two paragraphs");
+                    compare((markup.match(/<li /g) ?? []).length, 2, "the two items of the list stay");
+                    verify(markup.includes("<ul") && markup.includes("<em>four</em>") && markup.includes("<code>five</code>") && markup.includes("One &amp; two"), "with their list, emphasis and code: " + markup);
+                    verify(markup.includes("margin-bottom") && markup.includes("line-height"), "each with room under it and between its lines");
+                    // What a package without AppStream metadata gives: plain text, cut at 72 columns
+                    const plain = text.format("First line of a package\ndescription, cut by hand.\n\nSecond paragraph, with < and &:\n- one item\n- another item\n  that goes on");
+                    compare((plain.match(/<p /g) ?? []).length, 2, "plain text: a blank line makes a new paragraph");
+                    verify(plain.includes("First line of a package description, cut by hand."), "the lines of a paragraph are joined: " + plain);
+                    compare((plain.match(/<li /g) ?? []).length, 2, "lines that start with a dash make a list");
+                    verify(plain.includes("another item that goes on"), "an item goes on over an indented line");
+                    verify(plain.includes("&lt; and &amp;:"), "and the text stays text");
+                    // Bad input: what a catalog should never have
+                    const bad = text.format('<p onclick="x()">A<script>alert(1)</script><img src="http://example.org/spy.png"><a href="javascript:x()">B</a><a href="https://example.org/">C</a></p><table><tr><td>D</td></tr></table>');
+                    verify(!/script|alert|onclick|<img|javascript|<table|<td/i.test(bad), "scripts, pictures, handlers and tables are left out: " + bad);
+                    verify(bad.includes("A") && bad.includes("B") && bad.includes('<a href="https://example.org/">C</a>') && bad.includes("D"), "the text and the web links stay");
+                    compare(text.format(""), "", "no description: nothing");
+                    const huge = text.format("<p>" + "word ".repeat(40000) + "</p>");
+                    verify(huge.length < 40000, `a description of 200000 characters is cut: ${huge.length}`);
+                    verify(text.format("<p>unclosed <em>markup").includes("unclosed"), "markup that is not closed still shows its text");
+                    appRoot.width = root.widthBefore;
+                    appRoot.currentTopLevel = appRoot.topBrowsingComp;
+                },
+            ],
+        },
+        {
             name: "The icon of an inline message can be found, so that a message about work in progress can turn it",
             steps: [
                 () => {
