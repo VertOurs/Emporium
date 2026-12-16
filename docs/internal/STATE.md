@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Lot 14: last point done: 9; point in progress: 10.** Branch `claude/lot14-finitions`, from
+- **Lot 14: last point done: 10; point in progress: 11.** Branch `claude/lot14-finitions`, from
   `origin/Main` at `3f1aae1d3` (16 Dec., lot 13 merged as pull request 15),
   pull request into `Main`, "fix: correct the defects of the 16 Dec.
   acceptance test and finish the pages (lot 14)", never merged by an agent.
@@ -894,6 +894,68 @@ Not verified: real pages before the change (no picture was taken of the
 old page with the real backends); a description with a list on a real
 page (the three looked at have paragraphs only; lists are covered by the
 path); the look in a Plasma session.
+
+### Point 10 of lot 14: the page of the keyboard shortcuts
+
+Owner's request (10 Dec.): the list of the shortcuts, a small window of two
+columns of text (`shortcutsDialog` of `SoukWindow.qml`, lot 7), is "very
+spartan". Asked for: the style of the Preferences page (cards in the
+middle), the shortcuts in groups, the keys drawn as keys; the menu entry
+and Ctrl+Alt+, kept; the list complete, with a test that fails when a
+shortcut is missing.
+
+What the dialog did (rule 8): opened by the entry "Keyboard Shortcuts" of
+the menu and by Ctrl+Alt+,; listed the tabs with their Alt key, Ctrl+F,
+Escape, F5, and the shortcuts of Preferences, Keyboard Shortcuts and
+About; closed by its button or Escape. Kept: the entry, its shortcut and
+every row. Dropped: the dialog itself, hence its Close button and Escape;
+the list is now a page, left like any page (a tab, the menu, Alt+E).
+
+Test written first (rule 19), failed on `7833de3e3` (checked, test backend):
+the last keyboard path, rewritten. "FAIL: … step 2: Ctrl+Alt+, opens the
+page of the keyboard shortcuts: got "SoukInstalledPage", expected
+"SoukShortcutsPage"", "34 passed, 1 failed".
+
+Done:
+
+- `SoukShortcutsPage.qml` (new): a `FormCardPage` like Preferences and
+  About; one card per group, one row per shortcut, the keys at the right.
+  `SoukKeys.qml` (new) draws "Ctrl+Shift+," as three key caps with a "+"
+  between them.
+- `SoukWindow.qml`: the entry of the menu is a top-level page
+  (`topShortcutsComp`), as About is, with the same shortcut. The groups
+  are built there (`shortcutGroups`), from the actions and the `Shortcut`
+  objects themselves: "Tabs" (Alt and the letter of each tab, as
+  translated), "Search" (the keys of `StandardKey.Find`, read from the
+  header; Escape), "Window" (the keys of `StandardKey.Refresh`,
+  Preferences, Keyboard Shortcuts, About, Quit) and "In Lists and Pages"
+  (Tab, Shift+Tab, the arrows, Enter, Space: the keys the keyboard paths of
+  this file use everywhere).
+- The path compares the page with what the program declares: the actions
+  of the window with a shortcut and the `Shortcut` objects of the window
+  and of its header. Its first run with the page found one that had never
+  been listed: Ctrl+Q, the "Quit" action every Kirigami window has
+  (`AbstractApplicationWindow.qml` of Kirigami 6.22.0, lines 175 to 180
+  and 295 to 298, read in the source package). It is on the page now.
+- Outward effect (rule 6): the window has one more top-level page, so
+  `emporium --listmodes` also prints "Shortcuts" and `emporium --mode
+  shortcuts` opens the page; `tools/check.sh` starts it without a display
+  like the other pages. Nothing else reads these names.
+- New strings (domain `emporium`, `po/fr/emporium.po`): the three group
+  titles, the names of five keys and what they do; none of them is in
+  `po/fr/plasma-discover.po` or `libdiscover.po` (`grep -x`). "Quit" is the
+  text of Kirigami's action.
+
+Checked:
+
+- `tools/check.sh --screenshots` (user `tester`): "All checks passed"
+  (qmllint 70 files, 1261 notes, none new; 16 unit tests; 10 headless
+  starts, "shortcuts: OK"; 35 keyboard paths; screenshots).
+- Looked at: `shortcuts-light` and `shortcuts-narrow-dark`.
+
+Not verified: that Ctrl+Q quits (the path cannot press it: the program
+would end; it is Kirigami's code); the page in French on a screen (the
+strings are in the catalogue, `tools/check-po.py`).
 
 ## Lot 13 (defects of the acceptance test of 15 Dec.)
 
@@ -4470,3 +4532,4 @@ untouched: upstream changes them at every translation sync.
 | `io.github.vertours.Emporium.metainfo.xml` | `org.kde.discover.appdata.xml`, same script | v6.5.6 |
 | `SoukSourcesPage.qml`, `SoukSourcesAdvancedPage.qml`, `SoukSourceDelegate.qml` | `SourcesPage.qml` (models, dialogs, per-source actions), replace it | v6.5.6 |
 | `SoukAboutPage.qml` | `FormCard.AboutPage` of Kirigami Addons (layout and strings), replaces `AboutPage.qml` | Kirigami Addons of Mageia 10 |
+| `SoukShortcutsPage.qml`, `SoukKeys.qml` | no upstream file: Discover has no list of its shortcuts; the page uses `FormCard` of Kirigami Addons, as `SoukAboutPage.qml` | Kirigami Addons of Mageia 10 |

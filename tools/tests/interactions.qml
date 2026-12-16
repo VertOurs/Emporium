@@ -145,9 +145,12 @@ Item {
                 add(typeof keys === "string" ? keys : (keys.nativeText ?? ""));
             }
         };
+        // What a window or a control declares goes to its "contentData"; an item, to its "data"
         for (const owner of [appRoot, appRoot.header, appRoot.footer]) {
-            for (const object of owner?.data ?? []) {
-                read(object);
+            for (const list of [owner?.contentData, owner?.data, owner?.resources]) {
+                for (const object of list ?? []) {
+                    read(object);
+                }
             }
         }
         for (const action of [...Array.from(appRoot.header.menuActions), ...Array.from(appRoot.tabActions)]) {

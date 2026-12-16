@@ -129,10 +129,15 @@ QQC2.ToolBar {
         forceSearchFieldFocus();
     }
 
+    // The keys that open the search, as text, for the page of the keyboard shortcuts
+    readonly property string findKeys: findShortcut.nativeText
+
     // In compact mode the shortcut of the hidden field is off (Kirigami
     // enables it only while the field is visible, ActionTextField.qml), so
     // Ctrl+F is handled here
     Shortcut {
+        id: findShortcut
+
         sequences: [StandardKey.Find]
         enabled: root.compact && !root.searching
         onActivated: {

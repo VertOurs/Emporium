@@ -696,3 +696,75 @@ msgstr "Liste"
 msgctxt "@action:button shows the installed applications as tiles"
 msgid "Tiles"
 msgstr "Tuiles"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@title:group group of keyboard shortcuts"
+msgid "Tabs"
+msgstr "Onglets"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@title:group group of keyboard shortcuts"
+msgid "Window"
+msgstr "Fenêtre"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@title:group group of keyboard shortcuts"
+msgid "In Lists and Pages"
+msgstr "Dans les listes et les pages"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@info name of a key"
+msgid "Tab"
+msgstr "Tab"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@info names of two keys pressed together"
+msgid "Shift+Tab"
+msgstr "Maj+Tab"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@info name of the arrow keys"
+msgid "Arrows"
+msgstr "Flèches"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@info name of a key"
+msgid "Enter"
+msgstr "Entrée"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@info name of a key"
+msgid "Space"
+msgstr "Espace"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@info what a key does"
+msgid "Go to the next button, field or list"
+msgstr "Aller au bouton, au champ ou à la liste suivante"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@info what a key does"
+msgid "Go back to the previous one"
+msgstr "Revenir au précédent"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@info what a key does"
+msgid "Move in a list or from tile to tile"
+msgstr "Se déplacer dans une liste ou de tuile en tuile"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@info what a key does"
+msgid "Open what is selected"
+msgstr "Ouvrir ce qui est sélectionné"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@info what a key does"
+msgid "Press a button, tick a box, flip a switch"
+msgstr "Actionner un bouton, cocher une case, basculer un interrupteur"
+
+#: discover/qml/SoukShortcutsPage.qml
+msgctxt ""
+"@info accessible text of one keyboard shortcut, %1 is what it does, %2 the "
+"keys"
+msgid "%1: %2"
+msgstr "%1 : %2"

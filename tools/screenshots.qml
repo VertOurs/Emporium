@@ -54,6 +54,9 @@ Item {
         // Lot 13: the rows of a list of applications on a narrow window (they take the width)
         { name: "search-narrow", width: 480, run: () => { app.openMode("Browsing"); app.openSearch("dummy"); } },
         { name: "sources-narrow", width: 480, run: () => app.openMode("Sources"), then: () => { root.showFlathub(); root.showGroupBusy(); } },
+        // Lot 14: the page of the keyboard shortcuts (it was a dialog)
+        { name: "shortcuts", width: 1280, run: () => app.openMode("Shortcuts") },
+        { name: "shortcuts-narrow", width: 480, run: () => app.openMode("Shortcuts") },
         // Lot 14: the Installed page as tiles ("tiles" sets the choice of the page for the step;
         // every other step shows the list)
         { name: "installed-tiles", width: 1280, tiles: true, run: () => app.openMode("Installed") },

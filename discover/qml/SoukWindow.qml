@@ -36,6 +36,8 @@ Kirigami.ApplicationWindow {
     readonly property string topSourcesComp: "SoukSourcesPage.qml"
     readonly property string topPreferencesComp: "SoukPreferencesPage.qml"
     readonly property string topAboutComp: "SoukAboutPage.qml"
+    // The keyboard shortcuts (lot 14: a page, it was a dialog)
+    readonly property string topShortcutsComp: "SoukShortcutsPage.qml"
     // The add-ons for Plasma (emporium --mode plasma)
     readonly property string topPlasmaComp: "SoukPlasmaPage.qml"
 
@@ -185,16 +187,17 @@ Kirigami.ApplicationWindow {
         component: topSourcesComp
         objectName: "sources"
     }
-    // The keyboard shortcuts of Emporium, in a dialog (owner's request,
-    // 2026-12-08). Ctrl+Alt+, is the key sequence of "Configure Keyboard
-    // Shortcuts" in KDE applications (KStandardShortcut::KeyBindings).
-    Kirigami.Action {
+    // The keyboard shortcuts of Emporium, on a page of their own (owner's request of
+    // 2026-12-08 for the list; a page in the style of Preferences since lot 14, it was a
+    // dialog). Ctrl+Alt+, is the key sequence of "Configure Keyboard Shortcuts" in KDE
+    // applications (KStandardShortcut::KeyBindings).
+    TopLevelPageData {
         id: shortcutsAction
         objectName: "shortcuts"
         icon.name: "configure-shortcuts"
         text: i18ndc("emporium", "@action:inmenu", "&Keyboard Shortcuts")
+        component: window.topShortcutsComp
         shortcut: "Ctrl+Alt+,"
-        onTriggered: shortcutsDialog.open()
     }
 
     // "Alt+E" for "&Explore", from the text of the action as translated
@@ -206,51 +209,51 @@ Kirigami.ApplicationWindow {
         return text.replace(/&(?!&)/g, "").replace(/\s*[(（][^)）]*[)）]\s*$/, "");
     }
 
-    Kirigami.Dialog {
-        id: shortcutsDialog
-        objectName: "shortcutsDialog"
-        title: window.plainText(shortcutsAction.text)
-        standardButtons: Kirigami.Dialog.Close
-        preferredWidth: Kirigami.Units.gridUnit * 24
-        padding: Kirigami.Units.largeSpacing
-
-        GridLayout {
-            columns: 2
-            columnSpacing: Kirigami.Units.largeSpacing * 2
-            rowSpacing: Kirigami.Units.smallSpacing
-
-            Repeater {
-                model: [
-                    ...window.tabActions.map(action => ({ keys: window.mnemonicKeys(action.text), what: window.plainText(action.text) })),
-                    { keys: "Ctrl+F", what: i18n("Search") },
-                    { keys: i18ndc("emporium", "@info name of a key", "Escape"), what: i18ndc("emporium", "@info what the Escape key does", "Close the search field when it took the place of the tabs") },
-                    { keys: "F5", what: i18n("Refresh") },
-                    { keys: preferencesAction.shortcut, what: window.plainText(preferencesAction.text) },
-                    { keys: shortcutsAction.shortcut, what: window.plainText(shortcutsAction.text) },
-                    { keys: aboutAction.shortcut, what: window.plainText(aboutAction.text) },
-                ]
-
-                delegate: RowLayout {
-                    id: shortcutRow
-                    required property var modelData
-                    Layout.columnSpan: 2
-                    spacing: Kirigami.Units.largeSpacing * 2
-
-                    QQC2.Label {
-                        Layout.preferredWidth: Kirigami.Units.gridUnit * 7
-                        text: shortcutRow.modelData.keys
-                        font.family: "monospace"
-                        horizontalAlignment: Text.AlignRight
-                    }
-                    QQC2.Label {
-                        Layout.fillWidth: true
-                        text: shortcutRow.modelData.what
-                        wrapMode: Text.Wrap
-                    }
-                }
-            }
-        }
+    // Never active: only there to say how the standard key sequence for "Quit" is written
+    Shortcut {
+        id: quitKeys
+        enabled: false
+        sequences: [StandardKey.Quit]
     }
+
+    // What SoukShortcutsPage.qml lists: [{ title, rows: [{ keys, what }] }]. The keys are read
+    // from the actions and the Shortcut objects themselves, so that the page follows them; the
+    // keys that every list and page understand are written here.
+    readonly property var shortcutGroups: [
+        {
+            title: i18ndc("emporium", "@title:group group of keyboard shortcuts", "Tabs"),
+            rows: window.tabActions.map(action => ({ keys: window.mnemonicKeys(action.text), what: window.plainText(action.text) })),
+        },
+        {
+            title: i18n("Search"),
+            rows: [
+                { keys: soukHeader.findKeys, what: i18n("Search") },
+                { keys: i18ndc("emporium", "@info name of a key", "Escape"), what: i18ndc("emporium", "@info what the Escape key does", "Close the search field when it took the place of the tabs") },
+            ],
+        },
+        {
+            title: i18ndc("emporium", "@title:group group of keyboard shortcuts", "Window"),
+            rows: [
+                { keys: refreshAction.shortcut.nativeText, what: i18n("Refresh") },
+                { keys: preferencesAction.shortcut, what: window.plainText(preferencesAction.text) },
+                { keys: shortcutsAction.shortcut, what: window.plainText(shortcutsAction.text) },
+                { keys: aboutAction.shortcut, what: window.plainText(aboutAction.text) },
+                // The action every Kirigami window has (AbstractApplicationWindow.qml): found
+                // missing here by the keyboard path that compares the page with what is declared
+                { keys: quitKeys.nativeText, what: window.plainText(window.quitAction.text) },
+            ],
+        },
+        {
+            title: i18ndc("emporium", "@title:group group of keyboard shortcuts", "In Lists and Pages"),
+            rows: [
+                { keys: i18ndc("emporium", "@info name of a key", "Tab"), what: i18ndc("emporium", "@info what a key does", "Go to the next button, field or list") },
+                { keys: i18ndc("emporium", "@info names of two keys pressed together", "Shift+Tab"), what: i18ndc("emporium", "@info what a key does", "Go back to the previous one") },
+                { keys: i18ndc("emporium", "@info name of the arrow keys", "Arrows"), what: i18ndc("emporium", "@info what a key does", "Move in a list or from tile to tile") },
+                { keys: i18ndc("emporium", "@info name of a key", "Enter"), what: i18ndc("emporium", "@info what a key does", "Open what is selected") },
+                { keys: i18ndc("emporium", "@info name of a key", "Space"), what: i18ndc("emporium", "@info what a key does", "Press a button, tick a box, flip a switch") },
+            ],
+        },
+    ]
 
     Kirigami.Action {
         id: refreshAction
@@ -359,7 +362,6 @@ Kirigami.ApplicationWindow {
 
     // For tools/tests/interactions.qml
     readonly property alias showReviewsAction: showReviewsAction
-    readonly property alias shortcutsDialog: shortcutsDialog
 
     // A click on the tab of the page that is already shown goes back to the
     // top of that page (it used to do nothing when a category or an

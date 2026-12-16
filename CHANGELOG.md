@@ -319,6 +319,13 @@ Base: KDE Discover `v6.5.6`.
 
 ### Changed
 
+- Keyboard shortcuts: a page in the style of Preferences
+  (`SoukShortcutsPage.qml`) instead of a small window: cards in the middle,
+  one per group (tabs, search, window, lists and pages), the keys drawn as
+  keys. Kept: the entry of the menu and Ctrl+Alt+,, every shortcut that was
+  listed. Added: Ctrl+Q (Quit), which was never listed, and the keys that
+  work in every list and page. Dropped: the dialog, with its Close button
+  and Escape; `emporium --mode shortcuts` opens the page.
 - Page of an application: a banner that stands out (the background tinted
   with the colour of the icon, as much as a text contrast of 4.5 to 1
   allows), the icon in the middle, and the Install or Remove button, Launch

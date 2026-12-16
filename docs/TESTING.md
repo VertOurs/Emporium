@@ -272,6 +272,7 @@ list ("Lot 14" in `docs/internal/STATE.md`):
 | 7. The Updates page | keyboard path "Updates: the rows are centred with a maximal width…"; scenario `flatpak-update-listed`; pictures `updates-*`, `updates-narrow-*`, `updates-details-*` | the look on a real screen, with real names and versions |
 | 8. The Installed page, a list or tiles | keyboard path "Installed: the rows are centred with a maximal width; Tab and Space switch to tiles…"; pictures `installed-*`, `installed-tiles-*` | the choice after a restart; the look on a real screen |
 | 9. The page of an application | keyboard path "Application page: the icon is in the middle of the banner and the Install button at its bottom left…"; pictures `application-*`, `application-narrow-*` | the look on a real screen, with real applications |
+| 10. The page of the keyboard shortcuts | keyboard path "F5 refreshes from any page…; Ctrl+Alt+, opens the page of the shortcuts: groups, keys drawn as keys, and every shortcut the program declares is on it"; pictures `shortcuts-*` | the look on a real screen; Ctrl+Q |
 
 What no script sees, on any point: the real password window and how many
 times it shows, the look on a real screen in the light and the dark theme,

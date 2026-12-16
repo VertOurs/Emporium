@@ -349,7 +349,7 @@ for data in "$XDG_DATA_HOME/emporium" "$HOME/.qttest/share/emporium"; do
 done
 
 step "Headless start of every page (${RUN_SECONDS}s each)"
-# The six top-level pages, then the two pages people spend most time on:
+# The top-level pages, then the two pages people spend most time on:
 # an application and a category (with sub-categories).
 RUNS=(
     "browsing|--mode browsing"
@@ -358,6 +358,7 @@ RUNS=(
     "sources|--mode sources"
     "about|--mode about"
     "plasma|--mode plasma"
+    "shortcuts|--mode shortcuts"
     "search|--mode search"
     "application|--application dummy://dummy.1"
     "category|--category dummy with stuff"
