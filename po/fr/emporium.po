@@ -346,6 +346,18 @@ msgctxt ""
 msgid "%1 of %2"
 msgstr "%1 sur %2"
 
+#: discover/qml/SoukAddingSourceRow.qml
+msgctxt ""
+"@info shown while a Flatpak repository is being added, %1 is its name, e.g. "
+"flathub-beta"
+msgid "Adding %1…"
+msgstr "Ajout de %1…"
+
+#: discover/qml/SoukAddingSourceRow.qml
+msgctxt "@info shown while a Flatpak repository is being added"
+msgid "The list of its applications is being downloaded."
+msgstr "La liste de ses applications est en cours de téléchargement."
+
 #: discover/qml/SoukSourcesPage.qml
 msgctxt "@info shown while Flathub is being added"
 msgid "Adding Flathub: the list of its applications is being downloaded…"

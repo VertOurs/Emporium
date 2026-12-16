@@ -210,6 +210,7 @@ The scenarios, in order, and what each one expects:
 | `flatpak-install` | `install-flatpak.qml`, Flatpak, Flathub added for the user | the page says "Flathub (user)"; the task ends as done; `flatpak list --user --app` lists KColorChooser, `--system` does not; no request to polkit that needs a password |
 | `flatpak-remove-data` | `remove-flatpak-data.qml`, Flatpak, in French, KColorChooser installed, `~/.var/app/org.kde.kcolorchooser` made by hand | the button says "Supprimer"; once removed, the page says "KColorChooser n'est plus installé, mais ses réglages et ses données sont encore sur cet ordinateur." above the tiles (Version, License), with one button, "Supprimer"; pressed, the message goes and the directory is deleted |
 | `flatpak-add-repo` | `add-flatpak-repo.qml`, Flatpak, the file of Flathub Beta downloaded to `/tmp` | the address adds "Flathub Beta"; removed; the file adds it again; a path that does not exist adds nothing; no request to polkit that needs a password |
+| `flatpak-add-repo-simple` | `add-repo-simple-page.qml`, PackageKit and Flatpak, Flathub added for the user, the file of Flathub Beta downloaded to `/tmp` | "Add Source…" of the card "Flatpak" of the simple Sources page, with the address, then with the file: as soon as the dialog closes a line says the repository is being added, with a sign of work; the line "Flathub Beta" then shows without a restart, between the switch of Flathub and "Add Source…", and the first line is gone; removed, it leaves the page; no request to polkit that needs a password |
 | `flathub-for-all` | `flathub-switch-system.qml`, Flatpak, no Flathub | the answer "For the whole computer" puts Flathub in `flatpak remotes --system`; polkit is asked for `org.freedesktop.Flatpak.configure-remote`, which is a password on a real session; the second click removes it |
 | `flathub-from-terminal` | `flatpak-remotes-watch.qml`, Flatpak, Flathub added for the whole computer | `flatpak remote-delete`, `remote-add`, `remote-modify --disable` and `--enable`, typed by `tools/check-real.sh` while Emporium runs: each time the row and the applications of Flathub follow (within 3 minutes at most), without a restart |
 
@@ -252,6 +253,13 @@ The points of lot 13, found in the acceptance test of 15 Dec. ("Lot 13" in
 | 8. The icon of an installed RPM application | `DuplicateKeyTest`; scenario `installed-icon` | which picture shows: a script reads the decision in the log |
 | 9. Icon address, binding loop of the links | keyboard path "Application page: an icon given as an address…"; `tools/check.sh` fails on a new binding loop | the lines of the log on a real screen |
 | 10. The password kept for one hour | nothing: documentation (`docs/POLKIT.md`) | everything: it needs a real session |
+
+The points of lot 14, from the acceptance test of 16 Dec. and the finishing
+list ("Lot 14" in `docs/internal/STATE.md`):
+
+| Point | Covered by | Still manual, and why |
+|---|---|---|
+| 1. A Flatpak repository added from the simple Sources page | scenario `flatpak-add-repo-simple`; keyboard path "Sources: "Add Source" for Flatpak is on the simple page too…" | the owner's VM, where the list did not follow: not reproduced on the bench |
 
 What no script sees, on any point: the real password window and how many
 times it shows, the look on a real screen in the light and the dark theme,

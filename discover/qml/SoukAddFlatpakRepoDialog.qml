@@ -39,6 +39,10 @@ Kirigami.PromptDialog {
     required property string displayName
     required property Discover.AbstractSourcesBackend source
 
+    // Lot 14: the backend took this address; the repository comes in the list a moment later,
+    // once its catalog is downloaded (SoukAddingSourceRow.qml says so meanwhile)
+    signal adding(address: string)
+
     // What the backend is given: an address as typed, or the file address of a path
     function addressFor(text: string): string {
         const typed = text.trim();
@@ -65,6 +69,7 @@ Kirigami.PromptDialog {
         const address = addressFor(repository.text);
         console.info("SoukAddFlatpakRepoDialog: adding", address.length > 0 ? address : "(nothing usable)");
         if (address.length > 0 && source.addSource(address)) {
+            adding(address);
             close();
         } else {
             repository.color = Kirigami.Theme.negativeTextColor;

@@ -121,6 +121,12 @@ Base: KDE Discover `v6.5.6`.
 
 ### Fixed
 
+- Sources pages, "Add Source…" for Flatpak: as soon as the dialog closes, a
+  line of the card says that the repository is being added, with a sign of
+  work, until its own line comes. The line of a repository only comes once
+  its catalog is downloaded, and nothing said so (owner, 16 Dec.: "it only
+  shows after a restart" on the simple page; not reproduced on the bench,
+  where the line came after 1 to 3 seconds).
 - KColorChooser installed from Mageia showed the generic icon of a package
   (owner, 15 Dec.): the metainfo file of its RPM names no icon. An
   installed application whose metadata has no icon now shows the icon that

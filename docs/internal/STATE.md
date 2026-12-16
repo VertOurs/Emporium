@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Lot 14: point in progress: 1.** Branch `claude/lot14-finitions`, from
+- **Lot 14: last point done: 1; point in progress: 2.** Branch `claude/lot14-finitions`, from
   `origin/Main` at `3f1aae1d3` (16 Dec., lot 13 merged as pull request 15),
   pull request into `Main`, "fix: correct the defects of the 16 Dec.
   acceptance test and finish the pages (lot 14)", never merged by an agent.
@@ -103,6 +103,140 @@ of 16 Dec. (Mageia 10 VM, Plasma, commit `24b1f2f`) or left at the end of
 lot 13, then five finishing points (B) of `ROADMAP.md`, "Lot 14 :
 finitions". Each point follows rule 19: first a test that fails, then the
 fix or the page. One heading per point, added as the points are done.
+
+### Bench of lot 14
+
+Same bench as "Bench of lot 13", made again on 16 Dec. in the session's
+machine ("checked" in this section means: in that container):
+
+- Image: `public.ecr.aws/docker/library/mageia:10`, digest
+  `sha256:384eb924d1ee…` (`docker images --digests`), started with
+  `--network host`. The Mageia mirror, `dl.flathub.org/repo` and
+  `dl.flathub.org/beta-repo` answered 200 (`curl`, 16 Dec. 10:13 UTC).
+- Set-up without urpmi, as on 15 Dec.: the certificate of the session's
+  proxy, `proxy=` in `dnf.conf`, `baseurl=` to the HTTPS mirror;
+  `tools/build-mageia.sh deps` (dnf5: 1753 packages, exit code 0), then the
+  bench packages of lot 13 (`dnf install -y x11-server-xvfb imagemagick
+  xdotool openbox flatpak rsync librsvg fwupd locales-fr locales-en sudo
+  which procps-ng diffutils plasma-integration clang clang-tools-extra
+  libasan-devel libubsan-devel git-core`, exit code 0) and `dnf reinstall -y
+  locales locales-fr locales-en`.
+- `rpm -q`: packagekit 1.3.5-1.1.mga10, lib64packagekitqt6_2 1.1.4, polkit
+  127-3.1.mga10, flatpak 1.16.6-1.3.mga10, appstream 1.1.1,
+  lib64appstreamqt_3 1.1.1, kirigami 6.22.0, kirigami-addons 1.11.0,
+  qqc2-desktop-style 6.22.0.
+- User `tester`; the tree copied to its home with `rsync`.
+- Sources read (source packages of Mageia 10, `SRPMS/core/release` of the
+  mirror, unpacked with `rpm2archive`): `qqc2-desktop-style-6.22.0-1.mga10`,
+  `kirigami-6.22.0-1.mga10`, `kirigami-addons-1.11.0-1.mga10`,
+  `appstream-1.1.1-1.mga10`.
+- `tools/check.sh` on the unchanged first commit of the branch
+  (`a8916bb2a`, the code of `Main`): "All checks passed" (qmllint 59 files
+  and 1049 notes, none new; 14 unit tests; 9 headless starts; 31 keyboard
+  paths; identity).
+- A real window, when a point needs one: `Xvfb :99 -screen 0 1600x1000x24`
+  and `openbox` in the container, the program started with
+  `QT_QPA_PLATFORM=xcb` in the environment of `tools/check-real.sh`, in
+  French, and `import -window root` for the picture. Not a Plasma session:
+  no KWin, no polkit agent.
+
+### Point 1 of lot 14: a Flatpak repository added from the simple Sources page
+
+Owner's report (16 Dec.): "Ajouter une source…" of the card "Flatpak" of
+the simple Sources page opens a dialog that works, by address and by file,
+and the source is added, but it only shows in the list after Emporium is
+started again; the same button of "Paramètres avancés" updates the list at
+once.
+
+**Not reproduced as described.** What was tried (checked, new scenario
+`flatpak-add-repo-simple` of `tools/check-real.sh`, script
+`tools/tests/real/add-repo-simple-page.qml`: the button of the simple page,
+the address of Flathub Beta, then the same file downloaded to `/tmp`): the
+line "Flathub Beta" showed on the simple page each time, without a restart,
+between the switch of Flathub and "Add Source…":
+
+| State | Result |
+|---|---|
+| Flatpak alone, Flathub added for the user | line shown, 15 checks of 15 |
+| PackageKit and Flatpak (what a user has), Flathub for the user | line shown, 15 of 15 |
+| Flathub for the whole computer, setting "for the whole computer" (trial in the copy of the bench, not kept) | line shown, 15 of 15 in the script; polkit asked 4 times for `org.freedesktop.Flatpak.configure-remote`, as expected there |
+| No Flathub at the start (trial, not kept) | line shown, 14 of 15: the check that failed is the one of the script about Flathub being there |
+| A real window (Xvfb and openbox, in French), PackageKit and Flatpak | line shown, 15 of 15; the picture shows "Flathub Beta (Utilisateur)" with its switch and "Voir les applications" |
+
+What was read and found:
+
+- The two buttons do the same thing: the same dialog
+  (`SoukAddFlatpakRepoDialog.qml`), the same call
+  (`AbstractSourcesBackend.addSource()`), the same model for the lists
+  (`Discover.SourcesModel`). No difference was found between the two pages
+  for a row that is added.
+- The line of a new remote does not come when the remote is added. The
+  Flatpak backend of Discover adds the remote
+  (`FlatpakBackend::installSource()`), then downloads its catalog in a
+  thread (`loadRemote()`, `FlatpakRefreshAppstreamMetadataJob`), and only
+  then gives it a row (`integrateRemote()`, `FlatpakSourcesBackend::addRemote()`).
+  Measured by the scenario, from the moment the dialog is accepted to the
+  row: 2.0 to 2.8 s for the address, 1.1 to 1.4 s for the file (5 runs), on
+  a fast link. During that time nothing on the page said that anything was
+  going on, on either page. The line of Flathub has had a sign of work
+  since lot 12; "Add Source…" had none.
+- A second addition of the same repository is faster (the file of the
+  first one stays in the Flatpak repository of the user): this may be why
+  the advanced page, tried second, looked immediate. A guess, not
+  verified: the session cannot see the owner's VM.
+
+Test written first (rule 19), failed on `04ba83715` (checked, PackageKit
+and Flatpak, Flathub for the user): the scenario asks, as soon as the
+dialog closes, for a line of the card that says the repository is being
+added. "MISMATCH: address: as soon as the dialog closes, a line of the card
+says that the repository is being added, with a sign of work (no such
+line)", same for the file: "RESULT: FAIL (2 of 19 checks)".
+
+Fix:
+
+- `SoukAddingSourceRow.qml` (new): a line "Adding flathub-beta…", "The list
+  of its applications is being downloaded.", with a busy indicator. It
+  shows from the moment the backend accepts the address until the backend
+  lists one more source, says something (a failure is a message), or three
+  minutes have passed, as for Flathub. The name is the one the backend
+  gives the remote: the name of the file without `.flatpakrepo`. A
+  repository that is already in the list starts nothing (the backend
+  leaves it as it is).
+- `SoukAddFlatpakRepoDialog.qml`: a signal `adding(address)` when the
+  backend took the address. `SoukSourcesPage.qml` and
+  `SoukSourcesAdvancedPage.qml`: the line, in the card, above "Add
+  Source…".
+- Not done, and why: giving the remote its row at once in the backend (one
+  call in `FlatpakBackend::installApplication()`, tried and reverted). The
+  line of Flathub ends its sign of work when its row comes: with the row at
+  once, the switch of Flathub would say "on" while the catalog of Flathub
+  is still being downloaded (tens of seconds), which lot 12 fixed.
+- Two strings, domain `emporium`, in `po/fr/emporium.po` ("Ajout de %1…",
+  "La liste de ses applications est en cours de téléchargement."); nothing
+  like "Adding %1…" in `po/fr/plasma-discover.po` or `libdiscover.po`
+  (`grep`).
+
+Checked, with the fix:
+
+- `tools/check-real.sh flatpak-add-repo-simple flatpak-add-repo
+  flathub-for-me` (as root): "3 passed, 0 failed"; `flatpak-add-repo-simple`:
+  "RESULT: PASS (19 checks)", and in its log "SoukAddingSourceRow: adding
+  flathub-beta - the line shows until the backend lists it", then "… is
+  over: the backend lists one more source" (2739 ms, then 1329 ms for the
+  file).
+- `tools/check.sh` (user `tester`): "All checks passed" (qmllint 61 files,
+  1075 notes, none new: the 22 notes of the new files have their reason; 14
+  unit tests; 31 keyboard paths, the one of "Add Source" on the simple page
+  among them).
+- The look, in a real window (Xvfb, in French, a script that calls
+  `start()` of the line): "Ajout de mon-projet…" with the indicator, between
+  Flathub and "Ajouter une source…".
+
+Not verified: the owner's VM. If the list still does not follow there, the
+line "Ajout de …" now says how far it went (it stays for three minutes at
+most), and the log has the two lines of `SoukAddingSourceRow`: it is on the
+list of "Lot 14 acceptance test". "View Applications" of the line of
+Flathub Beta was not touched (owner's choice).
 
 ## Lot 13 (defects of the acceptance test of 15 Dec.)
 
