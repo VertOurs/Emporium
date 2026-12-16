@@ -197,6 +197,19 @@ DiscoverPage {
     function iconAddress(icon: string): string {
         return iconIsAddress(icon) ? icon : "";
     }
+    // Emporium (lot 14): the icon of a button drawn by the desktop style. That style hands the
+    // icon to QIcon as soon as its text has a "/" (Button.qml and
+    // KQuickStyleItem::iconFromIconProperty() of qqc2-desktop-style 6.22), name or address
+    // alike: the address of the logo of Flathub was then opened as a file of the current
+    // directory (owner's log of 2026-12-16: "qt.svg: Cannot open file
+    // '…/https:/dl.flathub.org/repo/logo.svg'", 24 times). So such a button only gets a name of
+    // the theme. Only a Flatpak remote that has a logo gives an address
+    // (FlatpakResource::sourceIcon()): it gets the icon the same function gives a remote
+    // without a logo. The entries of the menu keep the address: a menu entry is drawn by
+    // Kirigami.Icon (MenuItem.qml of the same style), which downloads it.
+    function buttonIconName(icon: string): string {
+        return iconIsAddress(icon) ? "flatpak-discover" : icon;
+    }
 
     // A caption of Emporium when it is translated (French), otherwise the
     // label of Discover without its colon
@@ -548,10 +561,10 @@ DiscoverPage {
 
                         Layout.fillWidth: true
 
+                        objectName: "sourceButton"
                         visible: originsMenuAction.visible
                         text: originsMenuAction.text
-                        icon.name: appInfo.iconName(appInfo.application.sourceIcon)
-                        icon.source: appInfo.iconAddress(appInfo.application.sourceIcon)
+                        icon.name: appInfo.buttonIconName(appInfo.application.sourceIcon)
                         Accessible.role: Accessible.ButtonMenu
 
                         onClicked: originsMenu.popup(originsButton, 0, originsButton.height)
