@@ -10,10 +10,12 @@ Le périmètre de la V1 reprend les choix du propriétaire du 13 et du 15 déc.
 Ce qui n'est pas écrit ici n'est pas décidé.
 
 **Où on en est.** Les lots 7 à 12 sont dans `Main` (« Lot 7 à 12 (#2) »,
-15 déc.). Le propriétaire est peu disponible jusqu'au week-end du
-19 déc. : les lots continuent en sessions autonomes, d'abord le lot
-qualité, puis le lot 13 ; chaque fusion se fait dès que possible. Les sessions
-partent de `Main`.
+15 déc.), ainsi que le lot qualité. Le lot 13 (corrections de la recette du
+15 déc.) est fait sur la branche `claude/lot13-recette`, dans la demande de
+fusion 15, à relire et à fusionner par le propriétaire : voir « Lot 13 »
+plus bas. Le propriétaire est peu disponible jusqu'au week-end du
+19 déc. : les lots continuent en sessions autonomes ; chaque fusion se fait
+dès que possible. Les sessions partent de `Main`.
 
 ## Fait et vu par le propriétaire
 
@@ -69,41 +71,67 @@ Choix du propriétaire, 15 déc.
 
 ### Lot 13 : corrections de la recette du 15 déc.
 
-Le propriétaire trie ces points avant la session. Chaque défaut devient
-d'abord un test qui échoue (règle du lot qualité).
+**État au 15 déc. au soir : fait, en attente de relecture.** Branche
+`claude/lot13-recette`, demande de fusion 15 (« fix: correct the defects
+found in the 15 Dec. acceptance test (lot 13) »). Chaque défaut a d'abord
+eu son test qui échoue. Le détail, avec les commandes qui prouvent, est dans
+`docs/internal/STATE.md` (« Lot 13 ») ; ce que seul le propriétaire peut
+vérifier est dans « Lot 13 acceptance test » du même fichier.
 
-1. Annuler pendant la demande de mot de passe : la fenêtre reste ouverte,
-   puis PackageKit plante. C'est un bogue de PackageKit 1.3.5, corrigé en
-   amont sur la branche main seulement (commits `ff2772ab` et `457dbf6a`).
-   Pour Emporium : griser Annuler pendant l'attente du mot de passe.
-2. Mises à jour RPM : « Tâche (0 %) » reste à 0 % et la barre est pleine
-   du début à la fin (dnf5 ne donne pas de pourcentage). Quand le
-   pourcentage est inconnu : barre indéterminée, texte sans pourcentage.
-3. Firefox (RPM sans métadonnées) : deux fiches, Flathub et Mageia, et rien
-   dans la recherche ne dit qu'il est installé. Il faut une seule fiche,
-   avec le choix de la source et la mention « installé », comme pour
-   KColorChooser. Règle : ne jamais dupliquer les fiches.
-4. Question « Où installer » : toujours présélectionner « Pour moi
-   seulement (recommandé) », quel que soit le choix précédent.
-5. Bandeau « réglages et données » d'un Flatpak supprimé : le placer juste
-   sous la bannière, avant Version et Licence.
-6. Page Sources : « Ajouter une source… » dans la page simple ; retirer
-   « Voir les applications » de la ligne Flathub.
-7. Recherche : résultats en tuiles, ou lignes qui ne s'étirent pas
-   jusqu'au bord de la fenêtre.
-8. Vus dans les captures et le journal : icône générique de KColorChooser
-   côté Mageia ; logo de Flathub lu comme un chemin local ; filtre
-   `*.flatpakrepo` introuvable dans le sélecteur de fichier ; boucles de
-   liaison QML (AddonsView, CarouselInlineView, SoukApplicationPage.qml).
+1. Annuler pendant la demande de mot de passe : **fait.** Annuler est grisé
+   tant que polkit est interrogé (on annule dans la fenêtre du mot de
+   passe), pour une application et sur la page Mises à jour. Le plantage de
+   PackageKit a été reproduit dans le conteneur, sans Emporium.
+2. Mises à jour RPM, « Tâches (0 %) » : **fait.** Tant que PackageKit ne
+   donne pas de pourcentage, le texte dit « Tâches » et la barre bouge sans
+   valeur. La barre « pleine » de la recette est le dessin de Breeze pour
+   une barre sans valeur (toute la largeur, rayures qui bougent) : gardé
+   tel quel, à juger sur un vrai écran.
+3. Firefox en deux fiches : **fait, avec une limite.** Avec Flathub ajouté,
+   le paquet de Mageia prend la description du catalogue de Flathub : une
+   seule fiche, marquée installée, avec le choix de la source, Supprimer et
+   Lancer. Limite : après l'ajout de Flathub, il faut relancer Emporium.
+   Sans Flathub, Firefox reste un paquet sans description.
+4. Question « Où installer » : **fait.** « Pour moi seulement
+   (recommandé) » est toujours présélectionné.
+5. Bandeau « réglages et données » : **fait.** Il est sous la bannière de
+   la fiche, avant Version et Licence, comme les autres messages d'une
+   source.
+6. Page Sources : **fait.** « Ajouter une source… » est dans la carte
+   Flatpak de la page simple ; « Voir les applications » n'est plus sur la
+   ligne Flathub.
+7. Recherche : **fait.** Choix le plus petit : on garde des lignes, larges
+   de 50 unités de grille au plus et centrées (recherche et liste d'une
+   catégorie). Les tuiles se décideront avec la page Installé, au lot 14.
+8. Icône de KColorChooser côté Mageia : **fait.** Quand les métadonnées
+   n'ont pas d'icône, celle que nomme le fichier `.desktop` installé.
+9. Journal : logo de Flathub lu comme un chemin local, **fait** ; boucle de
+   liaison de `SoukApplicationPage.qml`, **fait** (reproduite, puis
+   corrigée) ; filtre `*.flatpakrepo`, **rien à corriger** (le filtre est
+   juste : tout sélecteur de fichier de Qt Quick affiche ce message avec le
+   sélecteur de KDE) ; boucles d'AddonsView et de CarouselInlineView, **non
+   corrigées** (fichiers de KDE inchangés).
+10. Mot de passe, option 3 : **écrit.** `docs/POLKIT.md` dit comment garder
+    l'autorisation une heure sur une machine, le vérifier et revenir en
+    arrière. Rien n'est installé. Pour le paquet de la V1, proposition d'un
+    sous-paquet optionnel dans `docs/internal/STATE.md` : à décider.
 
-Avec ce lot : mettre en œuvre l'option 3 du mot de passe (réglage par
-machine, pas livré par défaut : dire comment le proposer), et confirmer D4
-(fenêtre maximisée conservée).
+Reste au propriétaire : la recette du lot 13 (une dizaine de gestes), dont
+la confirmation de D4 (fenêtre maximisée conservée), jamais vérifiée sur
+une vraie machine ; puis la fusion.
 
 ### Lot 14 : finitions
 
 - Page Mises à jour : contenu centré, colonne de version, badge RPM ou
   Flatpak.
+- Page Mises à jour, défaut trouvé à la fin du lot 13 et non corrigé : elle
+  peut dire « À jour » alors qu'une mise à jour est connue. Vu dans le
+  conteneur avec PackageKit chargé seul et un catalogue de Flathub resté
+  sur le disque, pas avec les deux ensemble (`docs/internal/STATE.md`,
+  lot 13, point 2). À reproduire d'abord par un test avec les deux, puis à
+  corriger.
+- Firefox en une seule fiche sans relancer Emporium après l'ajout de
+  Flathub (limite du lot 13, point 3).
 - Page Installé : contenu centré, bascule Liste ou Tuiles.
 - Fiche d'une appli : bannière qui ressort, logo centré, bouton
   d'installation en bas à gauche, texte sous les captures mis en forme.

@@ -8,8 +8,11 @@
 # "auth_self_keep" action is remembered; the default is 300 (5 minutes).
 # It applies to every program that uses polkit, not only to Emporium.
 #
-# To use it, as root:
+# To use it, as root, when /etc/polkit-1/polkitd.conf does not exist yet
+# (otherwise add the key to the existing file; there is no drop-in directory):
 #   install -m 644 polkitd.conf.example /etc/polkit-1/polkitd.conf
 #   systemctl restart polkit
+# To check: "pkcheck --list-temp" after a password. To undo: remove the file
+# (or the key) and restart polkit. docs/POLKIT.md, "Choix retenu".
 [Polkitd]
 ExpirationSeconds=3600

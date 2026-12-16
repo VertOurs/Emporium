@@ -99,6 +99,13 @@ done
 source "$ROOT/tools/qml-log.sh"
 # Seen with the real backends only, on top of the warnings of tools/qml-log.sh
 REAL_KNOWN_WARNINGS=(
+    # From Discover, a file Emporium does not change: CarouselInlineView.qml
+    # sets the model of its list two turns of the event loop after it is
+    # created ("HACK: Layout polish loop…"), and prints this when the page is
+    # already gone by then. Seen now and then when the page of an application
+    # with screenshots is replaced right after it opens (scenario
+    # installed-firefox: once on the bench, once in the CI, lot 13).
+    'qml/CarouselInlineView\.qml:[0-9]+: Error: Invalid write to global property "model"'
 )
 
 step() { printf '\n==> %s\n' "$*"; }

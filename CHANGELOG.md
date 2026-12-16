@@ -15,6 +15,13 @@ Base: KDE Discover `v6.5.6`.
 
 ### Added
 
+- `docs/POLKIT.md` (in French): the owner's choice of 15 Dec., keep the
+  authorisation for one hour, per machine and never by default; where
+  polkit 127 reads the setting, how to apply it, check it
+  (`pkcheck --list-temp`) and undo it. Nothing is installed.
+- Sources page: "Add Source…" for Flatpak (an address or a `.flatpakrepo`
+  file) is in the card of Flatpak, not only in the advanced settings
+  (owner, 15 Dec.).
 - Flatpak "for me only" or "for the whole computer": when Flathub is added,
   Emporium asks where its applications will be installed. "For me only", the
   default, uses the user's Flatpak installation: no password, for the
@@ -114,6 +121,28 @@ Base: KDE Discover `v6.5.6`.
 
 ### Fixed
 
+- KColorChooser installed from Mageia showed the generic icon of a package
+  (owner, 15 Dec.): the metainfo file of its RPM names no icon. An
+  installed application whose metadata has no icon now shows the icon that
+  its desktop file names. Scenario `installed-icon` of
+  `tools/check-real.sh`, `DuplicateKeyTest`.
+- The icon of Flathub, an address, was given as the name of an icon on the
+  page of an application and looked for as a file of the current directory
+  (owner's log, 15 Dec., dozens of lines). An address is now given as an
+  address.
+- A QML binding loop on the page of a plain package ("ColumnLayout: Binding
+  loop detected for property "visible"", owner's log, 15 Dec.): the section
+  of the links counted the buttons that were visible. From Discover.
+- The question "Where to Install Flatpak Applications" always comes with
+  "For me only (recommended)" chosen; it came back with the last answer
+  (owner, 15 Dec.).
+- The message about the settings and data a removed Flatpak left behind,
+  and the other messages a source adds to the page of an application, are
+  right under the header of the page, before the tiles; they were under the
+  screenshots (owner, 15 Dec.).
+- The rows of the search results, and of the list of a category, no longer
+  stretch to the edge of a wide window: 50 grid units at most, centred
+  (owner, 15 Dec.). The Installed page is not changed.
 - Firefox had two pages (owner, Mageia 10, 15 Dec.): "Firefox" from Flathub,
   and "firefox", the bare package of Mageia, whose RPM has no AppStream
   metadata; the search did not say that it was installed. With Flathub
@@ -354,6 +383,8 @@ Base: KDE Discover `v6.5.6`.
 
 ### Removed
 
+- Sources page: the "View Applications" button of the line of Flathub
+  (owner, 15 Dec.: useless). The other sources keep theirs.
 - The Install button of the rows of search results and category lists: it
   installed from the preferred source without the choice of sources of the
   application page (owner's request, 2026-12-08). Return or a click on the
