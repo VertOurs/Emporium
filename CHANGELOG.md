@@ -121,6 +121,11 @@ Base: KDE Discover `v6.5.6`.
 
 ### Fixed
 
+- Firefox (an RPM of Mageia without AppStream metadata) is one entry, from
+  Mageia and installed, right after Flathub is added: Emporium no longer
+  has to be started again. The PackageKit backend compares the catalogs of
+  the Flatpak remotes as soon as another backend says its contents
+  changed.
 - Updates page: opened while the backend was still adding applications
   (Explore loading its selection, a search), it said "Up to date" although
   an update was known, until "Refresh". The list is now read again when a

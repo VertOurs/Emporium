@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Lot 14: last point done: 5; point in progress: 6.** Branch `claude/lot14-finitions`, from
+- **Lot 14: last point done: 6 (the six defects of part A); point in progress: 7.** Branch `claude/lot14-finitions`, from
   `origin/Main` at `3f1aae1d3` (16 Dec., lot 13 merged as pull request 15),
   pull request into `Main`, "fix: correct the defects of the 16 Dec.
   acceptance test and finish the pages (lot 14)", never merged by an agent.
@@ -554,6 +554,71 @@ Checked, with the fix:
 
 Not verified: the same with updates of Flatpak (the code is not about one
 backend, but only PackageKit was run); the page on the owner's machine.
+
+### Point 6 of lot 14: Firefox is one entry right after Flathub is added
+
+The limit lot 13 left ("Point 3 of lot 13", "Limits"): Firefox, an RPM of
+Mageia without AppStream metadata, is one entry only once Emporium was
+started again after Flathub was added. Done within the 45 minutes the
+brief gave this point.
+
+Test written first (rule 19), failed on `01048e8ba` (checked, PackageKit
+and Flatpak, firefox installed as an RPM, no Flathub at the start): new
+scenario `firefox-after-flathub` of `tools/check-real.sh`
+(`tools/tests/real/firefox-after-flathub.qml`; `InstalledSource.qml` got an
+option that first turns the switch of Flathub on, for me only). "RESULT:
+FAIL (6 of 9 checks)": "the search lists Firefox once, from Mageia and
+installed: "Firefox from Flathub (user)"", 120 seconds after Flathub was
+on.
+
+Two causes (checked with a trace, removed since):
+
+- Nothing compared the catalogs when Flathub arrived:
+  `reloadCatalogIfChanged()` only runs after a refresh of the package
+  lists. The Flatpak backend does say when it has loaded the catalog of a
+  remote (`AbstractResourcesBackend::contentsChanged()`): the trace showed
+  it twice after the switch. Lot 13 had tried two signals of
+  `ResourcesModel`, which only announce a change of a number.
+- On the bench the comparison could not see a catalog at all:
+  `ForeignCatalogs::roots()` asked `QStandardPaths` for the data directory
+  of the user, and with `emporium --test` Qt is in its test mode and
+  answers `~/.qttest/share`, where Flatpak writes nothing (the trace: the
+  stamp of the Flatpak catalogs was empty with Flathub added). So the
+  scenarios of lot 13 never exercised that stamp; a real session has the
+  right directory.
+
+Fix:
+
+- `ForeignCatalogsWatch.h` (new), `PackageKitBackend::watchOtherBackends()`,
+  one call in the constructor (KDE's file): the PackageKit backend listens
+  to `contentsChanged()` of the other backends and compares its stamp then.
+  A few directories are listed; the pool is only loaded again when a
+  catalog appeared or went away.
+- `ForeignCatalogs.h`: the installation of the user is found as Flatpak
+  finds it (`flatpak_get_user_base_dir_location()`,
+  `common/flatpak-dir.c` of `flatpak-1.16.6-1.3.mga10.src.rpm`, read on the
+  bench: the variable `FLATPAK_USER_DIR`, otherwise `flatpak` under the
+  data directory of the user), from the environment: `userInstallation()`,
+  tested by `ForeignCatalogsTest` (the bench, a plain session, relative
+  values).
+
+Checked, with the fix:
+
+- `tools/check-real.sh firefox-after-flathub` (as root): "RESULT: PASS (9
+  checks)"; in its log, after "Flathub is on after 4 seconds": "The
+  AppStream catalog of the system or of a Flatpak remote changed: loading
+  it again", "PackageAliases: "org.mozilla.firefox" has no package in the
+  catalog of the distribution - the table gives it the package "firefox"",
+  "lists read after 16 seconds".
+- `tools/check.sh` (user `tester`): "All checks passed" (qmllint 64 files,
+  1099 notes, none new; 16 unit tests; 32 keyboard paths).
+  `tools/check-cpp.sh`: "All C++ checks passed".
+- Every scenario of `tools/check-real.sh`, in order: see "Full run of the
+  real scenarios" at the end of this lot.
+
+Limits: without any catalog that describes it (no Flathub), Firefox is
+still a bare package. Not verified: Flathub added from a terminal while
+Emporium runs (the same signal, not run); the owner's machine.
 
 ## Lot 13 (defects of the acceptance test of 15 Dec.)
 
@@ -4091,7 +4156,7 @@ scratch tree; the other steps were never run as a whole.
 | `discover/qml/Navigation.qml` | window type, application page, category page, no stars in lists while reviews are off |
 | `discover/qml/qmldir` | `SoukWindow`, `SoukCategories`, `SoukSourceLabels` |
 | `discover/resources.qrc` | the `Souk*.qml` files |
-| `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists; one call into `PackageAliases.h` when an application is asked by its identifier; `InstalledMetainfo::packageNames(component)` in the five places that read `component.packageNames()`, and one call to `InstalledMetainfo::resolve()` once the pool is loaded; one call to `PackageAliases::adopt()` there too, and `ForeignCatalogs::stamp()` added to the stamp of the catalog (lot 13) |
+| `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists; one call into `PackageAliases.h` when an application is asked by its identifier; `InstalledMetainfo::packageNames(component)` in the five places that read `component.packageNames()`, and one call to `InstalledMetainfo::resolve()` once the pool is loaded; one call to `PackageAliases::adopt()` there too, and `ForeignCatalogs::stamp()` added to the stamp of the catalog (lot 13); `watchOtherBackends()` declared, its body in `ForeignCatalogsWatch.h` (included at the end of the `.cpp`), one call in the constructor: the catalogs are compared again when another backend says its contents changed (lot 14) |
 | `libdiscover/backends/PackageKitBackend/PackageKitBackend.h` | same |
 | `libdiscover/backends/PackageKitBackend/PackageKitResource.cpp` | the icon of a package without AppStream metadata is the icon of the theme named like the package when there is one (one call into `PackageAliases.h`) |
 | `libdiscover/backends/PackageKitBackend/AppPackageKitResource.cpp` | one call into `InstalledMetainfo.h` (the package found for a metainfo file is among the packages of the application); one call into `PackageAliases.h` to launch the application (the desktop file named like the package is tried too, lot 13); one call into `InstalledDesktopIcon.h` (the icon of the installed desktop file when the metadata has none, lot 13); the identifiers the component provides are read by `ProvidedIds.h` (two calls in place of the kind "12" of Discover, which is not "id" in AppStream 1.x; lot 14) |

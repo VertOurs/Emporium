@@ -172,6 +172,7 @@ PackageKitBackend::PackageKitBackend(QObject *parent)
     t->setInterval(60 * 60 * 1000);
     t->setSingleShot(false);
     t->start();
+    QTimer::singleShot(0, this, &PackageKitBackend::watchOtherBackends); // Emporium (lot 14): a catalog of a Flatpak remote that appears while we run, see ForeignCatalogsWatch.h
 
     connect(&m_details, &Delay::perform, this, &PackageKitBackend::performDetailsFetch);
     connect(&m_updateDetails, &Delay::perform, this, [this](const QSet<QString> &pkgids) {
@@ -1336,6 +1337,8 @@ void PackageKitBackend::aboutTo(AboutToAction action)
     }
     m_updater->setOfflineUpdateAction(packageKitAction);
 }
+
+#include "ForeignCatalogsWatch.h" // Emporium (lot 14): PackageKitBackend::watchOtherBackends()
 
 #include "PackageKitBackend.moc"
 #include "moc_PackageKitBackend.cpp"
