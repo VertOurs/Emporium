@@ -327,9 +327,10 @@ date" although an update is known.
   "package:" lines taken out of the installed table.
 - It is not only that state: in the CI the job `sanitizers` failed on it
   without any catalog of Flathub (commit `f201f3a4e`, the same lines:
-  "page state "uptodate", 1 update(s) known", for 5 minutes), while `real`
-  and `coverage` passed on the same commit. It depends on the moment the
-  page opens; the instrumented build is slower.
+  "page state "uptodate", 1 update(s) known", for 5 minutes), while
+  `coverage` passed on the same commit (`real` had not finished when the
+  next commit was pushed). It depends on the moment the page opens; the
+  instrumented build is slower.
 - Why the page stays so (read in the code): `ResourcesModel` keeps the
   count and only announces it when it changes; the list of the page
   (`UpdateModel::activityChanged()`) is only asked again on that
@@ -593,7 +594,9 @@ its scenario (real backends), as its section says. Then, on the whole:
   the path of a plain package: the known binding loop of Kirigami Addons
   (lot 12) then fails `tools/check.sh`. The path of point 5 was moved up
   for that.
-- At the end of the lot, on the last code (`539a499a4`), in the bench:
+- At the end of the lot, on the last code of the program (`539a499a4`;
+  the commits after it only change test scripts and documents), in the
+  bench:
   `tools/check.sh` (user `tester`): "All checks passed" (14 unit tests, 31
   keyboard paths); `tools/check-cpp.sh`: "All C++ checks passed";
   `tools/check-real.sh` (as root, every scenario): "21 passed, 0 failed".
