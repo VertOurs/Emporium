@@ -360,10 +360,13 @@ FormCard.FormCardPage {
         title: i18ndc("emporium", "@title:window", "Where to Install Flatpak Applications")
         standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
 
+        // Lot 13 (owner, 2026-12-15): always the recommended choice, not the last answer. The
+        // question is only asked when Flathub is added, and the last answer was shown under a
+        // text that recommends the other one.
         onOpened: {
-            forAllUsers.checked = DiscoverApp.DiscoverSettings.flatpakForAllUsers;
-            forMeOnly.checked = !forAllUsers.checked;
-            (forAllUsers.checked ? forAllUsers : forMeOnly).forceActiveFocus(Qt.PopupFocusReason);
+            forMeOnly.checked = true;
+            forAllUsers.checked = false;
+            forMeOnly.forceActiveFocus(Qt.PopupFocusReason);
         }
         onAccepted: {
             DiscoverApp.DiscoverSettings.flatpakForAllUsers = forAllUsers.checked;
@@ -640,13 +643,7 @@ FormCard.FormCardPage {
                     on: page.flathubOn
                     busy: page.flathubAdding
                     onToggled: page.setFlathub(!on)
-
-                    extras: QQC2.Button {
-                        objectName: "viewApplications-flathub"
-                        visible: page.flathubOn && backendItem.backend.canFilterSources
-                        text: i18ndc("emporium", "@action:button lists the applications of one source", "View Applications")
-                        onClicked: Navigation.openApplicationListSource("flathub")
-                    }
+                    // Lot 13 (owner, 2026-12-15): no "View Applications" button here, judged useless
                 }
 
                 Repeater {
@@ -657,6 +654,27 @@ FormCard.FormCardPage {
                         // Flathub is the switch above
                         hiddenIds: backendItem.hasFlathub ? ["flathub"] : []
                         shown: backendItem.listsSources
+                    }
+                }
+
+                // Lot 13 (owner, 2026-12-15): another Flatpak repository, from its address or from a
+                // .flatpakrepo file, without going through the advanced settings (the dialog of lot 12)
+                FormCard.FormButtonDelegate {
+                    objectName: "addFlatpakRepo"
+                    visible: backendItem.hasFlathub && backendItem.backend.supportsAdding
+                    icon.name: "list-add"
+                    text: i18n("Add Source…")
+                    description: i18ndc("emporium", "@info", "Another Flatpak repository, from its address or from a .flatpakrepo file.")
+                    onClicked: addFlatpakRepoDialogComponent.createObject(applicationWindow(), {
+                        displayName: backendItem.resourcesBackend.displayName,
+                    }).open()
+
+                    Component {
+                        id: addFlatpakRepoDialogComponent
+                        SoukAddFlatpakRepoDialog {
+                            source: backendItem.backend
+                            onClosed: destroy()
+                        }
                     }
                 }
 

@@ -45,14 +45,18 @@ KCOLORCHOOSER=org.kde.kcolorchooser
 SCENARIOS=(
     pages
     selection-without-flathub
+    installed-icon
     group-switch
     rpm-install
     rpm-remove
     rpm-install-cancel-pressed
     rpm-remove-cancel-pressed
     rpm-cancel-at-once
+    rpm-cancel-password
+    rpm-update
     flathub-for-me
     installed-source
+    installed-firefox
     selection-with-flathub
     flatpak-cancel
     flatpak-install
@@ -95,6 +99,13 @@ done
 source "$ROOT/tools/qml-log.sh"
 # Seen with the real backends only, on top of the warnings of tools/qml-log.sh
 REAL_KNOWN_WARNINGS=(
+    # From Discover, a file Emporium does not change: CarouselInlineView.qml
+    # sets the model of its list two turns of the event loop after it is
+    # created ("HACK: Layout polish loop…"), and prints this when the page is
+    # already gone by then. Seen now and then when the page of an application
+    # with screenshots is replaced right after it opens (scenario
+    # installed-firefox: once on the bench, once in the CI, lot 13).
+    'qml/CarouselInlineView\.qml:[0-9]+: Error: Invalid write to global property "model"'
 )
 
 step() { printf '\n==> %s\n' "$*"; }
@@ -167,11 +178,45 @@ for _ in $(seq 1 50); do
 done
 grep -q 'Connected to the system bus' "$POLKIT_LOG" || { cat "$POLKIT_LOG"; echo "polkitd did not start" >&2; exit 1; }
 
+# polkit_hold ACTION SECONDS: from now on polkit waits that long before it
+# answers the test user about ACTION, as it does while a password window is
+# open. The rule decides nothing: the one above then says yes.
+# polkit.spawn() gives a command 10 seconds at most (polkit 127,
+# polkitbackendduktapeauthority.c).
+POLKIT_HOLD_RULES=/etc/polkit-1/rules.d/00-emporium-bench-hold.rules
+polkit_hold() {
+    cat > "$POLKIT_HOLD_RULES" << EOF
+// Written by tools/check-real.sh of Emporium, for a throw-away test container.
+polkit.addRule(function(action, subject) {
+    if (subject.user == "$BENCH_USER" && action.id == "$1") {
+        polkit.log("emporium-bench hold action=" + action.id + " seconds=$2");
+        polkit.spawn(["/usr/bin/sleep", "$2"]);
+    }
+});
+EOF
+    chmod 644 "$POLKIT_HOLD_RULES"
+    # polkitd watches the directory and reads the rules again
+    sleep 2
+}
+polkit_release() {
+    rm -f "$POLKIT_HOLD_RULES"
+    sleep 2
+}
+# How many times polkit held its answer since the mark
+polkit_holds() {
+    tail -n +"$((POLKIT_MARK + 1))" "$POLKIT_LOG" | grep -c '^emporium-bench hold action=' || true
+}
+
+# For the scenario rpm-update: what dnf (hence PackageKit) sees of the
+# repository of updates is narrowed to one package (dnf5 reads
+# /etc/dnf/repos.override.d after the files of /etc/yum.repos.d).
+DNF_OVERRIDE=/etc/dnf/repos.override.d/99-emporium-bench.repo
+
 URPMI_CFG=/etc/urpmi/urpmi.cfg
 URPMI_BACKUP=$RUN_HOME/urpmi.cfg.before
 cleanup() {
     kill "$POLKITD_PID" 2> /dev/null || true
-    rm -f /etc/polkit-1/rules.d/00-emporium-bench.rules
+    rm -f /etc/polkit-1/rules.d/00-emporium-bench.rules "$POLKIT_HOLD_RULES" "$DNF_OVERRIDE"
     if [ -e "$URPMI_BACKUP" ]; then
         cp "$URPMI_BACKUP" "$URPMI_CFG"
         rm -f "$URPMI_BACKUP"
@@ -395,7 +440,21 @@ EOF
 # Point 6, without Flathub
 scenario_selection-without-flathub() {
     rpm_installed firefox
+    # No catalog of Flathub on the disk either: PackageKit would read it (lot 13, point 3)
+    flathub_state none
     run_script selection-without-flathub selection-cards.qml packagekit-backend
+}
+
+# Lot 13, point 8 (acceptance test of 15 Dec.): KColorChooser installed from
+# Mageia showed the generic icon of a package. Without Flathub: with its
+# catalog on the disk, the icon can come from there instead.
+scenario_installed-icon() {
+    rpm_installed kcolorchooser
+    flathub_state none
+    run_script installed-icon installed-icon.qml packagekit-backend
+    # The metainfo file of the RPM names no icon; the installed desktop file does
+    expect_log 'the icon is the one of the installed desktop file' \
+        'InstalledDesktopIcon: the metadata of "kcolorchooser" has no icon - using "kcolorchooser" of "org.kde.kcolorchooser.desktop"'
 }
 
 # Point 3: the switch of the non-free repositories
@@ -448,6 +507,52 @@ scenario_rpm-cancel-at-once() {
     expect_not "rpm says kmines is not installed" rpm -q kmines
 }
 
+# Lot 13, point 1 (acceptance test of 15 Dec.): Cancel pressed while the
+# password window was open left the window open, then packagekitd aborted.
+# Here polkit holds its answer for 8 seconds: Cancel must be off meanwhile.
+scenario_rpm-cancel-password() {
+    local holds
+    rpm_absent kmines
+    polkit_hold org.freedesktop.packagekit.package-install 8
+    polkit_mark
+    run_script rpm-cancel-password cancel-password.qml packagekit-backend
+    holds=$(polkit_holds)
+    polkit_release
+    if [ "$holds" = 1 ]; then good "polkit held its answer once"; else bad "polkit held its answer $holds time(s), expected 1"; fi
+    expect "rpm says kmines is installed" rpm -q kmines
+}
+
+# Lot 13, point 2 (acceptance test of 15 Dec.): during an update of RPMs the
+# line of the tasks said "0 %" from the start to the end. One update is left
+# pending, always the same: rootcerts (the image has the version of the
+# release; without one, the package is put back to it).
+scenario_rpm-update() {
+    local pending=0
+    # Without Flathub, as the other scenarios of PackageKit alone: with a
+    # catalog of Flathub left on the disk and PackageKit alone, the Updates
+    # page sometimes says "Up to date" although the update is known
+    # (docs/internal/STATE.md, lot 13, point 2, "Found, not fixed")
+    flathub_state none
+    mkdir -p "$(dirname "$DNF_OVERRIDE")"
+    printf '[updates-x86_64]\nincludepkgs=rootcerts\n' > "$DNF_OVERRIDE"
+    # dnf5 check-upgrade: code 100 when an update is pending
+    dnf5 check-upgrade rootcerts > /dev/null 2>&1 || pending=$?
+    if [ "$pending" != 100 ]; then
+        dnf5 downgrade -y rootcerts >> "$LOG_DIR/dnf.log" 2>&1 || true
+        pending=0
+        dnf5 check-upgrade rootcerts > /dev/null 2>&1 || pending=$?
+    fi
+    restart_packagekit
+    if [ "$pending" != 100 ]; then
+        bad "could not prepare the scenario: no update of rootcerts is pending (see $LOG_DIR/dnf.log)"
+    else
+        run_script rpm-update update-rpm.qml packagekit-backend
+        expect "dnf5 says no update of rootcerts is pending" dnf5 check-upgrade rootcerts
+    fi
+    rm -f "$DNF_OVERRIDE"
+    restart_packagekit
+}
+
 # Points 4 and 12: Flathub is one switch; "for me only" asks no password
 scenario_flathub-for-me() {
     flathub_state none
@@ -466,10 +571,22 @@ scenario_installed-source() {
     run_script installed-source installed-source.qml packagekit-backend,flatpak-backend
 }
 
+# Lot 13, point 3 (acceptance test of 15 Dec.): Firefox, whose RPM has no
+# AppStream metadata, had two pages
+scenario_installed-firefox() {
+    rpm_installed firefox
+    flathub_state user
+    # The catalog of Flathub must be on the disk when the program starts: PackageKit reads it
+    # once, at the start (docs/internal/STATE.md, lot 13, point 3, "Limits")
+    user_flatpak update --appstream flathub >> "$LOG_DIR/flatpak.log" 2>&1 || bad "could not download the catalog of Flathub (see $LOG_DIR/flatpak.log)"
+    run_script installed-firefox installed-firefox.qml packagekit-backend,flatpak-backend
+}
+
 # Point 6, with Flathub
 scenario_selection-with-flathub() {
     rpm_installed firefox
     flathub_state user
+    user_flatpak update --appstream flathub >> "$LOG_DIR/flatpak.log" 2>&1 || bad "could not download the catalog of Flathub (see $LOG_DIR/flatpak.log)"
     run_script selection-with-flathub selection-cards.qml packagekit-backend,flatpak-backend
 }
 
@@ -596,8 +713,21 @@ step "Refreshing the package lists (pkgcli refresh)"
 # Without the proxy variables: pkgcli hands them to PackageKit, which wants a
 # logind session for that ("setting the proxy failed: failed to get the
 # session"); dnf has its own proxy setting.
-env -u http_proxy -u https_proxy -u ftp_proxy -u HTTP_PROXY -u HTTPS_PROXY -u FTP_PROXY -u no_proxy -u NO_PROXY \
-    pkgcli refresh > "$LOG_DIR/pkgcli-refresh.log" 2>&1 || { tail -n 5 "$LOG_DIR/pkgcli-refresh.log"; echo "pkgcli refresh failed" >&2; exit 1; }
+# Up to three times: the first call starts packagekitd through D-Bus, which
+# gives a service 25 seconds to start; on a busy runner of the CI that was
+# not enough once ("Error calling StartServiceByName for
+# org.freedesktop.PackageKit: Timeout was reached", lot 13, job "coverage").
+refreshed=0
+for attempt in 1 2 3; do
+    if env -u http_proxy -u https_proxy -u ftp_proxy -u HTTP_PROXY -u HTTPS_PROXY -u FTP_PROXY -u no_proxy -u NO_PROXY \
+        pkgcli refresh > "$LOG_DIR/pkgcli-refresh.log" 2>&1; then
+        refreshed=1
+        break
+    fi
+    echo "  pkgcli refresh failed (attempt $attempt of 3): $(tail -n 1 "$LOG_DIR/pkgcli-refresh.log")"
+    sleep 10
+done
+[ "$refreshed" = 1 ] || { tail -n 5 "$LOG_DIR/pkgcli-refresh.log"; echo "pkgcli refresh failed" >&2; exit 1; }
 appstreamcli status 2> /dev/null | grep -E 'Catalog XML|Summary|components' | sed 's/^/  /' || true
 
 for CURRENT in "${WANTED[@]}"; do

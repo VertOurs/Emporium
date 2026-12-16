@@ -10,6 +10,12 @@ par les mesures de la recette du 12 déc.). Rien de ce qui est
 décrit ici n'est installé par Emporium : les deux fichiers proposés sont dans
 `packaging/polkit/` et ne sont copiés nulle part par la construction.
 
+**Décision du propriétaire (15 déc. 2026) : l'option 3**, c'est-à-dire
+garder l'autorisation une heure (option A), sans rien partager entre
+installer et supprimer. C'est un choix par machine, jamais livré par
+défaut. Comment l'appliquer, le vérifier et revenir en arrière : voir
+« Choix retenu : garder l'autorisation une heure » plus bas.
+
 Chaque affirmation cite sa source. « Non vérifié » veut dire : pas lu ni
 mesuré. La première version de ce document (nuit du 11 déc.) reposait sur le
 code source amont, les miroirs de Mageia étant injoignables. Le 11 déc. au
@@ -301,11 +307,117 @@ Quatre façons de traiter ces deux demandes à la suite :
    Risque : aucun de plus.
 
 Aucune règle installée n'a été changée le 14 déc. : le propriétaire tranche.
+Tranché le 15 déc. : option 3 (section suivante).
 À noter pour ce choix : depuis le 14 déc., le bouton Annuler d'Emporium est
 grisé dès que dnf travaille (le backend dnf5 de PackageKit ne sait pas
 s'arrêter) ; une suppression lancée va donc à son terme. Cela pèse en faveur
 d'une demande de mot de passe qui reste propre à la suppression (options 3
 ou 4).
+
+## Choix retenu : garder l'autorisation une heure
+
+Décision du propriétaire, 15 déc. 2026 : l'option 3 ci-dessus. Le mot de
+passe reste demandé une fois pour installer et une fois pour supprimer,
+puis plus pendant une heure dans le même lancement d'Emporium. Rien n'est
+partagé entre les deux actions et personne de plus n'obtient de droit.
+
+Ce réglage se fait machine par machine, par son administrateur. Emporium
+ne l'installe pas, et un paquet d'Emporium ne doit pas l'activer par défaut
+(voir « Recommandation », point 3) : il vaut pour tous les programmes qui
+passent par polkit, pas seulement pour Emporium.
+
+### Où polkit lit ce réglage
+
+Lu le 15 déc. dans le code de polkit 127 tel que Mageia 10 le livre
+(`polkit-127-3.1.mga10.src.rpm`, `src/polkitbackend/polkitd.c`, fonction
+`parse_expiration_seconds`) et dans `polkitd.conf(5)` :
+
+- polkitd cherche la clé `ExpirationSeconds` de la section `[Polkitd]`
+  dans `/etc/polkit-1/polkitd.conf`, puis dans
+  `/run/polkit-1/polkitd.conf`, puis dans
+  `/usr/share/polkit-1/polkitd.conf`. Le premier fichier qui contient la
+  clé l'emporte. (La page de manuel écrit `/usr/lib/polkit-1/polkitd.conf`
+  pour le troisième ; le code et le paquet de Mageia disent `/usr/share`.)
+- Il n'y a pas de répertoire de fragments (pas de `polkitd.conf.d`). Un
+  fichier ne peut donc pas « s'ajouter » dans `/etc` à côté de celui de
+  l'administrateur : `/etc/polkit-1/polkitd.conf` est son fichier, il n'y
+  en a qu'un.
+- Ce qui peut s'ajouter sans y toucher, c'est `/run/polkit-1/polkitd.conf` :
+  il n'est lu que si le fichier de `/etc` n'existe pas ou n'a pas la clé.
+  Un paquet pourrait le créer au démarrage (voir
+  `docs/internal/STATE.md`, lot 13, point 10). Non vérifié sur une machine.
+- Sur une Mageia 10 neuve, `/etc/polkit-1/polkitd.conf` n'existe pas
+  (mesuré dans mageia:10 : `/etc/polkit-1/` ne contient que `rules.d`), et
+  le fichier de `/usr/share` a la clé en commentaire : la valeur est celle
+  du programme, 300 secondes.
+- La valeur est lue au démarrage de polkitd : il faut le redémarrer.
+
+### Appliquer sur une machine
+
+Rien à installer : polkit 127 fait partie de Mageia 10 (`rpm -q polkit`
+répond `polkit-127-…`). S'il manquait, `dnf install polkit`.
+
+En root (`su -`), depuis le dossier des sources d'Emporium :
+
+```sh
+# 1. Le fichier existe-t-il déjà ? Sur une Mageia 10 neuve : non.
+ls -l /etc/polkit-1/polkitd.conf
+
+# 2a. Il n'existe pas : copier l'exemple.
+install -m 644 packaging/polkit/polkitd.conf.example /etc/polkit-1/polkitd.conf
+
+# 2b. Il existe : ne pas l'écraser. L'ouvrir et mettre, dans la section
+#     [Polkitd], la ligne  ExpirationSeconds=3600
+
+# 3. Faire relire le réglage.
+systemctl restart polkit
+```
+
+Redémarrer polkit fait oublier les autorisations en cours : le prochain
+mot de passe sera redemandé une fois. Non vérifié sur une vraie session :
+l'effet sur les fenêtres de mot de passe déjà ouvertes ; le faire quand
+aucune n'est ouverte.
+
+### Vérifier
+
+```sh
+grep ExpirationSeconds /etc/polkit-1/polkitd.conf   # ExpirationSeconds=3600
+systemctl status polkit                             # « active (running) »
+journalctl -b -u polkit | grep -i "ExpirationSeconds"   # rien : pas d'erreur de lecture
+```
+
+Puis, dans la session graphique : installer une application RPM depuis
+Emporium (le mot de passe est demandé), et taper dans un terminal de la
+même session :
+
+```sh
+pkcheck --list-temp
+```
+
+La commande liste les autorisations gardées, avec pour chacune une ligne
+`expires:` (lu dans `src/programs/pkcheck.c`). Attendu : environ une heure
+(« 59 min … »), contre 5 minutes sans le réglage. Dernier contrôle, celui
+qui compte : attendre 6 minutes, installer une autre application RPM sans
+fermer Emporium ; aucun mot de passe ne doit être demandé.
+
+Non vérifié le 15 déc. : tout ce paragraphe demande une vraie session (un
+conteneur n'a ni systemd ni fenêtre de mot de passe). Il est dans la
+recette du lot 13 (`docs/internal/STATE.md`).
+
+### Revenir en arrière
+
+En root :
+
+```sh
+# Si le fichier ne contient que le réglage copié depuis l'exemple :
+rm /etc/polkit-1/polkitd.conf
+# Sinon : y retirer (ou commenter avec #) la ligne ExpirationSeconds=3600
+
+systemctl restart polkit
+```
+
+Vérifier comme ci-dessus : après un mot de passe, `pkcheck --list-temp`
+doit de nouveau annoncer une expiration dans 5 minutes environ.
 
 ## Recommandation
 

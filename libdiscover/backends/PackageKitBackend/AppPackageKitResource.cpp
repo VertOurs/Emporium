@@ -5,7 +5,9 @@
  */
 
 #include "AppPackageKitResource.h"
+#include "InstalledDesktopIcon.h"
 #include "InstalledMetainfo.h"
+#include "PackageAliases.h"
 #include "utils.h"
 #include <AppStreamQt/component.h>
 #include <AppStreamQt/developer.h>
@@ -260,9 +262,8 @@ bool AppPackageKitResource::canExecute() const
 
 void AppPackageKitResource::invokeApplication() const
 {
-    const QString launchable = m_appdata.launchable(AppStream::Launchable::KindDesktopId).entries().constFirst();
-
-    KService::Ptr service = KService::serviceByStorageId(launchable);
+    // Emporium (lot 13): also the desktop file named like the package, see PackageAliases.h
+    KService::Ptr service = PackageAliases::firstService(m_appdata.launchable(AppStream::Launchable::KindDesktopId).entries(), packageName(), &KService::serviceByStorageId);
 
     if (!service) {
         Q_EMIT backend()->passiveMessage(i18n("Cannot launch %1", name()));
@@ -325,7 +326,8 @@ bool AppPackageKitResource::hasResolvedIcon() const
 
 void AppPackageKitResource::resolveIcon()
 {
-    m_icon = componentIcon(m_appdata);
+    // Emporium (lot 13): when the metadata has no icon, the one of the installed desktop file, see InstalledDesktopIcon.h
+    m_icon = InstalledDesktopIcon::orFromDesktopFile(componentIcon(m_appdata), m_appdata.launchable(AppStream::Launchable::KindDesktopId).entries(), packageName());
     Q_EMIT iconChanged();
 }
 

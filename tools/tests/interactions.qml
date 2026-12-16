@@ -83,6 +83,14 @@ Item {
     readonly property Item page: appRoot?.pageStack.currentItem ?? null
     readonly property Item searchField: appRoot ? findItem(appRoot.header, item => item.objectName === "searchField") : null
 
+    // The rows of a list of applications that are on screen, whole or in part
+    function visibleRows(): var {
+        return findItems(page, item => typeName(item) === "ApplicationDelegate" && item.visible).filter(row => {
+            const top = row.mapToItem(page, 0, 0).y;
+            return top + row.height > 0 && top < page.height;
+        });
+    }
+
     // Depth-first search among the visual children of an item
     function findItem(item: Item, accept: var): Item {
         if (!item) {
@@ -328,6 +336,42 @@ Item {
             ],
         },
         {
+            // Lot 13, point 7 (owner, 2026-12-15): the rows of the results stretched to the edge
+            // of the window
+            name: "Search: on a wide window the rows of the results keep a maximal width and are centred; on a narrow one they take the width",
+            steps: [
+                () => {
+                    root.widthBefore = appRoot.width;
+                    appRoot.width = 1900;
+                    search("dummy");
+                },
+                () => {
+                    compare(typeName(page), "ApplicationsListPage", "the results");
+                    // Every row on screen, not only the first one: the first fix only centred the
+                    // current row (seen on docs/screenshots/search-light.png). What is measured is
+                    // the card that is drawn, the background of the row.
+                    const rows = root.visibleRows();
+                    verify(rows.length >= 3, `several rows of the results are on screen: ${rows.length}`);
+                    verify(page.maximumRowWidth > 0 && page.maximumRowWidth < page.width, "the page has a maximal width for its rows, less than the width of this window");
+                    for (const row of rows) {
+                        const card = row.background;
+                        verify(card.width <= page.maximumRowWidth, `the row of ${row.application.name} is not wider than the maximal width of the page: ${card.width} for ${page.maximumRowWidth}`);
+                        const middle = card.mapToItem(page, 0, 0).x + card.width / 2;
+                        verify(Math.abs(middle - page.width / 2) <= 16, `and it is centred: its middle is at ${middle} of ${page.width}`);
+                    }
+                    appRoot.width = 500;
+                },
+                () => {
+                    const rows = root.visibleRows();
+                    verify(rows.length >= 1, "a row of the results");
+                    for (const row of rows) {
+                        verify(row.background.width >= page.width - 80, `on a narrow window the row of ${row.application.name} takes the width: ${row.background.width} of ${page.width}`);
+                    }
+                    appRoot.width = root.widthBefore;
+                },
+            ],
+        },
+        {
             name: "Emptying the search field of a global search goes back to Explore (RUN-06)",
             steps: [
                 () => search(""),
@@ -366,6 +410,65 @@ Item {
                     key(Qt.Key_Escape);
                 },
                 () => verify(!page.licensesDialog.visible, "Escape closes the licenses"),
+            ],
+        },
+        {
+            // Lot 13, point 5 (owner, 2026-12-15): the message "… is no longer installed, but its
+            // settings and data are still on this computer" of a removed Flatpak was under the
+            // screenshots. It is one of the messages a source adds to the page (topObjects); the
+            // dummy backend has one too. The real message: tools/tests/real/remove-flatpak-data.qml.
+            // Placed here, not after the path of a plain package: a page of an application opened
+            // right after that one prints a binding loop of Kirigami Addons (FloatingButton.qml,
+            // docs/internal/STATE.md, lot 12, point 1, "Found, not fixed").
+            name: "Application page: the messages of the source are right under the header, above the tiles (Version, License) and the screenshots",
+            steps: [
+                () => app.openApplication("dummy://dummy.1"),
+                () => {
+                    compare(typeName(page), "SoukApplicationPage", "page of the application");
+                    const messages = findItem(page, item => item.objectName === "backendMessages");
+                    const tiles = findItem(page, item => item.objectName === "informationTiles");
+                    const screenshots = findItem(page, item => typeName(item) === "CarouselInlineView");
+                    verify(messages !== null && tiles !== null && screenshots !== null, "the page has the place of the messages, the tiles and the screenshots");
+                    verify(messages.parent === tiles.parent && messages.parent === screenshots.parent, "in the same column");
+                    const column = Array.from(messages.parent.children);
+                    verify(column.indexOf(messages) < column.indexOf(tiles), "the messages come before the tiles");
+                    verify(column.indexOf(messages) < column.indexOf(screenshots), "and before the screenshots");
+                    const header = findItem(page, item => item.objectName === "installedPackageMessage");
+                    verify(column.indexOf(header) < column.indexOf(messages), "after the message about an installed package, which is under the header");
+                },
+            ],
+        },
+        {
+            // Lot 13, point 9 (owner's log of 2026-12-15). (a) The icon of Flathub is an address
+            // ("https://dl.flathub.org/repo/logo.svg"); given as the name of an icon it was looked
+            // for as a file of the current directory, dozens of times. (c) On the page of a plain
+            // package, "Binding loop detected for property "visible"": the section of the links
+            // counted its visible buttons, which are not visible while it is hidden. The loop
+            // itself is a line of the log: tools/check.sh fails on it.
+            name: "Application page: an icon given as an address stays an address; the page of a plain package hides its links",
+            steps: [
+                () => app.openApplication("dummy://dummy.1"),
+                () => {
+                    compare(typeName(page), "SoukApplicationPage", "page of the application");
+                    compare(page.iconName("flatpak-discover"), "flatpak-discover", "a name is given as a name");
+                    compare(page.iconAddress("flatpak-discover"), "", "and not as an address");
+                    compare(page.iconName("https://dl.flathub.org/repo/logo.svg"), "", "the address of the logo of Flathub is not given as a name");
+                    compare(page.iconAddress("https://dl.flathub.org/repo/logo.svg"), "https://dl.flathub.org/repo/logo.svg", "but as an address");
+                    compare(page.iconAddress("/usr/share/icons/a.svg"), "/usr/share/icons/a.svg", "a path too");
+                    compare(page.iconName(""), "", "no icon: no name");
+                    compare(page.iconAddress(""), "", "and no address");
+                    const links = findItem(page, item => item.objectName === "externalLinks");
+                    verify(links !== null && links.visible, "an application shows its links");
+                    compare(links.visibleButtons, 5, "the five links of the test backend");
+                    app.openApplication("dummy://techie0");
+                },
+                () => {
+                    compare(typeName(page), "SoukApplicationPage", "page of the package");
+                    verify(page.isTechnicalPackage, "a plain package");
+                    const links = findItem(page, item => item.objectName === "externalLinks");
+                    verify(links !== null && !links.visible, "the page of a plain package hides its links");
+                    compare(links.visibleButtons, 5, "which it still counts: the count does not depend on what is shown");
+                },
             ],
         },
         {
@@ -793,7 +896,7 @@ Item {
             // The line of Flathub belongs to the Flatpak backend; for this test it is pointed at the
             // dummy backend, which adds and removes a source named "flathub" at once. The real thing
             // (a password, a download) is checked with tools/tests/real/flathub-switch.qml.
-            name: "Sources: Flathub is one switch: Space asks where to install (for me only by default) and Return adds it, Space removes it, Space and Return add it again; it is not listed a second time",
+            name: "Sources: Flathub is one switch: Space asks where to install (for me only by default, also after \"for the whole computer\" was chosen) and Return adds it, Space removes it, Space and Return add it again; it is not listed a second time",
             steps: [
                 () => {
                     appRoot.currentTopLevel = appRoot.topSourcesComp;
@@ -822,6 +925,31 @@ Item {
                 () => {
                     const forAll = findItem(appRoot.overlay, item => item.objectName === "flatpakForAllUsers");
                     verify(forAll.checked, "Down chooses \"For the whole computer\"");
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    verify(page.flathubSource !== null, "Return added the remote");
+                    verify(DiscoverApp.DiscoverSettings.flatpakForAllUsers, "for the whole computer");
+                    compare(appRoot.activeFocusItem?.objectName, "flathub", "the switch kept the focus");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    verify(page.flathubSource === null, "Space removed the remote");
+                    verify(!findItem(page, item => item.objectName === "flathub").checked, "the switch is off");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    // Lot 13, point 4 (owner, 2026-12-15): the question came back with the last
+                    // answer, "For the whole computer", under a text that recommends the other one
+                    const forMe = findItem(appRoot.overlay, item => item.objectName === "flatpakForMeOnly");
+                    verify(forMe !== null && forMe.visible, "Space opened the question again");
+                    verify(forMe.checked, "\"For me only\" is chosen again, although the last answer was \"For the whole computer\"");
+                    verify(!findItem(appRoot.overlay, item => item.objectName === "flatpakForAllUsers").checked, "and the other choice is not");
+                    verify(forMe.activeFocus, "and it has the keyboard focus");
+                    key(Qt.Key_Down);
+                },
+                () => {
+                    verify(findItem(appRoot.overlay, item => item.objectName === "flatpakForAllUsers").checked, "Down chooses \"For the whole computer\"");
                     key(Qt.Key_Up);
                 },
                 () => {
@@ -834,19 +962,42 @@ Item {
                     verify(!DiscoverApp.DiscoverSettings.flatpakForAllUsers, "for this user only");
                     verify(row.checked && !page.flathubAdding, "the switch is on and the work is over");
                     verify(findItem(page, item => item.objectName === "source-flathub" && item.visible) === null, "Flathub is not listed a second time under its switch");
-                    compare(appRoot.activeFocusItem?.objectName, "flathub", "the switch kept the focus");
-                    key(Qt.Key_Space);
-                },
-                () => {
-                    verify(page.flathubSource === null, "Space removed the remote");
-                    verify(!findItem(page, item => item.objectName === "flathub").checked, "the switch is off");
-                    key(Qt.Key_Space);
-                },
-                () => key(Qt.Key_Return),
-                () => {
-                    verify(page.flathubSource !== null && findItem(page, item => item.objectName === "flathub").checked, "Space, then Return on the question, put it back");
                     // leave the dummy backend and the page as they were
                     Discover.SourcesModel.sources[0].removeSource("flathub");
+                    page.flathubBackendName = "flatpak-backend";
+                },
+            ],
+        },
+        {
+            // Lot 13, point 6 (owner, 2026-12-15): "Add Source…" was only in the advanced settings,
+            // and the line of Flathub had a "View Applications" button judged useless. As above, the
+            // card of Flatpak is pointed at the dummy backend, which adds a source under the text
+            // it is given.
+            name: "Sources: \"Add Source\" for Flatpak is on the simple page too: Tab and Space open it, typing and Return add the repository; the line of Flathub has no \"View Applications\" button",
+            steps: [
+                () => appRoot.currentTopLevel = appRoot.topSourcesComp,
+                () => {
+                    compare(typeName(page), "SoukSourcesPage", "page of the sources");
+                    page.flathubBackendName = "dummy-backend";
+                },
+                () => {
+                    verify(findItem(page, item => item.objectName === "flathub" && item.visible) !== null, "the line of Flathub shows");
+                    verify(findItem(page, item => item.objectName === "viewApplications-flathub") === null, "the line of Flathub has no \"View Applications\" button");
+                    verify(tabTo("addFlatpakRepo"), "Tab reaches \"Add Source\"");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    const field = findItem(appRoot.overlay, item => item.objectName === "flatpakRepoAddress");
+                    verify(field !== null && field.visible, "the dialog shows, with a field for the address");
+                    verify(field.activeFocus, "which has the keyboard focus");
+                    type("my-project");
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    verify(findItem(appRoot.overlay, item => item.objectName === "flatpakRepoAddress" && item.visible) === null, "Return closed the dialog");
+                    verify(findItem(page, item => item.objectName === "source-my-project" && item.visible) !== null, "and the repository is listed on the page");
+                    // leave the dummy backend and the page as they were
+                    Discover.SourcesModel.sources[0].removeSource("my-project");
                     page.flathubBackendName = "flatpak-backend";
                 },
             ],

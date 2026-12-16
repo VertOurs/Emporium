@@ -50,6 +50,8 @@ Item {
         { name: "application-installed", width: 1280, run: () => app.openApplication("dummy://dummy.1"),
           then: () => { const page = root.appRoot.pageStack.currentItem; page.installedPackage = page.application; } },
         { name: "installed-narrow", width: 480, run: () => app.openMode("Installed") },
+        // Lot 13: the rows of a list of applications on a narrow window (they take the width)
+        { name: "search-narrow", width: 480, run: () => { app.openMode("Browsing"); app.openSearch("dummy"); } },
         { name: "sources-narrow", width: 480, run: () => app.openMode("Sources"), then: () => { root.showFlathub(); root.showGroupBusy(); } },
     ]
     property int currentStep: -1

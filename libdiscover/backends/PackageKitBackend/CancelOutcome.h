@@ -17,14 +17,19 @@
 #include <memory>
 
 /**
- * The part of CancelPolicy.h that talks to PackageKit. PKTransaction.cpp (a
- * file of KDE) calls it in three places, one line each:
- *   - cancellable() wherever it read "allowCancel" alone;
- *   - settle() where it set the status "cancelled".
+ * The part of CancelPolicy.h that talks to PackageKit. PKTransaction.cpp and
+ * PackageKitUpdater.cpp (files of KDE) call it, one line each time:
+ *   - cancellable() wherever they read "allowCancel" alone;
+ *   - settle() where PKTransaction.cpp set the status "cancelled".
  */
 namespace CancelOutcome
 {
-/// Whether the Cancel button may be used on this transaction of PackageKit
+/**
+ * Whether the Cancel button may be used on this transaction of PackageKit.
+ *
+ * To be asked a first time right after the transaction is created, before
+ * the program goes back to its event loop: see "simulated" below.
+ */
 inline bool cancellable(PackageKit::Transaction *transaction)
 {
     // For a test bench only: EMPORIUM_TRUST_ALLOW_CANCEL=1 follows AllowCancel
@@ -36,11 +41,38 @@ inline bool cancellable(PackageKit::Transaction *transaction)
     if (trustAllowCancel) {
         return transaction->allowCancel();
     }
+    // What this function saw earlier is kept on the transaction itself, in
+    // properties nobody else reads or writes
+    static const char passwordSeenProperty[] = "_emporium_passwordSeen";
+    static const char loggedProperty[] = "_emporium_cancelLogged";
+    static const char simulatedProperty[] = "_emporium_simulated";
+
     const auto status = transaction->status();
-    const bool started = status != PackageKit::Transaction::StatusUnknown && status != PackageKit::Transaction::StatusWait
-        && status != PackageKit::Transaction::StatusWaitingForAuth;
-    const bool simulated = transaction->transactionFlags() & PackageKit::Transaction::TransactionFlagSimulate;
-    return CancelPolicy::cancellable(transaction->allowCancel(), simulated, started, PackageKit::Daemon::backendName());
+    const bool waiting = status == PackageKit::Transaction::StatusUnknown || status == PackageKit::Transaction::StatusWait;
+    const bool waitingForPassword = status == PackageKit::Transaction::StatusWaitingForAuth;
+    if (waitingForPassword) {
+        transaction->setProperty(passwordSeenProperty, true);
+    }
+    const auto stage = CancelPolicy::stage(waiting, waitingForPassword, transaction->property(passwordSeenProperty).toBool());
+    // The flags are the ones the program gave only until the daemon answers:
+    // PackageKit-Qt (transactionprivate.cpp, 1.1.4) asks all the properties
+    // before it sends the call, and that answer says "no flag" (seen on the
+    // bench: for 1.5 s on a daemon that had just started). Hence read once,
+    // at the first question.
+    if (!transaction->property(simulatedProperty).isValid()) {
+        transaction->setProperty(simulatedProperty, bool(transaction->transactionFlags() & PackageKit::Transaction::TransactionFlagSimulate));
+    }
+    const bool simulated = transaction->property(simulatedProperty).toBool();
+    const bool ret = CancelPolicy::cancellable(transaction->allowCancel(), simulated, stage, PackageKit::Daemon::backendName());
+
+    // The decision, once per change (this is asked at every change of status)
+    const int logged = (int(stage) << 1) | int(ret);
+    if (!simulated && transaction->property(loggedProperty) != QVariant(logged)) {
+        transaction->setProperty(loggedProperty, logged);
+        qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "CancelOutcome:" << transaction->tid().path() << CancelPolicy::stageName(stage) << "- Cancel is"
+                                                   << (ret ? "on" : "off");
+    }
+    return ret;
 }
 
 /**

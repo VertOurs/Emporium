@@ -10,6 +10,26 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
+- **Lot 13: last point done: 10, the last one; no point in progress.**
+  Branch `claude/lot13-recette`, from `origin/Main` at `c2ee35e7b` (15 Dec.
+  evening), pull request 15 into `Main`, "fix: correct the defects found in
+  the 15 Dec. acceptance test (lot 13)", never merged by an agent. One
+  section per point under "Lot 13 (defects of the acceptance test of
+  15 Dec.)" below; every defect has a test that failed first (rule 19).
+  Checked at the start (`git fetch origin`, then `grep -n '^20\.' CLAUDE.md`
+  and `ls tools/check-real.sh` on `c2ee35e7b`): `Main` has rule 20 and
+  `tools/check-real.sh`.
+- Lot 13, what is left to the owner: read and merge pull request 15, after
+  the list "Lot 13 acceptance test" below (what no CI can see, D4
+  included); decide how the RPM of V1 offers the one-hour authorisation
+  (point 10, a proposal). Known limits of the lot: Firefox is one entry
+  only once Emporium was started again after Flathub was added (point 3);
+  the binding loops of two unchanged files of KDE stay (point 9). Found at
+  the end of the lot, not fixed: the Updates page can say "Up to date"
+  although an update is known, when it is opened while the backend still
+  adds applications; "Refresh" (F5) then lists it (point 2, "Found, not
+  fixed").
+- Next after the merge: lot 14 (`ROADMAP.md`), from `Main`.
 - **Quality lot: last point done: 8, the last one; no point in progress.**
   Next: lot 13 (`ROADMAP.md`), from `Main`, once pull request 13 is merged.
   Left to the owner: merge pull request 13 ("Lot qualité : CI obligatoire,
@@ -60,10 +80,790 @@ proves it, or says "not verified".
 - To check a change: `tools/check.sh` (add `--screenshots` when the interface
   changed on purpose), inside the `mageia:10` container described under
   "Session of 14 Dec.", "Bench". Since the quality lot, also, in that
-  container: `tools/check-real.sh` as root (the real backends, 17
-  scenarios), `tools/check-cpp.sh` after a change of C++, and, as the CI
+  container: `tools/check-real.sh` as root (the real backends, 21
+  scenarios since lot 13), `tools/check-cpp.sh` after a change of C++, and, as the CI
   does, `tools/check.sh --sanitizers` and `--coverage` (`CONTRIBUTING.md`,
   "Checks before a pull request").
+
+## Lot 13 (defects of the acceptance test of 15 Dec.)
+
+Brief of the owner (15 Dec. evening): the defects seen in the acceptance
+test of 15 Dec. (fresh Mageia 10 VM, Plasma, commit `356df49`), the
+findings of its log and screenshots, and the choice made for the password.
+Each point follows rule 19: first a test that fails, then the fix. One
+heading per point.
+
+### Bench of lot 13
+
+Same bench as "Bench of the quality lot", made again on 15 Dec. evening in
+the session's machine ("checked" in this section means: in that container):
+
+- Image: `public.ecr.aws/docker/library/mageia:10`, digest
+  `sha256:384eb924d1ee…` (`docker images --digests`), started with
+  `--network host`. The Mageia mirror and `dl.flathub.org` answered 200
+  (`curl`, 15 Dec. 19:53 UTC).
+- Set-up without urpmi: the certificate of the session's proxy, `proxy=` in
+  `dnf.conf`, `baseurl=` to the HTTPS mirror; `tools/build-mageia.sh deps`
+  (dnf5: 1753 packages, exit code 0), then `dnf install -y x11-server-xvfb
+  imagemagick xdotool openbox flatpak rsync librsvg fwupd locales-fr
+  locales-en sudo which procps-ng diffutils plasma-integration clang
+  clang-tools-extra libasan-devel libubsan-devel git-core` and `dnf
+  reinstall -y locales locales-fr locales-en`.
+- `rpm -q`: packagekit 1.3.5-1.1.mga10, polkit 127-3.1.mga10, flatpak
+  1.16.6-1.3.mga10, appstream 1.1.1, kirigami-addons 1.11.0.
+- User `tester`; the tree copied to its home with `rsync`.
+- Sources read (source packages of Mageia 10, from the mirror, unpacked with
+  `rpm2archive`): `packagekit-1.3.5-1.1.mga10`, `packagekit-qt-1.1.4-1.mga10`,
+  `polkit-127-3.1.mga10`, `flatpak-1.16.6-1.3.mga10`.
+- `tools/check.sh` on the unchanged first commit of the branch
+  (`a05af5dab`, the code of `Main`): "All checks passed" (12 unit tests, 9
+  headless starts, 27 keyboard paths, identity).
+- The repositories of PackageKit upstream cannot be read from this session
+  (its GitHub access is limited to this repository): the two upstream
+  commits the brief names for point 1 were not read. Nothing was copied
+  from anywhere (rule 18).
+
+### Point 1 of lot 13: Cancel while the password is asked
+
+Owner's report (15 Dec., twice): Cancel clicked while the password window
+is open; the window stays open, then packagekitd aborts
+("pk-transaction.c:508: pk_transaction_finished_emit: assertion failed:
+(!transaction->emitted_finished)", from
+`pk_transaction_authorize_actions_finished_cb`); a second cancel shows "The
+PackageKit daemon has crashed".
+
+Cause, read in `packagekit-1.3.5-1.1.mga10.src.rpm` (`src/pk-transaction.c`)
+and `packagekit-qt-1.1.4` (`src/transactionprivate.cpp`):
+
+- `pk_transaction_authorize_actions()` sets the state "waiting for auth",
+  which emits the status "waiting for authentication" to the client, and
+  only then calls `polkit_authority_check_authorization()`.
+- `pk_transaction_cancel()`, for a transaction whose state is at most
+  "ready", emits the error "cancelled and was never run" and
+  `pk_transaction_finished_emit()`; it does not cancel the question to
+  polkit.
+- When polkit answers "not authorised" (or fails),
+  `pk_transaction_authorize_actions_finished_cb()` calls
+  `pk_transaction_finished_emit()` again: the assertion of line 508.
+- The moment the brief asked about exists, on the client side: a new
+  transaction has the status "wait" in the daemon (`pk_transaction_init`),
+  PackageKit-Qt asks all the properties (`GetAll`) and then sends the call
+  (`InstallPackages`…) in `TransactionPrivate::setup()`. The answer to
+  `GetAll` says "wait" and "AllowCancel: true"; the status "waiting for
+  authentication" arrives a moment later, when the daemon has handled the
+  call, that is when the question to polkit has left. A Cancel sent in
+  between reaches the daemon after the call (same connection, in order):
+  the same crash.
+- After polkit said yes, the state is "ready" and the status is "wait"
+  again until the transaction has its turn: there Cancel is safe (no
+  question is pending). So "wait" is safe only after "waiting for
+  authentication" was seen.
+- A simulation (the first step of every install, removal and update) asks
+  polkit nothing (`pk_transaction_obtain_authorization()`, flag
+  "simulate").
+
+Reproduced without Emporium (checked; a Python script on the system bus as
+`tester`, `InstallPackages` of kmines, `Cancel` 1.5 s later; a polkit rule
+that waits 5 s with `polkit.spawn(["/usr/bin/sleep", "5"])`, then answers):
+
+- polkit answers no: "status waiting-for-auth", "Cancel accepted by the
+  daemon", "ErrorCode 17 … was cancelled and was never run", "FINISHED
+  exit=3"; 3.5 s later "status finished", "ErrorCode 48 Failed to obtain
+  authentication.", and `pgrep -a packagekitd` says "[packagekitd]
+  <defunct>": the daemon is dead. The owner's crash.
+- polkit answers yes: one "FINISHED exit=3", the daemon lives, kmines is not
+  installed.
+
+Tests written first (rule 19), both failed on `86a685bb4` (checked):
+
+- `CancelPolicyTest`: "FAIL! : CancelPolicyTest::testCancellableByStage(dnf5,
+  password asked) Compared values are not the same / Actual … : 1 / Expected
+  (expected) : 0", 5 rows ("password asked" and "before the password"),
+  "Totals: 31 passed, 5 failed".
+- New scenario `rpm-cancel-password` of `tools/check-real.sh`
+  (`tools/tests/real/cancel-password.qml`): a second polkit rule makes
+  polkit hold its answer to `package-install` for 8 seconds, as an open
+  password window does; the script presses Install on KMines and presses
+  Cancel if it stays on for 3 seconds in a row. "MISMATCH: Cancel never
+  stayed on for 3 s while polkit held its answer: it did, and was pressed",
+  then "the task was reported as CANCELLED" and kmines not installed.
+
+Fix:
+
+- `CancelPolicy.h`: a transaction has a stage, deduced from the statuses
+  seen: "before the password" (status "unknown" or "wait", and "waiting for
+  authentication" not seen yet), "password asked", "waiting for its turn"
+  ("wait" after the password), "at work". Cancel is off in the first two, on
+  every backend; a simulation is never concerned. The rest is as in lot 12
+  (dnf5 at work: off).
+- `CancelOutcome.h`: remembers on the transaction that the password was
+  asked; reads the "simulate" flag once, at the first question (the answer
+  to `GetAll` replaces the flags of the client with "none" until the daemon
+  has handled the call); logs each change of its decision at info level
+  ("CancelOutcome: "/127_ccedceab" password asked - Cancel is off").
+- `PackageKitUpdater.cpp` (KDE's file, the Updates page): it followed
+  "allow-cancel" alone (lot 12, "Found, not fixed"). Four one-line calls
+  into `CancelOutcome.h`: the same answer as for an installation, asked
+  again at every change of status, and `cancel()` does nothing when the
+  answer is no. So on Mageia 10 the Cancel of the Updates page is now off
+  while polkit is asked and once dnf works.
+- Decision: if the two changes of status ("waiting for authentication",
+  then "wait") are read in one go, the password is never seen and Cancel
+  stays off until the backend works. The safe side: nothing can be
+  cancelled wrongly, and a queued transaction then cannot be cancelled from
+  Emporium.
+
+Checked, with the fix:
+
+- `CancelPolicyTest`: "100% tests passed".
+- `tools/check-real.sh rpm-cancel-password rpm-install rpm-remove
+  rpm-install-cancel-pressed rpm-remove-cancel-pressed rpm-cancel-at-once`
+  (as root): "6 passed, 0 failed". In `rpm-cancel-password`: Cancel on for
+  0.2 s (the simulation), then "CancelOutcome: … password asked - Cancel is
+  off" for the 8 seconds, "at work - Cancel is off", "END: installed: true,
+  reported as cancelled: false", "polkit held its answer once".
+- `tools/check.sh` (user `tester`): "All checks passed" (qmllint 55 files,
+  none new; 12 unit tests; 9 headless starts; 27 keyboard paths; identity).
+  `tools/check-cpp.sh`: "All C++ checks passed" (clang-format on 25 files,
+  no compiler warning, clang-tidy: no finding).
+
+Not verified: a real password window (no logind session in a container: the
+rule that waits stands for it); the Updates page on the real backend (no
+scenario has an update to install: the calls are the same function as for
+an installation); the stage "waiting for its turn" on the real daemon (it
+needs a second transaction running).
+
+
+### Point 2 of lot 13: the progress of an update of RPMs
+
+Owner's report (15 Dec.): during an update of RPMs "Tâches (0 %)" stays at
+0 % and the bar is full from the start to the end; the log repeats
+"percentage cannot be calculated".
+
+What was found (checked):
+
+- How PackageKit says "not known": the property `Percentage` is 101
+  (`PK_BACKEND_PERCENTAGE_INVALID` in `src/pk-backend.h`, PackageKit 1.3.5;
+  PackageKit-Qt 1.1.4, `transaction.h`: "percentage, or 101 if not known").
+  The daemon sends it when a transaction starts to wait for polkit and
+  when it is ready (`pk_transaction_set_state()`).
+- The dnf5 backend only sets the statuses "query", "download" and "running"
+  (`backends/dnf5/dnf5-backend-thread.cpp`), and a percentage during the
+  download (when the total size is known) and the installation
+  (`dnf5-backend-utils.cpp`).
+- Two paths in Emporium, both from Discover. `PKTransaction.cpp` (one
+  application) replaced 101 with 50 and logged the warning of the report at
+  each change; `PackageKitUpdater.cpp` (the Updates page) ignores 101, and
+  places the other values on a scale by status (`percentageWithStatus()`),
+  where the status "running" of dnf5 has no place: its progress stays 0.
+- The line of the tasks (`ProgressView.qml`) wrote "Tasks (0%)" whatever
+  the value. Its bar was already "indeterminate" at 0 (lot 8): with the
+  Breeze style an indeterminate bar is drawn over the whole width, with
+  moving stripes (rendered on the bench, `QQC2.ProgressBar { indeterminate:
+  true }`, style org.kde.desktop): this is the "full bar" of the report.
+
+Test written first (rule 19), failed on `24ffb6f66` (checked): new scenario `rpm-update` of
+`tools/check-real.sh` (`tools/tests/real/update-rpm.qml`). A dnf override
+(`/etc/dnf/repos.override.d/99-emporium-bench.repo`, `includepkgs=rootcerts`
+for `updates-x86_64`, removed afterwards) leaves one update pending, always
+the same; if rootcerts is up to date it is put back to the version of the
+release first (`dnf5 downgrade`). The script presses "Update All" and reads
+the line of the tasks every 50 ms: "MISMATCH: the line never shows a
+percentage that its bar does not know: "Tasks (0%)", bar not known", 77
+samples out of 77.
+
+Fix:
+
+- `ProgressPolicy.h` (new, no dependency on PackageKit): `known()` (0 to
+  100) and `next()` (a value that is not known, or that goes back, changes
+  nothing; never above 100). `ProgressPolicyTest` (new).
+- `PKTransaction.cpp` (KDE's file): the five lines that made up 50 % and
+  logged the warning are replaced by two calls into `ProgressPolicy.h`.
+  `PackageKitUpdater.cpp`: its test "above 100" is now `known()`, one line.
+- `ProgressView.qml`: the line says "Tasks" (the existing string, rule 11)
+  while the progress is 0, "Tasks (n%)" after; the bar of each task in the
+  list of tasks is indeterminate at 0 too.
+- Decision: the indeterminate bar stays the one of the Breeze style (the
+  whole width, moving stripes), as in the rest of Plasma. If the owner
+  still reads it as "full", a bar of Emporium's own (a short piece that
+  moves) is the next step; not done here, it is on the list of "Lot 13
+  acceptance test".
+- Decision: 0 means "not known" for the interface. A transaction really at
+  0 % shows the same thing, which is true enough at that moment.
+
+Checked, with the fix:
+
+- `ProgressPolicyTest` and `CancelPolicyTest`: "100% tests passed".
+- `tools/check-real.sh rpm-update rpm-install rpm-remove` (as root): "3
+  passed". `rpm-update`: ""Tasks", bar not known" for the 81 samples, then
+  "nothing is left to update"; `dnf5 check-upgrade rootcerts`: nothing
+  pending. `rpm-install`: the progress now starts at 0 and follows the
+  download from 1 % to 49 % (before: 25 % at once, the made-up 50 % on the
+  half of the download), then 100 %.
+- `tools/check.sh` (user `tester`): "All checks passed" (13 unit tests, 27
+  keyboard paths). `tools/check-cpp.sh`: "All C++ checks passed".
+
+Not verified: an update large enough for dnf5 to give a percentage during
+the download on the Updates page (the update of the scenario is one small
+package: no value came); the look on a real screen.
+
+Found, not fixed (checked, end of the lot): the Updates page can say "Up to
+date" although an update is known.
+
+- Seen when `rpm-update` ran right after `installed-source` in one run of
+  `tools/check-real.sh`, that is with PackageKit alone and a catalog of
+  Flathub left on the disk by the scenario before: the page stayed in the
+  state "uptodate" for 5 minutes while `ResourcesModel.updatesCount` said 1
+  (4 runs out of 4 in that sequence; leaving the page and coming back did
+  not help). A probe script in the same state: "uptodate" in 2 runs out of
+  4 with PackageKit alone, "has-updates" in 2 runs out of 2 with PackageKit
+  and Flatpak loaded together, which is what a user has.
+- What is known: `PackageKitBackend::upgradeablePackages()` (from Discover)
+  answers nothing while the backend still has applications to add
+  (`m_packagesToAdd`), and the page asks once, when it opens. A line of
+  debug, removed since, showed 19 applications of the selection of Explore
+  waiting at that moment. Why it stays so afterwards in that state was not
+  found. The adoption of point 3 is not the cause: same result with the
+  "package:" lines taken out of the installed table.
+- It is not only that state: in the CI the job `sanitizers` failed on it
+  without any catalog of Flathub (commit `f201f3a4e`, the same lines:
+  "page state "uptodate", 1 update(s) known", for 5 minutes), while
+  `coverage` passed on the same commit (`real` had not finished when the
+  next commit was pushed). It depends on the moment the page opens; the
+  instrumented build is slower.
+- Why the page stays so (read in the code): `ResourcesModel` keeps the
+  count and only announces it when it changes; the list of the page
+  (`UpdateModel::activityChanged()`) is only asked again on that
+  announcement. A page that opened while applications were being added
+  got an empty list, the count was 1 before and after, so nothing asks
+  again. The guard of `upgradeablePackages()` is from Discover; its reason
+  could not be read (the history of upstream is not in this clone), and it
+  was not removed.
+- What a person can do, and what the scenario now does: press "Refresh"
+  (F5). Checked on the bench in the state that reproduces it (Flathub left
+  in place for the trial, `tools/check-real.sh installed-source
+  rpm-update`): "the page says "Up to date" although 1 update(s) are known:
+  pressing "Refresh" (1)", and 3 seconds later "the Updates page is ready";
+  the update then runs and the scenario passes. The script says in its
+  last line how many times it had to press it.
+- Also done: the scenario removes Flathub first, like the other scenarios
+  of PackageKit alone, and opens the Updates page once the count of
+  updates is known.
+- The defect itself is open: a candidate for lot 14, with a test first
+  (the Updates page opened right at the start, with an update pending,
+  must list it without "Refresh").
+
+### Point 3 of lot 13: Firefox had two pages
+
+Owner's report (15 Dec.): Firefox, an RPM of Mageia without AppStream
+metadata, has two pages: on the Flathub side "Firefox / Mozilla" with the
+message "already installed from Mageia", on the Mageia side "firefox /
+Auteur inconnu", "Permissions : Accès total". In the search nothing says
+that it is installed. The owner's rule: never two pages for one
+application; the model is KColorChooser (one page, a choice of source, the
+word "installed", Remove and Launch).
+
+Why the two were not merged (checked, identifiers read in the container):
+
+- Mageia: `rpm -q firefox`: firefox-153.8.0-1.mga10; `rpm -q --provides
+  firefox`: "application(firefox.desktop)" and no "metainfo()"; `rpm -ql
+  firefox`: `/usr/share/applications/firefox.desktop` (Name=Firefox,
+  Icon=firefox), no metainfo file. So the PackageKit backend has no
+  application to merge: only a package.
+- Flathub: `appstreamcli get org.mozilla.firefox` (as the user, Flathub
+  added for the user): "Identifier: org.mozilla.firefox", "Bundle:
+  flatpak:app/org.mozilla.firefox/x86_64/stable".
+- The merge (`ResourcesProxyModel::removeDuplicates`) compares the AppStream
+  identifiers of applications. Lot 11 linked the two with a line of
+  `emporium-same-applications.txt` (`org.mozilla.firefox =
+  package:firefox`), which only made the page of Flathub say that the
+  package was installed and link to the page of the bare package: the two
+  pages of the report.
+- KColorChooser works because its RPM has a metainfo file: PackageKit has
+  an application with the same identifier as Flathub.
+- The AppStream pool of the PackageKit backend also reads the catalogs of
+  the Flatpak remotes (a line of debug, removed since: 5144 components with
+  Flathub added for the user, `org.mozilla.firefox` among them, without a
+  package name; PackageKit drops such components).
+
+Test written first (rule 19), failed on `041fff14a` (checked): the scenario
+`installed-source` (KColorChooser, lot 12) became a component,
+`tools/tests/real/InstalledSource.qml`, and `installed-firefox.qml` runs it
+for Firefox: new scenario `installed-firefox` of `tools/check-real.sh`
+(firefox installed as an RPM, Flathub added for the user). "MISMATCH: the
+search lists Firefox once, from Mageia and installed: "Firefox from Flathub
+(user)"", 6 of 7 checks; `installed-source` still passed (7 checks: two were
+added, the name of the page and "can be launched").
+
+Fix:
+
+- `PackageAliases.h`, `adopt()` (new): once the pool is loaded, a component
+  that has no package, in a pool where no component of the same identifier
+  has one, and that the table links to exactly one package, gets that
+  package (written into the table of lot 12, `InstalledMetainfo::table()`,
+  which `InstalledMetainfo::packageNames()` already reads). PackageKit then
+  has an application "Firefox" from Mageia, described by the catalog of
+  Flathub (name, author, icon, description, screenshots), installed or
+  not; it is merged with the one of Flathub like KColorChooser. Bounded (64
+  applications), logged at info level ("PackageAliases:
+  "org.mozilla.firefox" has no package in the catalog of the distribution -
+  the table gives it the package "firefox""). On the bench the same happens
+  for thunderbird, gimp and krita, the three other lines of the table.
+- `PackageAliases.h`, `desktopIds()` and `firstService()` (new): to launch
+  it, the desktop files the description names are tried first
+  ("org.mozilla.firefox.desktop", the one of Flathub), then the one named
+  like the package ("firefox.desktop", the one of the RPM).
+- `ForeignCatalogs.h` (new): which Flatpak remotes have a catalog on disk;
+  added to the stamp that `PackageKitBackend::reloadCatalogIfChanged()`
+  compares, so that a catalog that appears or goes away makes the pool load
+  again the next time the package lists are refreshed.
+- KDE's files, one line each: `PackageKitBackend.cpp` (the call to
+  `adopt()`, and `ForeignCatalogs::stamp()` in the stamp),
+  `AppPackageKitResource.cpp` (`firstService()` in `invokeApplication()`).
+- The message of lot 11 ("… is already installed from Mageia (package …)",
+  with its button) stays in `SoukApplicationPage.qml` for the case where no
+  catalog describes the application; with Flathub added it no longer
+  shows for Firefox.
+
+Checked, with the fix:
+
+- `DuplicateKeyTest` (`testFirefoxGetsThePackageOfMageia` with the real
+  identifiers and the shipped table, `testAdoptBadInput`,
+  `testDesktopFileOfThePackage`) and `ForeignCatalogsTest` (new): pass.
+- `tools/check-real.sh selection-without-flathub installed-firefox
+  installed-source selection-with-flathub` (as root): "4 passed".
+  `installed-firefox`: "the two sources are Mageia (installed) and Flathub:
+  "Firefox from Flathub (user); Firefox from Mageia (installed)"", "page of
+  Firefox shows the source Mageia (installed) - main button: Remove - can
+  be launched: true", 7 checks.
+- Two expectations of lot 12 changed on purpose. `selection-with-flathub`:
+  the card of Firefox (installed as an RPM) now shows the application of
+  Mageia; it expected Flathub, which was the defect. Thunderbird, GIMP and
+  Krita, not installed, still show Flathub. `selection-without-flathub` now
+  removes Flathub first: with a catalog of Flathub left on the disk,
+  PackageKit alone already shows "Firefox" with its description, and the
+  scenario is about the bare package.
+- `tools/check.sh` (user `tester`): "All checks passed" (qmllint 58 files,
+  none new; 14 unit tests; 27 keyboard paths). `tools/check-cpp.sh`: "All
+  C++ checks passed" (29 files).
+
+Limits:
+
+- The pool is loaded when the program starts. When Flathub is added while
+  Emporium runs (or its catalog is downloaded for the first time a few
+  seconds after the start), Firefox still shows as before until the pool
+  is loaded again. The stamp of `ForeignCatalogs.h` is there for that, but
+  what was tried to trigger the comparison right away did not work
+  (`ResourcesModel::fetchingChanged` is never emitted in Discover 6.5.6;
+  `fetchingUpdatesProgressChanged` did not come after the catalog was
+  written: scenario run with Flathub added just before the start, 6 of 7
+  checks failed). Not verified: that F5 after adding Flathub is enough. A
+  restart is. The scenarios download the catalog before they start the
+  program (`flatpak update --appstream`).
+- Without any catalog that describes it (no Flathub), Firefox is still a
+  bare package: nothing describes it on the machine.
+- The description is the one Mozilla wrote for Flathub, in English (lot
+  11). Launching was checked as "the page can launch" and by the unit
+  test of the order of the desktop files, not by starting Firefox (no
+  display).
+- Not verified: thunderbird, gimp and krita installed as RPMs (the same
+  code; only Firefox was installed on the bench); the look of the page.
+
+### Point 4 of lot 13: the question about where Flatpak applications go
+
+Owner's report (15 Dec.): the question "Où installer les applications
+Flatpak" keeps the last choice: after "Pour tout l'ordinateur", that choice
+is preselected, under a text that recommends "Pour moi seulement".
+
+Test written first, failed on `bd9825785` (checked, test backend): the
+keyboard path "Sources: Flathub is one switch…" of
+`tools/tests/interactions.qml` now answers "For the whole computer" once,
+removes Flathub and asks again: "step 8: "For me only" is chosen again,
+although the last answer was "For the whole computer"".
+
+Fix: `SoukSourcesPage.qml`, `onOpened` of the dialog: "For me only" is
+checked and has the keyboard focus each time, whatever the setting says.
+The setting is still written when the dialog is accepted.
+
+Found, not fixed: in that path, after the question is answered a second
+time in the same visit of the page, the keyboard focus is on the window
+and not on the switch of Flathub (the first time it is on the switch).
+Seen with the test backend only; the cause was not looked for. The path
+checks the focus after the first answer, as before.
+
+### Point 5 of lot 13: the message of a removed Flatpak that left data
+
+Owner's report (15 Dec.): the message "… n'est plus installé, mais ses
+réglages et ses données sont encore sur cet ordinateur" is to stay as it
+is (text and blue frame), but right under the header of the page, before
+the tiles "Version" and "Licence", instead of under the screenshots.
+
+That message is one of the objects a source adds to the page of an
+application (`AbstractResource::topObjects`; for Flatpak:
+`FlatpakRemoveData.qml` and the other files of `s_topObjects` in
+`FlatpakResource.cpp`). `SoukApplicationPage.qml` loaded them under the
+screenshots, where Discover has them.
+
+Test written first, failed on `68dbba593` (checked, test backend): new
+keyboard path "Application page: the messages of the source are right
+under the header, above the tiles (Version, License) and the screenshots":
+"step 2: the messages come before the tiles". The dummy backend has such an
+object too (`DummyTop.qml`).
+
+Fix: the block that loads these objects moved up in
+`SoukApplicationPage.qml`, between the message of lot 11 (an installed
+package) and the tiles. All the messages of a source move, not only this
+one: they are warnings and offers that concern the application as a
+whole. The scenario `flatpak-remove-data` also checks that the real
+message is above the tiles.
+
+### Point 6 of lot 13: the Sources page
+
+Owner's request (15 Dec.): "Ajouter une source…" (Flatpak) on the simple
+page too, not only in "Paramètres avancés" (the owner's example: the
+Flatpak repository of another of their projects); and no "Voir les
+applications" on the line of Flathub, judged useless.
+
+Test written first, failed on `1b294db6b` (checked, test backend): new
+keyboard path "Sources: "Add Source" for Flatpak is on the simple page too:
+Tab and Space open it, typing and Return add the repository; the line of
+Flathub has no "View Applications" button": "step 3: the line of Flathub
+has no "View Applications" button".
+
+Change, in `SoukSourcesPage.qml`:
+
+- the card of Flatpak ends with "Add Source…" (the string of Discover,
+  rule 11) and its description of lot 12 ("Another Flatpak repository, from
+  its address or from a .flatpakrepo file."); it opens the dialog of lot 12
+  (`SoukAddFlatpakRepoDialog.qml`). Shown when the backend can add sources.
+- the button "View Applications" of the line of Flathub is gone. The other
+  sources keep theirs (`SoukSourceDelegate.qml`).
+
+### Point 7 of lot 13: the rows of the search results
+
+Owner's request (15 Dec.): the rows of the results stretch to the edge of
+the window; "des tuiles, ou des lignes qui ne s'étirent pas jusqu'au bord".
+
+Choice, as the brief asked: the smallest change. The rows stay rows, with
+a maximal width, centred. Tiles are not introduced here: a choice between
+a list and tiles is planned for the Installed page in lot 14, and the two
+should be decided together.
+
+- The width: 50 grid units (`maximumRowWidth` of `ApplicationsListPage.qml`),
+  about 900 pixels with the default font; narrower windows are not
+  changed.
+- Where: the default rows of `ApplicationsListPage.qml`, that is the search
+  and the list of a category. The Installed page has its own rows
+  (`SoukInstalledDelegate.qml`) and keeps them as they are until lot 14.
+- How: a card in a `Kirigami.CardsListView` takes the width of its list
+  (`width: ListView.view.width - leftMargin - rightMargin` in
+  `templates/AbstractCard.qml` of Kirigami, read in the container); the
+  row now sets its own width and its `x`. A first try with the margins of
+  the list did not move the rows when the window was resized (the list
+  keeps the position it had).
+
+Test written first, failed on `b431cbb63` (checked, test backend): new
+keyboard path "Search: on a wide window the rows of the results keep a
+maximal width and are centred; on a narrow one they take the width":
+"step 2: the row is not wider than the maximal width of the page: 1847 for
+undefined" (window 1900 wide).
+
+### Points 4 to 9 of lot 13: checks
+
+Each point was first run alone with the keyboard paths (test backend) or
+its scenario (real backends), as its section says. Then, on the whole:
+
+- `tools/check.sh --screenshots` (user `tester`), with points 4 to 9: "All
+  checks passed" (qmllint 58 files, none new; 14 unit tests; 9 headless
+  starts; 31 keyboard paths; identity; screenshots in light and dark).
+  `tools/check-cpp.sh`: "All C++ checks passed".
+- The pictures of the pages changed on purpose were looked at and are in
+  `docs/screenshots/`: `search-*` and the new `search-narrow-*` (rows of 50
+  grid units in the middle of a wide window; the whole width on a narrow
+  one), `category-*`, `sources-*`, `sources-busy-*`, `sources-narrow-*`
+  ("Add Source…" in the card of Flatpak, no "View Applications"),
+  `application-*`, `application-narrow-*`, `application-installed-*` (the
+  message of the source right under the header). The other pictures were
+  not taken from that run: every run rewrites them all.
+- Looking at `search-light.png` found a defect of the first fix of point 7:
+  only the current row was centred (a list places its rows itself, so the
+  position set on a row only held for that one). The keyboard path was
+  extended to every row on screen, failed ("its middle is at 466 of 1900",
+  `090204e7d`), and the fix now uses the insets and paddings of the row.
+- A new keyboard path must not open the page of an application right after
+  the path of a plain package: the known binding loop of Kirigami Addons
+  (lot 12) then fails `tools/check.sh`. The path of point 5 was moved up
+  for that.
+- At the end of the lot, on the last code of the program (`539a499a4`;
+  the commits after it only change test scripts and documents), in the
+  bench:
+  `tools/check.sh` (user `tester`): "All checks passed" (14 unit tests, 31
+  keyboard paths); `tools/check-cpp.sh`: "All C++ checks passed";
+  `tools/check-real.sh` (as root, every scenario): "21 passed, 0 failed".
+  A full run made one commit earlier had failed on `installed-source`
+  alone ("19 passed, 1 failed"): point 8 says why, and what changed.
+- The CI of the pull request, for what the bench did not run (the
+  sanitizers and the coverage): see the description of pull request 15 for
+  the last commit.
+
+
+### Point 8 of lot 13: the icon of KColorChooser from Mageia
+
+Owner's report (15 Dec., from the screenshots): KColorChooser, source
+Mageia, shows the generic icon of a package instead of its own.
+
+Why (checked): the application is known to PackageKit through the metainfo
+file of its RPM only (lot 12: Mageia's catalog does not list it), and
+`/usr/share/metainfo/org.kde.kcolorchooser.appdata.xml` has no `<icon>`
+(`grep "<icon"`: nothing): icons are added to a catalog by its generator.
+`AppPackageKitResource::resolveIcon()` then falls back to
+"package-x-generic". The desktop file of the RPM,
+`/usr/share/applications/org.kde.kcolorchooser.desktop`, says
+"Icon=kcolorchooser".
+
+Test written first, failed on `3cc13b77d` (checked, real PackageKit): the
+scenario `installed-source` expected the line of the log that states the
+decision: "MISMATCH: the icon is the one of the installed desktop file".
+That expectation then moved to a scenario of its own, `installed-icon`
+(`tools/tests/real/installed-icon.qml`: kcolorchooser installed as an RPM,
+no Flathub, PackageKit alone). In `installed-source` Flathub is added, and
+with its catalog on the disk the page can take the icon from that catalog
+instead (the right icon too, but without the line): a full run of
+`tools/check-real.sh` failed on it once ("19 passed, 1 failed").
+
+Fix:
+
+- `InstalledDesktopIcon.h` (new): when the metadata gave the generic icon,
+  the installed desktop file is looked for (the desktop files the metadata
+  names, then the one named like the package: `PackageAliases::firstService()`
+  of point 3) and its `Icon` is used when it is the name of an icon that
+  the theme has (`PackageAliases::desktopFileIconName()`: a path is not
+  followed). Logged at info level.
+- `AppPackageKitResource.cpp` (KDE's file): one line in `resolveIcon()`.
+
+Checked, with the fix: `tools/check-real.sh installed-icon
+installed-source`: "2 passed"; the log of `installed-icon` has
+"InstalledDesktopIcon: the metadata of "kcolorchooser" has no icon - using
+"kcolorchooser" of "org.kde.kcolorchooser.desktop"". `DuplicateKeyTest`
+(`testDesktopFileIcon`: the real names, a path, shell characters, too
+long): passes.
+
+Not verified: the picture itself on a real screen (a script cannot read
+which picture an icon shows; it is on the list of "Lot 13 acceptance
+test"). An application that is not installed has no desktop file: it keeps
+the icon of its metadata, or the generic one.
+
+### Point 9 of lot 13: three findings of the log
+
+(a) The icon of Flathub taken for a local path
+("/home/vertours/Emporium/https:/dl.flathub.org/repo/logo.svg", dozens of
+lines).
+
+- Cause, read in `SoukApplicationPage.qml`: the icon of a source
+  (`sourceIcon`) is the name of an icon of the theme for most sources and
+  an address for a Flatpak remote that has a logo (Flathub:
+  `https://dl.flathub.org/repo/logo.svg`). Two places gave it as
+  `icon.name`: the button of the choice of the source and the entries of
+  its menu. A name that is not in the theme is then tried as a file,
+  relative to the current directory.
+- Not reproduced on the bench (no log of the scenarios has "logo.svg":
+  without a real display that icon is not loaded). The test is therefore
+  on the decision: new keyboard path "Application page: an icon given as an
+  address stays an address; the page of a plain package hides its links",
+  failed on `3cc13b77d` ("Property 'iconName' of object
+  SoukApplicationPage is not a function").
+- Fix: `iconName()` and `iconAddress()` of the page: anything with a "/" is
+  an address and goes to `icon.source`, the rest to `icon.name`.
+- Outward effect (rule 13): the logo is then really downloaded from
+  `dl.flathub.org` when the button or the menu shows it. That host was
+  already contacted for the same picture by the rows of the lists
+  (`ApplicationDelegate.qml`, from Discover); `docs/PRIVACY.md` now says so.
+- Not verified: that the lines are gone on the owner's machine.
+
+(b) The filter "*.flatpakrepo" of the file chooser "not found"
+(KFileFilterCombo).
+
+- Reproduced on the bench (a script opens the dialog of lot 12 and presses
+  "Choose a File…"; `QT_QPA_PLATFORMTHEME=kde`, offscreen):
+  "kf.kio.filewidgets.kfilefiltercombo: KFileFilterCombo::setCurrentFilter:
+  Could not find file filter KFileFilter(MIME patterns: QList() File
+  patterns: QList("*.flatpakrepo") label: "Flatpak repository files")".
+- The syntax of the filter is right. Read in
+  `plasma-integration-6.5.5-1.mga10.src.rpm`
+  (`kdeplatformfiledialoghelper.cpp`, `qtFilterToKFileFilter()`): "Name
+  (*.ext)" gives the label "Name" and the pattern "*.ext", which is what
+  the message shows. Read in `kio-6.22.0-1.mga10.src.rpm`
+  (`kfilefiltercombo.cpp`): the message is printed when the filter asked
+  for is not among the filters of the dialog.
+- Five variants were opened one after the other on the bench: the filter
+  as it is, the pattern alone, two filters, no filter at all, and the
+  filter with `selectedNameFilter.index: 0`. All five print the message;
+  without any filter it names "All Files". So any `FileDialog` of Qt Quick
+  Dialogs prints it with the KDE file dialog: the filter is selected
+  before the dialog has been given its filters (deduced from
+  `initializeDialog()`, which sets the filters and then selects the first
+  one; the source of Qt Quick Dialogs was not read).
+- Decision: nothing is changed. The filter is correct and the brief's
+  remedy (its syntax) does not apply; the message comes from Qt and KDE
+  code that Emporium does not ship. Not verified on a real screen: that the
+  dialog only lists `.flatpakrepo` files (it is in "Lot 13 acceptance
+  test").
+
+(c) QML binding loops.
+
+- "ColumnLayout of `SoukApplicationPage.qml` near line 916": a file of
+  Emporium. That line is the section of the links at the bottom of the
+  page (`git show c2ee35e7b:discover/qml/SoukApplicationPage.qml`, line
+  915). It counted its buttons with their `visible`, and a button is not
+  visible while the section is hidden: the section depended on itself.
+  Reproduced on the test backend by opening the page of a plain package
+  (`dummy://techie0`): "SoukApplicationPage.qml:939:9: QML ColumnLayout:
+  Binding loop detected for property "visible"", 5 times, and the keyboard
+  path above failed at "the count does not depend on what is shown: got
+  "0", expected "5"". Fix: the count reads the addresses of the links.
+  With the fix the path passes and the log has no such line;
+  `tools/check.sh` fails on any QML binding loop that is not on its list.
+- `AddonsView` ("SoukApplicationPage.qml:1013:5: QML AddonsView: Binding
+  loop detected for property "y"" and "implicitHeight", with
+  `kirigami/templates/OverlaySheet.qml:117` and `:139`): `AddonsView.qml`
+  is a file of KDE that Emporium does not change (`git diff v6.5.6 --
+  discover/qml/AddonsView.qml`: nothing), and the loop is inside the
+  `OverlaySheet` of Kirigami. Seen in the logs of the bench too (16 and 8
+  lines in one run of the scenarios); on the list of known warnings of
+  `tools/qml-log.sh` since lot 6. Not fixed.
+- `CarouselInlineView`: `CarouselInlineView.qml` is a file of KDE that
+  Emporium does not change either (same `git diff`: nothing). Not
+  reproduced on the bench: no log of the keyboard paths or of the
+  scenarios has a binding loop that names it (the applications of the test
+  backend have no screenshot to load; the scenarios have no display).
+  Another line from it was seen twice in `installed-firefox`, once on the
+  bench and once in the CI (job `coverage` on `539a499a4`, which failed on
+  it although the script passed its 7 checks):
+  "CarouselInlineView.qml:90: Error: Invalid write to global property
+  "model" (exception occurred during delayed function evaluation)". Line
+  90 is a hack of Discover that sets the model of the list two turns of
+  the event loop after the page is created; the page is sometimes gone by
+  then, when Emporium replaces the source shown right after the page
+  opens. Not fixed (a file of KDE); the line is on the list of known
+  warnings of `tools/check-real.sh`, with this reason.
+
+### Point 10 of lot 13: the password, option 3
+
+The owner chose option 3 of `docs/POLKIT.md` (15 Dec.): keep the
+authorisation for one hour (option A, `packaging/polkit/polkitd.conf.example`,
+`ExpirationSeconds=3600`), per machine, never shipped by default. No system
+file was changed on the bench or anywhere else for this point.
+
+Written in `docs/POLKIT.md` (in French): the decision, where polkit reads
+the setting, how to apply it, check it and undo it on one machine
+(`systemctl restart polkit`; no package is needed, polkit 127 is part of
+Mageia 10).
+
+What was checked, and how (the source package of Mageia 10,
+`polkit-127-3.1.mga10.src.rpm`, read in the container):
+
+- `src/polkitbackend/polkitd.c`, `parse_expiration_seconds()`: the key
+  `ExpirationSeconds` of `[Polkitd]` is looked for in
+  `/etc/polkit-1/polkitd.conf`, then `/run/polkit-1/polkitd.conf`, then
+  `/usr/share/polkit-1/polkitd.conf`; the first file that has the key wins
+  (`load_key_from_config_file()` answers "no" for a missing file and for a
+  missing key). `docs/man/polkitd.conf.xml` says the same order, with
+  `/usr/lib/polkit-1/polkitd.conf` as the third file: the code and the
+  package of Mageia (`rpm -ql polkit`: `/usr/share/polkit-1/polkitd.conf`,
+  whose only key is commented out) say `/usr/share`.
+- The question of the brief: can a file of `/etc` be added without
+  overwriting the one of the administrator? No. There is no drop-in
+  directory: one file, `/etc/polkit-1/polkitd.conf`, which is the
+  administrator's. On a fresh image it does not exist (`ls /etc/polkit-1/`:
+  `rules.d` only). What can be added without touching it is
+  `/run/polkit-1/polkitd.conf`, which is only read when the file of `/etc`
+  is missing or has no such key.
+- `src/programs/pkcheck.c`: `pkcheck --list-temp` prints the kept
+  authorisations with a line "expires:"; it is the check proposed to the
+  owner.
+
+Not verified: everything that needs a real session (the effect of the
+setting, `pkcheck --list-temp`, what restarting polkit does to an open
+password window). It is in "Lot 13 acceptance test".
+
+Proposal for the RPM of V1 (not done, the owner decides):
+
+1. Preferred: an optional sub-package, for instance
+   `emporium-polkit-keep`, that nothing requires or recommends. It ships
+   one file, `/usr/lib/tmpfiles.d/emporium-polkit-keep.conf`, with a line
+   that creates `/run/polkit-1/polkitd.conf` at boot (`[Polkitd]`,
+   `ExpirationSeconds=3600`), and runs `systemd-tmpfiles --create` on it
+   and `systemctl try-restart polkit` when it is installed and removed.
+   `/etc` is never written: an administrator who has their own
+   `/etc/polkit-1/polkitd.conf` with the key keeps their value, and
+   removing the sub-package undoes everything. Not verified: that polkitd
+   reads the file of `/run` on a real machine (read in its code only), and
+   the order of the services at boot.
+2. Alternative: the same sub-package owns `/etc/polkit-1/polkitd.conf` as
+   `%config(noreplace)`. Simpler to see for an administrator, but it is
+   their file: when one exists already, rpm keeps it and writes a
+   `.rpmnew` next to it, so the option is silently not applied, and two
+   packages could never ship that file.
+3. In both cases the description of the sub-package says what
+   `docs/POLKIT.md` says: the setting is for every program that uses
+   polkit, for one hour after a password.
+
+### Lot 13 acceptance test
+
+For the owner, in the Mageia 10 VM with a Plasma session, on
+`claude/lot13-recette` (`tools/build-mageia.sh`, then `tools/build-mageia.sh
+run`). Only what the CI cannot see: the real password window, the look on
+a real screen, and D4. One line per point: the gesture, then what is
+expected. **Not run yet.**
+
+- [ ] 1. Start the installation of an RPM (kmines). While the password
+      window is open: the Cancel button of Emporium is grey and a click on
+      it does nothing. Close the password window with its own "Annuler":
+      nothing is installed, the Install button is back; `systemctl status
+      packagekit` shows no crash. Same on the Updates page with "Tout
+      mettre à jour", if an update asks for the password.
+- [ ] 2. Updates, "Tout mettre à jour" with RPM updates pending: the line
+      at the bottom says "Tâches" without a percentage while no percentage
+      is known, then "Tâches (n %)". Its bar, without a value, is drawn by
+      Breeze over the whole width with moving stripes: say whether that
+      still reads as "full" (a bar of Emporium's own is the alternative).
+- [ ] 3. With Flathub added and the firefox RPM installed, start Emporium
+      again, search "firefox": one "Firefox", marked as installed. Its page:
+      "De Mageia", "Supprimer", "Lancer" (which starts Firefox), and the
+      source button lists Flathub. No page "firefox / Auteur inconnu" any
+      more. (Right after adding Flathub, before a restart, the two pages
+      are still there: known limit.)
+- [ ] 4. Sources: turn Flathub off, on, choose "Pour tout l'ordinateur";
+      off, on again: "Pour moi seulement (recommandé)" is the one selected.
+- [ ] 5. Install a Flatpak, start it once, remove it: the blue message "…
+      n'est plus installé, mais ses réglages et ses données sont encore sur
+      cet ordinateur" is right under the header of the page, above
+      "Version" and "Licence".
+- [ ] 6. Sources, card "Flatpak": "Ajouter une source…" is there; type the
+      address of the `.flatpakrepo` of the other project, "Ajouter": it is
+      listed. "Choisir un fichier…": the file chooser only lists
+      `.flatpakrepo` files. The line "Flathub" has no "Voir les
+      applications" button.
+- [ ] 7. Search (a word with many results), window maximised: the rows are
+      in the middle, not stretched to the edges; same in a category.
+      Narrow window: the rows take the width.
+- [ ] 8. The page of KColorChooser installed from Mageia shows the icon of
+      KColorChooser, not the grey package.
+- [ ] 9. Start from a terminal (`QT_FORCE_STDERR_LOGGING=1
+      tools/build-mageia.sh run`), open the page of an application of
+      Flathub that Mageia has too, and the page of a plain package: no line
+      with "https:/dl.flathub.org/repo/logo.svg", no "ColumnLayout: Binding
+      loop detected for property "visible"". (Lines about "AddonsView" and
+      "KFileFilterCombo" are expected: point 9 above.)
+- [ ] 10. Option 3 of the password: follow "Choix retenu" of
+      `docs/POLKIT.md` (apply, `pkcheck --list-temp`, wait 6 minutes,
+      install again without a password), then, if wanted, "Revenir en
+      arrière".
+- [ ] D4. Maximise the window, remove an application from Installed: the
+      window stays maximised (never checked on a real machine).
+
+A point that fails becomes an automatic test first when a machine can see
+it (rule 19).
 
 ## Quality lot (15 Dec.)
 
@@ -488,11 +1288,12 @@ real session shows how many windows that makes.
 - [ ] 1. Install an RPM (kmines): one password window. Remove it right
       after: one more window, or none once the option chosen in
       `docs/POLKIT.md` is in place.
-- [ ] 2. Start another installation and close the password window with
-      its own "Annuler": nothing is installed, the Install button is back.
-      (Pressing the Cancel of Emporium while that window is open is point 1
-      of lot 13 in `ROADMAP.md`: a known defect, not part of this list
-      until it is fixed.)
+- [ ] 2. Start another installation: while the password window is open,
+      the Cancel button of Emporium is grey and a click on it does nothing
+      (lot 13, point 1: before, that click made packagekitd crash). Close
+      the password window with its own "Annuler": nothing is installed, the
+      Install button is back, and `systemctl status packagekit` shows no
+      crash.
 - [ ] 3. Sources, "Logiciels non libres et codecs" on: one window for the
       four repositories, and the sign of work shows behind it. Off: no
       window.
@@ -2611,6 +3412,24 @@ decisions; both were set to the most conservative choice.
 
 ## Things that cost time (do not rediscover)
 
+- Lot 13: in a `ListView`, the `x` set on a delegate only holds for the
+  current item; use the insets and paddings of the row, or the margins of
+  the list. `availableWidth` is a FINAL property of a Qt Quick control: a
+  delegate cannot declare one ("Cannot override FINAL property", and the
+  whole page then fails to load).
+- Lot 13: `emporium --test` wants an absolute path for its script; a
+  relative one is read as a web address ("error loading test
+  QUrl("http://tools/…")").
+- Lot 13: with PackageKit alone (`--backends packagekit-backend`), a
+  catalog of Flathub left on the disk by an earlier run changes what
+  PackageKit shows (point 3) and can leave the Updates page on "Up to date"
+  (point 2, "Found, not fixed"): a scenario of PackageKit alone starts with
+  `flathub_state none`.
+- Lot 13: once in the CI, `pkgcli refresh` failed before any scenario
+  ("Error calling StartServiceByName for org.freedesktop.PackageKit:
+  Timeout was reached", job `coverage` on `d27fb2541`): packagekitd did not
+  start within the time D-Bus gives. `tools/check-real.sh` now tries three
+  times.
 - Fixed on 15 Dec. (quality lot): the program and its session bus no longer
   write to the same log (`SESSION_SHELL` in `tools/qml-log.sh`; the bus
   writes to `<log>.session`). It cut a line in two again in a run of
@@ -2745,10 +3564,10 @@ scratch tree; the other steps were never run as a whole.
 | `CMakeLists.txt` (root) | `WITH_KCM` and `WITH_NOTIFIER` off by default |
 | `discover/CMakeLists.txt` | program name, desktop and metainfo files, icon, no `snap:` and `apt:` handlers; includes `EmporiumVersion.cmake` |
 | `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews` and `flatpakForAllUsers` saved when changed; `restore()` keeps the maximised state; `openApplication()` does not open a plain package in place of the application; with `--test`, `Qt.exit(code)` of the script ends the program with that code (one `connect` in `DiscoverTestExecutor`, quality lot) |
-| `libdiscover/backends/PackageKitBackend/PKTransaction.cpp` | removal asks for confirmation only when other applications go too, with a text for beginners; raw status logged at debug level; four one-line calls into `CancelOutcome.h` (when Cancel is allowed, what a "cancelled" transaction really did) |
+| `libdiscover/backends/PackageKitBackend/PKTransaction.cpp` | removal asks for confirmation only when other applications go too, with a text for beginners; raw status logged at debug level; four one-line calls into `CancelOutcome.h` (when Cancel is allowed, what a "cancelled" transaction really did); two calls into `ProgressPolicy.h` in place of the made-up 50 % (lot 13) |
 | `libdiscover/DiscoverBackendsFactory.cpp` | `--test` with `--backends` uses the backends named instead of the dummy one (one condition) |
 | `libdiscover/backends/DummyBackend/DummyTransaction.cpp` | one call into `DummyHold.h`: transactions paced for the keyboard paths when `EMPORIUM_DUMMY_PHASE_MS` is set |
-| `libdiscover/backends/PackageKitBackend/PackageKitUpdater.cpp` | progress per package logged at debug level |
+| `libdiscover/backends/PackageKitBackend/PackageKitUpdater.cpp` | progress per package logged at debug level; four one-line calls into `CancelOutcome.h` (when the Cancel of the Updates page is allowed, lot 13); one call into `ProgressPolicy.h` (lot 13) |
 | `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.h` | overall progress weighted by download size (`FlatpakProgress.h`); operations logged at debug level |
 | `libdiscover/backends/FlatpakBackend/FlatpakSourcesBackend.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakSourcesBackend.h` | `syncRemotes()` declared, its body in `FlatpakRemotesSync.h` (included at the end of the `.cpp`); the switch of a remote loads its applications when it is turned on and unloads them when it is turned off (Discover did the opposite: one `!`); a local `.flatpakrepo` file: the answer is listened to before the file is read (two statements swapped) |
 | `libdiscover/backends/FlatpakBackend/qml/FlatpakRemoveData.qml` | the button that deletes the data left by a removed application is one verb, and the sentence above it names what is deleted (two strings of the `emporium` domain) |
@@ -2756,7 +3575,7 @@ scratch tree; the other steps were never run as a whole.
 | `libdiscover/backends/FlatpakBackend/CMakeLists.txt` | `FlatpakScopeGlue.cpp` |
 | `discover/qml/TransactionProgressIndicator.qml` | `busy`: frame at 0 %, sliding segment, light over the bar |
 | `discover/qml/InstallApplicationButton.qml` | the indicator is `busy` while the task runs; Cancel follows `isCancellable` (no assignment to `enabled`), can be reached with Tab and keeps the keyboard focus of the button it replaces |
-| `discover/qml/ProgressView.qml` | the bar is indeterminate while a task runs at 0 % |
+| `discover/qml/ProgressView.qml` | the bar is indeterminate while a task runs at 0 %, and the line then says "Tasks" without a percentage; same bar for each task of the list (lot 13) |
 | `discover/qml/DiscoverInlineMessage.qml` | the icon of a message about work in progress (`view-refresh`) turns |
 | `discover/qml/ApplicationDelegate.qml` | no Install button in list rows, only the progress of a running task |
 | `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.cpp` | compares the Tainted and Nonfree media of urpmi with the dnf repositories, warning with "Enable for Emporium" (`UrpmiMedia.h`); the log line when there is nothing to align comes from `UrpmiMedia::nothingToAlign()` |
@@ -2764,15 +3583,15 @@ scratch tree; the other steps were never run as a whole.
 | `discover/FeaturedModel.cpp`, `discover/FeaturedModel.h` | the featured applications are the local selection file; `selection` property; vendor file `emporium/featuredurlrc` |
 | `discover/autotests/CMakeLists.txt` | `SelectionParserTest` |
 | `discover/discoversettings.kcfg` | `showReviews`, `flatpakForAllUsers` |
-| `discover/qml/ApplicationsListPage.qml` | `listDelegate` alias |
+| `discover/qml/ApplicationsListPage.qml` | `listDelegate` alias; `maximumRowWidth`: the default rows keep a maximal width and are centred (lot 13) |
 | `discover/main.cpp` | `KAboutData`: identity, version of Emporium (`EmporiumVersion.h`); "Based on KDE Discover" also as `otherText` |
 | `discover/qml/Navigation.qml` | window type, application page, category page, no stars in lists while reviews are off |
 | `discover/qml/qmldir` | `SoukWindow`, `SoukCategories`, `SoukSourceLabels` |
 | `discover/resources.qrc` | the `Souk*.qml` files |
-| `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists; one call into `PackageAliases.h` when an application is asked by its identifier; `InstalledMetainfo::packageNames(component)` in the five places that read `component.packageNames()`, and one call to `InstalledMetainfo::resolve()` once the pool is loaded |
+| `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists; one call into `PackageAliases.h` when an application is asked by its identifier; `InstalledMetainfo::packageNames(component)` in the five places that read `component.packageNames()`, and one call to `InstalledMetainfo::resolve()` once the pool is loaded; one call to `PackageAliases::adopt()` there too, and `ForeignCatalogs::stamp()` added to the stamp of the catalog (lot 13) |
 | `libdiscover/backends/PackageKitBackend/PackageKitBackend.h` | same |
 | `libdiscover/backends/PackageKitBackend/PackageKitResource.cpp` | the icon of a package without AppStream metadata is the icon of the theme named like the package when there is one (one call into `PackageAliases.h`) |
-| `libdiscover/backends/PackageKitBackend/AppPackageKitResource.cpp` | one call into `InstalledMetainfo.h` (the package found for a metainfo file is among the packages of the application) |
+| `libdiscover/backends/PackageKitBackend/AppPackageKitResource.cpp` | one call into `InstalledMetainfo.h` (the package found for a metainfo file is among the packages of the application); one call into `PackageAliases.h` to launch the application (the desktop file named like the package is tried too, lot 13); one call into `InstalledDesktopIcon.h` (the icon of the installed desktop file when the metadata has none, lot 13) |
 | `libdiscover/CMakeLists.txt` | installs `emporium-same-applications.txt` |
 | `libdiscover/appstream/OdrsReviewsBackend.cpp` | no ratings fetched while reviews are off |
 | `libdiscover/appstream/AppStreamUtils.cpp` | `appstreamIds()` also returns the other identifiers of the same application |

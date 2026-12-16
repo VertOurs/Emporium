@@ -184,6 +184,20 @@ DiscoverPage {
     readonly property alias licensesDialog: licensesDialog
     readonly property alias contentRatingDialog: contentRatingDialog
 
+    // Emporium (lot 13): a source names its icon in the theme ("flatpak-discover") or gives the
+    // address of a picture (Flathub: "https://dl.flathub.org/repo/logo.svg", which Flatpak reads
+    // in the description of the remote). Given as a name, an address was looked for as a file
+    // of the current directory (owner's log of 2026-12-15, dozens of lines).
+    function iconIsAddress(icon: string): bool {
+        return icon.includes("/");
+    }
+    function iconName(icon: string): string {
+        return iconIsAddress(icon) ? "" : icon;
+    }
+    function iconAddress(icon: string): string {
+        return iconIsAddress(icon) ? icon : "";
+    }
+
     // A caption of Emporium when it is translated (French), otherwise the
     // label of Discover without its colon
     function caption(own: string, english: string, upstream: string): string {
@@ -259,7 +273,8 @@ DiscoverPage {
             text: model.availableVersion
                 ? i18n("%1 - %2", model.displayOrigin ?? "", model.availableVersion)
                 : model.displayOrigin ?? ""
-            icon.name: model.sourceIcon ?? ""
+            icon.name: appInfo.iconName(model.sourceIcon ?? "")
+            icon.source: appInfo.iconAddress(model.sourceIcon ?? "")
             checkable: true
             checked: resource !== null && appInfo.application === resource
             onTriggered: {
@@ -535,7 +550,8 @@ DiscoverPage {
 
                         visible: originsMenuAction.visible
                         text: originsMenuAction.text
-                        icon.name: appInfo.application.sourceIcon
+                        icon.name: appInfo.iconName(appInfo.application.sourceIcon)
+                        icon.source: appInfo.iconAddress(appInfo.application.sourceIcon)
                         Accessible.role: Accessible.ButtonMenu
 
                         onClicked: originsMenu.popup(originsButton, 0, originsButton.height)
@@ -584,8 +600,90 @@ DiscoverPage {
             }
         }
 
+        // Emporium (lot 13): the messages of the source of the application ("… is no longer
+        // installed, but its settings and data are still on this computer" for a removed Flatpak).
+        // Right under the header, like the message above: under the screenshots, where Discover
+        // has them, they were out of sight (owner, 2026-12-15).
+        ColumnLayout {
+            id: topObjectsLayout
+
+            objectName: "backendMessages"
+
+            // InlineMessage components are supposed to manage their spacing
+            // internally. However, at least for now they require some
+            // assistance from outside to stack them one after another.
+            spacing: 0
+
+            Layout.fillWidth: true
+
+            // Cancel out parent layout's spacing, making this component effectively zero-sized when empty.
+            // When non-empty, the very first top margin is provided by this layout, but bottom margins
+            // are implemented by Loaders that have visible loaded items.
+            Layout.topMargin: hasActiveObjects ? 0 : -pageLayout.spacing
+            Layout.bottomMargin: -pageLayout.spacing
+
+            property bool hasActiveObjects: false
+            visible: hasActiveObjects
+
+            function bindVisibility() {
+                hasActiveObjects = Qt.binding(() => {
+                    for (let i = 0; i < topObjectsRepeater.count; i++) {
+                        const loader = topObjectsRepeater.itemAt(i);
+                        const item = loader.item;
+                        if (item?.Discover.Activatable.active) {
+                            return true;
+                        }
+                    }
+                    return false;
+                });
+            }
+
+            Timer {
+                id: bindActiveTimer
+
+                running: false
+                repeat: false
+                interval: 0
+
+                onTriggered: topObjectsLayout.bindVisibility()
+            }
+
+            Repeater {
+                id: topObjectsRepeater
+
+                model: appInfo.application.topObjects
+
+                delegate: Loader {
+                    id: topObject
+                    required property string modelData
+
+                    Layout.fillWidth: (item as Item)?.Layout.fillWidth ?? false
+                    Layout.topMargin: 0
+                    Layout.bottomMargin: item?.Discover.Activatable.active ? appInfo.padding : 0
+                    Layout.preferredHeight: item?.Discover.Activatable.active ? item.implicitHeight : 0
+
+                    onModelDataChanged: {
+                        setSource(modelData, { resource: Qt.binding(() => appInfo.application) });
+                    }
+                    Connections {
+                        target: topObject.item?.Discover.Activatable
+                        function onActiveChanged() {
+                            bindActiveTimer.start();
+                        }
+                    }
+                }
+                onItemAdded: (index, item) => {
+                    bindActiveTimer.start();
+                }
+                onItemRemoved: (index, item) => {
+                    bindActiveTimer.start();
+                }
+            }
+        }
+
         // Information tiles
         GridLayout {
+            objectName: "informationTiles"
             Layout.fillWidth: true
 
             // Not relevant to offline updates
@@ -666,81 +764,6 @@ DiscoverPage {
 
             carouselModel: Discover.ScreenshotsModel {
                 application: appInfo.application
-            }
-        }
-
-        ColumnLayout {
-            id: topObjectsLayout
-
-            // InlineMessage components are supposed to manage their spacing
-            // internally. However, at least for now they require some
-            // assistance from outside to stack them one after another.
-            spacing: 0
-
-            Layout.fillWidth: true
-
-            // Cancel out parent layout's spacing, making this component effectively zero-sized when empty.
-            // When non-empty, the very first top margin is provided by this layout, but bottom margins
-            // are implemented by Loaders that have visible loaded items.
-            Layout.topMargin: hasActiveObjects ? 0 : -pageLayout.spacing
-            Layout.bottomMargin: -pageLayout.spacing
-
-            property bool hasActiveObjects: false
-            visible: hasActiveObjects
-
-            function bindVisibility() {
-                hasActiveObjects = Qt.binding(() => {
-                    for (let i = 0; i < topObjectsRepeater.count; i++) {
-                        const loader = topObjectsRepeater.itemAt(i);
-                        const item = loader.item;
-                        if (item?.Discover.Activatable.active) {
-                            return true;
-                        }
-                    }
-                    return false;
-                });
-            }
-
-            Timer {
-                id: bindActiveTimer
-
-                running: false
-                repeat: false
-                interval: 0
-
-                onTriggered: topObjectsLayout.bindVisibility()
-            }
-
-            Repeater {
-                id: topObjectsRepeater
-
-                model: appInfo.application.topObjects
-
-                delegate: Loader {
-                    id: topObject
-                    required property string modelData
-
-                    Layout.fillWidth: (item as Item)?.Layout.fillWidth ?? false
-                    Layout.topMargin: 0
-                    Layout.bottomMargin: item?.Discover.Activatable.active ? appInfo.padding : 0
-                    Layout.preferredHeight: item?.Discover.Activatable.active ? item.implicitHeight : 0
-
-                    onModelDataChanged: {
-                        setSource(modelData, { resource: Qt.binding(() => appInfo.application) });
-                    }
-                    Connections {
-                        target: topObject.item?.Discover.Activatable
-                        function onActiveChanged() {
-                            bindActiveTimer.start();
-                        }
-                    }
-                }
-                onItemAdded: (index, item) => {
-                    bindActiveTimer.start();
-                }
-                onItemRemoved: (index, item) => {
-                    bindActiveTimer.start();
-                }
             }
         }
 
@@ -914,11 +937,17 @@ DiscoverPage {
 
         // "External Links" section
         ColumnLayout {
-            readonly property int visibleButtons: (helpButton.visible ? 1 : 0)
-                                                + (homepageButton.visible ? 1: 0)
-                                                + (donateButton.visible ? 1 : 0)
-                                                + (bugButton.visible ? 1 : 0)
-                                                + (contributeButton.visible ? 1 : 0)
+            objectName: "externalLinks"
+
+            // Emporium (lot 13): counted from the addresses, not from "visible" of the buttons as
+            // in Discover. A button is not visible while this section is hidden, so the section
+            // depended on itself: "Binding loop detected for property "visible"" on the page of
+            // a plain package (owner's log of 2026-12-15).
+            readonly property int visibleButtons: (helpButton.website.length > 0 ? 1 : 0)
+                                                + (homepageButton.website.length > 0 ? 1 : 0)
+                                                + (donateButton.website.length > 0 ? 1 : 0)
+                                                + (bugButton.website.length > 0 ? 1 : 0)
+                                                + (contributeButton.website.length > 0 ? 1 : 0)
             visible: visibleButtons > 0 && !appInfo.isTechnicalPackage
 
             spacing: Kirigami.Units.smallSpacing

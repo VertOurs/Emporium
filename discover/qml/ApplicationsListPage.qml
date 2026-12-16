@@ -38,6 +38,9 @@ DiscoverPage {
     property bool showRating: true
     property bool showSize: false
     property bool searchPage: false
+    // Emporium (lot 13): the rows do not stretch to the edge of a wide window (owner,
+    // 2026-12-15): they keep this width at most and are centred (see the delegate)
+    property real maximumRowWidth: Kirigami.Units.gridUnit * 50
 
     property bool canNavigate: true
     readonly property alias subcategories: appsModel.subcategories
@@ -193,6 +196,14 @@ DiscoverPage {
         }
 
         delegate: ApplicationDelegate {
+            // Emporium (lot 13): a card takes the width of its list (Kirigami.AbstractCard) and
+            // the list places its rows itself, so the row keeps that width and what is drawn in
+            // it, the card and its contents, is at most maximumRowWidth wide, in the middle
+            readonly property real sideSpace: Math.max(0, Math.round((width - page.maximumRowWidth) / 2))
+            leftInset: sideSpace
+            rightInset: sideSpace
+            leftPadding: padding + sideSpace
+            rightPadding: padding + sideSpace
             compact: !applicationWindow().wideScreen
             showRating: page.showRating
             showSize: page.showSize

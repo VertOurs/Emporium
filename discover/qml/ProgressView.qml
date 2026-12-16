@@ -15,7 +15,9 @@ QQC2.ItemDelegate {
         QQC2.Label {
             id: label
             Layout.fillWidth: true
-            text: Discover.TransactionModel.count ? i18n("Tasks (%1%)", Discover.TransactionModel.progress) : i18n("Tasks")
+            // Emporium (lot 13): no percentage while it is not known (0, see
+            // ProgressPolicy.h); the bar below then moves without a value
+            text: Discover.TransactionModel.count && Discover.TransactionModel.progress > 0 ? i18n("Tasks (%1%)", Discover.TransactionModel.progress) : i18n("Tasks")
             wrapMode: Text.Wrap
             maximumLineCount: 2
             elide: Text.ElideRight
@@ -161,6 +163,7 @@ QQC2.ItemDelegate {
                             Layout.fillWidth: true
                             visible: delegate.listener.isActive
                             value: delegate.listener.progress / 100
+                            indeterminate: delegate.listener.progress <= 0 // Emporium (lot 13): not known yet
                         }
                     }
                 }
