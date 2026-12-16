@@ -10,6 +10,17 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
+- **Lot 14: point in progress: 1.** Branch `claude/lot14-finitions`, from
+  `origin/Main` at `3f1aae1d3` (16 Dec., lot 13 merged as pull request 15),
+  pull request into `Main`, "fix: correct the defects of the 16 Dec.
+  acceptance test and finish the pages (lot 14)", never merged by an agent.
+  Eleven points: six defects (A, 1 to 6) from the owner's acceptance test of
+  16 Dec. and the end of lot 13, then five finishing points (B, 7 to 11).
+  One section per point under "Lot 14" below; every point has a test that
+  failed first (rule 19).
+- Lot 13 is merged (`Main` at `3f1aae1d3`, "fix: correct the defects found
+  in the 15 Dec. acceptance test (lot 13) (#15)"); the owner ran its
+  acceptance test on 16 Dec.: "Lot 13 acceptance test" below.
 - **Lot 13: last point done: 10, the last one; no point in progress.**
   Branch `claude/lot13-recette`, from `origin/Main` at `c2ee35e7b` (15 Dec.
   evening), pull request 15 into `Main`, "fix: correct the defects found in
@@ -84,6 +95,14 @@ proves it, or says "not verified".
   scenarios since lot 13), `tools/check-cpp.sh` after a change of C++, and, as the CI
   does, `tools/check.sh --sanitizers` and `--coverage` (`CONTRIBUTING.md`,
   "Checks before a pull request").
+
+## Lot 14 (defects of the acceptance test of 16 Dec., then finishing)
+
+Brief of the owner (16 Dec.): six defects (A) seen in the acceptance test
+of 16 Dec. (Mageia 10 VM, Plasma, commit `24b1f2f`) or left at the end of
+lot 13, then five finishing points (B) of `ROADMAP.md`, "Lot 14 :
+finitions". Each point follows rule 19: first a test that fails, then the
+fix or the page. One heading per point, added as the points are done.
 
 ## Lot 13 (defects of the acceptance test of 15 Dec.)
 
@@ -814,7 +833,31 @@ For the owner, in the Mageia 10 VM with a Plasma session, on
 `claude/lot13-recette` (`tools/build-mageia.sh`, then `tools/build-mageia.sh
 run`). Only what the CI cannot see: the real password window, the look on
 a real screen, and D4. One line per point: the gesture, then what is
-expected. **Not run yet.**
+expected. **Run by the owner on 16 Dec.**: result right below, then the
+list as it was written.
+
+Result of the acceptance test of 16 Dec. (owner, Mageia 10 VM with Plasma,
+commit `24b1f2f`, the same tree as `Main` at `3f1aae1d3`; reported by the
+owner, not checked by a machine):
+
+| Point | Result |
+|---|---|
+| 1 | OK. On the Updates page: not applicable, "Tout mettre à jour" never asks for a password (`system-update` = yes, `docs/POLKIT.md`) |
+| 2 | The text "Tâches" without a percentage was not observed; the bar without a value still looks full. Lot 14, point 4 |
+| 3 | OK |
+| 4 | OK |
+| 5 | OK |
+| 6 | Defect: "Ajouter une source…" of the simple page opens a window that works, by address and by file, and the source is added, but it only appears in the list after Emporium is started again; the same button of "Paramètres avancés" updates the list at once. Lot 14, point 1 |
+| 7 | OK (search, categories) |
+| 8 | OK |
+| 9 | 9c OK: 0 "ColumnLayout" binding loop. Defect: 24 times "qt.svg: Cannot open file '/home/vertours/Emporium/https:/dl.flathub.org/repo/logo.svg', because: Aucun fichier ou dossier" (the source button of the page of an application). Lot 14, point 2 |
+| 10 | OK. `pkcheck --list-temp`: action `package-install`, subject = the process of Emporium, expires in 59 min 45 s; the password window of Plasma comes back after `systemctl restart polkit`; a second installation 6 minutes later asks no password |
+| D4 | OK: the window stays maximised |
+
+Also found on 16 Dec. (lot 14, point 3): in the search, most applications
+that exist as an RPM and on Flathub show no source (the entry of Flathub is
+kept, as wanted), but Solarus Launcher, Solitaire (Aisleriot) and 0 A.D.
+say "Mageia 10" and offer Mageia first although they have a Flatpak too.
 
 - [ ] 1. Start the installation of an RPM (kmines). While the password
       window is open: the Cancel button of Emporium is grey and a click on
