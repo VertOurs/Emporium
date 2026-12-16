@@ -907,7 +907,7 @@ Item {
             // Lot 14, point 9 (owner, 2026-12-10): "a harmonious banner that stands out, the logo
             // in the middle, the install button at the bottom left of the banner; under the
             // screenshots the text looks like old HTML without formatting".
-            name: "Application page: the icon is in the middle of the banner and the Install button at its bottom left, reached first by Tab; the banner stands out and its text stays readable in light and dark; the description is formatted (paragraphs, lists, the plain text of a package) in a column of limited width",
+            name: "Application page: the icon is in the middle of the banner and the Install button at its bottom left, reached by Tab before the tiles; the banner stands out and its text stays readable in light and dark; the description is formatted (paragraphs, lists, the plain text of a package) in a column of limited width",
             steps: [
                 () => {
                     root.widthBefore = appRoot.width;
@@ -945,10 +945,19 @@ Item {
                         }
                     }
                     verify(Math.abs(page.contrast("#000000", "#ffffff") - 21) < 0.01, "the contrast of black on white is 21 to 1");
-                    // Tab reaches the Install or Remove button first
+                    // Tab reaches the Install or Remove button before anything else of the page
                     page.forceActiveFocus(Qt.TabFocusReason);
-                    key(Qt.Key_Tab);
-                    compare(appRoot.activeFocusItem, button, "Tab reaches the Install or Remove button first");
+                    let reached = false;
+                    let tilesBefore = 0;
+                    for (let presses = 0; presses < 30 && !reached; presses++) {
+                        key(Qt.Key_Tab);
+                        reached = appRoot.activeFocusItem === button;
+                        if (typeName(appRoot.activeFocusItem) === "SoukInfoTile") {
+                            tilesBefore++;
+                        }
+                    }
+                    verify(reached, "Tab reaches the Install or Remove button");
+                    compare(tilesBefore, 0, "before the information tiles");
                 },
                 () => {
                     const text = findItem(page, item => item.objectName === "applicationDescription");

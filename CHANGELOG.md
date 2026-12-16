@@ -319,6 +319,15 @@ Base: KDE Discover `v6.5.6`.
 
 ### Changed
 
+- Page of an application: a banner that stands out (the background tinted
+  with the colour of the icon, as much as a text contrast of 4.5 to 1
+  allows), the icon in the middle, and the Install or Remove button, Launch
+  and the choice of the source at its bottom left; the content under it is
+  in the middle, at most 50 grid units wide. The description is formatted
+  (`SoukDescription.qml`): room between paragraphs, items and lines, and
+  the plain text of a package without metadata is put back into paragraphs
+  and lists; pictures, tables and scripts in a description are left out.
+  Kept: everything the page did.
 - Installed page: the content is in the middle, at most 50 grid units wide
   (rows, section headers, tiles); on a narrow window it takes the width.
 - Updates page (`SoukUpdatesPage.qml`, derived from `UpdatesPage.qml`): the

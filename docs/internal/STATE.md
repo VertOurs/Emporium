@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Lot 14: last point done: 8; point in progress: 9.** Branch `claude/lot14-finitions`, from
+- **Lot 14: last point done: 9; point in progress: 10.** Branch `claude/lot14-finitions`, from
   `origin/Main` at `3f1aae1d3` (16 Dec., lot 13 merged as pull request 15),
   pull request into `Main`, "fix: correct the defects of the 16 Dec.
   acceptance test and finish the pages (lot 14)", never merged by an agent.
@@ -807,6 +807,93 @@ others); after a removal the tiles view is made again and goes back to the
 row it showed, the keyboard focus is not on a tile any more; on a narrow
 window "Tiles" is in the menu of the header (three dots), as every action
 that does not fit; a real Plasma session.
+
+### Point 9 of lot 14: the page of an application
+
+Owner's request (10 Dec.), word for word: "bannière harmonieuse qui
+ressort, logo centré et non à droite, bouton d'installation en bas à gauche
+de la bannière et non centré ; sous les captures, le texte ressemble à du
+vieux HTML sans mise en forme : à refaire".
+
+What the page did before (rule 8), all kept: the icon, the name, the author
+(or "Unknown author", or the text of an offline upgrade) with the sign
+"verified" and its tooltip, the rating when reviews are on; the Install or
+Remove button with the progress and Cancel, "Install from <source>" when
+there is one source; Launch; the button of the source and its menu (the
+source shown is the installed one, lot 12); the message of an application
+installed from a plain package, with "Show the Installed Version"; the
+messages of the source under the banner (lot 13: the data left by a removed
+Flatpak); the tiles Version, Size, License and Age Rating with their
+dialogs; the screenshots; the summary and the description, selectable, with
+links; "What's New"; the reviews; the external links; the permissions and
+the other objects a source adds at the bottom; the actions "Add-ons" and
+"Share"; the progress shown in the footer once the banner is scrolled
+away.
+
+Test written first (rule 19), failed on `1c71cb8b5` (checked, test backend):
+new keyboard path "Application page: the icon is in the middle of the
+banner and the Install button at its bottom left…". "FAIL: … step 2: the
+icon is in the middle of the banner: its middle is at 100, the middle of
+the banner at 709.5", "34 passed, 1 failed".
+
+Done (`SoukApplicationPage.qml`, `SoukDescription.qml`):
+
+- The banner: the icon in the middle, the name, the author and the rating
+  under it, centred; then, at the bottom left, side by side, Install or
+  Remove, Launch and the button of the source. On a narrow window the
+  three buttons are one under the other, over the width.
+- Its colour: the background of the page tinted with the main colour of
+  the icon (`Kirigami.ImageColors`, as before), or with the highlight
+  colour of the theme when the icon has no colour to give. Discover tinted
+  by a tenth; `bannerTint()` takes the strongest of 30, 24, 18, 12 and 6 %
+  that leaves the text a contrast of at least 4.5 to 1 (the formula of the
+  web accessibility guidelines, `contrast()`). The path checks it for
+  black, white, yellow, blue, red and the blue of Breeze as icon colours,
+  on the light and the dark Breeze, and that black on white gives 21.
+- The content under the banner (messages, tiles, description, change log,
+  reviews, links, permissions) is in the middle, at most 50 grid units
+  wide; the screenshots keep the width of the page.
+- The description (`SoukDescription.qml`, new): what AppStream gives
+  (paragraphs, lists, emphasis, code) becomes a rich text where each
+  paragraph, list and item has room under it and between its lines (135
+  %); the plain text of a package without metadata, cut by hand at 72
+  columns, is put back into paragraphs (a blank line) and lists (lines
+  that start with a dash, a star or a bullet), where Discover showed one
+  block. The column of text is at most 44 grid units wide. Nothing else of
+  the markup is kept: no picture, table, style, script or attribute; of a
+  link only a web address; at most 20000 characters. The path gives it
+  markup, plain text and bad input.
+- AppStreamQt 1.1.1 of Mageia 10 does have the brand colours of an
+  application (`AppStream::Component::branding()`, `branding.h`, read in
+  `/usr/include/AppStreamQt`). Not used: it would need a new property
+  through `AbstractResource` and the two resources (three files of KDE);
+  the colour of the icon gives a banner for every application, with or
+  without AppStream metadata.
+
+Checked:
+
+- `tools/check.sh --screenshots` (user `tester`): "All checks passed"
+  (qmllint 68 files, 1239 notes, none new; 16 unit tests; 35 keyboard
+  paths; screenshots).
+- `tools/check-real.sh installed-source installed-firefox
+  source-button-logo flatpak-remove-data` (as root): "4 passed".
+- Before and after, test backend: `application-*`, `application-narrow-*`
+  and `application-installed-*` of `docs/screenshots` (before: the ones of
+  `Main`; the report of the job `check` of the CI shows both).
+- Real pages, after, in a real window on the bench (Xvfb, PackageKit and
+  Flatpak, a throw-away script; looked at, not kept in the repository:
+  they show the icons and screenshots of other projects, whose licences
+  were not checked, rule 18.2): GIMP from Flathub (banner tinted with the
+  beige of its icon, "The GIMP team" and the sign "verified", "Install"
+  and "From Flathub (user)" at the bottom left, three paragraphs with
+  room); Auralquiz, an RPM with AppStream metadata (three paragraphs);
+  krb5, a package without metadata (its three hard-cut lines are one
+  paragraph).
+
+Not verified: real pages before the change (no picture was taken of the
+old page with the real backends); a description with a list on a real
+page (the three looked at have paragraphs only; lists are covered by the
+path); the look in a Plasma session.
 
 ## Lot 13 (defects of the acceptance test of 15 Dec.)
 
@@ -4338,7 +4425,7 @@ scratch tree; the other steps were never run as a whole.
 | `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.h` | same |
 | `discover/FeaturedModel.cpp`, `discover/FeaturedModel.h` | the featured applications are the local selection file; `selection` property; vendor file `emporium/featuredurlrc` |
 | `discover/autotests/CMakeLists.txt` | `SelectionParserTest` |
-| `discover/discoversettings.kcfg` | `showReviews`, `flatpakForAllUsers` |
+| `discover/discoversettings.kcfg` | `showReviews`, `flatpakForAllUsers`, `installedPageTiles` (lot 14) |
 | `discover/qml/ApplicationsListPage.qml` | `listDelegate` alias; `maximumRowWidth`: the default rows keep a maximal width and are centred (lot 13) |
 | `discover/main.cpp` | `KAboutData`: identity, version of Emporium (`EmporiumVersion.h`); "Based on KDE Discover" also as `otherText` |
 | `discover/qml/Navigation.qml` | window type, application page, category page, no stars in lists while reviews are off |
@@ -4369,7 +4456,7 @@ untouched: upstream changes them at every translation sync.
 | File | Upstream source | Synced with |
 |---|---|---|
 | `SoukWindow.qml` | `DiscoverWindow.qml` | v6.5.6 (no upstream change since v6.5.5: `git diff v6.5.5 v6.5.6 -- discover/qml` is empty) |
-| `SoukApplicationPage.qml` | `ApplicationPage.qml` | v6.5.6 |
+| `SoukApplicationPage.qml`, `SoukDescription.qml` | `ApplicationPage.qml` (the description is the rich text of that page, formatted) | v6.5.6 |
 | `SoukBrowsingPage.qml` | `BrowsingPage.qml` (placeholder, the two rated rows) | v6.5.6 |
 | `SoukInstalledPage.qml`, `SoukInstalledDelegate.qml`, `SoukInstalledTile.qml` | `InstalledPage.qml`, `ApplicationDelegate.qml`; the tile also follows `SoukAppCard.qml` | v6.5.6 |
 | `SoukUpdatesPage.qml` | `UpdatesPage.qml` (the whole file; only the section header and the row differ: `diff discover/qml/UpdatesPage.qml discover/qml/SoukUpdatesPage.qml`) | v6.5.6 |

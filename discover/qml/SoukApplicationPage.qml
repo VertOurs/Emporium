@@ -8,10 +8,12 @@
  */
 
 // Souk application page. Derived from ApplicationPage.qml (Discover v6.5.6):
-// only the header changes (large header with the install button and the
-// source selector, then information tiles). Everything below the tiles and
-// all the dialogs are kept identical so that upstream changes to
-// ApplicationPage.qml can be ported with a plain diff.
+// the header changes (a banner with the icon in the middle and, at its bottom
+// left, the install button and the source selector; then information tiles),
+// the content is in the middle with a maximal width, and the description is
+// formatted by SoukDescription.qml (lot 14). The other sections and all the
+// dialogs are kept identical so that upstream changes to ApplicationPage.qml
+// can be ported with a plain diff.
 
 pragma ComponentBehavior: Bound
 
@@ -211,6 +213,43 @@ DiscoverPage {
         return iconIsAddress(icon) ? "flatpak-discover" : icon;
     }
 
+    // --- The banner (lot 14, point 9) ----------------------------------------------
+
+    // The content of the page is in the middle, at most this wide (as the other pages)
+    readonly property real maximumContentWidth: Kirigami.Units.gridUnit * 50
+
+    // Contrast of two colours, as the accessibility guidelines for the web define it (WCAG 2:
+    // relative luminance of each, then (lighter + 0.05) / (darker + 0.05)); 21 for black on white
+    function luminance(colour: color): real {
+        const linear = value => value <= 0.03928 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+        return 0.2126 * linear(colour.r) + 0.7152 * linear(colour.g) + 0.0722 * linear(colour.b);
+    }
+    function contrast(first: color, second: color): real {
+        const one = luminance(first);
+        const two = luminance(second);
+        return (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05);
+    }
+
+    // The colour of the banner: the background of the page tinted with a colour that belongs
+    // to the application, as much as the text allows. Owner's request of 2026-12-10: "a
+    // harmonious banner that stands out" (Discover tinted it by a tenth, which hardly shows).
+    // The text of the banner must keep a contrast of at least 4.5 to 1, in light and in dark:
+    // the strongest tint that does is taken.
+    function bannerTint(background: color, accent: color, text: color): color {
+        for (const strength of [0.3, 0.24, 0.18, 0.12, 0.06]) {
+            const tinted = Kirigami.ColorUtils.tintWithAlpha(background, accent, strength);
+            if (contrast(tinted, text) >= 4.5) {
+                return tinted;
+            }
+        }
+        return background;
+    }
+    // The main colour of the icon; the highlight colour of the theme when the icon has none to
+    // give (not loaded yet, or grey)
+    readonly property color accentColor: appImageColorExtractor.dominant.a > 0 && appImageColorExtractor.dominant.hsvSaturation >= 0.15
+        ? appImageColorExtractor.dominant : Kirigami.Theme.highlightColor
+    readonly property color bannerColor: bannerTint(Kirigami.Theme.backgroundColor, accentColor, Kirigami.Theme.textColor)
+
     // A caption of Emporium when it is translated (French), otherwise the
     // label of Discover without its colon
     function caption(own: string, english: string, upstream: string): string {
@@ -392,10 +431,13 @@ DiscoverPage {
         }
         spacing: appInfo.internalSpacings
 
-        // Colored header with app icon, name, author, rating and main actions
+        // The banner: icon, name, author and rating in the middle, then the main actions at the
+        // bottom left (lot 14, owner's request of 2026-12-10; Discover and the first versions of
+        // Emporium had the icon at the left and the actions at the right)
         Rectangle {
             id: headerBackground
 
+            objectName: "applicationBanner"
             Layout.fillWidth: true
 
             // Undo page paddings so that the header touches the edges. We don't
@@ -406,141 +448,119 @@ DiscoverPage {
             Layout.rightMargin: -appInfo.rightPadding
 
             implicitHeight: headerLayout.implicitHeight + (headerLayout.anchors.topMargin * 2)
-            color: Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, appImageColorExtractor.dominant, 0.1)
+            color: appInfo.bannerColor
 
-            GridLayout {
+            ColumnLayout {
                 id: headerLayout
 
-                readonly property bool hasMetadata: appMetadataLayout.visible
-                readonly property int effectiveBasicInfoWidth: appBasicInfoLayout.implicitWidth
-                readonly property int effectiveMetadataWidth: hasMetadata ? appMetadataLayout.implicitWidth + columnSpacing : 0
-                readonly property int effectiveSpaceAvailable: pageLayout.width - anchors.leftMargin - anchors.rightMargin
-
-                // Emporium (2026): the width needed side by side is the icon, a
-                // name of at least 10 grid units and the buttons. The implicit
-                // width of the name cannot be used: it shrinks once the name
-                // wraps, and the buttons were then cut off on a narrow window.
-                readonly property int minimumBasicInfoWidth: Kirigami.Units.iconSizes.enormous + appInfo.padding + Kirigami.Units.gridUnit * 10
-                readonly property bool stackedMode: hasMetadata && (Math.max(effectiveBasicInfoWidth, minimumBasicInfoWidth) + effectiveMetadataWidth > effectiveSpaceAvailable)
-
-                columns: stackedMode || !hasMetadata ? 1 : 2
-                rows: stackedMode ? 2 : 1
-                columnSpacing: appInfo.padding
-                rowSpacing: appInfo.padding
-
+                // In the middle of the banner, as wide as the content of the page
+                width: Math.min(parent.width - appInfo.padding * 4, appInfo.maximumContentWidth)
                 anchors {
                     top: parent.top
                     topMargin: appInfo.padding * 2
-                    left: parent.left
-                    leftMargin: appInfo.padding * 2
-                    right: parent.right
-                    rightMargin: appInfo.padding * 2
+                    horizontalCenter: parent.horizontalCenter
+                }
+                spacing: Kirigami.Units.smallSpacing
+
+                // App icon
+                Kirigami.Icon {
+                    objectName: "applicationIcon"
+                    Layout.alignment: Qt.AlignHCenter
+                    implicitWidth: Kirigami.Units.iconSizes.enormous
+                    implicitHeight: Kirigami.Units.iconSizes.enormous
+                    source: appInfo.application.icon
                 }
 
-
-                // App icon, name, author, and rating
-                RowLayout {
-                    id: appBasicInfoLayout
+                // App name
+                Kirigami.Heading {
                     Layout.fillWidth: true
-                    Layout.maximumWidth: headerLayout.stackedMode ? headerLayout.implicitWidth : -1
-                    Layout.alignment: headerLayout.stackedMode ? Qt.AlignHCenter : Qt.AlignLeft
-                    spacing: appInfo.padding
+                    Layout.topMargin: Kirigami.Units.largeSpacing
+                    horizontalAlignment: Text.AlignHCenter
+                    text: appInfo.application.name
+                    level: 1
+                    font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.8
+                    type: Kirigami.Heading.Type.Primary
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 5
+                    elide: Text.ElideRight
+                }
 
-                    // App icon
-                    Kirigami.Icon {
-                        implicitWidth: Kirigami.Units.iconSizes.enormous
-                        implicitHeight: Kirigami.Units.iconSizes.enormous
-                        source: appInfo.application.icon
+                // Author (for apps) or upgrade info (for offline upgrades). Verification check
+                RowLayout {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.maximumWidth: headerLayout.width
+
+                    QQC2.Label {
+                        id: author
+
+                        // As wide as its text, so that the sign "verified" is right after the name
+                        Layout.maximumWidth: headerLayout.width - Kirigami.Units.gridUnit * 2
+                        visible: text.length > 0
+                        horizontalAlignment: Text.AlignHCenter
+
+                        text: {
+                            if (appInfo.isOfflineUpgrade) {
+                                return appInfo.application.upgradeText.length > 0 ? appInfo.application.upgradeText : "";
+                            } else if (appInfo.application.author.length > 0) {
+                                return appInfo.application.author;
+                            } else {
+                                return i18n("Unknown author");
+                            }
+                        }
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 5
+                        elide: Text.ElideRight
                     }
 
-                    // App name, author, and rating
-                    ColumnLayout {
+                    Kirigami.Icon {
+                        visible: verifiedTooltip.QQC2.ToolTip.text.length > 0
+                        source: appInfo.application.verifiedIconName
+                        Layout.maximumHeight: author.contentHeight
+                        Layout.fillHeight: true
 
-                        spacing: Kirigami.Units.smallSpacing
+                        QQC2.Control {
+                            id: verifiedTooltip
+                            anchors.fill: parent
 
-                        // App name
-                        Kirigami.Heading {
-                            Layout.fillWidth: true
-                            text: appInfo.application.name
-                            level: 1
-                            font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.8
-                            type: Kirigami.Heading.Type.Primary
-                            wrapMode: Text.Wrap
-                            maximumLineCount: 5
-                            elide: Text.ElideRight
-                        }
-
-                        // Author (for apps) or upgrade info (for offline upgrades). Verification check
-                        RowLayout {
-                            Layout.fillWidth: true
-
-                            QQC2.Label {
-                                id: author
-
-                                visible: text.length > 0
-
-                                text: {
-                                    if (appInfo.isOfflineUpgrade) {
-                                        return appInfo.application.upgradeText.length > 0 ? appInfo.application.upgradeText : "";
-                                    } else if (appInfo.application.author.length > 0) {
-                                        return appInfo.application.author;
-                                    } else {
-                                        return i18n("Unknown author");
-                                    }
-                                }
-                                wrapMode: Text.Wrap
-                                maximumLineCount: 5
-                                elide: Text.ElideRight
-                            }
-
-                            Kirigami.Icon {
-                                visible: verifiedTooltip.QQC2.ToolTip.text.length > 0
-                                source: appInfo.application.verifiedIconName
-                                Layout.maximumHeight: author.contentHeight
-                                Layout.fillHeight: true
-
-                                QQC2.Control {
-                                    id: verifiedTooltip
-                                    anchors.fill: parent
-
-                                    QQC2.ToolTip.text: appInfo.application.verifiedMessage
-                                    QQC2.ToolTip.visible: (Kirigami.Settings.tabletMode ? pressed : hovered) && QQC2.ToolTip.text !== ""
-                                    QQC2.ToolTip.delay: Kirigami.Settings.tabletMode ? Qt.styleHints.mousePressAndHoldInterval : Kirigami.Units.toolTipDelay
-                                }
-                            }
-                        }
-
-                        // Rating
-                        RowLayout {
-                            visible: !appInfo.isTechnicalPackage && appInfo.showReviews
-
-                            Rating {
-                                value: appInfo.application.rating.sortableRating
-                                starSize: author.font.pointSize
-                                precision: Rating.Precision.HalfStar
-                            }
-
-                            QQC2.Label {
-                                text: appInfo.application.rating ? i18np("%1 rating", "%1 ratings", appInfo.application.rating.ratingCount) : i18n("No ratings yet")
-                            }
+                            QQC2.ToolTip.text: appInfo.application.verifiedMessage
+                            QQC2.ToolTip.visible: (Kirigami.Settings.tabletMode ? pressed : hovered) && QQC2.ToolTip.text !== ""
+                            QQC2.ToolTip.delay: Kirigami.Settings.tabletMode ? Qt.styleHints.mousePressAndHoldInterval : Kirigami.Units.toolTipDelay
                         }
                     }
                 }
 
-                // Install or remove, launch, and choice of the source
-                ColumnLayout {
+                // Rating
+                RowLayout {
+                    Layout.alignment: Qt.AlignHCenter
+                    visible: !appInfo.isTechnicalPackage && appInfo.showReviews
+
+                    Rating {
+                        value: appInfo.application.rating.sortableRating
+                        starSize: author.font.pointSize
+                        precision: Rating.Precision.HalfStar
+                    }
+
+                    QQC2.Label {
+                        text: appInfo.application.rating ? i18np("%1 rating", "%1 ratings", appInfo.application.rating.ratingCount) : i18n("No ratings yet")
+                    }
+                }
+
+                // Install or remove, launch, and choice of the source: at the bottom left of the
+                // banner, side by side; one under the other, over the width, on a narrow window
+                GridLayout {
                     id: appMetadataLayout
 
-                    Layout.alignment: headerLayout.stackedMode ? Qt.AlignHCenter : Qt.AlignRight | Qt.AlignVCenter
-                    // As wide as its largest button, not as the window; under
-                    // the name, the buttons take the width of the page
-                    Layout.fillWidth: headerLayout.stackedMode
-                    Layout.minimumWidth: Kirigami.Units.gridUnit * 14
+                    objectName: "bannerActions"
+                    Layout.fillWidth: true
+                    Layout.topMargin: appInfo.padding
 
-                    spacing: Kirigami.Units.smallSpacing
+                    columns: appInfo.compact ? 1 : 4
+                    columnSpacing: Kirigami.Units.smallSpacing
+                    rowSpacing: Kirigami.Units.smallSpacing
 
                     InstallApplicationButton {
-                        Layout.fillWidth: true
+                        Layout.fillWidth: appInfo.compact
+                        Layout.minimumWidth: Kirigami.Units.gridUnit * 12
                         // The main action of the page: larger than the other buttons
                         Layout.preferredHeight: Kirigami.Units.gridUnit * 2.2
 
@@ -550,7 +570,8 @@ DiscoverPage {
                     }
 
                     QQC2.Button {
-                        Layout.fillWidth: true
+                        Layout.fillWidth: appInfo.compact
+                        Layout.preferredHeight: Kirigami.Units.gridUnit * 2.2
 
                         visible: invokeAction.visible
                         action: invokeAction
@@ -559,7 +580,8 @@ DiscoverPage {
                     QQC2.Button {
                         id: originsButton
 
-                        Layout.fillWidth: true
+                        Layout.fillWidth: appInfo.compact
+                        Layout.preferredHeight: Kirigami.Units.gridUnit * 2.2
 
                         objectName: "sourceButton"
                         visible: originsMenuAction.visible
@@ -583,6 +605,12 @@ DiscoverPage {
                             }
                         }
                     }
+
+                    // What is left of the width: the buttons stay at the left
+                    Item {
+                        Layout.fillWidth: true
+                        visible: !appInfo.compact
+                    }
                 }
             }
 
@@ -599,6 +627,8 @@ DiscoverPage {
             objectName: "installedPackageMessage"
 
             Layout.fillWidth: true
+            Layout.maximumWidth: appInfo.maximumContentWidth
+            Layout.alignment: Qt.AlignHCenter
             visible: appInfo.installedPackage !== null
             type: Kirigami.MessageType.Information
             text: appInfo.installedPackage
@@ -628,6 +658,8 @@ DiscoverPage {
             spacing: 0
 
             Layout.fillWidth: true
+            Layout.maximumWidth: appInfo.maximumContentWidth
+            Layout.alignment: Qt.AlignHCenter
 
             // Cancel out parent layout's spacing, making this component effectively zero-sized when empty.
             // When non-empty, the very first top margin is provided by this layout, but bottom margins
@@ -698,6 +730,8 @@ DiscoverPage {
         GridLayout {
             objectName: "informationTiles"
             Layout.fillWidth: true
+            Layout.maximumWidth: appInfo.maximumContentWidth
+            Layout.alignment: Qt.AlignHCenter
 
             // Not relevant to offline updates
             visible: !appInfo.isOfflineUpgrade
@@ -782,7 +816,11 @@ DiscoverPage {
 
         // App description section
         ColumnLayout {
-            spacing: Kirigami.Units.smallSpacing
+            objectName: "descriptionSection"
+            Layout.fillWidth: true
+            Layout.maximumWidth: appInfo.maximumContentWidth
+            Layout.alignment: Qt.AlignHCenter
+            spacing: Kirigami.Units.largeSpacing
 
             // Short description
             // Not using Kirigami.Heading here because that component doesn't
@@ -791,10 +829,9 @@ DiscoverPage {
             // sense to be selectable
             Kirigami.SelectableLabel {
                 Layout.fillWidth: true
-                Layout.preferredWidth: contentWidth
                 // Not relevant to the offline upgrade use case because we
                 // display the info in the header instead
-                visible: !appInfo.isOfflineUpgrade
+                visible: !appInfo.isOfflineUpgrade && text.length > 0
                 text: appInfo.application.comment
                 wrapMode: Text.Wrap
 
@@ -805,20 +842,22 @@ DiscoverPage {
                 Accessible.role: Accessible.Heading
             }
 
-            // Long app description
-            Kirigami.SelectableLabel {
+            // Long app description. Emporium (lot 14): formatted by SoukDescription.qml
+            // (paragraphs, lists, the plain text of a package), in a column that is not as wide
+            // as the window: lines of 100 characters and more are hard to read
+            SoukDescription {
                 objectName: "applicationDescription" // for appium tests
                 Layout.fillWidth: true
-                Layout.preferredWidth: contentWidth
-                wrapMode: Text.WordWrap
-                text: appInfo.application.longDescription
-                textFormat: TextEdit.RichText
-                onLinkActivated: link => Qt.openUrlExternally(link);
+                Layout.maximumWidth: Kirigami.Units.gridUnit * 44
+                description: appInfo.application.longDescription
             }
         }
 
         // Changelog section
         ColumnLayout {
+            Layout.fillWidth: true
+            Layout.maximumWidth: appInfo.maximumContentWidth
+            Layout.alignment: Qt.AlignHCenter
             spacing: Kirigami.Units.smallSpacing
             visible: changelogLabel.visible
 
@@ -852,6 +891,8 @@ DiscoverPage {
         // Reviews section, only while reviews are shown
         Loader {
             Layout.fillWidth: true
+            Layout.maximumWidth: appInfo.maximumContentWidth
+            Layout.alignment: Qt.AlignHCenter
 
             active: appInfo.showReviews && !appInfo.isTechnicalPackage && reviewsLoader.item !== null
             visible: active
@@ -963,6 +1004,9 @@ DiscoverPage {
                                                 + (contributeButton.website.length > 0 ? 1 : 0)
             visible: visibleButtons > 0 && !appInfo.isTechnicalPackage
 
+            Layout.fillWidth: true
+            Layout.maximumWidth: appInfo.maximumContentWidth
+            Layout.alignment: Qt.AlignHCenter
             spacing: Kirigami.Units.smallSpacing
 
             Kirigami.Heading {
@@ -1037,6 +1081,8 @@ DiscoverPage {
                 required property string modelData
 
                 Layout.fillWidth: true
+                Layout.maximumWidth: appInfo.maximumContentWidth
+                Layout.alignment: Qt.AlignHCenter
 
                 onModelDataChanged: {
                     setSource(modelData, { resource: Qt.binding(() => appInfo.application) });
