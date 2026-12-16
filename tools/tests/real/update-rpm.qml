@@ -15,9 +15,11 @@ import org.kde.discover as Discover
  *   emporium --test tools/tests/real/update-rpm.qml --backends packagekit-backend
  *
  * To be run with at least one update of an RPM pending (tools/check-real.sh,
- * scenario rpm-update, leaves exactly one). It opens the Updates page,
- * presses "Update All" and watches the line of the tasks at the bottom of
- * the window until the update ends. Owner's acceptance test of 2026-12-15:
+ * scenario rpm-update, leaves exactly one). It opens the Updates page while
+ * the backend is adding the answers of a search (lot 14, point 5: the page
+ * must list the update by itself, without "Refresh"), presses "Update All"
+ * and watches the line of the tasks at the bottom of the window until the
+ * update ends. Owner's acceptance test of 2026-12-15:
  * "Tâches (0 %)" stayed at 0 % from the start to the end. Expected (checked
  * by the script, code 1 otherwise): the line shows a percentage and its bar
  * together, or neither with a sign that turns (lot 14: no bar while the
@@ -68,8 +70,17 @@ Item {
         tag: root.tag
     }
 
-    // The page is opened once the number of updates is known: the backend has
-    // then loaded its catalog and asked PackageKit for the updates
+    // Lot 14, point 5: the Updates page is opened while the backend still adds applications,
+    // which is what a person does who opens it while Explore loads its selection, or right
+    // after a search. A search is started once the number of updates is known, and the page
+    // is opened a moment later, while the answers of that search are being added. Lot 13 found
+    // that such a page said "Up to date" although the update was known, until "Refresh".
+    property string loadWords: ""
+    Discover.ResourcesProxyModel {
+        id: load
+        search: root.loadWords
+    }
+
     Timer {
         interval: 500
         running: true
@@ -81,7 +92,25 @@ Item {
             }
             stop();
             root.startedAt = Date.now();
-            console.log(root.tag, `${Discover.ResourcesModel.updatesCount} update(s) known after ${waited / 2} s: opening the Updates page`);
+            console.log(root.tag, `${Discover.ResourcesModel.updatesCount} update(s) known after ${waited / 2} s: starting a search, then opening the Updates page`);
+            root.loadWords = "game";
+            openPage.start();
+        }
+    }
+
+    Timer {
+        id: openPage
+
+        // Every 20 ms until the search has its first answers: the backend is then adding them
+        interval: 20
+        repeat: true
+        property int waited: 0
+        onTriggered: {
+            if (load.rowCount() === 0 && ++waited < 1500) {
+                return;
+            }
+            stop();
+            root.say(`the search has ${load.rowCount()} answer(s) after ${waited * 20} ms: opening the Updates page now`);
             app.openMode("Update");
             tick.start();
         }
@@ -110,11 +139,11 @@ Item {
                     // Said every 10 seconds: when the page never gets ready, the log tells why
                     if (root.waited % 200 === 0) {
                         root.say(`waiting for the updates: page state "${root.page?.state}", ${Discover.ResourcesModel.updatesCount} update(s) known, first action "${action?.text}" ${action?.enabled ? "on" : "off"}`);
-                        // A known defect, not the one this script is about: a page opened while
-                        // the backend was still adding applications lists nothing, and stays on
-                        // "Up to date" although the update is known (docs/internal/STATE.md,
-                        // lot 13, point 2, "Found, not fixed"). What a person would do then:
-                        // press "Refresh", the only action of the page in that state.
+                        // The defect of lot 14, point 5: a page opened while the backend was
+                        // still adding applications listed nothing, and stayed on "Up to date"
+                        // although the update was known. What a person would do then: press
+                        // "Refresh", the only action of the page in that state. The script still
+                        // does, to go on to the update, and counts it: the count must stay 0.
                         if (root.page?.state === "uptodate" && Discover.ResourcesModel.updatesCount > 0 && action?.enabled) {
                             root.refreshed++;
                             root.say(`the page says "Up to date" although ${Discover.ResourcesModel.updatesCount} update(s) are known: pressing "${action.text}" (${root.refreshed})`);
@@ -172,6 +201,7 @@ Item {
         onTriggered: {
             tick.stop();
             root.say(`END: page state "${root.page.state}", ${root.samples} samples, ${root.samplesWithPercentage} with a percentage, ${root.samplesWithoutPercentage} without; "Refresh" pressed ${root.refreshed} time(s) before the update was listed`);
+            verdict.check(root.refreshed === 0, `the Updates page listed the update by itself, although it was opened while the backend was adding applications: "Refresh" was pressed ${root.refreshed} time(s)`);
             verdict.check(root.samples > 0, "the line of the tasks was seen while the update ran");
             verdict.check(root.contradictions.length === 0,
                           `the line shows a percentage and its bar together, or neither and a sign that turns: ${root.contradictions.length === 0 ? "always" : root.contradictions.join(" | ")}`);

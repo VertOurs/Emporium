@@ -450,7 +450,7 @@ Owner's report (16 Dec., point 2 of "Lot 13 acceptance test"): the bar
 without a value still looks full. Lot 13 kept the bar of Breeze for a
 progress that is not known: stripes over the whole width.
 
-Test written first (rule 19), failed on `67c84aac0` (checked, test backend):
+Test written first (rule 19), failed on `8b4aecb9a` (checked, test backend):
 new keyboard path "The line of the tasks: while the percentage is not
 known, no bar and a sign that turns next to "Tasks"; once it is known, the
 bar and the percentage". "FAIL: … step 1: the line can be told how many
