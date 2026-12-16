@@ -16,7 +16,8 @@ recette du 16 déc., puis finitions) est fait sur la branche
 fusionner par le propriétaire : voir « Lot 14 » plus bas. Les sessions
 partent de `Main`.
 
-**Visibilité du projet (choix du propriétaire, 16 déc.).** Le projet n'est
+**Visibilité du projet (choix du propriétaire, 15 déc., repris dans la
+consigne du lot 14).** Le projet n'est
 rendu visible (testeurs, annonces) qu'à la fin de la V2. Pas de bêta
 publique après la V1.
 
