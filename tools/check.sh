@@ -294,7 +294,7 @@ fi
 # The upstream tests that pass without services (PackageKit, Flatpak, a
 # network connection); the other ones fail or time out on a pristine Discover
 # too in a mageia:10 container.
-EMPORIUM_TESTS='^(CancelPolicyTest|CategoriesTest|DuplicateKeyTest|FlatpakProgressTest|FlatpakRemotesDiffTest|FlatpakScopeTest|ForeignCatalogsTest|InstalledMetainfoTest|ProgressPolicyTest|RemovalConfirmationTest|SelectionParserTest|UrpmiMediaTest|listbackends|listmodes)$'
+EMPORIUM_TESTS='^(CancelPolicyTest|CategoriesTest|DuplicateKeyTest|FlatpakProgressTest|FlatpakRemotesDiffTest|FlatpakScopeTest|ForeignCatalogsTest|InstalledMetainfoTest|ProgressPolicyTest|ProvidedIdsTest|RemovalConfirmationTest|SelectionParserTest|UrpmiMediaTest|listbackends|listmodes)$'
 
 step "Unit tests of Emporium"
 TEST_LOG=$LOG_DIR/tests.log

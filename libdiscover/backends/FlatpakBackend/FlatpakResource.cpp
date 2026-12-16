@@ -15,6 +15,7 @@
 
 #include <Transaction/AddonList.h>
 
+#include <appstream/ProvidedIds.h> // Emporium (lot 14)
 #include <AppStreamQt/developer.h>
 #include <AppStreamQt/icon.h>
 #include <AppStreamQt/screenshot.h>
@@ -677,8 +678,7 @@ QUrl FlatpakResource::url() const
     }
 
     QUrl ret(QStringLiteral("appstream:") + appstreamId());
-    const AppStream::Provided::Kind AppStream_Provided_KindId = (AppStream::Provided::Kind)12; // Should be AppStream::Provided::KindId when released
-    const auto provided = m_appdata.provided(AppStream_Provided_KindId).items();
+    const auto provided = ProvidedIds::of(m_appdata); // Emporium (lot 14): Discover asked for the kind 12, which is not "id" in AppStream 1.x, see ProvidedIds.h
     if (!provided.isEmpty()) {
         QUrlQuery qq;
         qq.addQueryItem(u"alt"_s, provided.join(QLatin1Char(',')));
@@ -732,8 +732,7 @@ QStringList FlatpakResource::extends() const
 
 QSet<QString> FlatpakResource::alternativeAppstreamIds() const
 {
-    const AppStream::Provided::Kind AppStream_Provided_KindId = (AppStream::Provided::Kind)12; // Should be AppStream::Provided::KindId when released
-    const auto ret = m_appdata.provided(AppStream_Provided_KindId).items();
+    const auto ret = ProvidedIds::of(m_appdata); // Emporium (lot 14): Discover asked for the kind 12, which is not "id" in AppStream 1.x, see ProvidedIds.h
 
     return QSet<QString>(ret.begin(), ret.end());
 }

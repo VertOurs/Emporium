@@ -121,6 +121,15 @@ Base: KDE Discover `v6.5.6`.
 
 ### Fixed
 
+- One entry per application, from the preferred source, for every
+  application (owner, 16 Dec.: Aisleriot, Solarus Launcher and 0 A.D. were
+  listed from Mageia, or twice). Two causes. The identifiers an application
+  provides (`<provides><id>`) were never read: Discover asks AppStream for
+  the kind number 12, which is not "id" in AppStream 1.x; 55 applications
+  that Mageia and Flathub name differently (FileZilla, Qt Creator,
+  Hedgewars…) were listed twice. And a list only merged the entries its
+  search found: a French word found the entry of Mageia alone; the list now
+  asks the preferred source whether it has the same application.
 - Page of an application: the button that says where the application comes
   from no longer hands the address of the logo of Flathub to the desktop
   style, which opened it as a file of the current directory ("qt.svg:

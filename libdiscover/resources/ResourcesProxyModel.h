@@ -191,6 +191,7 @@ private Q_SLOTS:
     void refreshBackend(AbstractResourcesBackend *backend, const QVector<QByteArray> &properties);
     void refreshResource(AbstractResource *resource, const QVector<QByteArray> &properties);
     void showInstalledDuplicate(AbstractResource *resource); // Emporium (lot 12), see InstalledDuplicate.h
+    void lookForPreferredSource(const QVector<StreamResult> &added); // Emporium (lot 14), see PreferredSourceLookup.h
     void removeResource(AbstractResource *resource);
 
 private:

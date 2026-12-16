@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Lot 14: last point done: 2; point in progress: 3.** Branch `claude/lot14-finitions`, from
+- **Lot 14: last point done: 3; point in progress: 4.** Branch `claude/lot14-finitions`, from
   `origin/Main` at `3f1aae1d3` (16 Dec., lot 13 merged as pull request 15),
   pull request into `Main`, "fix: correct the defects of the 16 Dec.
   acceptance test and finish the pages (lot 14)", never merged by an agent.
@@ -314,6 +314,121 @@ Checked, with the fix:
 
 Not verified: the look of the button in a Plasma session (it is on the
 list of "Lot 14 acceptance test").
+
+### Point 3 of lot 14: "Flatpak first" was not the same for every application
+
+Owner's report (16 Dec.): in the search, most applications that exist as
+an RPM and on Flathub show no source (the entry of Flathub is kept, as
+wanted), but Solarus Launcher, Solitaire (Aisleriot) and 0 A.D. say "Mageia
+10" and offer Mageia first, although Flathub has them. Auralquiz says it
+too, which is right: only Mageia has it.
+
+The real identifiers (checked: the two catalogs read with a Python script
+in the container, `/var/cache/swcatalog/xml/*.xml` for Mageia and
+`flatpak/appstream/flathub/x86_64/active/appstream.xml.gz` of the test user
+for Flathub):
+
+| Application | Mageia | Flathub |
+|---|---|---|
+| Aisleriot Solitaire | `sol.desktop`, package aisleriot | `org.gnome.Aisleriot`, `<provides><id>sol.desktop</id>` |
+| Solarus Launcher | `org.solarus-games.solarus-launcher`, package solarus | `org.solarus_games.solarus.Launcher`, which provides `org.solarus-games.solarus-launcher.desktop` and `org.solarus-games.solarus-launcher` |
+| 0 A.D. | `com.play0ad.zeroad`, package 0ad | `com.play0ad.zeroad` |
+| Auralquiz | `org.nongnu.auralquiz` | not there |
+
+What a search lists (checked, a probe script on PackageKit and Flatpak, in
+French, on the unchanged code): "aisleriot" and "solarus": two entries
+each, one from Flathub and one from Mageia; "jeu": 151 entries, 0 A.D. from
+Mageia only, Aisleriot and Solarus twice; "0 a.d": one entry, from Flathub.
+Two causes, none of them in the data:
+
+- **A. The identifiers an application provides were never read.** Discover
+  6.5.6 asks AppStream for the provided items of kind
+  `(AppStream::Provided::Kind)12`, with the comment "Should be
+  AppStream::Provided::KindId when released" (`FlatpakResource.cpp` and
+  `AppPackageKitResource.cpp`, twice each: `alternativeAppstreamIds()` and
+  `url()`). In the AppStreamQt 1.1.1 of Mageia 10,
+  `/usr/include/AppStreamQt/provided.h` lists twelve kinds and `KindId` is
+  the twelfth, that is 11. The answer was always empty: no two sources were
+  ever merged through `<provides>`, and the page of an application never
+  asked for its other identifiers. (The sentence of 8 Dec. below, "22
+  differ by `.desktop` and are merged anyway, because Flathub names the
+  other identifier in `<provides>`", was wrong about the reason: these 22
+  were one entry in AppStream's own lookup, which ignores `.desktop`.)
+  Counted with the same script: of 800 applications of Mageia, 422 have the
+  identifier of Flathub once normalised, 28 are linked by
+  `emporium-same-applications.txt` only, and 55 by `<provides>` only
+  (FileZilla, Qt Creator, Hedgewars, Calibre, Bluefish, Hugin…): these 55
+  were listed twice.
+- **B. A list only merges the entries its question found.** Each source
+  answers a search from its own text. The summary of 0 A.D. is translated
+  in the catalog of Mageia ("jeu") and not in the one of Flathub: for "jeu"
+  only the entry of Mageia comes, and the list has nothing to prefer.
+
+Test written first (rule 19), failed on `dd9548125` (checked): new scenario
+`preferred-source` of `tools/check-real.sh`
+(`tools/tests/real/preferred-source.qml`), in French, Flathub added, none
+of the three installed. "RESULT: FAIL (3 of 7 checks)": "aisleriot": the
+list shows "org.gnome.Aisleriot from Flathub (Utilisateur); sol.desktop
+from Mageia"; "solarus": two entries too; "jeu": "com.play0ad.zeroad from
+Mageia".
+
+Fix:
+
+- `libdiscover/appstream/ProvidedIds.h` (new): the `<provides><id>` list of
+  a component, asked by the name of the kind (`AppStream::Provided::KindId`)
+  and bounded (32 identifiers of at most 255 characters). The four lines of
+  KDE's two files call it. `ProvidedIdsTest` (new, built against
+  AppStreamQt): the components of Aisleriot and Solarus Launcher as Flathub
+  writes them, the kind 12 that answers nothing, bad input.
+- `libdiscover/resources/PreferredSourceLookup.h` (new),
+  `ResourcesProxyModel::lookForPreferredSource()`, one call in
+  `addResources()`: for each row a list adds that is not from the preferred
+  source, not installed and has an identifier, the preferred source is
+  asked for that application by its address (`AbstractResource::url()`, as
+  the page of an application asks for its other sources). An answer that is
+  the same application and that the list may show (its origin and state
+  filters; not the words of the search nor the category) takes the place of
+  the row. A row is asked about once, a list at most 256 times until its
+  question changes; each replacement is a line of the log at info level.
+  The decisions are in `PreferredDuplicate.h` (`asksPreferredSource()`,
+  `sameApplication()`, `Questions`), tested by `DuplicateKeyTest` with the
+  real identifiers.
+- An installed application keeps its installed source (lot 12): an
+  installed row is never asked about, and the scenarios `installed-source`
+  and `installed-firefox` still pass.
+- Nothing was added to `emporium-same-applications.txt`.
+
+Checked, with the fix:
+
+- `tools/check-real.sh preferred-source installed-source installed-firefox
+  selection-with-flathub source-button-logo` (as root): "5 passed, 0
+  failed". `preferred-source`: "RESULT: PASS (7 checks)", each search read
+  after 3 seconds; "jeu": 142 entries (151 before), and 13 lines of the
+  kind "ResourcesProxyModel: "0 A.D." is also in "Flathub (Utilisateur)" ,
+  the preferred source - shown instead of the entry from "Mageia"" (Robots,
+  Nibbles, Swell Foop, Godot Engine, Colobot…).
+- `tools/check.sh` (user `tester`): "All checks passed" (qmllint 63 files,
+  1088 notes, none new; 15 unit tests, `ProvidedIdsTest` among them; 31
+  keyboard paths). `tools/check-cpp.sh`: "All C++ checks passed" (33
+  files; one `NOLINT` in `ProvidedIdsTest.cpp`, on the cast to 12 the test
+  makes on purpose: clang-tidy says of it "not in the valid range of values
+  for 'Kind'").
+
+Limits and what is not verified:
+
+- A list of more than 256 rows from the other source only asks about the
+  first 256 (they are sorted: the top of the list).
+- The entry of the preferred source comes a moment after the row (the
+  answer of a question): the label of the source can show for an instant.
+  Not seen on a screen.
+- In a category, the entry of Flathub takes the place of the one of Mageia
+  even when Flathub files the application under another category: the row
+  is the same application.
+- With PackageKit as the preferred source the same code asks PackageKit
+  about the rows of Flathub: not run on the bench.
+- The fix of cause A concerns every distribution with AppStream 1.x; it
+  could be proposed to KDE. Whether a later Discover fixed it was not
+  checked (the repositories of KDE cannot be read from this session).
 
 ## Lot 13 (defects of the acceptance test of 15 Dec.)
 
@@ -3845,12 +3960,13 @@ scratch tree; the other steps were never run as a whole.
 | `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists; one call into `PackageAliases.h` when an application is asked by its identifier; `InstalledMetainfo::packageNames(component)` in the five places that read `component.packageNames()`, and one call to `InstalledMetainfo::resolve()` once the pool is loaded; one call to `PackageAliases::adopt()` there too, and `ForeignCatalogs::stamp()` added to the stamp of the catalog (lot 13) |
 | `libdiscover/backends/PackageKitBackend/PackageKitBackend.h` | same |
 | `libdiscover/backends/PackageKitBackend/PackageKitResource.cpp` | the icon of a package without AppStream metadata is the icon of the theme named like the package when there is one (one call into `PackageAliases.h`) |
-| `libdiscover/backends/PackageKitBackend/AppPackageKitResource.cpp` | one call into `InstalledMetainfo.h` (the package found for a metainfo file is among the packages of the application); one call into `PackageAliases.h` to launch the application (the desktop file named like the package is tried too, lot 13); one call into `InstalledDesktopIcon.h` (the icon of the installed desktop file when the metadata has none, lot 13) |
+| `libdiscover/backends/PackageKitBackend/AppPackageKitResource.cpp` | one call into `InstalledMetainfo.h` (the package found for a metainfo file is among the packages of the application); one call into `PackageAliases.h` to launch the application (the desktop file named like the package is tried too, lot 13); one call into `InstalledDesktopIcon.h` (the icon of the installed desktop file when the metadata has none, lot 13); the identifiers the component provides are read by `ProvidedIds.h` (two calls in place of the kind "12" of Discover, which is not "id" in AppStream 1.x; lot 14) |
+| `libdiscover/backends/FlatpakBackend/FlatpakResource.cpp` | the identifiers the component provides are read by `ProvidedIds.h` (two calls in place of the kind "12" of Discover; lot 14) |
 | `libdiscover/CMakeLists.txt` | installs `emporium-same-applications.txt` |
 | `libdiscover/appstream/OdrsReviewsBackend.cpp` | no ratings fetched while reviews are off |
 | `libdiscover/appstream/AppStreamUtils.cpp` | `appstreamIds()` also returns the other identifiers of the same application |
 | `libdiscover/resources/ResourcesModel.cpp` | Flatpak preferred by default; the choice is written at once |
-| `libdiscover/resources/ResourcesProxyModel.cpp` | applications merged by normalised identifier and by the list of pairs; one upstream condition corrected in `removeDuplicates()`; role `type` and property `grouped` (sorted by type first, for the sections of Installed); the two conditions that choose between two sources call `PreferredDuplicate.h`; `showInstalledDuplicate()` declared, its body in `InstalledDuplicate.h` (included at the end of the `.cpp`), one call in `refreshResource()` |
+| `libdiscover/resources/ResourcesProxyModel.cpp` | applications merged by normalised identifier and by the list of pairs; one upstream condition corrected in `removeDuplicates()`; role `type` and property `grouped` (sorted by type first, for the sections of Installed); the two conditions that choose between two sources call `PreferredDuplicate.h`; `showInstalledDuplicate()` declared, its body in `InstalledDuplicate.h` (included at the end of the `.cpp`), one call in `refreshResource()`; `lookForPreferredSource()` declared, its body in `PreferredSourceLookup.h` (included at the end of the `.cpp`), one call in `addResources()` (lot 14) |
 | `libdiscover/resources/ResourcesProxyModel.h` | same |
 | `libdiscover/resources/ResourcesUpdatesModel.cpp` | `UseOfflineUpdates` read from `discoverrc` |
 | `libdiscover/tests/CMakeLists.txt` | `DuplicateKeyTest`, `RemovalConfirmationTest`, `FlatpakProgressTest`, `UrpmiMediaTest`, `CancelPolicyTest`, `FlatpakRemotesDiffTest`, `InstalledMetainfoTest`, `FlatpakScopeTest` |
