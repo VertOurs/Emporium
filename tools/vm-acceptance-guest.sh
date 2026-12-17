@@ -174,7 +174,12 @@ cmd_state() {
     flatpak_app_absent org.kde.kmines
     remote_absent flathub
     remote_absent flathub-beta
-    rootcerts_pending
+    # Only gesture 7 needs the pending update: without it the others still run
+    # (the scenario updates-applet tries again, and fails alone)
+    if ! (rootcerts_pending); then
+        say "WARNING: no update of rootcerts could be made pending (see $RUN/dnf-rootcerts.log)"
+    fi
+    PACKAGES_CHANGED=1
     restart_packagekit
     say "state: ready"
 }
@@ -243,7 +248,11 @@ theme_save() {
 }
 apply_scheme() {
     [[ $1 =~ ^[A-Za-z0-9]+$ ]] || fail "not a colour scheme: $1"
-    plasma-apply-colorscheme "$1" > "$RUN/theme.log" 2>&1 || { cat "$RUN/theme.log"; fail "plasma-apply-colorscheme $1 failed"; }
+    # plasma-apply-colorscheme makes a QGuiApplication (plasma-workspace 6.5.5,
+    # kcms/colors/plasma-apply-colorscheme.cpp) and guestcontrol gives no
+    # display: the platform "offscreen" is enough, it only writes kdeglobals
+    # and tells the session over D-Bus
+    QT_QPA_PLATFORM=offscreen plasma-apply-colorscheme "$1" > "$RUN/theme.log" 2>&1 || { cat "$RUN/theme.log"; fail "plasma-apply-colorscheme $1 failed"; }
     say "colour scheme: $1 ($(kreadconfig6 --file kdeglobals --group General --key ColorScheme 2> /dev/null || true))"
 }
 cmd_theme() {

@@ -264,7 +264,11 @@ real password typed by `keyboardputfile`.
   `InstallPackages` of the bench: flags 4, simulate, then 2, only trusted).
 - plasma-workspace 6.5.5 (github.com/KDE/plasma-workspace, tag `v6.5.5`,
   `kcms/colors/plasma-apply-colorscheme.cpp`): a scheme that is already the
-  one of the session is "not an error condition": code 0.
+  one of the session is "not an error condition": code 0. The program makes
+  a `QGuiApplication`, and guestcontrol gives no display: the helper starts
+  it with `QT_QPA_PLATFORM=offscreen` (`libqoffscreen.so` is in
+  `qtbase6-common`, `rpm -qf` in the container); it writes `kdeglobals` and
+  tells the session over D-Bus. Not verified in the VM.
 - Qt 6.10 (github.com/qt/qtdeclarative, branch `6.10`,
   `src/qml/qml/qqmlxmlhttprequest.cpp`): a QML `XMLHttpRequest` may read a
   local file with `GET` only when the variable `QML_XHR_ALLOW_FILE_READ` is
@@ -495,8 +499,8 @@ Choices made alone (the session works without anyone to ask):
 - `tools/check.sh --no-build` on the tree of the third commit of the lot
   (user `tester`, English): "All checks passed" (the fake VBoxManage: "all
   cases passed", 8 cases; qmllint 87 files and 1347 notes, none new; 17
-  unit tests; 35 keyboard paths; identity). The same on the tree of the
-  fourth commit (pictures as JPEG with ImageMagick, which the container
+  unit tests; 35 keyboard paths; identity). The same on the trees of the
+  fourth and the fifth commit (pictures as JPEG with ImageMagick, which the container
   has: the report of a run against the fake VBoxManage holds 3 pictures
   `data:image/jpeg`; the archive holds the report and the logs, no PNG).
   The CI of the pull request: its description.

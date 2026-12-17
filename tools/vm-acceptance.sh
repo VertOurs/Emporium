@@ -889,7 +889,7 @@ GUEST_ENV=(--putenv "HOME=$GUEST_HOME" --putenv "XDG_RUNTIME_DIR=/run/user/$GUES
     --putenv "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$GUEST_UID/bus")
 log "guestcontrol answers after $((SECONDS - started)) s (uid $GUEST_UID, tree $GUEST_TREE)"
 
-grun "$TMP/sudo" 30 /usr/bin/sudo -n true || die "sudo -n true fails in the VM: sudo asks for a password" \
+grun "$TMP/sudo" 30 /usr/bin/sudo -n true || die "sudo -n true fails in the VM: $(last_error "$TMP/sudo")" \
     "In the VM, as root: visudo -f /etc/sudoers.d/90-recette, write" \
     "  $GUEST_USER ALL=(ALL) NOPASSWD: ALL" \
     "then take a new snapshot (a VM for tests only)."
