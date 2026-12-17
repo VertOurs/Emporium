@@ -10,14 +10,23 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **VM acceptance tool: in progress; plan below, under "VM acceptance
-  tool".** Branch `claude/vm-acceptance`, from `origin/Main` at `c805c3c85`
+- **VM acceptance tool: done on the bench, not run on a VM yet; details
+  under "VM acceptance tool" below.** Branch `claude/vm-acceptance`, from `origin/Main` at `c805c3c85`
   (17 Dec., pull request 17, hygiene, merged), pull request into `Main`,
   never merged by an agent, no rebase, no force push. One command on the
   owner's computer (NixOS, VirtualBox) runs the acceptance test of a version
   in the owner's Mageia 10 VM, in the real Plasma session with the real
   password window, and writes one HTML report. VM acceptance tool: not run
-  on a VM yet.
+  on a VM yet. On the bench, its 11 scenarios pass (`tools/check-real.sh
+  --vm`), and the script itself passes against a fake VBoxManage
+  (`tools/tests/vm-acceptance-mock.sh`, a step of `tools/check.sh`).
+- VM acceptance tool, what is left to the owner: two or three runs in the
+  VM to tune it ("First run" in the header of `tools/vm-acceptance.sh`),
+  then give the archive of each run back to a session; then read and merge
+  pull request 18. The checks of `Main` at `c805c3c85` are green (`gh api
+  …/commits/c805c3c85…/check-runs`, 17 Dec. 20:17 UTC: `test`, `real`,
+  `sanitizers`, `coverage` success): the red `test` of the hygiene lot
+  is no longer red.
 - **Hygiene: last point done: 4, the last one; no point in progress.**
   Pull request 17. The civil name is in no tracked file any more (128
   files before, 0 after); `tools/check-copyright.sh`, the first step of
@@ -235,8 +244,27 @@ real password typed by `keyboardputfile`.
   authenticate to gain authorization for action %s for %s [%s] (owned by
   %s)" at level `notice` (a window closed with Escape included); nothing
   is logged when the window opens. So, at the default level, the journal
-  of the VM has the failures and not the successes. The patches of Mageia
-  (`polkit-127-3.1.mga10.src.rpm`) were not read yet.
+  of the VM has the failures and not the successes. The three patches of
+  `polkit-127-3.1.mga10.src.rpm` (core of the mirror, unpacked with
+  `rpm2archive`: the uid of polkitd for meson, two fixes of CVEs) change
+  neither these lines nor the level.
+- polkit 127, the same file, `check_authorization_sync()`: when the rules
+  and the defaults do not authorise an action, polkit asks the rules about
+  every action whose annotation `org.freedesktop.policykit.imply` names it,
+  without a window ("then see if implied by another action"). On Mageia 10,
+  `package-install-untrusted`, `package-downgrade` and `package-remove`
+  imply `package-install` (`/usr/share/polkit-1/actions/org.freedesktop.packagekit.policy`
+  in the container, read with `awk`). Found when the window of the bench
+  answered "no" (below).
+- PackageKit 1.3.5 (`packagekit-1.3.5-1.1.mga10.src.rpm`,
+  `src/pk-transaction.c`, `pk_transaction_role_to_actions()`): an
+  installation with the flag "only trusted" asks polkit about
+  `package-install` only; `package-downgrade` only with the flag "allow
+  downgrade", which Emporium never sends (`busctl monitor` of the calls
+  `InstallPackages` of the bench: flags 4, simulate, then 2, only trusted).
+- plasma-workspace 6.5.5 (github.com/KDE/plasma-workspace, tag `v6.5.5`,
+  `kcms/colors/plasma-apply-colorscheme.cpp`): a scheme that is already the
+  one of the session is "not an error condition": code 0.
 - Qt 6.10 (github.com/qt/qtdeclarative, branch `6.10`,
   `src/qml/qml/qqmlxmlhttprequest.cpp`): a QML `XMLHttpRequest` may read a
   local file with `GET` only when the variable `QML_XHR_ALLOW_FILE_READ` is
@@ -288,6 +316,60 @@ session's machine for the scripts that need neither.
 - `shellcheck tools/*.sh tools/tests/*.sh` (shellcheck 0.11.0, the version of
   `.github/requirements-ci.txt`): code 0.
 
+### The scenarios of tools/tests/vm/ on the bench (17 Dec.)
+
+`tools/check-real.sh --vm` (root, bench above, the build of `tools/check.sh`
+of `c805c3c85`, unchanged since: this lot changes no file of the program;
+user `tester`, in English), on the tree of the third commit of the lot:
+"Scenarios on the real backends: 11 passed, 0 failed", 6 min 18 s of
+scenarios. On the bench a picture is only answered "ok", and a password
+window is the polkit rule of `tools/check-real.sh` ("The host of the VM
+scenarios"); the count of windows is the one of that rule.
+
+| Scenario | Checks of the script | Windows on the bench | What only the VM shows |
+|---|---|---|---|
+| `vm-pages-light` | 7 | 0 | the pictures; the colours come from a `kdeglobals` written by `tools/check-real.sh`, not from `plasma-apply-colorscheme` |
+| `vm-pages-dark` | 7 (the background of the page is dark) | 0 | the same, in Breeze Dark |
+| `vm-updates-applet` | 6 | 0 (`system-update` is "yes") | the panel and the applet of Mageia: there is no panel |
+| `vm-password-install-remove` | 7 | 2 (`package-install`, `package-remove`) | the real window, the password typed |
+| `vm-password-cancel` | 11 | 1 (`package-install`, answered "no") | the real window closed with Escape; the mouse event on the grey Cancel goes to the window without a compositor |
+| `vm-group-nonfree` | 10 | 1 (`system-sources-configure`, then kept for the three others and the four of the second click) | the window, and the sign of work behind it |
+| `vm-maximized-remove` | 8 | 1 (`package-remove`) | KWin: on the bench the platform `offscreen` maximises the window itself |
+| `vm-lot14-buttons` | 24 (and KMines started by "Launch") | 0 | the look; the narrow window set by KWin |
+| `vm-flathub-scope` | 9 | 1 (`org.freedesktop.Flatpak.configure-remote`) | the window, and whether Emporium answers meanwhile |
+| `vm-lot14-add-beta` | 8 | 0 | the pictures |
+| `vm-lot14-source-menu` | 15 | 0 | the open menu on a picture |
+
+No scenario runs in the VM only: each one runs on the bench with the
+substitutions of the last column. Then `tools/check-real.sh group-switch
+flathub-for-me flathub-for-all` (the scenarios of the bench that use
+`SwitchWatch.qml`, changed by this lot): see "End of the VM acceptance
+tool".
+
+Defects of the lot found on the bench, each fixed and the run made again:
+
+- The texts of two scenarios said "KMines is not installed at the start":
+  the pattern of a QML error of `tools/qml-log.sh` takes "is not installed"
+  for the message of a missing module, and both runs failed ("QML errors in
+  the log"). Now "KMines is absent at the start".
+- `vm-password-cancel` failed: KMines was installed although the window was
+  answered "no". The rule of the bench made a window of every request,
+  and polkit, once `package-install` was denied, asked the rules about
+  `package-downgrade`, which implies it (polkit 127, above): the rule took
+  that for a second window, answered "yes" after 8 s, and the installation
+  went on, through the implied action. Calls of the bench recorded with
+  `busctl monitor` (one `InstallPackages`, flags "only trusted") and
+  `/var/lib/PackageKit/transactions.db` (one installation, by
+  `emporium`). A real session asks no window for an implied action. The
+  rule now answers "no" without a window to the same program for 3 seconds
+  after a "no".
+- `vm-lot14-buttons` failed twice: the three buttons were measured as soon
+  as the third one showed, before the layout placed it ("button 3 is as
+  wide as the block: 148 of 252"), and "Launch" did not start KMines
+  because a `clicked()` sent from QML does not trigger the action a button
+  carries. The scenario now waits until the buttons have not moved for 2
+  seconds, and triggers the action.
+
 ### Plan and choices
 
 Files:
@@ -303,12 +385,18 @@ Files:
   `tools/vm-acceptance.sh` of the same commit").
 - `tools/tests/vm/*.qml`: one scenario per gesture, written from the
   scenarios of `tools/tests/real/` (`import "../real"` reuses `Verdict.qml`
-  and the other components).
+  and `SwitchWatch.qml`); `VmScenario.qml` (the steps, `waitFor()`) and
+  `VmHost.qml` (the requests to the host, which `group-nonfree.qml`, built
+  on `SwitchWatch.qml`, uses too).
 - `tools/tests/vm-acceptance-mock.sh`: a fake `VBoxManage` in a temporary
   directory put first in `PATH`; the script runs to its report, and no file
   it writes holds the password. `tools/check.sh` runs it.
-- `tools/check-real.sh`: scenarios `vm-…` that play the VM scenarios on
-  the bench, the password window replaced by a polkit rule that waits.
+- `tools/check-real.sh`: scenarios `vm-…` (`--vm` for all of them) that
+  play the VM scenarios on the bench, the password window replaced by a
+  polkit rule that waits for the answer of the script. Not in the default
+  run of `tools/check-real.sh`, so not in the CI: about 6 more minutes for
+  the job `real`, and the tool is not run on a VM yet; to decide once the
+  owner's passes have tuned it.
 
 How the script and a scenario talk:
 
@@ -341,9 +429,22 @@ How the script and a scenario talk:
   Qt in `~/.qttest`, so the helper copies `~/.config/kdeglobals` there
   first: the run follows the colours of the session (the two places
   `tools/check.sh` writes).
+- A password window that the scenario did not ask for, open for 20
+  seconds, or still open when Emporium ends, gets a picture and Escape, and
+  makes the scenario KO: it must not take the keys of the next one.
 - Every verdict waits for a state (a line of the log, `rpm -q`, `flatpak`,
   `loginctl`, a D-Bus call), never only for a pause; short pauses are only
-  used before a picture.
+  used before a picture. Two checks are about nothing happening ("a click
+  on the grey Cancel does nothing", "the window stays maximised"): they
+  look 2 and 3 seconds after the click or the end of the removal.
+- The verdict of a scenario in the report: KO if Emporium did not end with
+  code 0, the scenario did not say "PASS", the log has a QML error that
+  `tools/qml-log.sh` does not know, the number of password windows is out
+  of the range the scenario gave, packagekitd stopped on its assertion
+  "emitted_finished", `coredumpctl` lists a crash, or a check of the host
+  failed; otherwise "à juger sur la capture" when the scenario gave points
+  to judge, else OK. A point of the report takes the worst verdict of its
+  scenarios.
 
 Scenarios (the order of a full run; each says what it stands for):
 
@@ -379,6 +480,47 @@ Choices made alone (the session works without anyone to ask):
   m and the digits.
 - The pictures stay PNG in the report (the owner's computer may have no
   ImageMagick): a long report, about 2 MB per picture.
+
+### End of the VM acceptance tool
+
+- On the bench, after the full run of the scenarios of `tools/tests/vm/`
+  above: `tools/check-real.sh group-switch flathub-for-me flathub-for-all`
+  (the scenarios of the bench that use `SwitchWatch.qml`): "3 passed, 0
+  failed"; group-switch counted 8 requests to polkit, as before.
+- `tools/check.sh --no-build` on the tree of the third commit of the lot
+  (user `tester`, English): "All checks passed" (the fake VBoxManage: "all
+  cases passed", 8 cases; qmllint 87 files and 1347 notes, none new; 17
+  unit tests; 35 keyboard paths; identity). The CI of the pull request:
+  its description.
+- Nothing was taken from outside (rule 18): the tool, the helper, the
+  scenarios and the test were written here; the scenarios follow those of
+  `tools/tests/real/` of this repository. The sources read (VirtualBox,
+  polkit, PackageKit, PackageKit-Qt, Qt, plasma-workspace) were read to
+  know how they behave; nothing of them is copied.
+- No string of the program was added (rule 11), no host is contacted by the
+  program that was not already (rule 13: the scenarios use
+  `dl.flathub.org`, listed), no C++ and no file of the program changed
+  (rule 14), no name or identifier changed (rule 6).
+- `docs/TESTING.md` is unchanged (rule 3): the tool enters it after its
+  first run on a VM.
+
+Found, not fixed (also in the description of pull request 18):
+
+- The three buttons of the banner of an installed application with two
+  sources ("Remove", "Launch", "From Mageia") are checked by no path of the
+  CI: the keyboard path of `tools/tests/interactions.qml` uses the test
+  backend, one source, two buttons. `vm-lot14-buttons` checks them on the
+  bench (passes), outside the CI.
+- Gesture 8 of "Point 8 of the quality lot" (Discover next to Emporium) is
+  not covered: out of the brief.
+- The grey Cancel of gesture 5 ("can be told from the active one") is only
+  on the pictures of gesture 2, in the colours of the session at that
+  moment (the light scheme, after `pages-dark` puts the scheme of the start
+  back): not in Breeze Dark.
+- The checks of the host after each scenario read the journal of the whole
+  boot for "emitted_finished" and compare it with the count before the
+  first scenario: a crash of packagekitd caused by something else than
+  Emporium during the run would be counted too.
 
 ## Hygiene (VertOurs)
 
@@ -1076,7 +1218,9 @@ prints the lines of the upstream pages).
 For the owner, in the Mageia 10 VM with a Plasma session, on
 `claude/lot14-finitions` (`tools/build-mageia.sh`, then `tools/build-mageia.sh
 run`). Only what the CI cannot see. One line per point: the gesture, then
-what is expected. Not run yet.
+what is expected. Not run yet. Played by `tools/vm-acceptance.sh`
+(scenarios `lot14-buttons`, on KMines, and `lot14-add-beta` then
+`lot14-source-menu`) since pull request 18; not run on a VM yet.
 
 - [ ] 1. The page of an application installed from Mageia (Firefox),
       window maximised: "Supprimer", "Lancer" and "De Mageia" are one
@@ -3382,7 +3526,8 @@ of 587 lines, 16 files)"; the table is in the summary of the job.
 ### Point 8 of the quality lot: manual acceptance test of a version (proposal)
 
 For the owner. **Not run yet**: it enters `docs/TESTING.md` once the owner
-has done it (rule 3). It is what no CI can see; everything else is in the
+has done it (rule 3). Gestures 1 to 7 are played by `tools/vm-acceptance.sh`
+since pull request 18 ("VM acceptance tool" above; not run on a VM yet). It is what no CI can see; everything else is in the
 table "Acceptance test: what is automatic" of `docs/TESTING.md`. Once per
 version, in the Mageia 10 VM with a Plasma session, on the commit to be
 released (`tools/build-mageia.sh`, then `tools/build-mageia.sh run`). Ten

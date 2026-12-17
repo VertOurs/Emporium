@@ -42,11 +42,26 @@ VmScenario {
         return block ? Array.from(block.children).filter(child => child.visible && child.height > 0) : [];
     }
 
+    // Where the buttons are: the layout places a button that has just shown at the
+    // next frame, so the checks wait until this has not changed for 2 seconds
+    function geometry(): string {
+        return root.buttons().map(button => `${Math.round(button.x)},${Math.round(button.y)},${Math.round(button.width)}`).join(" ");
+    }
+
     function openPage(then: var): void {
         app.openApplication("appstream://org.kde.kmines");
         // The source button comes once Flathub has answered too
-        root.waitFor(() => root.typeName(root.page) === "SoukApplicationPage" && root.page.application?.isInstalled && root.buttons().length >= 3,
-                     120, "the page of KMines has its three buttons", then);
+        let last = "";
+        let since = Date.now();
+        root.waitFor(() => {
+            const ready = root.typeName(root.page) === "SoukApplicationPage" && root.page.application?.isInstalled && root.buttons().length >= 3;
+            const now = ready ? root.geometry() : "";
+            if (now !== last) {
+                last = now;
+                since = Date.now();
+            }
+            return ready && Date.now() - since >= 2000;
+        }, 120, "the page of KMines has its three buttons, in place", then);
     }
 
     function wide(ok: bool): void {
@@ -116,8 +131,9 @@ VmScenario {
             root.end();
             return;
         }
+        // The button carries the action of the page: what a click does
         root.say(`pressing "${launcher.text}"`);
-        launcher.clicked();
+        launcher.action.trigger();
         root.hostCheck("kmines-running", word => {
             root.check(word === "yes", `"${launcher.text}" starts KMines: ${word}`);
             root.end();

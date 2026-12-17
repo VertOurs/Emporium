@@ -69,6 +69,8 @@
 #   EMPORIUM_VM_WINDOW_PAUSE      pause between the password window and its
 #                                 picture, while it is drawn (1.5)
 #   EMPORIUM_VM_WINDOW_WAIT       how long a password window is waited for (90)
+#   EMPORIUM_VM_UNEXPECTED_WAIT   how long a password window that no scenario
+#                                 asked for stays open before Escape (20)
 #   EMPORIUM_VM_SCENARIO_TIMEOUT  how long a scenario may last (1800)
 #   EMPORIUM_VM_BOOT_TIMEOUT      how long the start of the VM may last (300)
 
@@ -80,6 +82,7 @@ POLL=${EMPORIUM_VM_POLL_SECONDS:-1}
 SHOT_PAUSE=${EMPORIUM_VM_SHOT_PAUSE:-0.8}
 WINDOW_PAUSE=${EMPORIUM_VM_WINDOW_PAUSE:-1.5}
 WINDOW_WAIT=${EMPORIUM_VM_WINDOW_WAIT:-90}
+UNEXPECTED_WAIT=${EMPORIUM_VM_UNEXPECTED_WAIT:-20}
 SCENARIO_TIMEOUT=${EMPORIUM_VM_SCENARIO_TIMEOUT:-1800}
 BOOT_TIMEOUT=${EMPORIUM_VM_BOOT_TIMEOUT:-300}
 PROTOCOL=1
@@ -392,8 +395,20 @@ handle_line() {
 # shellcheck source=tools/qml-log.sh
 source "$ROOT/tools/qml-log.sh"
 
+# A password window that the scenario did not ask for, open for
+# UNEXPECTED_WAIT seconds, or still open when Emporium ended: a picture, then
+# Escape, so that it does not take the keys of the next scenario
+close_unasked() {
+    SEEN=$((SEEN + 1))
+    HANDLED=$((HANDLED + 1))
+    CANCELLED=$((CANCELLED + 1))
+    screenshot "password-unasked-$SEEN"
+    "$VBOXMANAGE" controlvm "$VM" keyboardputscancode 01 81 < /dev/null > /dev/null 2>&1 || true
+    note "KO: $1: closed with Escape"
+}
+
 run_scenario() {
-    local number=$1 offset=0 processed=0 total started failures=0 line
+    local number=$1 offset=0 processed=0 total started failures=0 line unasked_since=0
     SDIR=$RUN_DIR/$(printf '%02d' "$number")-$SCENARIO
     mkdir -p "$SDIR"
     : > "$SDIR/notes.txt"
@@ -437,6 +452,15 @@ run_scenario() {
             [ "$failures" -lt 5 ] || { note "KO: the log could not be read 5 times in a row: $(last_error "$TMP/poll")"; break; }
         fi
         [ "$RUN_STATE" = running ] || break
+        if [ "${BEGUN:-0}" -gt "$SEEN" ]; then
+            [ "$unasked_since" -gt 0 ] || unasked_since=$SECONDS
+            if [ $((SECONDS - unasked_since)) -ge "$UNEXPECTED_WAIT" ]; then
+                close_unasked "a password window that the scenario did not ask for, open for $UNEXPECTED_WAIT s"
+                unasked_since=0
+            fi
+        else
+            unasked_since=0
+        fi
         if [ $((SECONDS - started)) -ge "$SCENARIO_TIMEOUT" ]; then
             note "KO: the scenario did not end within $SCENARIO_TIMEOUT s"
             break
@@ -448,6 +472,13 @@ run_scenario() {
         sleep "$POLL"
     done
     log "  Emporium: $RUN_STATE (exit code $RUN_CODE) after $((SECONDS - started)) s"
+    while [ "$HANDLED" -lt "$SEEN" ] || [ "${BEGUN:-0}" -gt "$SEEN" ]; do
+        if [ "$HANDLED" -lt "$SEEN" ]; then
+            SEEN=$((SEEN - 1))
+            CANCELLED=$((CANCELLED - 1))
+        fi
+        close_unasked "a password window was still open when Emporium ended"
+    done
     guest "$TMP/stop" 60 stop "$SCENARIO" || true
     guest "$SDIR/after.txt" 300 after "$SCENARIO" || note "the checks after the scenario failed: $(last_error "$SDIR/after.txt")"
     judge

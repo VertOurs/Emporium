@@ -101,6 +101,17 @@ Base: KDE Discover `v6.5.6`.
   `tools/tests/real/` checks itself and ends with a non-zero code on a
   mismatch (`docs/TESTING.md`, "Scripts on the real backends"; run in the
   bench on 15 Dec.: 17 passed).
+- `tools/vm-acceptance.sh`: the acceptance test of a version in the owner's
+  Mageia 10 VM (VirtualBox), run on the computer that hosts the VM. It
+  restores a snapshot, builds the commit in the VM, plays the scenarios of
+  `tools/tests/vm/` in the real Plasma session with the real password window
+  (VBoxManage types the password, or presses Escape), checks the system after
+  each scenario and writes one HTML report in French with the pictures. It
+  never takes, deletes or edits a snapshot, and powers the VM off at the
+  end. `tools/tests/vm-acceptance-mock.sh`, run by `tools/check.sh`, plays it
+  against a fake VBoxManage; `tools/check-real.sh --vm` plays the same
+  scenarios on the bench, the password window replaced by a polkit rule
+  that waits. Not run on a VM yet.
 - `tools/check.sh --sanitizers` and a `sanitizers` job in the CI: a build
   with the address and undefined behaviour sanitizers
   (`ECM_ENABLE_SANITIZERS`), on which the unit tests, the headless starts,

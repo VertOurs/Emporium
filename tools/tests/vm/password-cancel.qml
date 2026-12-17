@@ -43,7 +43,7 @@ VmScenario {
             root.end();
             return;
         }
-        root.check(!root.control.application.isInstalled, "KMines is not installed at the start");
+        root.check(!root.control.application.isInstalled, "KMines is absent at the start");
         root.say(`pressing "${root.control.action.text}"`);
         root.control.click();
         root.password("wait", word => root.whileOpen(word));

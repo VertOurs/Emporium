@@ -40,7 +40,7 @@ VmScenario {
             root.end();
             return;
         }
-        root.check(!root.control.application.isInstalled, "KMines is not installed at the start");
+        root.check(!root.control.application.isInstalled, "KMines is absent at the start");
         root.check(/mageia/i.test(root.control.application.displayOrigin), `the page offers the package of Mageia: "${root.control.application.displayOrigin}"`);
         root.shot("kmines-before", () => {
             root.say(`pressing "${root.control.action.text}"`);

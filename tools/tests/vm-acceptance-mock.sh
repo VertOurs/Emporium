@@ -133,6 +133,8 @@ case $1 in
                             printf '%s\n' "$text" >> "$dir/log"
                             released=$((released + 1))
                             [[ $text != *"PASSWORD:"* ]] || windows=$((windows + 1))
+                            # A window that the scenario does not ask for
+                            if [ "${MOCK_UNASKED:-0}" = 1 ] && [[ $text == *"SHOT: first"* ]]; then windows=$((windows + 1)); fi
                         else
                             break
                         fi
@@ -236,6 +238,14 @@ common
 report=$(report_of)
 if grep -q 'Fichiers supprimés, ils contenaient le mot de passe' "$report"; then pass "the report says that a file held the password and was deleted"; else fail "the report does not say that a file was deleted"; fi
 if [ ! -f "$(dirname "$report")/01-pages-light/emporium.log" ]; then pass "the log that held it is deleted"; else fail "the log that held it is still there"; fi
+
+echo "==> A password window that the scenario did not ask for"
+run unasked MOCK_UNASKED=1 EMPORIUM_VM_UNEXPECTED_WAIT=1 -- pages-light
+common
+report=$(report_of)
+if grep -q 'scancode 01 81' "$CASE_DIR/state/keyboard.log"; then pass "it was closed with Escape"; else fail "Escape was not pressed: $(tr '\n' ' ' < "$CASE_DIR/state/keyboard.log")"; fi
+if grep -q -E 'a password window (that the scenario did not ask for|was still open when Emporium ended)' "$report"; then pass "the report says so"; else fail "the report does not say so"; fi
+if grep -q 'id="pages-light">pages-light : KO' "$report"; then pass "the scenario is KO"; else fail "the scenario is not KO"; fi
 
 echo "==> The VM is running"
 VMSTATE=running run running -- pages-light
