@@ -3,15 +3,17 @@
 # SPDX-License-Identifier: BSD-3-Clause
 #
 # Single check for the Emporium interface. It
-#   1. builds and installs into a private prefix inside the build directory,
-#   2. runs qmllint on every QML file added or changed since the upstream base,
-#   3. runs the unit tests that need no service,
-#   4. starts the application without a display, once per page, and fails if
+#   1. checks, before any build, that the copyright lines written for
+#      Emporium name VertOurs (tools/check-copyright.sh),
+#   2. builds and installs into a private prefix inside the build directory,
+#   3. runs qmllint on every QML file added or changed since the upstream base,
+#   4. runs the unit tests that need no service,
+#   5. starts the application without a display, once per page, and fails if
 #      the log contains a QML error; then runs the keyboard paths of
 #      tools/tests/interactions.qml,
-#   5. checks that the application has its own identity (program, desktop file,
+#   6. checks that the application has its own identity (program, desktop file,
 #      D-Bus name, configuration and cache), separate from Discover,
-#   6. with --screenshots, also renders every page in Breeze light and dark
+#   7. with --screenshots, also renders every page in Breeze light and dark
 #      into docs/screenshots/.
 #
 # With --sanitizers the build is made with the address and undefined

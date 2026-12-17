@@ -10,8 +10,9 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Hygiene: last point done: 3 (the screenshots of the About page);
-  point in progress: 4** (the rules in `CONTRIBUTING.md` and `CLAUDE.md`). Pull request 17. Branch `claude/hygiene-vertours`, from
+- **Hygiene: last point done: 4, the last one (the rules in
+  `CONTRIBUTING.md` and `CLAUDE.md`); in progress: the end of the lot**
+  (the CI of the last commit, the description of the pull request). Pull request 17. Branch `claude/hygiene-vertours`, from
   `origin/Main` at `778ca77b9` (17 Dec., lot 14 and its fixes merged as
   pull request 16), pull request into `Main`, "chore: name VertOurs as
   the author of Emporium everywhere", never merged by an agent, no
@@ -377,6 +378,30 @@ container with `rsync`.
   VertOurs", "© 2010-2025 KDE Discover", under "Authors" "VertOurs",
   "Author and maintainer", then the three credits "Based on KDE Discover
   6.5.6".
+
+### Point 4 of the hygiene lot: the rules, so that the name does not come back
+
+- `CONTRIBUTING.md`, "License": "The copyright lines that Emporium writes
+  name VertOurs, and only that name; `tools/check-copyright.sh` checks
+  it." "Checks before a pull request" now says that `tools/check.sh`
+  checks the copyright lines.
+- `CLAUDE.md`, rule 18, point 4: the same sentence.
+- `tools/check.sh`: its header lists the step first ("checks, before any
+  build, that the copyright lines written for Emporium name VertOurs");
+  `tools/check.sh --help` prints it. The numbers of the sections in the
+  body of the script were not changed.
+
+Checked on 17 Dec., on the tree of this point:
+
+- `shellcheck tools/*.sh` (shellcheck-py 0.11.0.1): no message.
+- `git diff -z --name-only --no-renames --diff-filter=A v6.5.6 HEAD |
+  xargs -0 reuse lint-file` (reuse 6.3.0, the version of
+  `.github/requirements-ci.txt`): exit code 0, no message.
+- `tools/check-copyright.sh`: "Copyright lines: OK".
+- In the `mageia:10` container of point 3, the tree copied again:
+  `runuser -u ci -- env HOME=/home/ci EMPORIUM_LOCALE=en_US.UTF-8
+  tools/check.sh --no-build`: "All checks passed" (17 unit tests, qmllint
+  without a new note).
 
 ## Lot 14 fixes (acceptance test of 17 Dec.)
 
