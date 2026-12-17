@@ -478,8 +478,13 @@ Choices made alone (the session works without anyone to ask):
   that are at the same place on AZERTY and QWERTY (b c d e f g h i j k l n
   o p r s t u v x y, either case): punctuation moves too, not only a q z w
   m and the digits.
-- The pictures stay PNG in the report (the owner's computer may have no
-  ImageMagick): a long report, about 2 MB per picture.
+- The pictures are in the report as JPEG, 1600 pixels wide at most, when
+  ImageMagick is on the owner's computer (`magick` or `convert`), else as
+  PNG; the PNG files stay in the directory of the run. The archive, what the
+  owner hands over to a session, holds the report and the logs, not the
+  PNG files, so that it stays small. The VM is powered off before the
+  report is written: a second Ctrl-C during the report must not leave it
+  running.
 
 ### End of the VM acceptance tool
 
@@ -490,8 +495,11 @@ Choices made alone (the session works without anyone to ask):
 - `tools/check.sh --no-build` on the tree of the third commit of the lot
   (user `tester`, English): "All checks passed" (the fake VBoxManage: "all
   cases passed", 8 cases; qmllint 87 files and 1347 notes, none new; 17
-  unit tests; 35 keyboard paths; identity). The CI of the pull request:
-  its description.
+  unit tests; 35 keyboard paths; identity). The same on the tree of the
+  fourth commit (pictures as JPEG with ImageMagick, which the container
+  has: the report of a run against the fake VBoxManage holds 3 pictures
+  `data:image/jpeg`; the archive holds the report and the logs, no PNG).
+  The CI of the pull request: its description.
 - Nothing was taken from outside (rule 18): the tool, the helper, the
   scenarios and the test were written here; the scenarios follow those of
   `tools/tests/real/` of this repository. The sources read (VirtualBox,

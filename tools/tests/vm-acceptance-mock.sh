@@ -220,7 +220,7 @@ report=$(report_of)
 if [ -n "$report" ]; then
     pass "the report is written"
     if grep -q "Avant de partager : vérifier qu'aucune capture ne montre de compte" "$report"; then pass "it starts with the warning about accounts"; else fail "no warning about accounts"; fi
-    if grep -q 'data:image/png;base64,iVBOR' "$report"; then pass "the pictures are in the report"; else fail "no picture in the report"; fi
+    if grep -q -E 'data:image/(png|jpeg);base64,' "$report"; then pass "the pictures are in the report"; else fail "no picture in the report"; fi
     if grep -q 'a point &lt;judged&gt; by a person' "$report"; then pass "the text of the log is escaped"; else fail "the text of the log is not escaped"; fi
     if [ "$(grep -c 'à juger sur la capture' "$report")" -ge 2 ]; then pass "a point to judge says so"; else fail "no verdict \"à juger sur la capture\""; fi
     if grep -q "$SHA" "$report"; then pass "the report names the commit"; else fail "the report does not name the commit"; fi
@@ -231,6 +231,12 @@ fi
 if [ "$(grep -c '^typed$' "$CASE_DIR/state/keyboard.log")" = 2 ]; then pass "the password was typed once per scenario, and only then"; else fail "keyboard: $(tr '\n' ' ' < "$CASE_DIR/state/keyboard.log")"; fi
 if grep -q 'scancode 1c' "$CASE_DIR/state/keyboard.log"; then fail "Enter was pressed although the file ends with a line feed"; else pass "no Enter added: the line feed of the file is the Enter"; fi
 if ls "$CASE_DIR"/out/*.tar.gz > /dev/null 2>&1; then pass "the archive is written"; else fail "no archive"; fi
+listing=$(tar -tzf "$CASE_DIR"/out/*.tar.gz)
+if grep -q 'rapport.html$' <<< "$listing" && grep -q 'emporium.log$' <<< "$listing" && ! grep -q '\.png$' <<< "$listing"; then
+    pass "the archive holds the report and the logs, not the PNG files"
+else
+    fail "the archive holds: $(tr '\n' ' ' <<< "$listing" | cut -c 1-300)"
+fi
 
 echo "==> A password that leaks into a log"
 run leak MOCK_LEAK=1 -- pages-light

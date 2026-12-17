@@ -15,8 +15,9 @@
 #      systemd-run --user, so that polkit shows its window in the session),
 #      takes the pictures, types the password or presses Escape when the
 #      scenario asks, and checks the system after each scenario,
-#   6. writes one HTML report in French and an archive, then powers the VM
-#      off, on an error and on Ctrl-C too.
+#   6. powers the VM off, on an error and on Ctrl-C too, then writes one HTML
+#      report in French (the pictures in it, as JPEG when ImageMagick is
+#      there) and an archive of the report and the logs, to hand over.
 # It never takes, deletes or edits a snapshot, never exports, never changes
 # the settings of the VM: "snapshot restore" of the snapshot given is all it
 # changes, and restoring drops the current state of the VM.
@@ -474,8 +475,8 @@ run_scenario() {
     log "  Emporium: $RUN_STATE (exit code $RUN_CODE) after $((SECONDS - started)) s"
     while [ "$HANDLED" -lt "$SEEN" ] || [ "${BEGUN:-0}" -gt "$SEEN" ]; do
         if [ "$HANDLED" -lt "$SEEN" ]; then
+            # Seen already (PASSWORD: wait): close_unasked counts it again
             SEEN=$((SEEN - 1))
-            CANCELLED=$((CANCELLED - 1))
         fi
         close_unasked "a password window was still open when Emporium ended"
     done
@@ -589,6 +590,29 @@ log_excerpt() {
     fi
 }
 
+# embed PICTURE: an <img> that holds the picture. With ImageMagick, a JPEG
+# 1600 pixels wide at most (a picture of the whole screen in PNG is about
+# ten times larger); without it, the PNG as it is. The PNG files stay next
+# to the report.
+IMAGEMAGICK=()
+if command -v magick > /dev/null; then
+    IMAGEMAGICK=(magick)
+elif command -v convert > /dev/null; then
+    IMAGEMAGICK=(convert)
+fi
+embed() {
+    local picture=$1 name
+    name=$(basename "$picture" .png)
+    if [ "${#IMAGEMAGICK[@]}" -gt 0 ] && "${IMAGEMAGICK[@]}" "$picture" -resize '1600x>' -quality 85 "$TMP/picture.jpg" 2> /dev/null; then
+        printf '<img alt="%s" src="data:image/jpeg;base64,' "$name"
+        base64 -w 0 "$TMP/picture.jpg"
+    else
+        printf '<img alt="%s" src="data:image/png;base64,' "$name"
+        base64 -w 0 "$picture"
+    fi
+    printf '">'
+}
+
 # Files that hold the password: deleted, and said
 LEAKED=()
 remove_leaks() {
@@ -684,9 +708,9 @@ EOF
             fi
             for shot in "$dir"/*.png; do
                 [ -f "$shot" ] || continue
-                printf '<p>%s<br><img alt="%s" src="data:image/png;base64,' "$(basename "$shot" .png)" "$(basename "$shot" .png)"
-                base64 -w 0 "$shot"
-                echo '"></p>'
+                printf '<p>%s<br>' "$(basename "$shot" .png)"
+                embed "$shot"
+                echo '</p>'
             done
             echo '<p>Journal (10 lignes au plus) :</p><pre>'
             log_excerpt "$dir/emporium.log" | cut -c 1-400 | escape
@@ -729,14 +753,16 @@ finish_report() {
     remove_leaks
     write_report "$report"
     # The report without its pictures must not hold the password either
-    if sed -E 's/data:image\/png;base64,[A-Za-z0-9+\/=]*//g' "$report" | LC_ALL=C grep -q -F -f "$PASSWORD_FILE"; then
+    if sed -E 's/data:image\/[a-z]+;base64,[A-Za-z0-9+\/=]*//g' "$report" | LC_ALL=C grep -q -F -f "$PASSWORD_FILE"; then
         rm -f "$report"
         echo "DELETED: the report held the password; nothing was archived. The logs are in $RUN_DIR." >&2
         return
     fi
+    # Everything but the PNG files, which the report holds: the archive is
+    # what the owner hands over, it stays small
     archive=$RUN_DIR.tar.gz
-    if tar -czf "$archive" -C "$(dirname "$RUN_DIR")" "$(basename "$RUN_DIR")" 2> /dev/null; then
-        log "Archive: $archive"
+    if tar -czf "$archive" --exclude='*.png' -C "$(dirname "$RUN_DIR")" "$(basename "$RUN_DIR")" 2> /dev/null; then
+        log "Archive (the report, the logs; the pictures are in the report): $archive"
     else
         log "The archive could not be written"
     fi
@@ -759,10 +785,11 @@ on_exit() {
     if [ "$rc" != 0 ] && [ -z "$STOP_REASON" ]; then
         STOP_REASON="unexpected error (code $rc) during \"$STAGE\""
     fi
+    # The VM first: a second Ctrl-C while the report is written must not leave it running
+    power_off
     if [ -n "$RUN_DIR" ] && [ -d "$RUN_DIR" ]; then
         finish_report
     fi
-    power_off
     rm -rf "$TMP"
     exit "$rc"
 }
