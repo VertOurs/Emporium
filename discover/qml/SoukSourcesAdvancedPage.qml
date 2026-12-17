@@ -81,6 +81,7 @@ FormCard.FormCardPage {
                 id: addFlatpakRepoDialogComponent
                 SoukAddFlatpakRepoDialog {
                     source: backendItem.backend
+                    onAdding: address => addingRow.start(address)
                     onClosed: destroy()
                 }
             }
@@ -101,6 +102,14 @@ FormCard.FormCardPage {
                         advanced: true
                         filter: page.search
                     }
+                }
+
+                // Lot 14: says that a Flatpak repository is being added until its line comes
+                SoukAddingSourceRow {
+                    id: addingRow
+
+                    objectName: "addingSource-" + backendItem.resourcesBackend.name
+                    backend: backendItem.backend
                 }
 
                 FormCard.FormButtonDelegate {

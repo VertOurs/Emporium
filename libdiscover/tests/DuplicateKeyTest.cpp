@@ -216,6 +216,104 @@ private Q_SLOTS:
         QCOMPARE(PreferredDuplicate::replaces(candidateInstalled, shownInstalled, candidatePreferred, sameSource), replaces);
     }
 
+    // Lot 14, point 3: when a list asks the preferred source about one of its rows
+    void testAsksPreferredSource_data()
+    {
+        QTest::addColumn<bool>("everySource");
+        QTest::addColumn<bool>("hasPreferred");
+        QTest::addColumn<bool>("fromPreferred");
+        QTest::addColumn<bool>("installed");
+        QTest::addColumn<bool>("hasIdentifier");
+        QTest::addColumn<bool>("asks");
+
+        // 0 A.D. found by the word "jeu": the entry of Mageia, not installed, Flatpak preferred
+        QTest::newRow("entry of the other source, not installed") << false << true << false << false << true << true;
+        QTest::newRow("entry of the preferred source") << false << true << true << false << true << false;
+        // lot 12: an installed source is shown first, whatever the preferred one
+        QTest::newRow("installed entry of the other source") << false << true << false << true << true << false;
+        // a plain package has no identifier to ask about
+        QTest::newRow("no identifier") << false << true << false << false << false << false;
+        // the list of every source of one application (its page) shows them all
+        QTest::newRow("a list of every source") << true << true << false << false << true << false;
+        QTest::newRow("no preferred source") << false << false << false << false << true << false;
+    }
+
+    void testAsksPreferredSource()
+    {
+        QFETCH(bool, everySource);
+        QFETCH(bool, hasPreferred);
+        QFETCH(bool, fromPreferred);
+        QFETCH(bool, installed);
+        QFETCH(bool, hasIdentifier);
+        QFETCH(bool, asks);
+        QCOMPARE(PreferredDuplicate::asksPreferredSource(everySource, hasPreferred, fromPreferred, installed, hasIdentifier), asks);
+    }
+
+    // Lot 14, point 3: the answer of the preferred source is only taken when it is the same
+    // application. The identifiers are those of the catalogs of Mageia 10 and of Flathub
+    // (mageia:10 container, 2026-12-16).
+    void testSameApplicationWithRealIdentifiers()
+    {
+        QFile file(QStringLiteral(SAME_APPLICATIONS_FILE));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const auto shipped = ResourcesProxyModel::parseSameApplications(file.readAll());
+        const auto key = [&shipped](const QString &id) {
+            return ResourcesProxyModel::duplicateKey(id, shipped);
+        };
+        const auto keys = [&key](const QStringList &ids) {
+            QStringList all;
+            for (const QString &id : ids) {
+                all += key(id);
+            }
+            return all;
+        };
+
+        // 0 A.D.: one identifier for both
+        QVERIFY(PreferredDuplicate::sameApplication(key(u"com.play0ad.zeroad"_s), {}, key(u"com.play0ad.zeroad"_s), {}));
+        // Aisleriot: Flathub provides the identifier of Mageia; asked from either side
+        QVERIFY(PreferredDuplicate::sameApplication(key(u"sol.desktop"_s), {}, key(u"org.gnome.Aisleriot"_s), keys({u"sol.desktop"_s})));
+        QVERIFY(PreferredDuplicate::sameApplication(key(u"org.gnome.Aisleriot"_s), keys({u"sol.desktop"_s}), key(u"sol.desktop"_s), {}));
+        // Solarus Launcher: Mageia provides its own identifier with ".desktop", Flathub both
+        QVERIFY(PreferredDuplicate::sameApplication(key(u"org.solarus-games.solarus-launcher"_s),
+                                                    keys({u"org.solarus-games.solarus-launcher.desktop"_s}),
+                                                    key(u"org.solarus_games.solarus.Launcher"_s),
+                                                    keys({u"org.solarus-games.solarus-launcher.desktop"_s, u"org.solarus-games.solarus-launcher"_s})));
+        // Pinta: a pair of the shipped table, nothing provided
+        QVERIFY(PreferredDuplicate::sameApplication(key(u"pinta.desktop"_s), {}, key(u"com.github.PintaProject.Pinta"_s), {}));
+        // Not the same application: an answer about something else is left out
+        QVERIFY(!PreferredDuplicate::sameApplication(key(u"com.play0ad.zeroad"_s), {}, key(u"org.gnome.Aisleriot"_s), keys({u"sol.desktop"_s})));
+        QVERIFY(!PreferredDuplicate::sameApplication(key(u"org.nongnu.auralquiz"_s), {}, key(u"org.kde.kmines"_s), {}));
+        // Bad input: no identifier on one side is never "the same"
+        QVERIFY(!PreferredDuplicate::sameApplication(QString(), {}, QString(), {}));
+        QVERIFY(!PreferredDuplicate::sameApplication(QString(), {QString()}, key(u"sol.desktop"_s), {QString()}));
+    }
+
+    // Lot 14, point 3: a row is asked about once, and a list asks a bounded number of times
+    void testQuestionsAreBounded()
+    {
+        PreferredDuplicate::Questions questions;
+        QList<int> rows(PreferredDuplicate::Questions::MaximumQuestions + 10);
+        QVERIFY(questions.take(&rows[0]));
+        QVERIFY(!questions.take(&rows[0]));
+        QVERIFY(!questions.full());
+        qsizetype taken = 1;
+        for (qsizetype row = 1; row < rows.size(); ++row) {
+            if (questions.take(&rows[row])) {
+                ++taken;
+            }
+        }
+        QCOMPARE(taken, PreferredDuplicate::Questions::MaximumQuestions);
+        QVERIFY(questions.full());
+        // The log says so once
+        QVERIFY(questions.saysFull());
+        QVERIFY(!questions.saysFull());
+        // A new question of the list: the count starts again
+        questions.reset();
+        QVERIFY(!questions.full());
+        QVERIFY(!questions.saysFull());
+        QVERIFY(questions.take(&rows[0]));
+    }
+
     // Lot 12: the icon of a package without AppStream metadata (the cards of the selection)
     void testPackageIcon()
     {

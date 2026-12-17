@@ -657,6 +657,15 @@ FormCard.FormCardPage {
                     }
                 }
 
+                // Lot 14 (owner, 2026-12-16): says that a repository is being added until its line
+                // comes, which is when its catalog is downloaded
+                SoukAddingSourceRow {
+                    id: addingRow
+
+                    objectName: "addingSource"
+                    backend: backendItem.backend
+                }
+
                 // Lot 13 (owner, 2026-12-15): another Flatpak repository, from its address or from a
                 // .flatpakrepo file, without going through the advanced settings (the dialog of lot 12)
                 FormCard.FormButtonDelegate {
@@ -673,6 +682,7 @@ FormCard.FormCardPage {
                         id: addFlatpakRepoDialogComponent
                         SoukAddFlatpakRepoDialog {
                             source: backendItem.backend
+                            onAdding: address => addingRow.start(address)
                             onClosed: destroy()
                         }
                     }

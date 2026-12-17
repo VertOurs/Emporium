@@ -8,7 +8,6 @@
 
 #include <QDir>
 #include <QFileInfo>
-#include <QStandardPaths>
 #include <QString>
 #include <QStringList>
 #include <algorithm>
@@ -42,11 +41,34 @@ namespace ForeignCatalogs
 constexpr int maxRemotes = 16;
 constexpr int maxArchitectures = 4;
 
+/**
+ * The directory of the Flatpak installation of the user, as Flatpak finds it
+ * (flatpak_get_user_base_dir_location() in common/flatpak-dir.c of Flatpak
+ * 1.16.6: the variable FLATPAK_USER_DIR when it is set, otherwise "flatpak"
+ * under GLib's g_get_user_data_dir(), that is under XDG_DATA_HOME, or
+ * ~/.local/share when that variable is not set: the XDG base directory
+ * specification).
+ *
+ * Lot 14: not QStandardPaths. With "emporium --test" Qt is in its test mode
+ * and answers ~/.qttest/share, where Flatpak writes nothing: on the bench no
+ * catalog was ever found, and a catalog that appeared while the program ran
+ * changed nothing. The three values come from the environment of the user
+ * who starts the program; a relative one is not used.
+ */
+inline QString userInstallation(const QString &flatpakUserDir, const QString &xdgDataHome, const QString &home)
+{
+    if (QDir::isAbsolutePath(flatpakUserDir)) {
+        return QDir::cleanPath(flatpakUserDir);
+    }
+    const QString data = QDir::isAbsolutePath(xdgDataHome) ? xdgDataHome : home + QLatin1String("/.local/share");
+    return QDir::cleanPath(data + QLatin1String("/flatpak"));
+}
+
 /// Where Flatpak keeps the catalogs of its remotes: <root>/<remote>/<architecture>/active/
 inline QStringList roots()
 {
     return {
-        QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QLatin1String("/flatpak/appstream"),
+        userInstallation(qEnvironmentVariable("FLATPAK_USER_DIR"), qEnvironmentVariable("XDG_DATA_HOME"), QDir::homePath()) + QLatin1String("/appstream"),
         QStringLiteral("/var/lib/flatpak/appstream"),
     };
 }

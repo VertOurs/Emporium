@@ -9,27 +9,59 @@ import org.kde.kirigami as Kirigami
 QQC2.ItemDelegate {
     id: listItem
 
+    // Emporium (lot 14): what the line shows. Properties, so that the keyboard paths and the
+    // screenshots can show each state without a task that runs.
+    property int tasks: Discover.TransactionModel.count
+    property int progress: Discover.TransactionModel.progress
+    // 0 is "not known" (ProgressPolicy.h): PackageKit gives no percentage while a transaction
+    // waits, and the dnf5 backend gives none for a small update
+    readonly property bool progressKnown: tasks > 0 && progress > 0
+
     contentItem: ColumnLayout {
         spacing: 0
 
-        QQC2.Label {
-            id: label
+        RowLayout {
             Layout.fillWidth: true
-            // Emporium (lot 13): no percentage while it is not known (0, see
-            // ProgressPolicy.h); the bar below then moves without a value
-            text: Discover.TransactionModel.count && Discover.TransactionModel.progress > 0 ? i18n("Tasks (%1%)", Discover.TransactionModel.progress) : i18n("Tasks")
-            wrapMode: Text.Wrap
-            maximumLineCount: 2
-            elide: Text.ElideRight
-            color: listItem.pressed || listItem.down ? Kirigami.Theme.highlightedTextColor: Kirigami.Theme.textColor
+            spacing: Kirigami.Units.smallSpacing
+
+            // Emporium (lot 14, owner's acceptance test of 2026-12-16): while the percentage is
+            // not known, a small sign that turns, and no bar. The bar of Breeze without a value
+            // is drawn over the whole width, with stripes that move: it read as "full".
+            QQC2.BusyIndicator {
+                objectName: "tasksBusy"
+                Layout.alignment: Qt.AlignVCenter
+                implicitWidth: Kirigami.Units.iconSizes.small
+                implicitHeight: Kirigami.Units.iconSizes.small
+                visible: listItem.tasks > 0 && !listItem.progressKnown
+                running: visible
+            }
+
+            QQC2.Label {
+                id: label
+                Layout.fillWidth: true
+                // Emporium (lot 13): no percentage while it is not known
+                text: listItem.progressKnown ? i18n("Tasks (%1%)", listItem.progress) : i18n("Tasks")
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+                color: listItem.pressed || listItem.down ? Kirigami.Theme.highlightedTextColor: Kirigami.Theme.textColor
+            }
         }
 
-        QQC2.ProgressBar {
+        // The place of the bar is kept while it is not drawn: the line does not change its
+        // height, hence the pages above it do not move, when the first percentage comes
+        Item {
             Layout.fillWidth: true
-            value: Discover.TransactionModel.progress / 100
-            // Emporium: moves while a task runs and its progress is not
-            // known yet, so that it is not taken for a crash
-            indeterminate: Discover.TransactionModel.count > 0 && Discover.TransactionModel.progress <= 0
+            implicitHeight: tasksBar.implicitHeight
+
+            QQC2.ProgressBar {
+                id: tasksBar
+
+                objectName: "tasksBar"
+                anchors.fill: parent
+                visible: listItem.progressKnown
+                value: listItem.progress / 100
+            }
         }
     }
 
@@ -108,6 +140,16 @@ QQC2.ItemDelegate {
                                 source: delegate.model.transaction.icon
                             }
 
+                            // Emporium (lot 14): the same sign as on the line of the tasks, in
+                            // place of a bar without a value
+                            QQC2.BusyIndicator {
+                                Layout.alignment: Qt.AlignVCenter
+                                implicitWidth: Kirigami.Units.iconSizes.small
+                                implicitHeight: Kirigami.Units.iconSizes.small
+                                visible: delegate.listener.isActive && delegate.listener.progress <= 0
+                                running: visible
+                            }
+
                             QQC2.Label {
                                 Layout.alignment: Qt.AlignVCenter
                                 Layout.fillWidth: true
@@ -161,9 +203,9 @@ QQC2.ItemDelegate {
                         }
                         QQC2.ProgressBar {
                             Layout.fillWidth: true
-                            visible: delegate.listener.isActive
+                            // Emporium (lot 14): only once a percentage is known
+                            visible: delegate.listener.isActive && delegate.listener.progress > 0
                             value: delegate.listener.progress / 100
-                            indeterminate: delegate.listener.progress <= 0 // Emporium (lot 13): not known yet
                         }
                     }
                 }

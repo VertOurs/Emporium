@@ -10,6 +10,7 @@
 #include "DiscoverBackendsFactory.h"
 #include "DiscoverDeclarativePlugin.h"
 #include "FeaturedModel.h"
+#include "InstalledDesktopComment.h" // Emporium (lot 14)
 #include "LimitedRowCountProxyModel.h"
 #include "OdrsAppsModel.h"
 #include "UnityLauncher.h"
@@ -124,6 +125,7 @@ DiscoverObject::DiscoverObject(const QVariantMap &initialProperties)
         connect(r, &DiscoverSettings::appsListPageSortingChanged, r, &DiscoverSettings::save);
         connect(r, &DiscoverSettings::showReviewsChanged, r, &DiscoverSettings::save); // Emporium (2026)
         connect(r, &DiscoverSettings::flatpakForAllUsersChanged, r, &DiscoverSettings::save); // Emporium (lot 12)
+        connect(r, &DiscoverSettings::installedPageTilesChanged, r, &DiscoverSettings::save); // Emporium (lot 14)
         return r;
     });
     qmlRegisterAnonymousType<QQuickView>(uriApp, 1);
@@ -658,6 +660,12 @@ void DiscoverObject::copyTextToClipboard(const QString text)
 {
     QClipboard *clipboard = QGuiApplication::clipboard();
     clipboard->setText(text);
+}
+
+// Emporium (lot 14): the comment of an installed desktop file in the language of the session, see InstalledDesktopComment.h
+QString DiscoverObject::installedDesktopComment(const QStringList &desktopIds) const
+{
+    return InstalledDesktopComment::forApplication(desktopIds, QLocale().name());
 }
 
 QUrl DiscoverObject::searchUrl(const QString searchText)

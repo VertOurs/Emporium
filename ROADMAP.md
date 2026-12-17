@@ -5,21 +5,27 @@ SPDX-License-Identifier: CC0-1.0
 
 # Feuille de route d'Emporium
 
-Mise à jour le 15 déc. 2026, après la fusion des lots 7 à 12 dans `Main`.
-Le périmètre de la V1 reprend les choix du propriétaire du 13 et du 15 déc.
-Ce qui n'est pas écrit ici n'est pas décidé.
+Mise à jour le 17 déc. 2026, après la recette du lot 14 par le
+propriétaire et les correctifs qui en découlent. Le périmètre de la V1
+reprend les choix du propriétaire du 13, du 15, du 16 et du 17 déc. Ce qui
+n'est pas écrit ici n'est pas décidé.
 
-**Où on en est.** Les lots 7 à 12 sont dans `Main` (« Lot 7 à 12 (#2) »,
-15 déc.), ainsi que le lot qualité. Le lot 13 (corrections de la recette du
-15 déc.) est fait sur la branche `claude/lot13-recette`, dans la demande de
-fusion 15, à relire et à fusionner par le propriétaire : voir « Lot 13 »
-plus bas. Le propriétaire est peu disponible jusqu'au week-end du
-19 déc. : les lots continuent en sessions autonomes ; chaque fusion se fait
-dès que possible. Les sessions partent de `Main`.
+**Où on en est.** Les lots 7 à 13 et le lot qualité sont dans `Main` (le
+lot 13 par la demande de fusion 15, le 16 déc.). Le lot 14 (défauts de la
+recette du 16 déc., puis finitions) est fait sur la branche
+`claude/lot14-finitions`, dans la demande de fusion 16. Le propriétaire en
+a fait la recette le 17 déc. ; les correctifs sont sur la même branche,
+dans la même demande de fusion, à relire et à fusionner par le
+propriétaire : voir « Lot 14 » plus bas. Les sessions partent de `Main`.
+
+**Visibilité du projet (choix du propriétaire, 15 déc., repris dans la
+consigne du lot 14).** Le projet n'est
+rendu visible (testeurs, annonces) qu'à la fin de la V2. Pas de bêta
+publique après la V1.
 
 ## Fait et vu par le propriétaire
 
-Recettes des 12 et 15 déc. dans une VM Mageia 10 neuve (Plasma).
+Recettes des 12, 15 et 16 déc. dans une VM Mageia 10 neuve (Plasma).
 
 - À propos : « Emporium 0.11.0 », « Basé sur KDE Discover 6.5.6 ». Icône
   qui remplit son cadre.
@@ -34,7 +40,11 @@ Recettes des 12 et 15 déc. dans une VM Mageia 10 neuve (Plasma).
   (KColorChooser), avec le choix de la source.
 - D5 (question avant une suppression) et D6 (en-tête compact).
 - Mot de passe : option 3 de `docs/POLKIT.md` retenue (autorisation gardée
-  1 heure).
+  1 heure), appliquée et vérifiée dans la VM le 16 déc.
+- Recette du 16 déc. (lot 13) : Annuler grisé pendant le mot de passe,
+  Firefox en une seule fiche, « Pour moi seulement » présélectionné,
+  bandeau « réglages et données » sous la bannière, lignes de la recherche
+  centrées, icône de KColorChooser, fenêtre maximisée conservée (D4).
 
 ## V1 : ce qui reste
 
@@ -71,74 +81,133 @@ Choix du propriétaire, 15 déc.
 
 ### Lot 13 : corrections de la recette du 15 déc.
 
-**État au 15 déc. au soir : fait, en attente de relecture.** Branche
-`claude/lot13-recette`, demande de fusion 15 (« fix: correct the defects
-found in the 15 Dec. acceptance test (lot 13) »). Chaque défaut a d'abord
-eu son test qui échoue. Le détail, avec les commandes qui prouvent, est dans
-`docs/internal/STATE.md` (« Lot 13 ») ; ce que seul le propriétaire peut
-vérifier est dans « Lot 13 acceptance test » du même fichier.
+**Fait et fusionné le 16 déc.** (demande de fusion 15, « fix: correct the
+defects found in the 15 Dec. acceptance test (lot 13) »). Le détail est dans
+`docs/internal/STATE.md` (« Lot 13 »).
 
-1. Annuler pendant la demande de mot de passe : **fait.** Annuler est grisé
-   tant que polkit est interrogé (on annule dans la fenêtre du mot de
-   passe), pour une application et sur la page Mises à jour. Le plantage de
-   PackageKit a été reproduit dans le conteneur, sans Emporium.
-2. Mises à jour RPM, « Tâches (0 %) » : **fait.** Tant que PackageKit ne
-   donne pas de pourcentage, le texte dit « Tâches » et la barre bouge sans
-   valeur. La barre « pleine » de la recette est le dessin de Breeze pour
-   une barre sans valeur (toute la largeur, rayures qui bougent) : gardé
-   tel quel, à juger sur un vrai écran.
-3. Firefox en deux fiches : **fait, avec une limite.** Avec Flathub ajouté,
-   le paquet de Mageia prend la description du catalogue de Flathub : une
-   seule fiche, marquée installée, avec le choix de la source, Supprimer et
-   Lancer. Limite : après l'ajout de Flathub, il faut relancer Emporium.
-   Sans Flathub, Firefox reste un paquet sans description.
-4. Question « Où installer » : **fait.** « Pour moi seulement
-   (recommandé) » est toujours présélectionné.
-5. Bandeau « réglages et données » : **fait.** Il est sous la bannière de
-   la fiche, avant Version et Licence, comme les autres messages d'une
-   source.
-6. Page Sources : **fait.** « Ajouter une source… » est dans la carte
-   Flatpak de la page simple ; « Voir les applications » n'est plus sur la
-   ligne Flathub.
-7. Recherche : **fait.** Choix le plus petit : on garde des lignes, larges
-   de 50 unités de grille au plus et centrées (recherche et liste d'une
-   catégorie). Les tuiles se décideront avec la page Installé, au lot 14.
-8. Icône de KColorChooser côté Mageia : **fait.** Quand les métadonnées
-   n'ont pas d'icône, celle que nomme le fichier `.desktop` installé.
-9. Journal : logo de Flathub lu comme un chemin local, **fait** ; boucle de
-   liaison de `SoukApplicationPage.qml`, **fait** (reproduite, puis
-   corrigée) ; filtre `*.flatpakrepo`, **rien à corriger** (le filtre est
-   juste : tout sélecteur de fichier de Qt Quick affiche ce message avec le
-   sélecteur de KDE) ; boucles d'AddonsView et de CarouselInlineView, **non
-   corrigées** (fichiers de KDE inchangés).
-10. Mot de passe, option 3 : **écrit.** `docs/POLKIT.md` dit comment garder
-    l'autorisation une heure sur une machine, le vérifier et revenir en
-    arrière. Rien n'est installé. Pour le paquet de la V1, proposition d'un
-    sous-paquet optionnel dans `docs/internal/STATE.md` : à décider.
+Recette du propriétaire, le 16 déc., dans la VM Mageia 10 (Plasma) :
 
-Reste au propriétaire : la recette du lot 13 (une dizaine de gestes), dont
-la confirmation de D4 (fenêtre maximisée conservée), jamais vérifiée sur
-une vraie machine ; puis la fusion.
+- Bons : points 1, 3, 4, 5, 7, 8 et 10, et D4 (la fenêtre reste
+  maximisée). Point 10 : l'autorisation est gardée une heure
+  (`pkcheck --list-temp`), une seconde installation 6 minutes plus tard ne
+  demande pas de mot de passe.
+- Point 1, page Mises à jour : sans objet, « Tout mettre à jour » ne
+  demande jamais de mot de passe.
+- Point 2 : le texte « Tâches » sans pourcentage n'a pas été observé, et
+  la barre sans valeur a toujours l'air pleine. Repris au lot 14, point 4.
+- Point 6 : défaut. La source ajoutée depuis la page simple n'apparaît
+  dans la liste qu'après une relance. Repris au lot 14, point 1.
+- Point 9 : plus de boucle de liaison ; défaut : 24 lignes « qt.svg:
+  Cannot open file » pour le logo de Flathub sur le bouton de la source.
+  Repris au lot 14, point 2.
+- Trouvé en plus : Solarus Launcher, Solitaire (Aisleriot) et 0 A.D.
+  proposent Mageia d'abord alors qu'ils existent aussi en Flatpak. Repris
+  au lot 14, point 3.
 
-### Lot 14 : finitions
+### Lot 14 : défauts de la recette du 16 déc., puis finitions
 
-- Page Mises à jour : contenu centré, colonne de version, badge RPM ou
-  Flatpak.
-- Page Mises à jour, défaut trouvé à la fin du lot 13 et non corrigé : elle
-  peut dire « À jour » alors qu'une mise à jour est connue, quand on
-  l'ouvre pendant que la logithèque charge encore ses applications (vu
-  dans le conteneur et dans la CI ; `docs/internal/STATE.md`, lot 13,
-  point 2). « Rafraîchir » (F5) fait alors apparaître la mise à jour. À
-  reproduire d'abord par un test, puis à corriger.
-- Firefox en une seule fiche sans relancer Emporium après l'ajout de
-  Flathub (limite du lot 13, point 3).
-- Page Installé : contenu centré, bascule Liste ou Tuiles.
-- Fiche d'une appli : bannière qui ressort, logo centré, bouton
-  d'installation en bas à gauche, texte sous les captures mis en forme.
-- Page Raccourcis clavier plus soignée.
-- Description en français quand l'éditeur n'en fournit pas (Firefox) :
-  reprendre le commentaire traduit du fichier `.desktop` installé, ou une
-  petite table de résumés pour les applis de la sélection.
+**État au 16 déc. au soir : fait, en attente de relecture.** Branche
+`claude/lot14-finitions`, demande de fusion 16 (« fix: correct the defects
+of the 16 Dec. acceptance test and finish the pages (lot 14) »). Chaque
+point a d'abord eu son test qui échoue. Le détail, avec les commandes qui
+prouvent, est dans `docs/internal/STATE.md` (« Lot 14 ») ; ce que seul le
+propriétaire peut vérifier est dans « Lot 14 acceptance test » du même
+fichier.
+
+Défauts :
+
+1. Source ajoutée depuis la page simple : **fait, à confirmer dans la VM.**
+   Le défaut n'a pas été reproduit dans le conteneur (la source arrive dans
+   la liste 1 à 3 secondes après « Ajouter », une fois son catalogue
+   téléchargé). Pendant cette attente, la page affiche maintenant une ligne
+   « Ajout de … » avec un indicateur d'activité, sur la page simple et dans
+   les paramètres avancés.
+2. Logo de Flathub sur le bouton de la source : **fait.** Le bouton prend
+   une icône du thème ; plus aucune ligne « qt.svg: Cannot open file ».
+3. « Flatpak d'abord » inégal : **fait.** Cause : un code lu de travers dans
+   les métadonnées AppStream (les noms sous lesquels une appli est aussi
+   connue). Solarus Launcher, Aisleriot et 0 A.D. suivent maintenant la
+   règle, comme 55 applications liées seulement par ces noms.
+4. Progression sans pourcentage : **fait.** Tant qu'aucun pourcentage n'est
+   connu : le texte « Tâches », un indicateur d'activité, pas de barre.
+   Ensuite « Tâches (n %) » et la barre. À la recette du 17 déc., pendant
+   une vraie mise à jour de RPM, le pourcentage n'est jamais apparu :
+   reporté en V2.
+5. Page Mises à jour qui disait « À jour » : **fait.** La page relit la
+   liste quand la logithèque annonce des mises à jour ; le scénario exige
+   zéro appui sur « Rafraîchir ».
+6. Firefox en une seule fiche sans relancer Emporium après l'ajout de
+   Flathub : **fait.**
+
+Finitions :
+
+7. Page Mises à jour : **fait.** Lignes centrées (50 unités de grille au
+   plus), colonne des versions, badge RPM ou Flatpak ; en fenêtre étroite,
+   les versions passent sous le nom.
+8. Page Installé : **fait.** Contenu centré, bascule « Liste » ou
+   « Tuiles » gardée d'une session à l'autre ; tuiles dans le style des
+   cartes d'Explorer, avec le badge de la source et le bouton Supprimer.
+9. Fiche d'une appli : **fait.** Bannière teintée à la couleur de l'icône,
+   logo centré, description mise en forme. Les boutons, d'abord en bas à
+   gauche (demande du 10 déc.), sont revenus à droite après la recette du
+   17 déc. : voir plus bas.
+10. Page Raccourcis clavier : **fait.** Une page dans le style des
+    Préférences, par groupes, touches dessinées ; l'entrée du menu et
+    Ctrl+Alt+, sont gardées ; Ctrl+Q, jamais listé, a été ajouté.
+11. Description en français : **fait, avec une limite.** Ce n'était pas une
+    erreur de choix de langue : Firefox n'a pas de description française
+    (ni chez Flathub, ni chez Mageia). Pour une appli installée dont la
+    description est en anglais, la fiche affiche en tête le commentaire
+    traduit de son fichier `.desktop` (« Navigue sur Internet »), et le
+    texte de l'éditeur reste dessous. Rien n'est traduit par Emporium.
+    Limite : rien pour une appli qui n'est pas installée ; la table de
+    résumés pour la sélection n'a pas été faite.
+
+**Recette du propriétaire du 17 déc.** (VM Mageia 10, Plasma, commit
+`0df57d8`) :
+
+- Conformes : les points 1, 2, 7, 8, 10 et 11 ; au point 9, la bannière,
+  l'icône centrée, la description, le thème sombre et la fenêtre étroite.
+- Point 9, défaut : les boutons (Supprimer, Lancer, « De Mageia ») étaient
+  en bas à gauche de la colonne centrale ; le propriétaire les veut à
+  droite, comme sur `Main`.
+- Point 2, constat : « Flathub Beta a disparu de la fiche alors qu'il était
+  présent avant » (fiche non nommée).
+- Point 4 : l'indicateur tourne puis la mise à jour finit ; le pourcentage
+  n'apparaît jamais. Décision du propriétaire : correctif en V2.
+
+**Correctifs après la recette du 17 déc. : faits, en attente de
+relecture.** Même branche, même demande de fusion. Le détail est dans
+`docs/internal/STATE.md` (« Lot 14 fixes »).
+
+1. Flathub Beta dans le menu de source : **non reproduit.** Un nouveau
+   scénario automatique refait l'état de la VM (Flathub ajouté « Pour moi
+   seulement », Flathub Beta ajouté depuis la page Sources simple,
+   Emporium relancé) puis lit le menu de source des fiches de Firefox, de
+   GIMP et de KMines. Il passe sur la branche et sur `Main` : Flathub Beta
+   est dans le menu de Firefox et de GIMP, et pas dans celui de KMines,
+   que Flathub Beta ne contient pas. Aucun code n'a changé ; le scénario
+   reste, c'est le test qui manquait. Deux commandes à lancer dans la VM
+   pour comparer sont dans STATE.
+2. Boutons de la fiche à droite : **fait.** Installer ou Supprimer, Lancer
+   et le bouton de source sont l'un sous l'autre à droite de la bannière,
+   alignés sur le bord droit des tuiles d'information ; en fenêtre
+   étroite, sous le nom, sur toute la largeur. L'icône et le nom restent
+   centrés.
+3. Pourcentage pendant une mise à jour RPM : **reporté en V2** (décision du
+   propriétaire, voir « V2 »).
+4. Ligne « Binding loop » de la page Mises à jour dans le journal :
+   **connue, rien à corriger.** `Main` écrit la même ligne depuis le
+   fichier de KDE.
+
+Constat de la session, non corrigé, identique sur `Main` : quand Flathub
+Beta est ajouté après Flathub, la fiche d'une appli présente dans les deux
+(GIMP) s'ouvre sur Flathub Beta, et « Installer » prendrait donc la version
+bêta. À décider par le propriétaire.
+
+Reste au propriétaire : la seconde passe de recette (« Lot 14 acceptance
+test, second pass » dans STATE : les boutons de la fiche à droite, le menu
+de source de GIMP et de Firefox avec Flathub Beta) ; puis la fusion.
 
 ### Dépôt et publication
 
@@ -151,27 +220,41 @@ une vraie machine ; puis la fusion.
 
 ## Après la V1
 
-- Nouveau logo, lisible en petit et simple.
-- Robot de suivi de KDE (GitHub Actions) : à chaque nouvelle version de
-  Discover, il tente la fusion, lance les tests et ouvre une demande de
-  fusion, ou un ticket en cas de conflit.
 - Correctifs génériques proposés à KDE (fenêtre maximisée, barre Flatpak,
   fusion des doublons).
 
 ## V2
 
-- Panier : en dernier, ou proposé à KDE.
+Contenu fixé par le propriétaire le 16 déc., complété le 17 déc. (dernière
+ligne de la liste). Le projet est rendu visible à la fin de cette version.
+
 - Fenêtre d'accueil pour les débutants (Flatpak ou RPM), case « ne plus
   afficher », réactivable dans les Préférences.
 - Réglages dnf dans les Préférences, après vérification que PackageKit les
   respecte.
-- Explorer : bandeaux par catégorie à partir des listes de Flathub
-  (populaires, tendances).
+- Explorer par catégories : bandeaux par catégorie à partir des listes de
+  Flathub (populaires, tendances).
+- Panier.
+- Permissions Flatpak expliquées : flatpak-kcm, réglages proposés par la
+  communauté, profils « verrouillé » et « pratique ».
+- Nouveau logo, lisible en petit et simple.
+- Robot de suivi de KDE (GitHub Actions) : à chaque nouvelle version de
+  Discover, il tente la fusion, lance les tests et ouvre une demande de
+  fusion, ou un ticket en cas de conflit.
+- Pourcentage pendant une mise à jour RPM : la recette du 17 déc. n'a vu
+  que l'indicateur qui tourne, jamais "Tâches (n %)".
+
+Idées du 16 déc. pour la V2 (à préciser) :
+
+- Un « Paramètres avancés » par bloc (Flatpak, RPM…) au lieu d'une seule
+  page, lente à s'ouvrir.
+- « Voir les applications » d'une source : seulement dans les paramètres
+  avancés.
+- Page Installé : tri par « installé par l'utilisateur » et par ordre
+  d'installation.
 
 ## Plus tard
 
-- Permissions Flatpak expliquées : flatpak-kcm, réglages proposés par la
-  communauté, profils « verrouillé » et « pratique ».
 - Notifications de mises à jour cohérentes avec Emporium (piste :
   DiscoverNotifier).
 - Interface pour défaire le réglage de l'option 3 du mot de passe.

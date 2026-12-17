@@ -9,6 +9,7 @@
 #include "InstalledMetainfo.h"
 #include "PackageAliases.h"
 #include "utils.h"
+#include <appstream/ProvidedIds.h> // Emporium (lot 14)
 #include <AppStreamQt/component.h>
 #include <AppStreamQt/developer.h>
 #include <AppStreamQt/icon.h>
@@ -161,16 +162,14 @@ QString AppPackageKitResource::appstreamId() const
 
 QSet<QString> AppPackageKitResource::alternativeAppstreamIds() const
 {
-    const AppStream::Provided::Kind AppStream_Provided_KindId = (AppStream::Provided::Kind)12; // Should be AppStream::Provided::KindId when released
-    const auto ret = m_appdata.provided(AppStream_Provided_KindId).items();
+    const auto ret = ProvidedIds::of(m_appdata); // Emporium (lot 14): Discover asked for the kind 12, which is not "id" in AppStream 1.x, see ProvidedIds.h
     return QSet<QString>(ret.begin(), ret.end());
 }
 
 QUrl AppPackageKitResource::url() const
 {
     QUrl ret(QStringLiteral("appstream://") + appstreamId());
-    const AppStream::Provided::Kind AppStream_Provided_KindId = (AppStream::Provided::Kind)12; // Should be AppStream::Provided::KindId when released
-    auto provided = m_appdata.provided(AppStream_Provided_KindId).items();
+    auto provided = ProvidedIds::of(m_appdata); // Emporium (lot 14): Discover asked for the kind 12, which is not "id" in AppStream 1.x, see ProvidedIds.h
     provided.removeAll(appstreamId()); // Just in case, it has happened before
     if (!provided.isEmpty()) {
         QUrlQuery qq;

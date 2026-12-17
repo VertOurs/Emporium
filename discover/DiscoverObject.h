@@ -47,6 +47,7 @@ public:
     void showError(const QString &msg);
     Q_INVOKABLE void copyTextToClipboard(const QString text);
     Q_INVOKABLE QUrl searchUrl(const QString searchText);
+    Q_INVOKABLE QString installedDesktopComment(const QStringList &desktopIds) const; // Emporium (lot 14), see InstalledDesktopComment.h
 
     QString describeSources() const;
     Q_SCRIPTABLE void restore();

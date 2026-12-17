@@ -400,6 +400,7 @@ void ResourcesProxyModel::addResources(const QVector<StreamResult> &results)
     });
 
     sortedInsertion(resultsCopy);
+    lookForPreferredSource(resultsCopy); // Emporium (lot 14): the preferred source is asked about the rows of another source, see PreferredSourceLookup.h
     fetchSubcategories();
 }
 
@@ -956,5 +957,6 @@ ResourcesCount::ResourcesCount(int number, const QString &string)
 }
 
 #include "InstalledDuplicate.h" // Emporium (lot 12): ResourcesProxyModel::showInstalledDuplicate()
+#include "PreferredSourceLookup.h" // Emporium (lot 14): ResourcesProxyModel::lookForPreferredSource()
 
 #include "moc_ResourcesProxyModel.cpp"

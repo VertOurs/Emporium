@@ -96,6 +96,29 @@ Item {
         }
     }
 
+    // cancelAtOnce: the moment Cancel is on can be shorter than a tick of the timer below. Seen
+    // in CI on 16 Dec. (job "coverage", commit ae83b694c): the backend logged "waiting for its
+    // turn - Cancel is on" then "at work - Cancel is off" between two ticks, the script never
+    // saw the button on and gave up after 4 minutes. So Cancel is pressed when the button
+    // says it is on, not when the timer next looks: right after the change, not inside it
+    // (pressing changes what "enabled" is bound to, a binding loop for Qt).
+    Connections {
+        target: root.control?.cancelAction ?? null
+        function onEnabledChanged() {
+            Qt.callLater(root.pressAtOnce);
+        }
+    }
+
+    function pressAtOnce(): void {
+        if (root.stage !== 1 || root.pressed || !root.cancelAtOnce || !root.control.listener.isActive || !root.control.cancelAction.enabled) {
+            return;
+        }
+        root.pressed = true;
+        root.say(`the task has just started (progress ${root.control.listener.progress} %) and Cancel is on: pressing Cancel`);
+        verdict.check(true, "Cancel is on when the task starts");
+        root.pressCancel();
+    }
+
     Timer {
         interval: 5000
         running: true
@@ -133,8 +156,9 @@ Item {
                     verdict.check(root.control.application.displayOrigin === root.expectedOrigin,
                                   `the page names the source "${root.expectedOrigin}": "${root.control.application.displayOrigin}"`);
                 }
-                root.control.click();
+                // Stage 1 first: Cancel may come on while click() runs
                 root.stage = 1;
+                root.control.click();
                 return;
             }
             case 1: {
@@ -162,12 +186,8 @@ Item {
                 if (!root.cancel && listener.isActive && listener.progress > 0) {
                     root.pressed = true;
                 }
-                if (!root.pressed && root.cancelAtOnce && listener.isActive && root.control.cancelAction.enabled) {
-                    root.pressed = true;
-                    root.say(`the task has just started (progress ${listener.progress} %) and Cancel is on: pressing Cancel`);
-                    verdict.check(true, "Cancel is on when the task starts");
-                    root.pressCancel();
-                }
+                // The button may have been on before the task was active
+                root.pressAtOnce();
                 if (!root.pressed && !root.cancelAtOnce && listener.isActive && listener.progress >= root.cancelAt) {
                     root.pressed = true;
                     if (root.expectedCancelButton.length > 0) {

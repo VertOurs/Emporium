@@ -24,8 +24,11 @@
  * PKTransaction.cpp (from Discover) replaced it with 50.
  *
  * Here a percentage that is not known changes nothing: the progress stays
- * where it is, 0 at first. The interface reads 0 as "not known": its bar
- * then moves without a value and no percentage is written (ProgressView.qml).
+ * where it is, 0 at first. The interface reads 0 as "not known": no
+ * percentage is written and, since lot 14, no bar is drawn; a small sign
+ * turns next to "Tasks" until the first percentage comes (ProgressView.qml).
+ * The bar without a value of lot 13 is drawn by Breeze over the whole width:
+ * the owner read it as a full bar (acceptance test of 2026-12-16).
  *
  * Nothing here talks to PackageKit: ProgressPolicyTest checks the answers.
  */

@@ -15,6 +15,17 @@ Base: KDE Discover `v6.5.6`.
 
 ### Added
 
+- Page of an installed application whose publisher wrote no description in
+  the language of the session (Firefox in French): the comment of its
+  installed desktop file in that language ("Comment[fr]") is shown at the
+  top of the description, and the text of the publisher stays under it, as
+  it is. Emporium translates nothing itself. An application that is not
+  installed, or whose desktop file has no such comment, is unchanged.
+- Installed page: next to the sorting, "List" and "Tiles". The tiles have
+  the style of the cards of Explore, with the badge of the source and the
+  Remove button; the sections by type are in both views; the choice is
+  kept (`emporiumrc`, `[Emporium] installedPageTiles`; a list by default).
+  Keyboard: Tab, the arrows from tile to tile, Return, Space on the button.
 - `docs/POLKIT.md` (in French): the owner's choice of 15 Dec., keep the
   authorisation for one hour, per machine and never by default; where
   polkit 127 reads the setting, how to apply it, check it
@@ -121,6 +132,36 @@ Base: KDE Discover `v6.5.6`.
 
 ### Fixed
 
+- Firefox (an RPM of Mageia without AppStream metadata) is one entry, from
+  Mageia and installed, right after Flathub is added: Emporium no longer
+  has to be started again. The PackageKit backend compares the catalogs of
+  the Flatpak remotes as soon as another backend says its contents
+  changed.
+- Updates page: opened while the backend was still adding applications
+  (Explore loading its selection, a search), it said "Up to date" although
+  an update was known, until "Refresh". The list is now read again when a
+  backend says it has updates and the list has none of its own.
+- One entry per application, from the preferred source, for every
+  application (owner, 16 Dec.: Aisleriot, Solarus Launcher and 0 A.D. were
+  listed from Mageia, or twice). Two causes. The identifiers an application
+  provides (`<provides><id>`) were never read: Discover asks AppStream for
+  the kind number 12, which is not "id" in AppStream 1.x; 55 applications
+  that Mageia and Flathub name differently (FileZilla, Qt Creator,
+  Hedgewars…) were listed twice. And a list only merged the entries its
+  search found: a French word found the entry of Mageia alone; the list now
+  asks the preferred source whether it has the same application.
+- Page of an application: the button that says where the application comes
+  from no longer hands the address of the logo of Flathub to the desktop
+  style, which opened it as a file of the current directory ("qt.svg:
+  Cannot open file '…/https:/dl.flathub.org/repo/logo.svg'", 24 times in
+  the owner's log of 16 Dec.). It shows the icon of Flatpak; the entries of
+  its menu keep the logo.
+- Sources pages, "Add Source…" for Flatpak: as soon as the dialog closes, a
+  line of the card says that the repository is being added, with a sign of
+  work, until its own line comes. The line of a repository only comes once
+  its catalog is downloaded, and nothing said so (owner, 16 Dec.: "it only
+  shows after a restart" on the simple page; not reproduced on the bench,
+  where the line came after 1 to 3 seconds).
 - KColorChooser installed from Mageia showed the generic icon of a package
   (owner, 15 Dec.): the metainfo file of its RPM names no icon. An
   installed application whose metadata has no icon now shows the icon that
@@ -284,6 +325,39 @@ Base: KDE Discover `v6.5.6`.
 
 ### Changed
 
+- Keyboard shortcuts: a page in the style of Preferences
+  (`SoukShortcutsPage.qml`) instead of a small window: cards in the middle,
+  one per group (tabs, search, window, lists and pages), the keys drawn as
+  keys. Kept: the entry of the menu and Ctrl+Alt+,, every shortcut that was
+  listed. Added: Ctrl+Q (Quit), which was never listed, and the keys that
+  work in every list and page. Dropped: the dialog, with its Close button
+  and Escape; `emporium --mode shortcuts` opens the page.
+- Page of an application: a banner that stands out (the background tinted
+  with the colour of the icon, as much as a text contrast of 4.5 to 1
+  allows), the icon, the name and the author in the middle, and the Install
+  or Remove button, Launch and the choice of the source at its right, one
+  under the other, where Discover has them (under the name, over the width,
+  on a narrow window); the content under it is in the middle, at most 50
+  grid units wide. The description is formatted
+  (`SoukDescription.qml`): room between paragraphs, items and lines, and
+  the plain text of a package without metadata is put back into paragraphs
+  and lists; pictures, tables and scripts in a description are left out.
+  Kept: everything the page did.
+- Installed page: the content is in the middle, at most 50 grid units wide
+  (rows, section headers, tiles); on a narrow window it takes the width.
+- Updates page (`SoukUpdatesPage.qml`, derived from `UpdatesPage.qml`): the
+  content is in the middle, at most 50 grid units wide; the versions (old →
+  new) are in a column at the right of the name, and under it on a narrow
+  window; each row has the badge of its source, "RPM" or "Flatpak". Kept
+  from `UpdatesPage.qml`: the sections, the tick boxes, "Update All" and
+  "Update Selected", "Select All" and "Select None", the details of a row
+  (change log, source, "More Information…"), the progress, Cancel, the
+  error sheet, the states of the page. Dropped: nothing.
+- The line of the tasks, at the bottom of the window: while the percentage
+  is not known, a small sign turns next to "Tasks" and no bar is drawn; the
+  bar comes with the first percentage. The bar without a value of Breeze
+  (stripes over the whole width) read as a full bar (owner, 16 Dec.). Same
+  in the list of tasks.
 - Sources: Flathub is one switch (on: the remote is added, off: it is
   removed), with the Flatpak logo; the "Add Flathub" button is gone.
 - Explore: the categories come first, the selection of the distribution
@@ -444,8 +518,8 @@ table A; `tools/check.sh` fails when that table misses one.
 
 ### Unchanged
 
-- The Installed, Updates, Settings (sources) and About pages, and the search
-  results list.
+- The Installed, Settings (sources) and About pages, and the search
+  results list (the Updates page: see "Changed", lot 14).
 - Command line options, and the names of everything internal (plugins,
   libraries, QML modules).
 

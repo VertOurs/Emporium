@@ -27,10 +27,13 @@ Item {
 
     readonly property int settle: 700
     property real widthBefore: 0
+    property real heightBefore: 0
+    property int toUpdateBefore: 0
     property Item indicator: null
     property Item inlineMessage: null
     property var installedTypes: []
     property var otherResource: null
+    property url bannerApplication
     property Item pageBefore: null
     property bool wasInstalled: false
     property Item switchRow: null
@@ -116,6 +119,43 @@ Item {
             for (const child of item.children) {
                 findItems(child, accept, found);
             }
+        }
+        return found;
+    }
+
+    // The shortcuts the program declares: the actions of the window and of its header that have
+    // one, and their Shortcut objects. Only what Emporium declares: its window, its header and
+    // its footer, not the insides of Kirigami.
+    function declaredShortcuts(): var {
+        const found = [];
+        const add = keys => {
+            if (keys && keys.length > 0 && !found.includes(keys)) {
+                found.push(keys);
+            }
+        };
+        const read = object => {
+            if (!object) {
+                return;
+            }
+            if (object.nativeText !== undefined && object.sequences !== undefined) {
+                // a Shortcut
+                add(object.nativeText);
+            } else if (object.shortcut !== undefined && object.shortcut !== null) {
+                // an action: a key sequence written as text, or a Shortcut of its own
+                const keys = object.shortcut;
+                add(typeof keys === "string" ? keys : (keys.nativeText ?? ""));
+            }
+        };
+        // What a window or a control declares goes to its "contentData"; an item, to its "data"
+        for (const owner of [appRoot, appRoot.header, appRoot.footer]) {
+            for (const list of [owner?.contentData, owner?.data, owner?.resources]) {
+                for (const object of list ?? []) {
+                    read(object);
+                }
+            }
+        }
+        for (const action of [...Array.from(appRoot.header.menuActions), ...Array.from(appRoot.tabActions)]) {
+            read(action);
         }
         return found;
     }
@@ -457,6 +497,15 @@ Item {
                     compare(page.iconAddress("/usr/share/icons/a.svg"), "/usr/share/icons/a.svg", "a path too");
                     compare(page.iconName(""), "", "no icon: no name");
                     compare(page.iconAddress(""), "", "and no address");
+                    // Lot 14 (owner's log of 2026-12-16): the button of the source is drawn by the desktop
+                    // style, which takes an address for a file: it only gets a name of the theme
+                    verify(typeof page.buttonIconName === "function", "the page says which icon a button of the desktop style gets");
+                    compare(page.buttonIconName("package-x-generic"), "package-x-generic", "a button gets a name of the theme as it is");
+                    verify(!page.buttonIconName("https://dl.flathub.org/repo/logo.svg").includes("/"), "and never an address");
+                    verify(page.buttonIconName("https://dl.flathub.org/repo/logo.svg").length > 0, "but a name of the theme in its place");
+                    const sourceButton = findItem(page, item => item.objectName === "sourceButton");
+                    verify(sourceButton !== null, "the button of the source is there");
+                    compare(sourceButton.icon.source.toString(), "", "it gives its style no address");
                     const links = findItem(page, item => item.objectName === "externalLinks");
                     verify(links !== null && links.visible, "an application shows its links");
                     compare(links.visibleButtons, 5, "the five links of the test backend");
@@ -617,6 +666,456 @@ Item {
                     verify(!root.indicator.animate, "and nothing moves");
                     root.indicator.destroy();
                     root.indicator = null;
+                },
+            ],
+        },
+        {
+            // Lot 14 (owner, 2026-12-16): the bar of Breeze without a value (stripes over the whole
+            // width) reads as "full". While the percentage is not known: no bar, and a sign that
+            // turns next to "Tasks"; the bar comes with the first percentage.
+            name: "The line of the tasks: while the percentage is not known, no bar and a sign that turns next to \"Tasks\"; once it is known, the bar and the percentage",
+            steps: [
+                () => {
+                    const component = Qt.createComponent("qrc:/qt/qml/org/kde/discover/qml/ProgressView.qml");
+                    verify(component.status === Component.Ready, `the line of the tasks loads: ${component.errorString()}`);
+                    root.indicator = component.createObject(appRoot.contentItem, { width: 400 });
+                    verify(root.indicator !== null, "the line is created");
+                    verify("tasks" in root.indicator && "progress" in root.indicator, "the line can be told how many tasks run and how far they are");
+                    // One task, percentage not known (0, see ProgressPolicy.h)
+                    root.indicator.tasks = 1;
+                    root.indicator.progress = 0;
+                },
+                () => {
+                    const sign = findItem(root.indicator, item => item.objectName === "tasksBusy");
+                    const bar = findItem(root.indicator, item => item.objectName === "tasksBar");
+                    verify(sign !== null && sign.visible && sign.running, "not known: a sign turns next to \"Tasks\"");
+                    verify(bar !== null && !bar.visible, "and no bar is drawn");
+                    verify(findItem(root.indicator, item => item.text === i18nd("plasma-discover", "Tasks")) !== null, "the text is \"Tasks\", without a percentage");
+                    root.heightBefore = root.indicator.height;
+                    root.indicator.progress = 40;
+                },
+                () => {
+                    const sign = findItem(root.indicator, item => item.objectName === "tasksBusy");
+                    const bar = findItem(root.indicator, item => item.objectName === "tasksBar");
+                    verify(bar.visible, "40 %: the bar is drawn");
+                    verify(!bar.indeterminate && Math.abs(bar.value - 0.4) < 0.001, `with its value: ${bar.value}`);
+                    verify(!sign.visible && !sign.running, "and the sign is gone");
+                    verify(findItem(root.indicator, item => item.text === i18nd("plasma-discover", "Tasks (%1%)", 40)) !== null, "the text has the percentage");
+                    compare(root.indicator.height, root.heightBefore, "the line keeps its height when the bar comes");
+                    root.indicator.tasks = 0;
+                    root.indicator.progress = 0;
+                },
+                () => {
+                    const sign = findItem(root.indicator, item => item.objectName === "tasksBusy");
+                    const bar = findItem(root.indicator, item => item.objectName === "tasksBar");
+                    verify(!sign.visible && !bar.visible, "no task: neither the sign nor the bar");
+                    root.indicator.destroy();
+                    root.indicator = null;
+                },
+            ],
+        },
+        {
+            // Lot 14, point 7 (owner, 2026-12-10: "it still looks too much like the layout of
+            // Mageia"): content in the middle with a maximal width, the versions in a column at
+            // the right of the name, the badge of the source on each row. The page keeps what
+            // UpdatesPage.qml of Discover does: sections, tick boxes, details, "Update All".
+            name: "Updates: the rows are centred with a maximal width, each with the badge of its source and its versions in a column; Tab reaches the list, Space unticks a row, Return opens its details; on a narrow window the rows take the width and the versions go under the name",
+            steps: [
+                () => {
+                    root.widthBefore = appRoot.width;
+                    appRoot.width = Kirigami.Units.gridUnit * 80;
+                    appRoot.currentTopLevel = appRoot.topUpdateComp;
+                },
+                () => {
+                    if (page.state === "fetching") {
+                        return "again";
+                    }
+                    compare(page.state, "has-updates", "the test backend has updates");
+                    const rows = findItems(page, item => item.extended !== undefined && item.model?.resource && item.visible);
+                    verify(rows.length > 3, "the page lists the updates: " + rows.length);
+                    const row = rows[0];
+                    const limit = Kirigami.Units.gridUnit * 50;
+                    // What a row draws: from its tick box to the size, at the right
+                    const drawn = row.contentItem.width;
+                    verify(drawn <= limit, `wide window: what a row draws is at most 50 grid units wide: ${drawn} (limit ${limit}, window ${appRoot.width})`);
+                    const left = row.contentItem.mapToItem(page, 0, 0).x;
+                    const right = page.width - left - drawn;
+                    verify(Math.abs(left - right) <= Kirigami.Units.gridUnit * 1.5, `and it is in the middle: ${left} at the left, ${right} at the right`);
+                    const badge = findItem(row, item => typeName(item) === "SoukSourceBadge" && item.visible);
+                    verify(badge !== null && badge.text.length > 0, "each row has the badge of its source");
+                    const name = findItem(row, item => item.objectName === "updateName");
+                    const versions = findItem(row, item => item.objectName === "updateVersions" && item.visible);
+                    verify(versions !== null && versions.text.includes("→"), "the versions, old → new, are shown: " + (versions?.text ?? "nothing"));
+                    const nameAt = name.mapToItem(row, 0, 0);
+                    const versionsAt = versions.mapToItem(row, 0, 0);
+                    verify(versionsAt.x > nameAt.x + name.width, "in a column at the right of the name");
+                    verify(versionsAt.y < nameAt.y + name.height && versionsAt.y + versions.height > nameAt.y, "on the line of the name, not under it");
+                    const others = rows.slice(1, 4).map(other => findItem(other, item => item.objectName === "updateVersions").mapToItem(page, 0, 0).x);
+                    verify(others.every(x => Math.abs(x - versions.mapToItem(page, 0, 0).x) < 1), "the versions of the rows are one under the other: a column");
+                    const section = findItem(page, item => item.objectName === "updateSection" && item.visible);
+                    verify(section !== null && section.text.length > 0, "the list is in sections: " + (section?.text ?? "none"));
+                    root.toUpdateBefore = page.updateModel.toUpdateCount;
+                    // The keyboard: Tab to the list, whose first row gets the focus
+                    key(Qt.Key_F, Qt.ControlModifier);
+                    let reached = false;
+                    for (let presses = 0; presses < 30 && !reached; presses++) {
+                        key(Qt.Key_Tab);
+                        reached = appRoot.activeFocusItem?.objectName === "updateRow";
+                    }
+                    verify(reached, "Tab reaches a row of the list");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    compare(page.updateModel.toUpdateCount, root.toUpdateBefore - 1, "Space unticked the row: one update less is selected");
+                    const action = page.actions[0];
+                    compare(action.text, i18ndc("plasma-discover", "@action:button as in, 'update the selected items' ", "Update Selected"), "the action says \"Update Selected\"");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    compare(page.updateModel.toUpdateCount, root.toUpdateBefore, "Space ticked it again");
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    const row = appRoot.activeFocusItem;
+                    verify(row.objectName === "updateRow" && row.extended, "Return opens the details of the row");
+                    const more = findItem(row, item => item.text === i18nd("plasma-discover", "More Information…") && item.visible);
+                    verify(more !== null, "with \"More Information…\"");
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    verify(!appRoot.activeFocusItem.extended, "Return closes them");
+                    appRoot.width = Kirigami.Units.gridUnit * 26;
+                },
+                () => {
+                    const rows = findItems(page, item => item.objectName === "updateRow" && item.visible);
+                    const row = rows[0];
+                    verify(row.contentItem.width > page.width - Kirigami.Units.gridUnit * 3, `narrow window: the rows take the width: ${row.contentItem.width} of ${page.width}`);
+                    const name = findItem(row, item => item.objectName === "updateName");
+                    const below = findItem(row, item => item.objectName === "updateVersionsBelow" && item.visible);
+                    verify(below !== null && below.text.includes("→"), "the versions are still shown");
+                    verify(below.mapToItem(row, 0, 0).y >= name.mapToItem(row, 0, 0).y + name.height - 1, "under the name");
+                    verify(findItem(row, item => item.objectName === "updateVersions" && item.visible) === null, "and no longer in a column");
+                    verify(findItem(row, item => typeName(item) === "SoukSourceBadge" && item.visible) !== null, "the badge stays");
+                    appRoot.width = root.widthBefore;
+                    appRoot.currentTopLevel = appRoot.topBrowsingComp;
+                },
+            ],
+        },
+        {
+            // Lot 14, point 8 (owner, 2026-12-10): content in the middle with a maximal width, and
+            // next to the sorting a choice between a list and tiles, kept in the settings.
+            name: "Installed: the rows are centred with a maximal width; Tab and Space switch to tiles, in sections, several per row, with the badge of the source; the arrows go from a tile to the next, Return opens its application, Tab and Space on its button remove it; Tab and Space switch back to the list",
+            steps: [
+                () => {
+                    root.widthBefore = appRoot.width;
+                    appRoot.width = Kirigami.Units.gridUnit * 80;
+                    appRoot.currentTopLevel = appRoot.topInstalledComp;
+                },
+                () => {
+                    compare(typeName(page), "SoukInstalledPage", "page of the installed applications");
+                    const row = findItem(page, item => typeName(item) === "SoukInstalledDelegate" && item.visible);
+                    verify(row !== null, "the list has rows");
+                    const limit = Kirigami.Units.gridUnit * 50;
+                    const drawn = row.contentItem.width;
+                    verify(drawn <= limit, `wide window: what a row draws is at most 50 grid units wide: ${drawn} (limit ${limit}, window ${appRoot.width})`);
+                    const left = row.contentItem.mapToItem(page, 0, 0).x;
+                    const right = page.width - left - drawn;
+                    verify(Math.abs(left - right) <= Kirigami.Units.gridUnit * 2, `and it is in the middle: ${left} at the left, ${right} at the right`);
+                    verify(page.tiles === false && DiscoverApp.DiscoverSettings.installedPageTiles === false, "a list by default");
+                    const tilesText = i18ndc("emporium", "@action:button shows the installed applications as tiles", "Tiles");
+                    key(Qt.Key_F, Qt.ControlModifier);
+                    let reached = false;
+                    for (let presses = 0; presses < 40 && !reached; presses++) {
+                        key(Qt.Key_Tab);
+                        reached = appRoot.activeFocusItem?.text === tilesText;
+                    }
+                    verify(reached, "Tab reaches \"Tiles\", next to the sorting");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    verify(DiscoverApp.DiscoverSettings.installedPageTiles === true, "Space on \"Tiles\": the choice is in the settings of Emporium");
+                    const tiles = findItems(page, item => item.objectName === "installedTile" && item.visible);
+                    verify(tiles.length >= 2, "the applications are tiles: " + tiles.length);
+                    const top = tiles[0].mapToItem(page, 0, 0).y;
+                    const inFirstRow = tiles.filter(tile => Math.abs(tile.mapToItem(page, 0, 0).y - top) < 1);
+                    verify(inFirstRow.length >= 2, "several tiles per row on a wide window: " + inFirstRow.length);
+                    const first = inFirstRow[0];
+                    const last = inFirstRow[inFirstRow.length - 1];
+                    const span = last.mapToItem(page, 0, 0).x + last.width - first.mapToItem(page, 0, 0).x;
+                    verify(span <= Kirigami.Units.gridUnit * 50, `a row of tiles is at most 50 grid units wide: ${span}`);
+                    verify(findItem(first, item => typeName(item) === "SoukSourceBadge" && item.visible) !== null, "a tile has the badge of its source");
+                    verify(findItem(first, item => item.objectName === "installOrRemoveButton" && item.visible) !== null, "and its Remove button");
+                    compare(page.flickable.section.property, "section", "the tiles are in sections");
+                    const sections = findItems(page, item => item.objectName === "installedSection" && item.visible);
+                    verify(sections.length >= 1 && sections[0].text.length > 0, "by type, as the list: " + sections.map(section => section.text).join(", "));
+                    key(Qt.Key_F, Qt.ControlModifier);
+                    let reached = false;
+                    for (let presses = 0; presses < 40 && !reached; presses++) {
+                        key(Qt.Key_Tab);
+                        reached = appRoot.activeFocusItem?.objectName === "installedTile";
+                    }
+                    verify(reached, "Tab reaches a tile");
+                    root.otherResource = appRoot.activeFocusItem.application;
+                    key(Qt.Key_Right);
+                },
+                () => {
+                    verify(appRoot.activeFocusItem.objectName === "installedTile" && appRoot.activeFocusItem.application !== root.otherResource, "Right goes to the next tile");
+                    key(Qt.Key_Left);
+                },
+                () => {
+                    compare(appRoot.activeFocusItem.application, root.otherResource, "Left goes back");
+                    key(Qt.Key_Down);
+                },
+                () => {
+                    verify(appRoot.activeFocusItem.objectName === "installedTile" && appRoot.activeFocusItem.gridRow === 1, "Down goes to the row below");
+                    key(Qt.Key_Up);
+                },
+                () => {
+                    compare(appRoot.activeFocusItem.application, root.otherResource, "Up goes back");
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    compare(typeName(page), "SoukApplicationPage", "Return on a tile opens the page of its application");
+                    compare(page.application, root.otherResource, "the one of the tile");
+                    appRoot.pageStack.pop();
+                },
+                () => {
+                    compare(typeName(page), "SoukInstalledPage", "back on the Installed page");
+                    key(Qt.Key_F, Qt.ControlModifier);
+                    let reached = false;
+                    for (let presses = 0; presses < 40 && !reached; presses++) {
+                        key(Qt.Key_Tab);
+                        reached = appRoot.activeFocusItem?.objectName === "installedTile";
+                    }
+                    verify(reached, "Tab reaches the first tile again");
+                    root.otherResource = appRoot.activeFocusItem.application;
+                    verify(root.otherResource.isInstalled, "its application is installed");
+                    key(Qt.Key_Tab);
+                    compare(appRoot.activeFocusItem.objectName, "installOrRemoveButton", "Tab goes from a tile to its Remove button");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    if (root.otherResource.isInstalled) {
+                        return "again";
+                    }
+                    verify(!root.otherResource.isInstalled, "Space on the button removed the application");
+                },
+                () => {
+                    // As in the list: the application leaves the page when the model of the page
+                    // drops it, and until then its button offers to install it again
+                    const tiles = findItems(page, item => item.objectName === "installedTile" && item.visible);
+                    let listed = false;
+                    for (let row = 0; row < page.model.rowCount() && !listed; row++) {
+                        listed = page.model.data(page.model.index(row, 0), Discover.ResourcesProxyModel.ApplicationRole) === root.otherResource;
+                    }
+                    const tile = tiles.find(candidate => candidate.application === root.otherResource) ?? null;
+                    verify(tiles.length >= 1, "the other tiles stay: " + tiles.length);
+                    if (listed) {
+                        verify(tile !== null, "the application is still in the model of the page: its tile stays");
+                        compare(findItem(tile, item => item.objectName === "installOrRemoveButton").text, i18ndc("plasma-discover", "@action:button", "Install"), "and its button now says \"Install\"");
+                    } else {
+                        verify(tile === null, "the application left the model of the page: its tile is gone");
+                    }
+                    const listText = i18ndc("emporium", "@action:button shows the installed applications as a list", "List");
+                    key(Qt.Key_F, Qt.ControlModifier);
+                    let reached = false;
+                    for (let presses = 0; presses < 40 && !reached; presses++) {
+                        key(Qt.Key_Tab);
+                        reached = appRoot.activeFocusItem?.text === listText;
+                    }
+                    verify(reached, "Tab reaches \"List\"");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    verify(DiscoverApp.DiscoverSettings.installedPageTiles === false && !page.tiles, "Space on \"List\": the list is back");
+                    compare(page.flickable.section.property, "type", "in its sections");
+                    verify(findItem(page, item => typeName(item) === "SoukInstalledDelegate" && item.visible) !== null, "with its rows");
+                    verify(findItem(page, item => item.objectName === "installedTile" && item.visible) === null, "and no tile");
+                    appRoot.width = Kirigami.Units.gridUnit * 26;
+                },
+                () => {
+                    const row = findItem(page, item => typeName(item) === "SoukInstalledDelegate" && item.visible);
+                    verify(row.contentItem.width > page.width - Kirigami.Units.gridUnit * 5, `narrow window: the rows take the width: ${row.contentItem.width} of ${page.width}`);
+                    appRoot.width = root.widthBefore;
+                    appRoot.currentTopLevel = appRoot.topBrowsingComp;
+                },
+            ],
+        },
+        {
+            // Lot 14, point 9 (owner, 2026-12-10): "a harmonious banner that stands out, the logo
+            // in the middle; under the screenshots the text looks like old HTML without
+            // formatting". The buttons: the owner asked for them at the bottom left of the banner
+            // (2026-12-10), then, after the acceptance test of 2026-12-17, at the right, as
+            // before lot 14: one under the other, as wide as each other, the main one higher.
+            name: "Application page: the icon is in the middle of the banner and the buttons at its right, one under the other, at the right edge of the tiles, reached by Tab before the tiles; on a narrow window they are under the name, over the width; the banner stands out and its text stays readable in light and dark; the description is formatted (paragraphs, lists, the plain text of a package) in a column of limited width",
+            steps: [
+                () => {
+                    root.widthBefore = appRoot.width;
+                    appRoot.width = Kirigami.Units.gridUnit * 80;
+                    // An installed application that can be started: its banner has two buttons,
+                    // Remove and Launch (the paths above install and remove applications)
+                    appRoot.currentTopLevel = appRoot.topInstalledComp;
+                },
+                () => {
+                    let installed = null;
+                    for (let row = 0; row < Math.min(page.model.rowCount(), 200) && installed === null; row++) {
+                        const resource = page.model.data(page.model.index(row, 0), Discover.ResourcesProxyModel.ApplicationRole);
+                        if (resource && resource.isInstalled && resource.canExecute && resource.type === Discover.AbstractResource.Application) {
+                            installed = resource;
+                        }
+                    }
+                    verify(installed !== null, "the Installed page lists an installed application that can be started");
+                    root.bannerApplication = installed.url;
+                    app.openApplication(root.bannerApplication);
+                },
+                () => {
+                    compare(typeName(page), "SoukApplicationPage", "page of the application");
+                    verify(page.application.isInstalled, "of an installed application");
+                    const icon = findItem(page, item => item.source !== undefined && item.source === page.application.icon && item.width >= Kirigami.Units.iconSizes.huge && item.visible);
+                    verify(icon !== null, "the banner shows the icon of the application");
+                    // The banner: the coloured surface behind the icon, as wide as the page
+                    let banner = icon.parent;
+                    while (banner && !(banner.color !== undefined && banner.border !== undefined && banner.width >= page.width * 0.9)) {
+                        banner = banner.parent;
+                    }
+                    verify(banner !== null, "the icon is on the banner");
+                    const iconMiddle = icon.mapToItem(banner, icon.width / 2, 0).x;
+                    verify(Math.abs(iconMiddle - banner.width / 2) <= 2, `the icon is in the middle of the banner: its middle is at ${iconMiddle}, the middle of the banner at ${banner.width / 2}`);
+                    const button = findItem(page, item => item.objectName === "installOrRemoveButton" && item.visible);
+                    verify(button !== null, "the banner has the Install or Remove button");
+                    // The buttons are at the right, as on Main before lot 14: they end at the
+                    // right edge of the middle column, the one of the information tiles
+                    const tiles = findItem(page, item => item.objectName === "informationTiles");
+                    verify(tiles !== null, "the page has the information tiles");
+                    const rightEdge = item => item.mapToItem(page, item.width, 0).x;
+                    verify(Math.abs(rightEdge(button) - rightEdge(tiles)) <= 2,
+                           `the Install or Remove button ends at the right edge of the middle column, the one of the information tiles: ${rightEdge(button)} and ${rightEdge(tiles)}`);
+                    const buttonAt = button.mapToItem(banner, 0, 0);
+                    verify(buttonAt.x > iconMiddle + icon.width / 2, `it is at the right of the icon: ${buttonAt.x}, the icon ends at ${iconMiddle + icon.width / 2}`);
+                    // The block of the buttons: beside the icon and the name, one under the other,
+                    // as wide as each other, 14 grid units at least, the main one higher
+                    const actions = findItem(page, item => item.objectName === "bannerActions" && item.visible);
+                    verify(actions !== null, "the banner has the block of the buttons");
+                    const actionsAt = actions.mapToItem(banner, 0, 0);
+                    verify(Math.abs(actionsAt.y + actions.height / 2 - banner.height / 2) <= Kirigami.Units.gridUnit,
+                           `the block is beside the icon and the name, in the middle of the height of the banner: its middle is at ${actionsAt.y + actions.height / 2} of ${banner.height}`);
+                    const buttons = Array.from(actions.children).filter(child => child.visible && child.height > 0);
+                    compare(buttons.length, 2, "the buttons of an installed application that has one source: Remove and Launch");
+                    for (let index = 0; index < buttons.length; index++) {
+                        compare(Math.round(buttons[index].width), Math.round(actions.width), `button ${index + 1} is as wide as the block`);
+                        if (index > 0) {
+                            verify(buttons[index].y >= buttons[index - 1].y + buttons[index - 1].height, `button ${index + 1} is under button ${index}`);
+                        }
+                    }
+                    verify(actions.width >= Kirigami.Units.gridUnit * 14, `the block is at least 14 grid units wide: ${actions.width}`);
+                    verify(buttons[0].height > buttons[1].height, `the main button is higher than the other: ${buttons[0].height} and ${buttons[1].height}`);
+                    // The name is still in the middle of the banner
+                    const name = findItem(banner, item => item.text === page.application.name && item.level === 1);
+                    verify(name !== null, "the banner has the name of the application");
+                    const nameMiddle = name.mapToItem(banner, name.width / 2, 0).x;
+                    verify(Math.abs(nameMiddle - banner.width / 2) <= 2, `the name is in the middle of the banner: its middle is at ${nameMiddle}, the middle of the banner at ${banner.width / 2}`);
+                    // Colours: the banner is not the plain background, and its text can be read
+                    verify(!Qt.colorEqual(banner.color, page.Kirigami.Theme.backgroundColor), "the banner stands out from the background of the page");
+                    verify(page.contrast(banner.color, Kirigami.Theme.textColor) >= 4.5, `the text of the banner has a contrast of at least 4.5 to 1: ${page.contrast(banner.color, Kirigami.Theme.textColor)}`);
+                    // The same for the worst colours an icon can have, on the light and the dark Breeze
+                    const light = { background: "#fcfcfc", text: "#232629" };
+                    const dark = { background: "#1b1e20", text: "#fcfcfc" };
+                    for (const scheme of [light, dark]) {
+                        for (const accent of ["#000000", "#ffffff", "#ffff00", "#0000ff", "#ff0000", "#3daee9"]) {
+                            const tinted = page.bannerTint(scheme.background, accent, scheme.text);
+                            verify(page.contrast(tinted, scheme.text) >= 4.5, `contrast of ${scheme.text} on a banner tinted with ${accent} over ${scheme.background}: ${page.contrast(tinted, scheme.text)}`);
+                        }
+                    }
+                    verify(Math.abs(page.contrast("#000000", "#ffffff") - 21) < 0.01, "the contrast of black on white is 21 to 1");
+                    // Tab reaches the Install or Remove button before anything else of the page
+                    page.forceActiveFocus(Qt.TabFocusReason);
+                    let reached = false;
+                    let tilesBefore = 0;
+                    for (let presses = 0; presses < 30 && !reached; presses++) {
+                        key(Qt.Key_Tab);
+                        reached = appRoot.activeFocusItem === button;
+                        if (typeName(appRoot.activeFocusItem) === "SoukInfoTile") {
+                            tilesBefore++;
+                        }
+                    }
+                    verify(reached, "Tab reaches the Install or Remove button");
+                    compare(tilesBefore, 0, "before the information tiles");
+                    // The page is opened again on a narrow window rather than made narrow:
+                    // CarouselInlineView.qml of Discover reports binding loops when the window
+                    // shrinks under an open page (the same on Main, docs/internal/STATE.md)
+                    appRoot.currentTopLevel = appRoot.topBrowsingComp;
+                },
+                () => {
+                    // A narrow window: 468 pixels with the fonts of the bench
+                    appRoot.width = Kirigami.Units.gridUnit * 26;
+                    app.openApplication(root.bannerApplication);
+                },
+                () => {
+                    compare(typeName(page), "SoukApplicationPage", "narrow window: page of the application");
+                    // Narrow window: the buttons go under the name and take the width, as on Main
+                    const banner = findItem(page, item => item.objectName === "applicationBanner");
+                    const actions = findItem(page, item => item.objectName === "bannerActions" && item.visible);
+                    verify(banner !== null && actions !== null, "narrow window: the banner still has the block of the buttons");
+                    const name = findItem(banner, item => item.text === page.application.name && item.level === 1);
+                    const actionsAt = actions.mapToItem(banner, 0, 0);
+                    verify(actionsAt.y >= name.mapToItem(banner, 0, name.height).y, `narrow window: the block of the buttons is under the name: ${actionsAt.y}`);
+                    verify(actions.width > banner.width - Kirigami.Units.gridUnit * 5, `narrow window: it takes the width: ${actions.width} of ${banner.width}`);
+                    verify(Math.abs(actionsAt.x + actions.width / 2 - banner.width / 2) <= 2, "narrow window: in the middle");
+                    const buttons = Array.from(actions.children).filter(child => child.visible && child.height > 0);
+                    compare(buttons.length, 2, "narrow window: Remove and Launch");
+                    compare(Math.round(buttons[0].width), Math.round(actions.width), "narrow window: Remove takes the width of the block");
+                    compare(Math.round(buttons[1].width), Math.round(actions.width), "narrow window: Launch too");
+                    verify(buttons[1].y >= buttons[0].y + buttons[0].height, "narrow window: Launch is under Remove");
+                    const nameMiddle = name.mapToItem(banner, name.width / 2, 0).x;
+                    verify(Math.abs(nameMiddle - banner.width / 2) <= 2, `narrow window: the name is still in the middle: ${nameMiddle} of ${banner.width}`);
+                    appRoot.currentTopLevel = appRoot.topBrowsingComp;
+                },
+                () => {
+                    appRoot.width = Kirigami.Units.gridUnit * 80;
+                    app.openApplication(root.bannerApplication);
+                },
+                () => {
+                    compare(typeName(page), "SoukApplicationPage", "wide window again: page of the application");
+                    const text = findItem(page, item => item.objectName === "applicationDescription");
+                    verify(text !== null && text.visible, "the page has the description");
+                    verify(text.width <= Kirigami.Units.gridUnit * 50, `wide window: the description is a column of limited width: ${text.width}`);
+                    verify(typeof text.format === "function", "the description is formatted by the page");
+                    // What AppStream gives: paragraphs and lists
+                    const markup = text.format("<p>One &amp; two</p><ul><li>First</li><li>Second</li></ul><p>Three <em>four</em> <code>five</code></p>");
+                    compare((markup.match(/<p /g) ?? []).length, 2, "two paragraphs stay two paragraphs");
+                    compare((markup.match(/<li /g) ?? []).length, 2, "the two items of the list stay");
+                    verify(markup.includes("<ul") && markup.includes("<em>four</em>") && markup.includes("<code>five</code>") && markup.includes("One &amp; two"), "with their list, emphasis and code: " + markup);
+                    verify(markup.includes("margin-bottom") && markup.includes("line-height"), "each with room under it and between its lines");
+                    // What a package without AppStream metadata gives: plain text, cut at 72 columns
+                    const plain = text.format("First line of a package\ndescription, cut by hand.\n\nSecond paragraph, with < and &:\n- one item\n- another item\n  that goes on");
+                    compare((plain.match(/<p /g) ?? []).length, 2, "plain text: a blank line makes a new paragraph");
+                    verify(plain.includes("First line of a package description, cut by hand."), "the lines of a paragraph are joined: " + plain);
+                    compare((plain.match(/<li /g) ?? []).length, 2, "lines that start with a dash make a list");
+                    verify(plain.includes("another item that goes on"), "an item goes on over an indented line");
+                    verify(plain.includes("&lt; and &amp;:"), "and the text stays text");
+                    // Bad input: what a catalog should never have
+                    const bad = text.format('<p onclick="x()">A<script>alert(1)</script><img src="http://example.org/spy.png"><a href="javascript:x()">B</a><a href="https://example.org/">C</a></p><table><tr><td>D</td></tr></table>');
+                    verify(!/script|alert|onclick|<img|javascript|<table|<td/i.test(bad), "scripts, pictures, handlers and tables are left out: " + bad);
+                    verify(bad.includes("A") && bad.includes("B") && bad.includes('<a href="https://example.org/">C</a>') && bad.includes("D"), "the text and the web links stay");
+                    compare(text.format(""), "", "no description: nothing");
+                    const huge = text.format("<p>" + "word ".repeat(40000) + "</p>");
+                    verify(huge.length < 40000, `a description of 200000 characters is cut: ${huge.length}`);
+                    verify(text.format("<p>unclosed <em>markup").includes("unclosed"), "markup that is not closed still shows its text");
+                    // Lot 14, point 11: the page tells a description in English from one in the
+                    // language of the session. The texts are those of Flathub for Firefox and
+                    // for KMines in French (the catalog read on the bench, 2026-12-16).
+                    verify(text.looksEnglish("<p>When it comes to your life online, you have a choice: accept the factory settings or put your privacy first. When you choose Firefox as your default browser, you're choosing to protect your data while supporting an independent tech company.</p>"),
+                           "the description of Firefox on Flathub is in English");
+                    verify(!text.looksEnglish("<p>KMines est un jeu dans le style du démineur. L'objectif est de révéler tous les carrés sans faire exploser de mine. Lorsqu'une mine explose, la partie est terminée.</p>"),
+                           "the French description of KMines is not");
+                    verify(!text.looksEnglish("<p>KMines ist ein klassisches Minesweeper-Spiel. Das Ziel ist es, alle Felder aufzudecken, ohne eine Mine auszulösen. Wenn eine Mine explodiert, ist das Spiel vorbei.</p>"),
+                           "nor a German one");
+                    verify(!text.looksEnglish("Browse the Web") && !text.looksEnglish(""), "a few words are not enough to tell: nothing is said");
+                    verify(!text.looksEnglish("<p>" + "x ".repeat(100000) + "</p>"), "a text of 200000 characters without a word of English is not English either");
+                    const translated = findItem(page, item => item.objectName === "translatedComment");
+                    verify(translated !== null && !translated.visible, "in an English session the page adds no line above the description");
+                    appRoot.width = root.widthBefore;
+                    appRoot.currentTopLevel = appRoot.topBrowsingComp;
                 },
             ],
         },
@@ -1063,7 +1562,9 @@ Item {
         },
         {
             // Last: the dummy backend answers a refresh with a message, shown in a dialog
-            name: "F5 refreshes from any page; the menu has Preferences, Sources, Keyboard Shortcuts and About; Ctrl+Alt+, lists the shortcuts",
+            // Lot 14, point 10 (owner: the window of the shortcuts was "very spartan"): a page in
+            // the style of Preferences, the shortcuts in groups, the keys drawn as keys
+            name: "F5 refreshes from any page; the menu has Preferences, Sources, Keyboard Shortcuts and About; Ctrl+Alt+, opens the page of the shortcuts: groups, keys drawn as keys, and every shortcut the program declares is on it",
             steps: [
                 () => {
                     appRoot.currentTopLevel = appRoot.topInstalledComp;
@@ -1072,11 +1573,33 @@ Item {
                     key(Qt.Key_Comma, Qt.ControlModifier | Qt.AltModifier);
                 },
                 () => {
-                    verify(appRoot.shortcutsDialog.visible, "Ctrl+Alt+, opens the list of the shortcuts");
-                    key(Qt.Key_Escape);
+                    compare(typeName(page), "SoukShortcutsPage", "Ctrl+Alt+, opens the page of the keyboard shortcuts");
+                    const groups = findItems(page, item => item.objectName === "shortcutGroup" && item.visible);
+                    verify(groups.length >= 3, "the shortcuts are in groups: " + groups.map(group => group.title).join(", "));
+                    const rows = findItems(page, item => item.objectName === "shortcutRow" && item.visible);
+                    const listed = rows.map(row => row.keys);
+                    verify(rows.length >= 8 && rows.every(row => row.text.length > 0 && row.keys.length > 0), "each row says what its keys do: " + listed.join(", "));
+                    const preferences = rows.find(row => row.keys === "Ctrl+Shift+,");
+                    verify(preferences !== undefined, "Preferences is listed with Ctrl+Shift+,");
+                    compare(findItems(preferences, item => item.objectName === "keyCap" && item.visible).map(cap => cap.text).join(" "), "Ctrl Shift ,",
+                            "its keys are drawn one by one, as keys");
+                    // Every shortcut the program declares (the actions of the window with a
+                    // shortcut, the Shortcut objects of the window and of its header) is listed
+                    const declared = root.declaredShortcuts();
+                    verify(declared.length >= 5, "the program declares its shortcuts: " + declared.join(", "));
+                    const missing = declared.filter(keys => !listed.includes(keys));
+                    compare(missing.join(", "), "", `every shortcut the program declares is on the page (declared: ${declared.join(", ")}; listed: ${listed.join(", ")})`);
+                    // And the tabs, by Alt and their letter
+                    const tabs = Array.from(appRoot.tabActions).map(action => appRoot.mnemonicKeys(action.text));
+                    verify(tabs.length >= 3 && tabs.every(keys => listed.includes(keys)), "the tabs are listed with their Alt key: " + tabs.join(", "));
+                    key(Qt.Key_E, Qt.AltModifier);
                 },
                 () => {
-                    verify(!appRoot.shortcutsDialog.visible, "Escape closes it");
+                    compare(appRoot.currentTopLevel, appRoot.topBrowsingComp, "Alt+E leaves the page for Explore");
+                    key(Qt.Key_Comma, Qt.ControlModifier | Qt.AltModifier);
+                },
+                () => {
+                    compare(typeName(page), "SoukShortcutsPage", "Ctrl+Alt+, opens it again");
                 },
                 () => {
                     root.messages = [];

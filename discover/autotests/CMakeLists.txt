@@ -22,3 +22,5 @@ endif()
 # Emporium (2026): the parser of the selection file
 ecm_add_test(SelectionParserTest.cpp TEST_NAME SelectionParserTest LINK_LIBRARIES Qt::Test)
 target_compile_definitions(SelectionParserTest PRIVATE SELECTION_FILE="${CMAKE_SOURCE_DIR}/discover/data/selection-mageia.txt")
+# Emporium (lot 14): the translated comment of an installed desktop file
+ecm_add_test(InstalledDesktopCommentTest.cpp TEST_NAME InstalledDesktopCommentTest LINK_LIBRARIES Qt::Test KF6::ConfigCore)

@@ -32,11 +32,19 @@ T.ItemDelegate {
         Navigation.openApplication(application);
     }
 
+    // Lot 14: the row takes the width of its list; what it draws, the surface and the contents,
+    // is at most this wide, in the middle (the insets and paddings of the row, as for the rows
+    // of a search, lot 13)
+    property real maximumContentWidth: Infinity
+    readonly property real sideSpace: Math.max(0, Math.round((width - maximumContentWidth) / 2))
+
     width: ListView.view ? ListView.view.width - ListView.view.leftMargin - ListView.view.rightMargin : implicitWidth
     implicitHeight: implicitContentHeight + topPadding + bottomPadding
     padding: Kirigami.Units.largeSpacing * 1.5
-    leftPadding: Kirigami.Units.largeSpacing * 2
-    rightPadding: Kirigami.Units.largeSpacing * 2
+    leftInset: sideSpace
+    rightInset: sideSpace
+    leftPadding: Kirigami.Units.largeSpacing * 2 + sideSpace
+    rightPadding: Kirigami.Units.largeSpacing * 2 + sideSpace
     hoverEnabled: true
     highlighted: ListView.isCurrentItem
 

@@ -210,6 +210,7 @@ private:
     // Emporium (2026): load the AppStream pool again when the catalog of the system changes while we run
     static QString systemCatalogStamp();
     void reloadCatalogIfChanged();
+    void watchOtherBackends(); // Emporium (lot 14), see ForeignCatalogsWatch.h
     QString m_catalogStamp;
     bool m_catalogReloading = false;
 };

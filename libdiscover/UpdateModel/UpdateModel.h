@@ -82,6 +82,8 @@ private:
     UpdateItem *itemFromResource(AbstractResource *res);
     void resourceHasProgressed(AbstractResource *res, qreal progress, AbstractBackendUpdater::State state);
     void activityChanged();
+    void watchBackends(); // Emporium (lot 14), see UpdatesRecheck.h
+    void recheckBackends(); // Emporium (lot 14), see UpdatesRecheck.h
 
     QTimer *const m_updateSizeTimer;
     QVector<UpdateItem *> m_updateItems;

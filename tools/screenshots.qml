@@ -6,6 +6,7 @@
 
 import QtQuick
 import org.kde.discover as Discover
+import org.kde.discover.app as DiscoverApp
 import org.kde.kirigami as Kirigami
 
 /*
@@ -53,6 +54,24 @@ Item {
         // Lot 13: the rows of a list of applications on a narrow window (they take the width)
         { name: "search-narrow", width: 480, run: () => { app.openMode("Browsing"); app.openSearch("dummy"); } },
         { name: "sources-narrow", width: 480, run: () => app.openMode("Sources"), then: () => { root.showFlathub(); root.showGroupBusy(); } },
+        // Lot 14: the page of the keyboard shortcuts (it was a dialog)
+        { name: "shortcuts", width: 1280, run: () => app.openMode("Shortcuts") },
+        { name: "shortcuts-narrow", width: 480, run: () => app.openMode("Shortcuts") },
+        // Lot 14: the Installed page as tiles ("tiles" sets the choice of the page for the step;
+        // every other step shows the list)
+        { name: "installed-tiles", width: 1280, tiles: true, run: () => app.openMode("Installed") },
+        { name: "installed-tiles-narrow", width: 480, tiles: true, run: () => app.openMode("Installed") },
+        // Lot 14: the Updates page on a narrow window (the versions go under the name), and with
+        // the details of a row open
+        { name: "updates-narrow", width: 480, run: () => app.openMode("Update") },
+        { name: "updates-details", width: 1280, run: () => app.openMode("Update"), then: () => root.openFirstUpdate() },
+        // Lot 14: the line of the tasks at the bottom of the window, while the percentage is not
+        // known, then at 40 %, under the Updates page (the page of an application and the lists
+        // show the progress themselves). Last: the footer keeps what is set here.
+        { name: "tasks-unknown", width: 1280, run: () => app.openMode("Update"), then: () => root.showTasks(0) },
+        { name: "tasks-progress", width: 1280, run: () => app.openMode("Update"), then: () => root.showTasks(40) },
+        { name: "tasks-unknown-narrow", width: 480, run: () => app.openMode("Update"), then: () => root.showTasks(0) },
+        { name: "tasks-progress-narrow", width: 480, run: () => app.openMode("Update"), then: () => root.showTasks(40) },
     ]
     property int currentStep: -1
 
@@ -109,6 +128,28 @@ Item {
         page.chainGroup = "nonfree";
     }
 
+    // The details of the first update of the list, as Return or a click opens them
+    function openFirstUpdate(): void {
+        const view = appRoot.pageStack.currentItem.updatesView;
+        view.currentIndex = 0;
+        view.currentItem.model.extended = true;
+    }
+
+    // The line of the tasks as it is while one task runs; no task runs
+    property Item tasksBackdrop: null
+    function showTasks(progress: int): void {
+        appRoot.footer.transactions = 1;
+        const line = appRoot.footer.children.find(item => item.objectName === "tasksProgress");
+        line.progress = progress;
+        if (!tasksBackdrop) {
+            // The line paints no background: on a screen the window shows through. A part of
+            // the window grabbed on its own (grab() below) has nothing behind it and comes out
+            // black, so the colour of the window is put under the line for the picture.
+            tasksBackdrop = Qt.createQmlObject("import QtQuick; Rectangle { anchors.fill: parent; z: -1 }", line);
+            tasksBackdrop.color = appRoot.color;
+        }
+    }
+
     function next(): void {
         currentStep++;
         if (currentStep >= steps.length) {
@@ -119,6 +160,7 @@ Item {
         const step = steps[currentStep];
         appRoot.width = step.width;
         appRoot.height = 800;
+        DiscoverApp.DiscoverSettings.installedPageTiles = step.tiles === true;
         step.run();
         if (step.then) {
             afterRun.restart();

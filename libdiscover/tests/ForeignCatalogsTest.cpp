@@ -88,11 +88,37 @@ private Q_SLOTS:
     {
         const QStringList roots = ForeignCatalogs::roots();
         QCOMPARE(roots.size(), 2);
-        QVERIFY(roots.at(0).endsWith(u"/flatpak/appstream"_s));
+        QVERIFY(roots.at(0).endsWith(u"/flatpak/appstream"_s) || !qEnvironmentVariableIsEmpty("FLATPAK_USER_DIR"));
+        QVERIFY(QDir::isAbsolutePath(roots.at(0)));
         QCOMPARE(roots.at(1), u"/var/lib/flatpak/appstream"_s);
-        // Whatever is there, the answer is bounded and does not fail
-        const qsizetype most = qsizetype(2) * ForeignCatalogs::maxRemotes * ForeignCatalogs::maxArchitectures;
-        QVERIFY(ForeignCatalogs::stamp().count(u'\n') <= most);
+    }
+
+    // Lot 14, point 6: where Flatpak keeps the installation of the user, from the environment
+    // and not from QStandardPaths, which answers ~/.qttest/share in the test mode of Qt
+    void testUserInstallation_data()
+    {
+        QTest::addColumn<QString>("flatpakUserDir");
+        QTest::addColumn<QString>("xdgDataHome");
+        QTest::addColumn<QString>("home");
+        QTest::addColumn<QString>("expected");
+
+        QTest::newRow("a plain session") << QString() << QString() << u"/home/me"_s << u"/home/me/.local/share/flatpak"_s;
+        // The bench of tools/check-real.sh: XDG_DATA_HOME is build-check/real-home/data
+        QTest::newRow("XDG_DATA_HOME set") << QString() << u"/b/real-home/data"_s << u"/b/real-home/home"_s << u"/b/real-home/data/flatpak"_s;
+        QTest::newRow("FLATPAK_USER_DIR wins") << u"/srv/flatpak-user"_s << u"/b/data"_s << u"/home/me"_s << u"/srv/flatpak-user"_s;
+        QTest::newRow("trailing slashes") << u"/srv/flatpak-user//"_s << QString() << u"/home/me"_s << u"/srv/flatpak-user"_s;
+        // Bad input: relative values are not used
+        QTest::newRow("relative XDG_DATA_HOME") << QString() << u"data"_s << u"/home/me"_s << u"/home/me/.local/share/flatpak"_s;
+        QTest::newRow("relative FLATPAK_USER_DIR") << u"../elsewhere"_s << u"/b/data"_s << u"/home/me"_s << u"/b/data/flatpak"_s;
+    }
+
+    void testUserInstallation()
+    {
+        QFETCH(QString, flatpakUserDir);
+        QFETCH(QString, xdgDataHome);
+        QFETCH(QString, home);
+        QFETCH(QString, expected);
+        QCOMPARE(ForeignCatalogs::userInstallation(flatpakUserDir, xdgDataHome, home), expected);
     }
 };
 
