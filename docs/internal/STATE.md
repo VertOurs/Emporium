@@ -420,6 +420,13 @@ How the script and a scenario talk:
   which prints the new bytes) instead of reading a `tail -f` as it goes:
   whether VBoxManage passes the output of a running guest process at once
   to a pipe was not verified; polling needs no such assumption.
+- The logs come back the same way, as the output of `guestcontrol run`
+  (the log of the scenario by the polls, the checks after it, the log of
+  the build by `show build.log`), not by `guestcontrol copyfrom`, whose
+  options were not read: the script uses no command of VBoxManage outside
+  `showvminfo`, `snapshot list` and `restore`, `startvm`, `guestcontrol
+  run` and `controlvm` (`screenshotpng`, `keyboardputfile`,
+  `keyboardputscancode`, `poweroff`).
 - A password window is seen when polkitd calls `BeginAuthentication` on
   the agent: the helper records these calls with `busctl monitor` on the
   system bus (root, through `sudo -n`, as a transient system unit). The
