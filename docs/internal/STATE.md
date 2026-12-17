@@ -10,6 +10,20 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
+- **Lot 14 fixes: point in progress: 1.** Same branch
+  (`claude/lot14-finitions`) and same pull request (16, into `Main`, never
+  merged by an agent, no rebase, no force push). The owner ran the
+  acceptance test of lot 14 on 17 Dec. (Mageia 10 VM, Plasma, `0df57d828`):
+  "Lot 14 fixes (acceptance test of 17 Dec.)" below has the result and the
+  four points that follow from it: 1, Flathub Beta in the menu of the
+  sources (a real scenario first); 2, the buttons of the application page
+  back at the right; 3, the percentage during an update of RPMs goes to V2
+  (`ROADMAP.md`, no code); 4, the binding loop of the Updates page in the
+  owner's log, if time allows. At the start of the session (`git fetch
+  origin`, `gh api repos/VertOurs/Emporium/pulls/16`, `gh api
+  repos/VertOurs/Emporium/commits/0df57d828…/check-runs`, 17 Dec. 11:43
+  UTC): head `0df57d828`, pull request 16 open and not merged, `test` and
+  every job green, `origin/Main` at `3f1aae1d3`.
 - **Lot 14: last point done: 11, the last one; no point in progress.** Branch `claude/lot14-finitions`, from
   `origin/Main` at `3f1aae1d3` (16 Dec., lot 13 merged as pull request 15),
   pull request into `Main`, "fix: correct the defects of the 16 Dec.
@@ -106,6 +120,41 @@ proves it, or says "not verified".
   scenarios since lot 13), `tools/check-cpp.sh` after a change of C++, and, as the CI
   does, `tools/check.sh --sanitizers` and `--coverage` (`CONTRIBUTING.md`,
   "Checks before a pull request").
+
+## Lot 14 fixes (acceptance test of 17 Dec.)
+
+Brief of the owner (17 Dec.), for an autonomous session on the branch of
+lot 14: four points, each under rule 19 where it is a defect. One heading
+per point, added as the points are done.
+
+### Result of the owner's acceptance test of 17 Dec.
+
+Owner, Mageia 10 VM, Plasma session, commit `0df57d828`, the list "Lot 14
+acceptance test" below. Reported by the owner in the brief; the session
+cannot see the VM.
+
+| Point of the list | Result (owner, 17 Dec.) | What follows |
+|---|---|---|
+| 1, a source added from the simple Sources page | OK | nothing |
+| 2, the logo on the button of the source | OK. Finding: "Flathub Beta a disparu de la fiche alors qu'il était présent avant" (the page is not named); the owner asks why no test saw it | point 1 of the fixes |
+| 4, the line of the tasks during an update of RPMs | The indicator turns, then the update ends; the percentage never shows | owner's decision: a fix in V2; point 3 of the fixes (`ROADMAP.md`, no code) |
+| 7, the Updates page | OK | nothing |
+| 8, the Installed page, list or tiles | OK | nothing |
+| 9, the page of an application | OK for the banner, the icon in the middle, the description, the dark theme and the narrow window. Defect: the buttons ("Supprimer", "Lancer", "De Mageia") are at the bottom left of the middle column; the owner wants them at the right, as on `Main` | point 2 of the fixes; this choice replaces the owner's request of 10 Dec. ("bouton d'installation en bas à gauche de la bannière") |
+| 10, the page of the keyboard shortcuts | OK | nothing |
+| 11, the French comment of the desktop file | OK | nothing |
+
+Also in the owner's log of 17 Dec.: "SoukUpdatesPage.qml:72:5: QML
+OverlaySheet: Binding loop detected for property "y"" (point 4 of the
+fixes, if time allows).
+
+Facts the owner read on 17 Dec. and gave in the brief (not verified by
+this session yet; point 1 measures them): the catalog of Flathub Beta has
+`org.gimp.GIMP`, `org.mozilla.firefox` and `org.kde.krita`, not
+`org.kde.kmines`, so the page of KMines offering no Flathub Beta is
+normal; the menu of the sources (`SoukApplicationPage.qml`, an
+`Instantiator` on a `ResourcesProxyModel` with `allBackends`) is the same
+on `Main` and on the branch.
 
 ## Lot 14 (defects of the acceptance test of 16 Dec., then finishing)
 
@@ -1124,7 +1173,9 @@ run`). Only what the CI cannot see: the look of pages 7 to 10 on a real
 screen, the source added from the simple page, the button of the source in
 a Plasma session, and the line of the tasks during a real update of RPMs.
 One line per point: the gesture, then what is expected. The window is
-maximised only where the line says so. Not run yet.
+maximised only where the line says so. Run by the owner on 17 Dec.
+(`0df57d828`): the result is under "Lot 14 fixes (acceptance test of
+17 Dec.)" above.
 
 - [ ] 1. Sources (the simple page), card "Flatpak", "Ajouter une source…",
       the address `https://dl.flathub.org/beta-repo/flathub-beta.flatpakrepo`,
