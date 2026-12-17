@@ -1,5 +1,5 @@
 # French translation of the strings of Emporium.
-# SPDX-FileCopyrightText: 2026 Raphaël Perrin
+# SPDX-FileCopyrightText: 2026 VertOurs
 # SPDX-License-Identifier: LGPL-2.0-or-later
 #
 # Strings shared with Discover stay in plasma-discover.po and libdiscover.po.
@@ -12,7 +12,7 @@ msgstr ""
 "Project-Id-Version: emporium\n"
 "Report-Msgid-Bugs-To: \n"
 "PO-Revision-Date: 2026-12-05 20:00+0100\n"
-"Last-Translator: Raphaël Perrin\n"
+"Last-Translator: VertOurs\n"
 "Language-Team: French\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"

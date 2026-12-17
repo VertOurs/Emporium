@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-FileCopyrightText: 2026 Raphaël Perrin
+# SPDX-FileCopyrightText: 2026 VertOurs
 # SPDX-License-Identifier: BSD-3-Clause
 #
 # Before and after report of the screenshots: compares the pictures of

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-FileCopyrightText: 2026 Raphaël Perrin
+# SPDX-FileCopyrightText: 2026 VertOurs
 # SPDX-License-Identifier: BSD-3-Clause
 """Regenerate the desktop and metainfo files of Emporium from those of Discover.
 
@@ -22,7 +22,7 @@ DISCOVER = ROOT / "discover"
 APP_ID = "io.github.vertours.Emporium"
 
 DESKTOP_HEADER = """\
-# SPDX-FileCopyrightText: 2026 Raphaël Perrin
+# SPDX-FileCopyrightText: 2026 VertOurs
 # SPDX-FileCopyrightText: KDE Discover authors and KDE translators
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
@@ -63,7 +63,7 @@ def desktop() -> str:
 METAINFO = """\
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-SPDX-FileCopyrightText: 2026 Raphaël Perrin
+SPDX-FileCopyrightText: 2026 VertOurs
 SPDX-FileCopyrightText: KDE Discover authors and KDE translators
 SPDX-License-Identifier: CC0-1.0
 
@@ -84,7 +84,7 @@ come from org.kde.discover.appdata.xml. Do not edit by hand.
     <p xml:lang="fr">Emporium repose sur KDE Discover, avec une interface organisée comme celle de GNOME Logiciels : Explorer, Installées et Mises à jour.</p>
   </description>
   <developer id="io.github.vertours">
-    <name>Raphaël Perrin</name>
+    <name>VertOurs</name>
   </developer>
   <url type="homepage">https://github.com/VertOurs/Emporium</url>
   <url type="bugtracker">https://github.com/VertOurs/Emporium/issues</url>

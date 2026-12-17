@@ -10,9 +10,9 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Hygiene: last point done: 1 (the guard, `tools/check-copyright.sh`,
-  which fails on purpose until point 2); point in progress: 2** (the
-  replacement). Pull request 17. Branch `claude/hygiene-vertours`, from
+- **Hygiene: last point done: 2 (the replacement; the guard,
+  `tools/check-copyright.sh`, passes); point in progress: 3** (the
+  screenshots of the About page). Pull request 17. Branch `claude/hygiene-vertours`, from
   `origin/Main` at `778ca77b9` (17 Dec., lot 14 and its fixes merged as
   pull request 16), pull request into `Main`, "chore: name VertOurs as
   the author of Emporium everywhere", never merged by an agent, no
@@ -285,6 +285,59 @@ replacement:
 - The CI of this commit fails on purpose (the jobs that run
   `tools/check.sh` stop at that step); the commit of point 2 makes it
   pass.
+
+### Point 2 of the hygiene lot: the replacement
+
+Done with a short script that reads the old name from a scratch file
+outside the repository and works on bytes (no other change of encoding or
+of line ends): in the 128 files of the inventory, "VertOurs (<name>)"
+became "VertOurs" (20 occurrences), then the name alone became
+"VertOurs" (127 occurrences); line 2 of the four files
+`docs/internal/review/1-security.md` to `4-repo.md`, "2026 Souk
+contributors", became "2026 VertOurs" (the body of those reviews is
+history and did not change). The suffix "(changes for Emporium, see
+CHANGELOG.md)" stays where it was. By hand: the "Identity" table below
+describes the present (author "VertOurs", "Author and maintainer", "©
+2026 VertOurs"), its sentence about the holder is now the decision, and
+`CHANGELOG.md` has a line under "Changed".
+
+Note: before this lot, the About page, the metainfo and the copyright
+headers also showed the owner's civil name; the passages of the older
+lots of this file that quoted it now say VertOurs.
+
+Checked on 17 Dec., on the working tree after the replacement:
+
+- `git grep -l -F "$OLD" | wc -l`: 0 (before: 128); the name without
+  accents, `git grep -l -i -F`: 0 (before: 0); the family name alone,
+  `git grep -l -i -F`: 0 (before: 128); the first name alone without
+  accent, `git grep -l -i -w -F`: 1, `po/de/libdiscover.po`, the KDE
+  translator (before: the same). `git grep -c -F 'VertOurs (VertOurs)'`:
+  nothing. `git grep -n '2026 Souk contributors'`: only the body of
+  `4-repo.md` and the inventory above.
+- Nothing else moved: `git diff -U0 origin/Main` without
+  `docs/internal/STATE.md`, `CHANGELOG.md`, `CONTRIBUTING.md`,
+  `CLAUDE.md`, `ROADMAP.md`, `docs/screenshots`, `tools/check.sh` and
+  `tools/check-copyright.sh` changes 126 files: 139 lines removed, 139
+  added; of the removed lines, 135 hold the old name, 4 hold "Souk
+  contributors", 0 hold neither. Stronger: for each of the 126 files, the
+  file of `origin/Main` with the replacement applied (in Python, on bytes)
+  is equal to the new file, 126 of 126. The 11 other lines that held the
+  name are in the files left out of that count: `STATE.md` 5,
+  `CHANGELOG.md` 2, `CONTRIBUTING.md`, `CLAUDE.md`, `tools/check.sh` and
+  `docs/screenshots/README.md` 1 each (146 in all).
+- `tools/check-copyright.sh`: "Copyright lines: OK", exit code 0 (157
+  lines dated 2026 in 212 added files, 32 copyright lines of Emporium in
+  50 modified files of KDE, the 7 places).
+- `tools/sync-upstream-l10n.py --check`: exit code 0 (the metainfo is
+  what the script writes).
+- The guard against bad input (a scratch file not tracked, a line added
+  to `discover/DiscoverObject.cpp` and the line © of `README.md` changed,
+  then the three restored): another holder, "2025-2026 VertOurs
+  <mail>", a `REUSE.toml` annotation of another holder are reported; an
+  HTML comment on one line with VertOurs passes; a text that quotes an
+  SPDX line in the middle of a line is not read; the two changes of the
+  files of KDE are reported (3 problems for the added line and the line
+  ©, plus part 3 for `README.md`). 7 problems, exit code 1.
 
 ## Lot 14 fixes (acceptance test of 17 Dec.)
 
@@ -4013,8 +4066,8 @@ Point 2, checked on the dnf5 backend and the real Flathub:
   "Lancer", version 1.7.1-3.mga10.
 
 Point 3, checked: `emporium --version` prints "emporium 0.11.0"; the About
-page in French shows "Emporium 0.11.0", "© 2026 VertOurs (Raphaël Perrin)",
-"VertOurs (Raphaël Perrin)", "Auteur et mainteneur" and "Basé sur KDE
+page in French shows "Emporium 0.11.0", "© 2026 VertOurs",
+"VertOurs", "Auteur et mainteneur" and "Basé sur KDE
 Discover 6.5.6". The label above the copyright lines reads "Licence" in
 French: that is the French translation of "Copyright" in Kirigami Addons
 (`msgunfmt kirigami-addons6.mo`), not a string of Emporium.
@@ -4335,7 +4388,7 @@ Description in English in a French session. Not a selection bug:
 1. Version and About page. Details and proofs in "Identity" (rows "Version"
    and "About page"). Checked in the Ubuntu bench: `emporium --version`
    prints "emporium 0.11.0"; the screenshots `about-light.png` and
-   `about-dark.png` show "Emporium 0.11.0", "VertOurs (Raphaël Perrin)",
+   `about-dark.png` show "Emporium 0.11.0", "VertOurs",
    and "Based on KDE Discover 6.5.6" under each of the three credits. The
    French wording ("Auteur et mainteneur", "Basé sur KDE Discover 6.5.6") is
    in `po/fr/emporium.po`; it was not looked at on a screenshot.
@@ -5032,7 +5085,7 @@ Files a user or packager sees, and where they come from:
 | `share/applications/io.github.vertours.Emporium*.desktop` (3 files: launcher, `appstream:` links, `flatpak+https:` links) | `discover/io.github.vertours.Emporium.desktop.cmake`, generated by `tools/sync-upstream-l10n.py` from the file of Discover (translations kept) |
 | `share/metainfo/io.github.vertours.Emporium.metainfo.xml` | same script; summary translated as in Discover, description in English and French only |
 | `share/icons/hicolor/scalable/apps/io.github.vertours.Emporium.svg` | `branding/emporium.svg`. Redrawn in lot 11 (owner's request of 10 Dec.): the drawing fills the square, the bubbles are gone, the post sits on the left edge, the blue panel and its cube are as large as the square allows; same colours. Old and new at 16, 22, 32, 48 and 256 px, light and dark background: `docs/screenshots/icon-compare.png`, made by `tools/icon-compare.sh` (run in the Ubuntu bench, and again in `mageia:10` on 11 Dec.: same picture). Only the scalable size is installed. Not seen in a title bar or a panel |
-| About page | `discover/qml/SoukAboutPage.qml` and the `KAboutData` of `discover/main.cpp`: "Emporium 0.11.0", author "VertOurs (Raphaël Perrin)", "Author and maintainer"; credits to the three authors Discover names, each "Based on KDE Discover 6.5.6"; "© 2026 VertOurs (Raphaël Perrin)" and "© 2010-2025 KDE Discover"; homepage and bugs on github.com/VertOurs/Emporium. Seen on the screenshots `about-*.png` of lot 11 (Ubuntu bench) |
+| About page | `discover/qml/SoukAboutPage.qml` and the `KAboutData` of `discover/main.cpp`: "Emporium 0.11.0", author "VertOurs", "Author and maintainer"; credits to the three authors Discover names, each "Based on KDE Discover 6.5.6"; "© 2026 VertOurs" and "© 2010-2025 KDE Discover"; homepage and bugs on github.com/VertOurs/Emporium. Seen on the screenshots `about-*.png`, rendered again in the hygiene lot (point 3 of "Hygiene (VertOurs)") |
 
 Outward effects of the names, with the decision taken (rule 6 of
 `CLAUDE.md`; found with `git grep -n -i -E "souk|plasmadiscover|org.kde.discover"`):
@@ -5065,9 +5118,11 @@ carry the licence of `DiscoverDrawer.qml`, which they copy from;
 licence of Discover, because that file has no header upstream; modified
 upstream files carry a 2026 copyright line or an "Emporium (2026)" comment at
 each change; `COPYING` and `REUSE.toml` exist. `reuse lint` was not run
-(not installed in the container). The licence of the logo and whether
-"Raphaël Perrin" is the wanted copyright holder everywhere are the owner's
-decisions; both were set to the most conservative choice.
+(not installed in the container). The licence of the logo is the owner's
+decision; it was set to the most conservative choice. The owner signs as
+VertOurs everywhere (hygiene lot): every copyright line that Emporium
+writes names VertOurs, and only that name; `tools/check-copyright.sh`
+checks it.
 
 ## Known limits
 

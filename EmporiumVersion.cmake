@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 VertOurs (Raphaël Perrin)
+# SPDX-FileCopyrightText: 2026 VertOurs
 # SPDX-License-Identifier: BSD-3-Clause
 #
 # The version of Emporium. It is defined here and nowhere else: the About

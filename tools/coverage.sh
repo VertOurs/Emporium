@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-FileCopyrightText: 2026 Raphaël Perrin
+# SPDX-FileCopyrightText: 2026 VertOurs
 # SPDX-License-Identifier: BSD-3-Clause
 #
 # Line coverage of the C++ files of Emporium: the .cpp and .h files added

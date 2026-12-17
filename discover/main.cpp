@@ -1,6 +1,6 @@
 /*
  *   SPDX-FileCopyrightText: 2012 Aleix Pol Gonzalez <aleixpol@blue-systems.com>
- *   SPDX-FileCopyrightText: 2026 Raphaël Perrin (changes for Emporium, see CHANGELOG.md)
+ *   SPDX-FileCopyrightText: 2026 VertOurs (changes for Emporium, see CHANGELOG.md)
  *
  *   SPDX-License-Identifier: LGPL-2.0-or-later
  */
@@ -137,12 +137,12 @@ int main(int argc, char **argv)
                      QStringLiteral(EMPORIUM_VERSION), // Emporium's own version, not the one of Discover
                      i18n("An application explorer"),
                      KAboutLicense::GPL,
-                     QStringLiteral("© 2026 VertOurs (Raphaël Perrin)\n© 2010-2025 KDE Discover"));
+                     QStringLiteral("© 2026 VertOurs\n© 2010-2025 KDE Discover"));
     about.setOrganizationDomain("vertours.github.io");
     about.setDesktopFileName(QStringLiteral("io.github.vertours.Emporium"));
     about.setHomepage(QStringLiteral("https://github.com/VertOurs/Emporium"));
     about.setBugAddress("https://github.com/VertOurs/Emporium/issues");
-    about.addAuthor(QStringLiteral("VertOurs (Raphaël Perrin)"), i18ndc("emporium", "@info:credit", "Author and maintainer"));
+    about.addAuthor(QStringLiteral("VertOurs"), i18ndc("emporium", "@info:credit", "Author and maintainer"));
     // Emporium is KDE Discover with another interface: its authors, as Discover names them.
     // "version" is the version of Discover (DiscoverVersion.h).
     const QString basedOn = i18ndc("emporium", "@info:credit %1 is a version number such as 6.5.6", "Based on KDE Discover %1", version);

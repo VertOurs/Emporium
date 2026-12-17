@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-FileCopyrightText: 2026 Raphaël Perrin
+# SPDX-FileCopyrightText: 2026 VertOurs
 # SPDX-License-Identifier: BSD-3-Clause
 #
 # Build and run Emporium on Mageia 10 (Plasma 6), next to the Discover of the

@@ -1,5 +1,5 @@
 <!--
-SPDX-FileCopyrightText: 2026 Raphaël Perrin
+SPDX-FileCopyrightText: 2026 VertOurs
 SPDX-License-Identifier: CC0-1.0
 -->
 
@@ -139,5 +139,5 @@ GNU General Public License (version 2 or 3) and the GNU Lesser General Public
 License; each file says which one, and the texts are in
 [`LICENSES/`](LICENSES/). See [`COPYING`](COPYING).
 
-© 2026 Raphaël Perrin for Emporium; © 2010-2025 the authors of KDE Discover
+© 2026 VertOurs for Emporium; © 2010-2025 the authors of KDE Discover
 for the code it is based on.
