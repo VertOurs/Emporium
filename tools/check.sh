@@ -86,6 +86,12 @@ fail() { printf '\nFAILED: %s\n' "$*" >&2; exit 1; }
 
 mkdir -p "$LOG_DIR"
 
+# --- Copyright lines (no build needed) ----------------------------------------
+
+step "Copyright lines written for Emporium"
+EMPORIUM_UPSTREAM_BASE=$UPSTREAM_BASE "$ROOT/tools/check-copyright.sh" \
+    || fail "a copyright line written for Emporium does not name VertOurs (tools/check-copyright.sh)"
+
 # --- 1. Build ----------------------------------------------------------------
 
 if [ "$DO_BUILD" = 1 ]; then

@@ -10,8 +10,9 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Hygiene: point in progress: 1** (the guard,
-  `tools/check-copyright.sh`). Branch `claude/hygiene-vertours`, from
+- **Hygiene: last point done: 1 (the guard, `tools/check-copyright.sh`,
+  which fails on purpose until point 2); point in progress: 2** (the
+  replacement). Pull request 17. Branch `claude/hygiene-vertours`, from
   `origin/Main` at `778ca77b9` (17 Dec., lot 14 and its fixes merged as
   pull request 16), pull request into `Main`, "chore: name VertOurs as
   the author of Emporium everywhere", never merged by an agent, no
@@ -226,6 +227,64 @@ Points of the lot:
    `mageia:10`).
 4. The rules, so that the name does not come back: `CONTRIBUTING.md`,
    rule 18 of `CLAUDE.md`, the list of the steps of `tools/check.sh`.
+
+### Point 1 of the hygiene lot: the guard, `tools/check-copyright.sh`
+
+`tools/check-copyright.sh` (BSD-3-Clause, like the other scripts of
+`tools/`), called by `tools/check.sh` as its first step, before the
+build (it needs none). It checks what must be and never names what is
+forbidden; the civil name is not in it. Three parts:
+
+1. In every file added since the upstream base (`EMPORIUM_UPSTREAM_BASE`,
+   or the default of `tools/check.sh`, `v6.5.6`) and every file not
+   tracked yet, each `SPDX-FileCopyrightText` line dated 2026 names
+   exactly VertOurs. The `REUSE.toml` form (`SPDX-FileCopyrightText =
+   "…"`) counts.
+2. In every file of KDE modified since the base: each copyright line that
+   says "for Emporium" names VertOurs, and each `SPDX-FileCopyrightText`
+   line dated 2026 that the file did not have at the base (the added
+   lines of `git diff -U0 v6.5.6`) names VertOurs, with or without
+   "(changes for Emporium, see CHANGELOG.md)". The lines of KDE are not
+   read: `po/ca/libdiscover.po` of `v6.5.6` has a line of a KDE
+   translator dated 2026 (`git grep -n -E 'SPDX-FileCopyrightText.*2026'
+   v6.5.6`), so "dated 2026" alone would not mean "written for
+   Emporium".
+3. The places that name the author outside the headers: an annotation of
+   `REUSE.toml`, `COPYING`, the line © of `README.md`, the
+   `<developer><name>` of the metainfo and of its template in
+   `tools/sync-upstream-l10n.py`, the author and the copyright of
+   `KAboutData` (`discover/main.cpp`), the `Last-Translator` of
+   `po/fr/emporium.po`.
+
+Decisions: only the start of a line counts as a header line (after a
+comment mark), so a document that quotes an SPDX line in its text (the
+body of `docs/internal/review/4-repo.md`) is not checked; a failure gives
+the file, the line and what was expected, never the text of the line, so
+that a failing run in CI does not print the old name; a reuse from
+another project with a 2026 line of its own goes into the commented list
+`EXCEPTIONS` of the script (empty).
+
+Checked on 17 Dec., on `778ca77b9` plus the script, before the
+replacement:
+
+- `tools/check-copyright.sh`: exit code 1, 161 problems in 131 files:
+  part 1, 121 lines in 114 files (the 117 header lines of the inventory
+  that are in added files, and the 4 headers "Souk contributors"); part 2,
+  32 problems in 16 files (the 15 lines "changes for Emporium" are
+  counted by both checks of part 2, plus the header and the line © of
+  `README.md`); part 3, 8 problems in 7 files (the 7 places, 2 in
+  `discover/main.cpp`; `REUSE.toml` has no annotation that names
+  VertOurs). `docs/internal/STATE.md` is not among them: its header
+  already says VertOurs, and the name is only in its text, which `git
+  grep` checks in point 2. No line of the output holds the name (`grep -c
+  -i -F` of the family name on the output: 0).
+- `tools/check.sh --no-build`: stops at its first step, "Copyright lines
+  written for Emporium", exit code 1.
+- `shellcheck tools/*.sh` (shellcheck-py 0.11.0.1, the version of
+  `.github/requirements-ci.txt`): no message.
+- The CI of this commit fails on purpose (the jobs that run
+  `tools/check.sh` stop at that step); the commit of point 2 makes it
+  pass.
 
 ## Lot 14 fixes (acceptance test of 17 Dec.)
 
