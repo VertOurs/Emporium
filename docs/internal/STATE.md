@@ -10,6 +10,16 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
+- **Hygiene: point in progress: 1** (the guard,
+  `tools/check-copyright.sh`). Branch `claude/hygiene-vertours`, from
+  `origin/Main` at `778ca77b9` (17 Dec., lot 14 and its fixes merged as
+  pull request 16), pull request into `Main`, "chore: name VertOurs as
+  the author of Emporium everywhere", never merged by an agent, no
+  rebase, no force push. Owner's rule: the owner signs VertOurs, never
+  with the civil name, which is not written anywhere in this lot. Four
+  points (the guard, the replacement, the screenshots of the About page,
+  the rules); inventory and one section per point under "Hygiene
+  (VertOurs)" below.
 - **Lot 14 fixes: last point done: 4, the last one; no point in
   progress.** Same branch (`claude/lot14-finitions`) and same pull request
   (16, into `Main`, never merged by an agent, no rebase, no force push).
@@ -135,6 +145,87 @@ proves it, or says "not verified".
   scenarios since lot 13), `tools/check-cpp.sh` after a change of C++, and, as the CI
   does, `tools/check.sh --sanitizers` and `--coverage` (`CONTRIBUTING.md`,
   "Checks before a pull request").
+
+## Hygiene (VertOurs)
+
+Owner's rule: the owner signs "VertOurs", never with the owner's civil
+name (README, CHANGELOG, About page, SPDX headers). This lot writes
+VertOurs everywhere Emporium names its author or its copyright holder.
+Branch `claude/hygiene-vertours`, from `origin/Main` at `778ca77b9`.
+Out of scope: the history of git (past commits carry the owner's civil
+name, the merges made on github.com included; nothing is rewritten), the
+README with real screenshots, the prefix `/usr/lib64/emporium` and the
+RPM (next lots).
+
+The civil name is never written in this repository from this lot on.
+The commands below keep it in a shell variable, `OLD`, set from line 2
+of `CLAUDE.md` on `778ca77b9` (`git show 778ca77b9:CLAUDE.md | sed -n
+2p`, the text after the year).
+
+### Bench of the hygiene lot
+
+- `git fetch origin`, 17 Dec. about 17:25 UTC: `origin/Main` at
+  `778ca77b9`; pull request 16 merged with "Squash and merge" at 17:14
+  UTC (`gh api repos/VertOurs/Emporium/pulls/16`: `merged` true,
+  `merge_commit_sha` `778ca77b9`).
+- The checks of `778ca77b9` (`gh api
+  repos/VertOurs/Emporium/commits/778ca77b9…/check-runs`, 17 Dec. 17:27
+  UTC): `lint` and the three CodeQL analyses green; `check`,
+  `sanitizers` and `coverage` still running, so `test` (which waits for
+  every job) did not exist yet. Read again at the end of the lot, under
+  "End of the hygiene lot".
+
+### Inventory before the lot (`778ca77b9`)
+
+Measured on 17 Dec. on `778ca77b9`, before any change (the variants are
+kept in files of a scratch directory, never in the repository):
+
+| Command | Result |
+|---|---|
+| `git grep -l -F "$OLD" \| wc -l` | 128 files |
+| `git grep -n -F "$OLD" \| wc -l` | 146 lines |
+| `git grep -o -F "$OLD" \| wc -l` | 147 occurrences (one line of the "Identity" table holds it twice) |
+| the same name without accents (Unicode NFD, marks removed), `git grep -l -i -F` | 0 files |
+| the family name alone, `git grep -l -i -F` | 128 files, the same ones; `git grep -o -i -F`: 147, so the family name never appears without the first name |
+| the first name alone with its accent, `git grep -o -F` | 147, the same occurrences |
+| the first name alone without accent, `git grep -l -i -w -F` | 1 file, `po/de/libdiscover.po`: a KDE translator with the same first name. Not touched |
+| files added since `v6.5.6` (`git diff --name-only --no-renames --diff-filter=A v6.5.6 HEAD`) | 211, of which 112 hold the name |
+| files of KDE modified since `v6.5.6` (the same with `--diff-filter=M`) | 50, of which 16 hold the name: `README.md`, `discover/main.cpp` and 14 other C++ or QML files |
+| files holding the name that are neither added nor modified | 0 |
+
+The 146 lines by shape (`git grep -h -F "$OLD"`, the name replaced by a
+mark, then `sort | uniq -c`):
+
+| Lines | Shape |
+|---|---|
+| 101 | header `SPDX-FileCopyrightText: 2026 <name>` (65 after ` *`, 25 after `#`, 11 bare, in Markdown or XML comments) |
+| 15 | header `SPDX-FileCopyrightText: 2026 <name> (changes for Emporium, see CHANGELOG.md)`, in 15 files of KDE |
+| 12 | header `SPDX-FileCopyrightText: 2026 VertOurs (<name>)` |
+| 5 | annotations `SPDX-FileCopyrightText = "2026 <name>"` of `REUSE.toml` |
+| 2 | `<developer><name>` of the metainfo and of its template in `tools/sync-upstream-l10n.py` |
+| 2 | `KAboutData` of `discover/main.cpp`: the copyright text and the author (both "VertOurs (<name>)") |
+| 1 each | the line © of `README.md`, `COPYING`, the `Last-Translator` of `po/fr/emporium.po`, `CHANGELOG.md` |
+| 5 | this file (lots 11 and 12, the "Identity" table, the decision about the holder) |
+
+Also in pixels: `docs/screenshots/about-light.png` and `about-dark.png`
+(the About page, author and copyright).
+
+Another holder written for Emporium: "2026 Souk contributors" in the
+header (line 2) of `docs/internal/review/1-security.md` to `4-repo.md`
+(`git grep -n "Souk contributors"`: 4 headers, and 2 lines in the body of
+`4-repo.md`, which is history and stays as it is).
+
+Points of the lot:
+
+1. The guard first, `tools/check-copyright.sh`, called by
+   `tools/check.sh`: it must fail on the tree of `778ca77b9`.
+2. The replacement: the civil name becomes VertOurs, "VertOurs (<name>)"
+   becomes "VertOurs", the 4 headers "Souk contributors" become
+   "VertOurs"; the guard passes.
+3. The screenshots of the About page (`tools/check.sh --screenshots` in
+   `mageia:10`).
+4. The rules, so that the name does not come back: `CONTRIBUTING.md`,
+   rule 18 of `CLAUDE.md`, the list of the steps of `tools/check.sh`.
 
 ## Lot 14 fixes (acceptance test of 17 Dec.)
 
