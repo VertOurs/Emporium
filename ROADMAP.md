@@ -211,8 +211,8 @@ de source de GIMP et de Firefox avec Flathub Beta) ; puis la fusion.
 
 ### Dépôt et publication
 
-- Hygiène du dépôt : en-têtes SPDX au nom de VertOurs dans tous les
-  fichiers d'Emporium.
+- Hygiène du dépôt : faite, demande de fusion 17, à relire et à fusionner
+  par le propriétaire.
 - README fini, avec de vraies captures prises dans la VM, avant la
   publication de la V1.
 - Préfixe privé `/usr/lib64/emporium` et paquet RPM installable à côté de

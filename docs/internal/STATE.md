@@ -10,17 +10,22 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Hygiene: last point done: 4, the last one (the rules in
-  `CONTRIBUTING.md` and `CLAUDE.md`); in progress: the end of the lot**
-  (the CI of the last commit, the description of the pull request). Pull request 17. Branch `claude/hygiene-vertours`, from
-  `origin/Main` at `778ca77b9` (17 Dec., lot 14 and its fixes merged as
-  pull request 16), pull request into `Main`, "chore: name VertOurs as
-  the author of Emporium everywhere", never merged by an agent, no
-  rebase, no force push. Owner's rule: the owner signs VertOurs, never
-  with the civil name, which is not written anywhere in this lot. Four
-  points (the guard, the replacement, the screenshots of the About page,
-  the rules); inventory and one section per point under "Hygiene
-  (VertOurs)" below.
+- **Hygiene: last point done: 4, the last one; no point in progress.**
+  Pull request 17. The civil name is in no tracked file any more (128
+  files before, 0 after); `tools/check-copyright.sh`, the first step of
+  `tools/check.sh`, keeps it so. What is left to the owner: the
+  "Hygiene acceptance test" below (one look at the About page), then read
+  and merge pull request 17. "Found, not fixed" of "End of the hygiene
+  lot": the history of git, the 8 pictures `tasks-*`, the red `test` of
+  `Main` (scenario `preferred-source` under the sanitizers).
+  Branch `claude/hygiene-vertours`, from `origin/Main` at `778ca77b9`
+  (17 Dec., lot 14 and its fixes merged as pull request 16), pull request
+  into `Main`, "chore: name VertOurs as the author of Emporium
+  everywhere", never merged by an agent, no rebase, no force push.
+  Owner's rule: the owner signs VertOurs, never with the civil name,
+  which is not written anywhere in this lot. Four points (the guard, the
+  replacement, the screenshots of the About page, the rules); inventory
+  and one section per point under "Hygiene (VertOurs)" below.
 - **Lot 14 fixes: last point done: 4, the last one; no point in
   progress.** Same branch (`claude/lot14-finitions`) and same pull request
   (16, into `Main`, never merged by an agent, no rebase, no force push).
@@ -402,6 +407,75 @@ Checked on 17 Dec., on the tree of this point:
   `runuser -u ci -- env HOME=/home/ci EMPORIUM_LOCALE=en_US.UTF-8
   tools/check.sh --no-build`: "All checks passed" (17 unit tests, qmllint
   without a new note).
+
+### End of the hygiene lot
+
+Before and after (before: `778ca77b9`; after: `9d93496ae`, the last
+commit of code of the lot; `git grep … <commit>`):
+
+| What | Before | After |
+|---|---|---|
+| files with the civil name, `git grep -l -F "$OLD"` | 128 | 0 |
+| lines with it, `git grep -n -F "$OLD"` | 146 | 0 |
+| the name without accents, `git grep -l -i -F` | 0 | 0 |
+| the family name alone, `git grep -l -i -F` | 128 | 0 |
+| the first name alone with its accent, `git grep -l -F` | 128 | 0 |
+| the first name alone without accent, `git grep -l -i -w -F` | 1, `po/de/libdiscover.po` (a KDE translator) | the same, not touched |
+| headers "2026 Souk contributors" (`git grep -n -E '^SPDX-FileCopyrightText: 2026 Souk contributors'`) | 4 | 0 |
+| lines `SPDX-FileCopyrightText … 2026 VertOurs` (`git grep -h -E`) | 47 | 174 |
+| `tools/check-copyright.sh` | 161 problems in 131 files (the script added to `778ca77b9`) | "Copyright lines: OK" |
+| screenshots that show the name (`about-light.png`, `about-dark.png`) | 2 | 0 (looked at, point 3) |
+
+`git diff --stat origin/Main 9d93496ae`: 135 files changed. The commands of
+each point are in its section above.
+
+The checks of `Main` at the start, read again at 17:58 UTC (`gh api
+repos/VertOurs/Emporium/commits/778ca77b9…/check-runs`): `test` failed,
+because the job `sanitizers` failed: one scenario of the real backends,
+`preferred-source`, "MISMATCH: a list of several hundred applications of
+Mageia asks Flathub about 256 of them, not more" ("27 passed, 1 failed",
+log of the job); `check`, `real`, `coverage`, `lint` and CodeQL green.
+Nothing of it is fixed in this lot (it is not about the name).
+
+The CI of the pull request: the commit of point 1 failed on purpose in the
+jobs that run `tools/check.sh` (log of the job `check` of `acc9bc51e`:
+"161 copyright line(s) do not name VertOurs", then "FAILED: a copyright
+line written for Emporium does not name VertOurs"; the log holds no line
+with the name, `grep -c -i -F` of the family name: 0). The check `test` of
+the last commit is read on pull request 17; it is not written here, since
+a commit to write it would start the CI again.
+
+Found, not fixed (also in the description of the pull request):
+
+- The history of git: 11 of the 35 commits of `Main` since `v6.5.6` have
+  the owner's civil name as author (the squash merges made on github.com
+  take the name of the GitHub account), and the message of one commit
+  quotes it (`git log --format=%an v6.5.6..origin/Main`, `--format=%B`).
+  Out of scope: nothing is rewritten. The next merges will take the name
+  of the account in the same way, unless its public name changes (not
+  verified).
+- `CLAUDE.md` names the owner by a short form of the first name in three
+  places (rule 18 and "Central state"): not the civil name, left as the
+  owner wrote it.
+- The 8 pictures `tasks-unknown-*` and `tasks-progress-*` of
+  `docs/screenshots/` do not match the code of `Main` (point 3): the CI of
+  `Main` reports them as changed. Rendered again, they would show the
+  details of the first update open, because the script takes them after
+  the step `updates-details`.
+- The test `test` of `Main` at `778ca77b9` is red: the scenario
+  `preferred-source` under the sanitizers (above).
+- "Identity" below: "`reuse lint` was not run (not installed in the
+  container)" is out of date: the job `lint` runs `reuse lint-file` on
+  the added files since the quality lot, and this lot ran it (point 4).
+- "Reprise": the bullets of lot 14 still ask the owner to merge pull
+  request 16, which is merged (`gh api
+  repos/VertOurs/Emporium/pulls/16`).
+
+### Hygiene acceptance test
+
+- Look at `docs/screenshots/about-light.png` in pull request 17, or open
+  the About page in the VM: the author is "VertOurs", the copyright "©
+  2026 VertOurs".
 
 ## Lot 14 fixes (acceptance test of 17 Dec.)
 
