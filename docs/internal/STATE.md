@@ -10,6 +10,22 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
+- **Hygiene: last point done: 4, the last one; no point in progress.**
+  Pull request 17. The civil name is in no tracked file any more (128
+  files before, 0 after); `tools/check-copyright.sh`, the first step of
+  `tools/check.sh`, keeps it so. What is left to the owner: the
+  "Hygiene acceptance test" below (one look at the About page), then read
+  and merge pull request 17. "Found, not fixed" of "End of the hygiene
+  lot": the history of git, the 8 pictures `tasks-*`, the red `test` of
+  `Main` (scenario `preferred-source` under the sanitizers).
+  Branch `claude/hygiene-vertours`, from `origin/Main` at `778ca77b9`
+  (17 Dec., lot 14 and its fixes merged as pull request 16), pull request
+  into `Main`, "chore: name VertOurs as the author of Emporium
+  everywhere", never merged by an agent, no rebase, no force push.
+  Owner's rule: the owner signs VertOurs, never with the civil name,
+  which is not written anywhere in this lot. Four points (the guard, the
+  replacement, the screenshots of the About page, the rules); inventory
+  and one section per point under "Hygiene (VertOurs)" below.
 - **Lot 14 fixes: last point done: 4, the last one; no point in
   progress.** Same branch (`claude/lot14-finitions`) and same pull request
   (16, into `Main`, never merged by an agent, no rebase, no force push).
@@ -135,6 +151,331 @@ proves it, or says "not verified".
   scenarios since lot 13), `tools/check-cpp.sh` after a change of C++, and, as the CI
   does, `tools/check.sh --sanitizers` and `--coverage` (`CONTRIBUTING.md`,
   "Checks before a pull request").
+
+## Hygiene (VertOurs)
+
+Owner's rule: the owner signs "VertOurs", never with the owner's civil
+name (README, CHANGELOG, About page, SPDX headers). This lot writes
+VertOurs everywhere Emporium names its author or its copyright holder.
+Branch `claude/hygiene-vertours`, from `origin/Main` at `778ca77b9`.
+Out of scope: the history of git (past commits carry the owner's civil
+name, the merges made on github.com included; nothing is rewritten), the
+README with real screenshots, the prefix `/usr/lib64/emporium` and the
+RPM (next lots).
+
+The civil name is never written in this repository from this lot on.
+The commands below keep it in a shell variable, `OLD`, set from line 2
+of `CLAUDE.md` on `778ca77b9` (`git show 778ca77b9:CLAUDE.md | sed -n
+2p`, the text after the year).
+
+### Bench of the hygiene lot
+
+- `git fetch origin`, 17 Dec. about 17:25 UTC: `origin/Main` at
+  `778ca77b9`; pull request 16 merged with "Squash and merge" at 17:14
+  UTC (`gh api repos/VertOurs/Emporium/pulls/16`: `merged` true,
+  `merge_commit_sha` `778ca77b9`).
+- The checks of `778ca77b9` (`gh api
+  repos/VertOurs/Emporium/commits/778ca77b9…/check-runs`, 17 Dec. 17:27
+  UTC): `lint` and the three CodeQL analyses green; `check`,
+  `sanitizers` and `coverage` still running, so `test` (which waits for
+  every job) did not exist yet. Read again at the end of the lot, under
+  "End of the hygiene lot".
+
+### Inventory before the lot (`778ca77b9`)
+
+Measured on 17 Dec. on `778ca77b9`, before any change (the variants are
+kept in files of a scratch directory, never in the repository):
+
+| Command | Result |
+|---|---|
+| `git grep -l -F "$OLD" \| wc -l` | 128 files |
+| `git grep -n -F "$OLD" \| wc -l` | 146 lines |
+| `git grep -o -F "$OLD" \| wc -l` | 147 occurrences (one line of the "Identity" table holds it twice) |
+| the same name without accents (Unicode NFD, marks removed), `git grep -l -i -F` | 0 files |
+| the family name alone, `git grep -l -i -F` | 128 files, the same ones; `git grep -o -i -F`: 147, so the family name never appears without the first name |
+| the first name alone with its accent, `git grep -o -F` | 147, the same occurrences |
+| the first name alone without accent, `git grep -l -i -w -F` | 1 file, `po/de/libdiscover.po`: a KDE translator with the same first name. Not touched |
+| files added since `v6.5.6` (`git diff --name-only --no-renames --diff-filter=A v6.5.6 HEAD`) | 211, of which 112 hold the name |
+| files of KDE modified since `v6.5.6` (the same with `--diff-filter=M`) | 50, of which 16 hold the name: `README.md`, `discover/main.cpp` and 14 other C++ or QML files |
+| files holding the name that are neither added nor modified | 0 |
+
+The 146 lines by shape (`git grep -h -F "$OLD"`, the name replaced by a
+mark, then `sort | uniq -c`):
+
+| Lines | Shape |
+|---|---|
+| 101 | header `SPDX-FileCopyrightText: 2026 <name>` (65 after ` *`, 25 after `#`, 11 bare, in Markdown or XML comments) |
+| 15 | header `SPDX-FileCopyrightText: 2026 <name> (changes for Emporium, see CHANGELOG.md)`, in 15 files of KDE |
+| 12 | header `SPDX-FileCopyrightText: 2026 VertOurs (<name>)` |
+| 5 | annotations `SPDX-FileCopyrightText = "2026 <name>"` of `REUSE.toml` |
+| 2 | `<developer><name>` of the metainfo and of its template in `tools/sync-upstream-l10n.py` |
+| 2 | `KAboutData` of `discover/main.cpp`: the copyright text and the author (both "VertOurs (<name>)") |
+| 1 each | the line © of `README.md`, `COPYING`, the `Last-Translator` of `po/fr/emporium.po`, `CHANGELOG.md` |
+| 5 | this file (lots 11 and 12, the "Identity" table, the decision about the holder) |
+
+Also in pixels: `docs/screenshots/about-light.png` and `about-dark.png`
+(the About page, author and copyright).
+
+Another holder written for Emporium: "2026 Souk contributors" in the
+header (line 2) of `docs/internal/review/1-security.md` to `4-repo.md`
+(`git grep -n "Souk contributors"`: 4 headers, and 2 lines in the body of
+`4-repo.md`, which is history and stays as it is).
+
+Points of the lot:
+
+1. The guard first, `tools/check-copyright.sh`, called by
+   `tools/check.sh`: it must fail on the tree of `778ca77b9`.
+2. The replacement: the civil name becomes VertOurs, "VertOurs (<name>)"
+   becomes "VertOurs", the 4 headers "Souk contributors" become
+   "VertOurs"; the guard passes.
+3. The screenshots of the About page (`tools/check.sh --screenshots` in
+   `mageia:10`).
+4. The rules, so that the name does not come back: `CONTRIBUTING.md`,
+   rule 18 of `CLAUDE.md`, the list of the steps of `tools/check.sh`.
+
+### Point 1 of the hygiene lot: the guard, `tools/check-copyright.sh`
+
+`tools/check-copyright.sh` (BSD-3-Clause, like the other scripts of
+`tools/`), called by `tools/check.sh` as its first step, before the
+build (it needs none). It checks what must be and never names what is
+forbidden; the civil name is not in it. Three parts:
+
+1. In every file added since the upstream base (`EMPORIUM_UPSTREAM_BASE`,
+   or the default of `tools/check.sh`, `v6.5.6`) and every file not
+   tracked yet, each `SPDX-FileCopyrightText` line dated 2026 names
+   exactly VertOurs. The `REUSE.toml` form (`SPDX-FileCopyrightText =
+   "…"`) counts.
+2. In every file of KDE modified since the base: each copyright line that
+   says "for Emporium" names VertOurs, and each `SPDX-FileCopyrightText`
+   line dated 2026 that the file did not have at the base (the added
+   lines of `git diff -U0 v6.5.6`) names VertOurs, with or without
+   "(changes for Emporium, see CHANGELOG.md)". The lines of KDE are not
+   read: `po/ca/libdiscover.po` of `v6.5.6` has a line of a KDE
+   translator dated 2026 (`git grep -n -E 'SPDX-FileCopyrightText.*2026'
+   v6.5.6`), so "dated 2026" alone would not mean "written for
+   Emporium".
+3. The places that name the author outside the headers: an annotation of
+   `REUSE.toml`, `COPYING`, the line © of `README.md`, the
+   `<developer><name>` of the metainfo and of its template in
+   `tools/sync-upstream-l10n.py`, the author and the copyright of
+   `KAboutData` (`discover/main.cpp`), the `Last-Translator` of
+   `po/fr/emporium.po`.
+
+Decisions: only the start of a line counts as a header line (after a
+comment mark), so a document that quotes an SPDX line in its text (the
+body of `docs/internal/review/4-repo.md`) is not checked; a failure gives
+the file, the line and what was expected, never the text of the line, so
+that a failing run in CI does not print the old name; a reuse from
+another project with a 2026 line of its own goes into the commented list
+`EXCEPTIONS` of the script (empty).
+
+Checked on 17 Dec., on `778ca77b9` plus the script, before the
+replacement:
+
+- `tools/check-copyright.sh`: exit code 1, 161 problems in 131 files:
+  part 1, 121 lines in 114 files (the 117 header lines of the inventory
+  that are in added files, and the 4 headers "Souk contributors"); part 2,
+  32 problems in 16 files (the 15 lines "changes for Emporium" are
+  counted by both checks of part 2, plus the header and the line © of
+  `README.md`); part 3, 8 problems in 7 files (the 7 places, 2 in
+  `discover/main.cpp`; `REUSE.toml` has no annotation that names
+  VertOurs). `docs/internal/STATE.md` is not among them: its header
+  already says VertOurs, and the name is only in its text, which `git
+  grep` checks in point 2. No line of the output holds the name (`grep -c
+  -i -F` of the family name on the output: 0).
+- `tools/check.sh --no-build`: stops at its first step, "Copyright lines
+  written for Emporium", exit code 1.
+- `shellcheck tools/*.sh` (shellcheck-py 0.11.0.1, the version of
+  `.github/requirements-ci.txt`): no message.
+- The CI of this commit fails on purpose (the jobs that run
+  `tools/check.sh` stop at that step); the commit of point 2 makes it
+  pass.
+
+### Point 2 of the hygiene lot: the replacement
+
+Done with a short script that reads the old name from a scratch file
+outside the repository and works on bytes (no other change of encoding or
+of line ends): in the 128 files of the inventory, "VertOurs (<name>)"
+became "VertOurs" (20 occurrences), then the name alone became
+"VertOurs" (127 occurrences); line 2 of the four files
+`docs/internal/review/1-security.md` to `4-repo.md`, "2026 Souk
+contributors", became "2026 VertOurs" (the body of those reviews is
+history and did not change). The suffix "(changes for Emporium, see
+CHANGELOG.md)" stays where it was. By hand: the "Identity" table below
+describes the present (author "VertOurs", "Author and maintainer", "©
+2026 VertOurs"), its sentence about the holder is now the decision, and
+`CHANGELOG.md` has a line under "Changed".
+
+Note: before this lot, the About page, the metainfo and the copyright
+headers also showed the owner's civil name; the passages of the older
+lots of this file that quoted it now say VertOurs.
+
+Checked on 17 Dec., on the working tree after the replacement:
+
+- `git grep -l -F "$OLD" | wc -l`: 0 (before: 128); the name without
+  accents, `git grep -l -i -F`: 0 (before: 0); the family name alone,
+  `git grep -l -i -F`: 0 (before: 128); the first name alone without
+  accent, `git grep -l -i -w -F`: 1, `po/de/libdiscover.po`, the KDE
+  translator (before: the same). `git grep -c -F 'VertOurs (VertOurs)'`:
+  nothing. `git grep -n '2026 Souk contributors'`: only the body of
+  `4-repo.md` and the inventory above.
+- Nothing else moved: `git diff -U0 origin/Main` without
+  `docs/internal/STATE.md`, `CHANGELOG.md`, `CONTRIBUTING.md`,
+  `CLAUDE.md`, `ROADMAP.md`, `docs/screenshots`, `tools/check.sh` and
+  `tools/check-copyright.sh` changes 126 files: 139 lines removed, 139
+  added; of the removed lines, 135 hold the old name, 4 hold "Souk
+  contributors", 0 hold neither. Stronger: for each of the 126 files, the
+  file of `origin/Main` with the replacement applied (in Python, on bytes)
+  is equal to the new file, 126 of 126. The 11 other lines that held the
+  name are in the files left out of that count: `STATE.md` 5,
+  `CHANGELOG.md` 2, `CONTRIBUTING.md`, `CLAUDE.md`, `tools/check.sh` and
+  `docs/screenshots/README.md` 1 each (146 in all).
+- `tools/check-copyright.sh`: "Copyright lines: OK", exit code 0 (157
+  lines dated 2026 in 212 added files, 32 copyright lines of Emporium in
+  50 modified files of KDE, the 7 places).
+- `tools/sync-upstream-l10n.py --check`: exit code 0 (the metainfo is
+  what the script writes).
+- The guard against bad input (a scratch file not tracked, a line added
+  to `discover/DiscoverObject.cpp` and the line © of `README.md` changed,
+  then the three restored): another holder, "2025-2026 VertOurs
+  <mail>", a `REUSE.toml` annotation of another holder are reported; an
+  HTML comment on one line with VertOurs passes; a text that quotes an
+  SPDX line in the middle of a line is not read; the two changes of the
+  files of KDE are reported (3 problems for the added line and the line
+  ©, plus part 3 for `README.md`). 7 problems, exit code 1.
+
+### Point 3 of the hygiene lot: the screenshots of the About page
+
+Bench: a `mageia:10` container (the image of the CI, `sha256:384eb924d1ee…`),
+`docker run --network host`, the certificate of the session's proxy in
+`/etc/pki/ca-trust/source/anchors`, `proxy=` in `/etc/dnf/dnf.conf`, the
+`baseurl=` of `/etc/yum.repos.d/*.repo` on the HTTPS mirror
+`distrib-coffee.ipsl.jussieu.fr` (`mirrors.kernel.org` reset the
+connections during the downloads, 17 Dec.), then `tools/ci-setup.sh
+clang clang-tools-extra plasma-integration imagemagick` (exit code 0), as
+the job `check` does. The working tree after point 2 copied into the
+container with `rsync`.
+
+- `runuser -u ci -- env HOME=/home/ci EMPORIUM_LOCALE=en_US.UTF-8
+  tools/check.sh --screenshots` (17 Dec.): "All checks passed": the
+  copyright lines, the build, the desktop file, metainfo and French
+  catalogue, qmllint (73 files, no new note), 17 unit tests, the
+  headless start of every page, the keyboard paths, the modified upstream
+  files listed, the identity, the screenshots in light and dark.
+- `git status docs/screenshots` in the container: 20 pictures changed.
+  `tools/screenshot-report.sh origin/Main`: 10 changed, 10 within their
+  usual variation (`category-*`, `search-*`, `sources-busy-*`,
+  `sources-narrow-*`, the random order of the test backend and the sign of
+  work that turns), 35 unchanged. Of the 10 changed: `about-light.png`
+  (441 pixels differ) and `about-dark.png` (480), the change of this lot;
+  and the 8 pictures `tasks-unknown-*` and `tasks-progress-*`.
+- Why the 8 `tasks-*` pictures change: not this lot. The job `check` of
+  `Main` itself, on `778ca77b9` (log of the job, `gh api
+  repos/VertOurs/Emporium/actions/jobs/<id>/logs`), already reports them,
+  "8 changed", with the same numbers for `tasks-progress-*` (46169,
+  42875, 24038, 22293 pixels). The pictures in `Main` show the Updates
+  page as it was before point 7 of lot 14 (rows over the whole width); the
+  script now takes them right after the step `updates-details`, so they
+  show the Updates page of lot 14 with the details of its first row open.
+  They are not committed here ("Found, not fixed").
+- Only `about-light.png` and `about-dark.png` are copied back and
+  committed. Looked at (both): "Emporium 0.11.0", "Copyright", "© 2026
+  VertOurs", "© 2010-2025 KDE Discover", under "Authors" "VertOurs",
+  "Author and maintainer", then the three credits "Based on KDE Discover
+  6.5.6".
+
+### Point 4 of the hygiene lot: the rules, so that the name does not come back
+
+- `CONTRIBUTING.md`, "License": "The copyright lines that Emporium writes
+  name VertOurs, and only that name; `tools/check-copyright.sh` checks
+  it." "Checks before a pull request" now says that `tools/check.sh`
+  checks the copyright lines.
+- `CLAUDE.md`, rule 18, point 4: the same sentence.
+- `tools/check.sh`: its header lists the step first ("checks, before any
+  build, that the copyright lines written for Emporium name VertOurs");
+  `tools/check.sh --help` prints it. The numbers of the sections in the
+  body of the script were not changed.
+
+Checked on 17 Dec., on the tree of this point:
+
+- `shellcheck tools/*.sh` (shellcheck-py 0.11.0.1): no message.
+- `git diff -z --name-only --no-renames --diff-filter=A v6.5.6 HEAD |
+  xargs -0 reuse lint-file` (reuse 6.3.0, the version of
+  `.github/requirements-ci.txt`): exit code 0, no message.
+- `tools/check-copyright.sh`: "Copyright lines: OK".
+- In the `mageia:10` container of point 3, the tree copied again:
+  `runuser -u ci -- env HOME=/home/ci EMPORIUM_LOCALE=en_US.UTF-8
+  tools/check.sh --no-build`: "All checks passed" (17 unit tests, qmllint
+  without a new note).
+
+### End of the hygiene lot
+
+Before and after (before: `778ca77b9`; after: `9d93496ae`, the last
+commit of code of the lot; `git grep … <commit>`):
+
+| What | Before | After |
+|---|---|---|
+| files with the civil name, `git grep -l -F "$OLD"` | 128 | 0 |
+| lines with it, `git grep -n -F "$OLD"` | 146 | 0 |
+| the name without accents, `git grep -l -i -F` | 0 | 0 |
+| the family name alone, `git grep -l -i -F` | 128 | 0 |
+| the first name alone with its accent, `git grep -l -F` | 128 | 0 |
+| the first name alone without accent, `git grep -l -i -w -F` | 1, `po/de/libdiscover.po` (a KDE translator) | the same, not touched |
+| headers "2026 Souk contributors" (`git grep -n -E '^SPDX-FileCopyrightText: 2026 Souk contributors'`) | 4 | 0 |
+| lines `SPDX-FileCopyrightText … 2026 VertOurs` (`git grep -h -E`) | 47 | 174 |
+| `tools/check-copyright.sh` | 161 problems in 131 files (the script added to `778ca77b9`) | "Copyright lines: OK" |
+| screenshots that show the name (`about-light.png`, `about-dark.png`) | 2 | 0 (looked at, point 3) |
+
+`git diff --stat origin/Main 9d93496ae`: 135 files changed. The commands of
+each point are in its section above.
+
+The checks of `Main` at the start, read again at 17:58 UTC (`gh api
+repos/VertOurs/Emporium/commits/778ca77b9…/check-runs`): `test` failed,
+because the job `sanitizers` failed: one scenario of the real backends,
+`preferred-source`, "MISMATCH: a list of several hundred applications of
+Mageia asks Flathub about 256 of them, not more" ("27 passed, 1 failed",
+log of the job); `check`, `real`, `coverage`, `lint` and CodeQL green.
+Nothing of it is fixed in this lot (it is not about the name).
+
+The CI of the pull request: the commit of point 1 failed on purpose in the
+jobs that run `tools/check.sh` (log of the job `check` of `acc9bc51e`:
+"161 copyright line(s) do not name VertOurs", then "FAILED: a copyright
+line written for Emporium does not name VertOurs"; the log holds no line
+with the name, `grep -c -i -F` of the family name: 0). The check `test` of
+the last commit is read on pull request 17; it is not written here, since
+a commit to write it would start the CI again.
+
+Found, not fixed (also in the description of the pull request):
+
+- The history of git: 11 of the 35 commits of `Main` since `v6.5.6` have
+  the owner's civil name as author (the squash merges made on github.com
+  take the name of the GitHub account), and the message of one commit
+  quotes it (`git log --format=%an v6.5.6..origin/Main`, `--format=%B`).
+  Out of scope: nothing is rewritten. The next merges will take the name
+  of the account in the same way, unless its public name changes (not
+  verified).
+- `CLAUDE.md` names the owner by a short form of the first name in three
+  places (rule 18 and "Central state"): not the civil name, left as the
+  owner wrote it.
+- The 8 pictures `tasks-unknown-*` and `tasks-progress-*` of
+  `docs/screenshots/` do not match the code of `Main` (point 3): the CI of
+  `Main` reports them as changed. Rendered again, they would show the
+  details of the first update open, because the script takes them after
+  the step `updates-details`.
+- The test `test` of `Main` at `778ca77b9` is red: the scenario
+  `preferred-source` under the sanitizers (above).
+- "Identity" below: "`reuse lint` was not run (not installed in the
+  container)" is out of date: the job `lint` runs `reuse lint-file` on
+  the added files since the quality lot, and this lot ran it (point 4).
+- "Reprise": the bullets of lot 14 still ask the owner to merge pull
+  request 16, which is merged (`gh api
+  repos/VertOurs/Emporium/pulls/16`).
+
+### Hygiene acceptance test
+
+- Look at `docs/screenshots/about-light.png` in pull request 17, or open
+  the About page in the VM: the author is "VertOurs", the copyright "©
+  2026 VertOurs".
 
 ## Lot 14 fixes (acceptance test of 17 Dec.)
 
@@ -3863,8 +4204,8 @@ Point 2, checked on the dnf5 backend and the real Flathub:
   "Lancer", version 1.7.1-3.mga10.
 
 Point 3, checked: `emporium --version` prints "emporium 0.11.0"; the About
-page in French shows "Emporium 0.11.0", "© 2026 VertOurs (Raphaël Perrin)",
-"VertOurs (Raphaël Perrin)", "Auteur et mainteneur" and "Basé sur KDE
+page in French shows "Emporium 0.11.0", "© 2026 VertOurs",
+"VertOurs", "Auteur et mainteneur" and "Basé sur KDE
 Discover 6.5.6". The label above the copyright lines reads "Licence" in
 French: that is the French translation of "Copyright" in Kirigami Addons
 (`msgunfmt kirigami-addons6.mo`), not a string of Emporium.
@@ -4185,7 +4526,7 @@ Description in English in a French session. Not a selection bug:
 1. Version and About page. Details and proofs in "Identity" (rows "Version"
    and "About page"). Checked in the Ubuntu bench: `emporium --version`
    prints "emporium 0.11.0"; the screenshots `about-light.png` and
-   `about-dark.png` show "Emporium 0.11.0", "VertOurs (Raphaël Perrin)",
+   `about-dark.png` show "Emporium 0.11.0", "VertOurs",
    and "Based on KDE Discover 6.5.6" under each of the three credits. The
    French wording ("Auteur et mainteneur", "Basé sur KDE Discover 6.5.6") is
    in `po/fr/emporium.po`; it was not looked at on a screenshot.
@@ -4882,7 +5223,7 @@ Files a user or packager sees, and where they come from:
 | `share/applications/io.github.vertours.Emporium*.desktop` (3 files: launcher, `appstream:` links, `flatpak+https:` links) | `discover/io.github.vertours.Emporium.desktop.cmake`, generated by `tools/sync-upstream-l10n.py` from the file of Discover (translations kept) |
 | `share/metainfo/io.github.vertours.Emporium.metainfo.xml` | same script; summary translated as in Discover, description in English and French only |
 | `share/icons/hicolor/scalable/apps/io.github.vertours.Emporium.svg` | `branding/emporium.svg`. Redrawn in lot 11 (owner's request of 10 Dec.): the drawing fills the square, the bubbles are gone, the post sits on the left edge, the blue panel and its cube are as large as the square allows; same colours. Old and new at 16, 22, 32, 48 and 256 px, light and dark background: `docs/screenshots/icon-compare.png`, made by `tools/icon-compare.sh` (run in the Ubuntu bench, and again in `mageia:10` on 11 Dec.: same picture). Only the scalable size is installed. Not seen in a title bar or a panel |
-| About page | `discover/qml/SoukAboutPage.qml` and the `KAboutData` of `discover/main.cpp`: "Emporium 0.11.0", author "VertOurs (Raphaël Perrin)", "Author and maintainer"; credits to the three authors Discover names, each "Based on KDE Discover 6.5.6"; "© 2026 VertOurs (Raphaël Perrin)" and "© 2010-2025 KDE Discover"; homepage and bugs on github.com/VertOurs/Emporium. Seen on the screenshots `about-*.png` of lot 11 (Ubuntu bench) |
+| About page | `discover/qml/SoukAboutPage.qml` and the `KAboutData` of `discover/main.cpp`: "Emporium 0.11.0", author "VertOurs", "Author and maintainer"; credits to the three authors Discover names, each "Based on KDE Discover 6.5.6"; "© 2026 VertOurs" and "© 2010-2025 KDE Discover"; homepage and bugs on github.com/VertOurs/Emporium. Seen on the screenshots `about-*.png`, rendered again in the hygiene lot (point 3 of "Hygiene (VertOurs)") |
 
 Outward effects of the names, with the decision taken (rule 6 of
 `CLAUDE.md`; found with `git grep -n -i -E "souk|plasmadiscover|org.kde.discover"`):
@@ -4915,9 +5256,11 @@ carry the licence of `DiscoverDrawer.qml`, which they copy from;
 licence of Discover, because that file has no header upstream; modified
 upstream files carry a 2026 copyright line or an "Emporium (2026)" comment at
 each change; `COPYING` and `REUSE.toml` exist. `reuse lint` was not run
-(not installed in the container). The licence of the logo and whether
-"Raphaël Perrin" is the wanted copyright holder everywhere are the owner's
-decisions; both were set to the most conservative choice.
+(not installed in the container). The licence of the logo is the owner's
+decision; it was set to the most conservative choice. The owner signs as
+VertOurs everywhere (hygiene lot): every copyright line that Emporium
+writes names VertOurs, and only that name; `tools/check-copyright.sh`
+checks it.
 
 ## Known limits
 

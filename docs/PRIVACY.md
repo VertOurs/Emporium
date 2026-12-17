@@ -1,5 +1,5 @@
 <!--
-SPDX-FileCopyrightText: 2026 Raphaël Perrin
+SPDX-FileCopyrightText: 2026 VertOurs
 SPDX-License-Identifier: CC0-1.0
 -->
 

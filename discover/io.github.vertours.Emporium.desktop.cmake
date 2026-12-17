@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 Raphaël Perrin
+# SPDX-FileCopyrightText: 2026 VertOurs
 # SPDX-FileCopyrightText: KDE Discover authors and KDE translators
 # SPDX-License-Identifier: GPL-2.0-or-later
 #

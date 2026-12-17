@@ -1,6 +1,6 @@
 /*
  *   SPDX-FileCopyrightText: 2015-2025 Aleix Pol Gonzalez, Nate Graham, ivan tkachenko, Devin Lin and the other authors of DiscoverWindow.qml (git log of KDE Discover)
- *   SPDX-FileCopyrightText: 2026 Raphaël Perrin
+ *   SPDX-FileCopyrightText: 2026 VertOurs
  *
  *   SPDX-License-Identifier: GPL-2.0-or-later
  */

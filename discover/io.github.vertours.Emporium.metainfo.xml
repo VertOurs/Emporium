@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-SPDX-FileCopyrightText: 2026 Raphaël Perrin
+SPDX-FileCopyrightText: 2026 VertOurs
 SPDX-FileCopyrightText: KDE Discover authors and KDE translators
 SPDX-License-Identifier: CC0-1.0
 
@@ -56,7 +56,7 @@ come from org.kde.discover.appdata.xml. Do not edit by hand.
     <p xml:lang="fr">Emporium repose sur KDE Discover, avec une interface organisée comme celle de GNOME Logiciels : Explorer, Installées et Mises à jour.</p>
   </description>
   <developer id="io.github.vertours">
-    <name>Raphaël Perrin</name>
+    <name>VertOurs</name>
   </developer>
   <url type="homepage">https://github.com/VertOurs/Emporium</url>
   <url type="bugtracker">https://github.com/VertOurs/Emporium/issues</url>

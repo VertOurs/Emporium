@@ -1,5 +1,5 @@
 <!--
-SPDX-FileCopyrightText: 2026 Raphaël Perrin
+SPDX-FileCopyrightText: 2026 VertOurs
 SPDX-License-Identifier: CC0-1.0
 -->
 
@@ -51,7 +51,7 @@ Base: KDE Discover `v6.5.6`.
   validated by the owner.
 - Emporium has its own version, 0.11.0, defined in `EmporiumVersion.cmake`
   and shown by the About page and `--version`. The credits say "Based on
-  KDE Discover 6.5.6"; the author is "VertOurs (Raphaël Perrin)".
+  KDE Discover 6.5.6"; the author is "VertOurs".
 - `tools/icon-compare.sh` renders two versions of the icon side by side.
 - `docs/POLKIT.md` (in French): why the password comes back every five
   minutes, what other distributions ship, the options and their risks. Two
@@ -325,6 +325,11 @@ Base: KDE Discover `v6.5.6`.
 
 ### Changed
 
+- The author shown is VertOurs, and only that name: the About page (author
+  and copyright), the metainfo (`<developer>`), `COPYING`, `README.md`,
+  `REUSE.toml`, the `Last-Translator` of `po/fr/emporium.po` and the
+  copyright lines of the files written or changed for Emporium.
+  `tools/check-copyright.sh`, run by `tools/check.sh`, checks it.
 - Keyboard shortcuts: a page in the style of Preferences
   (`SoukShortcutsPage.qml`) instead of a small window: cards in the middle,
   one per group (tabs, search, window, lists and pages), the keys drawn as

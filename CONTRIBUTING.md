@@ -1,5 +1,5 @@
 <!--
-SPDX-FileCopyrightText: 2026 Raphaël Perrin
+SPDX-FileCopyrightText: 2026 VertOurs
 SPDX-License-Identifier: CC0-1.0
 -->
 
@@ -66,7 +66,8 @@ tools/check.sh                # as an unprivileged user, not as root
 tools/check.sh --screenshots  # instead, when the interface changed on purpose
 ```
 
-`tools/check.sh` builds into `build-check/`, runs qmllint, the unit tests,
+`tools/check.sh` checks the copyright lines (`tools/check-copyright.sh`),
+builds into `build-check/`, runs qmllint, the unit tests,
 a headless start of every page, the keyboard paths of
 `tools/tests/interactions.qml` and the identity checks; its header lists
 every step. As root, the keyboard paths that use a shortcut fail (see
@@ -249,3 +250,6 @@ LicenseRef-KDE-Accepted-GPL` for C++, `BSD-3-Clause` for the scripts of
 `tools/`, `CC0-1.0` for short documents. Code copied from KDE keeps its
 licence and copyright lines and names its source file and tag (rule 9).
 See [`COPYING`](COPYING).
+
+The copyright lines that Emporium writes name VertOurs, and only that
+name; `tools/check-copyright.sh` checks it.

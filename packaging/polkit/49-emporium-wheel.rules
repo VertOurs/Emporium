@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 VertOurs (Raphaël Perrin)
+// SPDX-FileCopyrightText: 2026 VertOurs
 // SPDX-License-Identifier: CC0-1.0
 //
 // Optional polkit rule for Emporium. NOT installed by the build: the owner of
