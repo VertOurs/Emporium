@@ -5,16 +5,18 @@ SPDX-License-Identifier: CC0-1.0
 
 # Feuille de route d'Emporium
 
-Mise à jour le 16 déc. 2026, après la fusion du lot 13 dans `Main` et la
-fin du lot 14. Le périmètre de la V1 reprend les choix du propriétaire du
-13, du 15 et du 16 déc. Ce qui n'est pas écrit ici n'est pas décidé.
+Mise à jour le 17 déc. 2026, après la recette du lot 14 par le
+propriétaire et les correctifs qui en découlent. Le périmètre de la V1
+reprend les choix du propriétaire du 13, du 15, du 16 et du 17 déc. Ce qui
+n'est pas écrit ici n'est pas décidé.
 
 **Où on en est.** Les lots 7 à 13 et le lot qualité sont dans `Main` (le
 lot 13 par la demande de fusion 15, le 16 déc.). Le lot 14 (défauts de la
 recette du 16 déc., puis finitions) est fait sur la branche
-`claude/lot14-finitions`, dans la demande de fusion 16, à relire et à
-fusionner par le propriétaire : voir « Lot 14 » plus bas. Les sessions
-partent de `Main`.
+`claude/lot14-finitions`, dans la demande de fusion 16. Le propriétaire en
+a fait la recette le 17 déc. ; les correctifs sont sur la même branche,
+dans la même demande de fusion, à relire et à fusionner par le
+propriétaire : voir « Lot 14 » plus bas. Les sessions partent de `Main`.
 
 **Visibilité du projet (choix du propriétaire, 15 déc., repris dans la
 consigne du lot 14).** Le projet n'est
@@ -128,7 +130,9 @@ Défauts :
    règle, comme 55 applications liées seulement par ces noms.
 4. Progression sans pourcentage : **fait.** Tant qu'aucun pourcentage n'est
    connu : le texte « Tâches », un indicateur d'activité, pas de barre.
-   Ensuite « Tâches (n %) » et la barre.
+   Ensuite « Tâches (n %) » et la barre. À la recette du 17 déc., pendant
+   une vraie mise à jour de RPM, le pourcentage n'est jamais apparu :
+   reporté en V2.
 5. Page Mises à jour qui disait « À jour » : **fait.** La page relit la
    liste quand la logithèque annonce des mises à jour ; le scénario exige
    zéro appui sur « Rafraîchir ».
@@ -144,8 +148,9 @@ Finitions :
    « Tuiles » gardée d'une session à l'autre ; tuiles dans le style des
    cartes d'Explorer, avec le badge de la source et le bouton Supprimer.
 9. Fiche d'une appli : **fait.** Bannière teintée à la couleur de l'icône,
-   logo centré, bouton d'installation en bas à gauche, description mise en
-   forme.
+   logo centré, description mise en forme. Les boutons, d'abord en bas à
+   gauche (demande du 10 déc.), sont revenus à droite après la recette du
+   17 déc. : voir plus bas.
 10. Page Raccourcis clavier : **fait.** Une page dans le style des
     Préférences, par groupes, touches dessinées ; l'entrée du menu et
     Ctrl+Alt+, sont gardées ; Ctrl+Q, jamais listé, a été ajouté.
@@ -158,10 +163,51 @@ Finitions :
     Limite : rien pour une appli qui n'est pas installée ; la table de
     résumés pour la sélection n'a pas été faite.
 
-Reste au propriétaire : la recette du lot 14 (ce qu'une CI ne voit pas :
-le rendu des pages 7 à 10 sur un vrai écran, la source ajoutée depuis la
-page simple, le bouton de la source, le texte « Tâches » pendant une vraie
-mise à jour) ; puis la fusion.
+**Recette du propriétaire du 17 déc.** (VM Mageia 10, Plasma, commit
+`0df57d8`) :
+
+- Conformes : les points 1, 2, 7, 8, 10 et 11 ; au point 9, la bannière,
+  l'icône centrée, la description, le thème sombre et la fenêtre étroite.
+- Point 9, défaut : les boutons (Supprimer, Lancer, « De Mageia ») étaient
+  en bas à gauche de la colonne centrale ; le propriétaire les veut à
+  droite, comme sur `Main`.
+- Point 2, constat : « Flathub Beta a disparu de la fiche alors qu'il était
+  présent avant » (fiche non nommée).
+- Point 4 : l'indicateur tourne puis la mise à jour finit ; le pourcentage
+  n'apparaît jamais. Décision du propriétaire : correctif en V2.
+
+**Correctifs après la recette du 17 déc. : faits, en attente de
+relecture.** Même branche, même demande de fusion. Le détail est dans
+`docs/internal/STATE.md` (« Lot 14 fixes »).
+
+1. Flathub Beta dans le menu de source : **non reproduit.** Un nouveau
+   scénario automatique refait l'état de la VM (Flathub ajouté « Pour moi
+   seulement », Flathub Beta ajouté depuis la page Sources simple,
+   Emporium relancé) puis lit le menu de source des fiches de Firefox, de
+   GIMP et de KMines. Il passe sur la branche et sur `Main` : Flathub Beta
+   est dans le menu de Firefox et de GIMP, et pas dans celui de KMines,
+   que Flathub Beta ne contient pas. Aucun code n'a changé ; le scénario
+   reste, c'est le test qui manquait. Deux commandes à lancer dans la VM
+   pour comparer sont dans STATE.
+2. Boutons de la fiche à droite : **fait.** Installer ou Supprimer, Lancer
+   et le bouton de source sont l'un sous l'autre à droite de la bannière,
+   alignés sur le bord droit des tuiles d'information ; en fenêtre
+   étroite, sous le nom, sur toute la largeur. L'icône et le nom restent
+   centrés.
+3. Pourcentage pendant une mise à jour RPM : **reporté en V2** (décision du
+   propriétaire, voir « V2 »).
+4. Ligne « Binding loop » de la page Mises à jour dans le journal :
+   **connue, rien à corriger.** `Main` écrit la même ligne depuis le
+   fichier de KDE.
+
+Constat de la session, non corrigé, identique sur `Main` : quand Flathub
+Beta est ajouté après Flathub, la fiche d'une appli présente dans les deux
+(GIMP) s'ouvre sur Flathub Beta, et « Installer » prendrait donc la version
+bêta. À décider par le propriétaire.
+
+Reste au propriétaire : la seconde passe de recette (« Lot 14 acceptance
+test, second pass » dans STATE : les boutons de la fiche à droite, le menu
+de source de GIMP et de Firefox avec Flathub Beta) ; puis la fusion.
 
 ### Dépôt et publication
 
@@ -179,8 +225,8 @@ mise à jour) ; puis la fusion.
 
 ## V2
 
-Contenu fixé par le propriétaire le 16 déc. Le projet est rendu visible à
-la fin de cette version.
+Contenu fixé par le propriétaire le 16 déc., complété le 17 déc. (dernière
+ligne de la liste). Le projet est rendu visible à la fin de cette version.
 
 - Fenêtre d'accueil pour les débutants (Flatpak ou RPM), case « ne plus
   afficher », réactivable dans les Préférences.
@@ -195,6 +241,8 @@ la fin de cette version.
 - Robot de suivi de KDE (GitHub Actions) : à chaque nouvelle version de
   Discover, il tente la fusion, lance les tests et ouvre une demande de
   fusion, ou un ticket en cas de conflit.
+- Pourcentage pendant une mise à jour RPM : la recette du 17 déc. n'a vu
+  que l'indicateur qui tourne, jamais "Tâches (n %)".
 
 Idées du 16 déc. pour la V2 (à préciser) :
 

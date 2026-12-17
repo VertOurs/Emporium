@@ -162,7 +162,7 @@ continuous integration runs it on every pull request.
 
 ```sh
 tools/check.sh                   # as an unprivileged user: the build
-tools/check-real.sh              # as root: every scenario, about 12 minutes
+tools/check-real.sh              # as root: every scenario, about 20 minutes
 tools/check-real.sh --list       # the names of the scenarios
 tools/check-real.sh rpm-install  # one scenario; it prepares its own state
 ```

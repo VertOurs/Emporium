@@ -10,23 +10,32 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Lot 14 fixes: last point done: 2; point in progress: 3.** Same branch
-  (`claude/lot14-finitions`) and same pull request (16, into `Main`, never
-  merged by an agent, no rebase, no force push). The owner ran the
-  acceptance test of lot 14 on 17 Dec. (Mageia 10 VM, Plasma, `0df57d828`):
-  "Lot 14 fixes (acceptance test of 17 Dec.)" below has the result and the
-  four points that follow from it: 1, Flathub Beta in the menu of the
-  sources (a real scenario first); 2, the buttons of the application page
-  back at the right; 3, the percentage during an update of RPMs goes to V2
-  (`ROADMAP.md`, no code); 4, the binding loop of the Updates page in the
-  owner's log, if time allows. Point 1: not reproduced, the new scenario
-  `source-menu-flathub-beta` passes on the branch and on `Main` (it stays,
-  as the test that was missing); found on the way, not fixed, the same on
-  `Main`: the page of GIMP opens on Flathub Beta. Point 2: done, the
-  buttons are at the right of the banner, one under the other, on the
-  right edge of the tiles (keyboard path and six pictures). At the start
-  of the session (`git fetch
-  origin`, `gh api repos/VertOurs/Emporium/pulls/16`, `gh api
+- **Lot 14 fixes: last point done: 4, the last one; no point in
+  progress.** Same branch (`claude/lot14-finitions`) and same pull request
+  (16, into `Main`, never merged by an agent, no rebase, no force push).
+  The owner ran the acceptance test of lot 14 on 17 Dec. (Mageia 10 VM,
+  Plasma, `0df57d828`); "Lot 14 fixes (acceptance test of 17 Dec.)" below
+  has its result and one section per point:
+  1. Flathub Beta in the menu of the sources: not reproduced. The new
+     scenario `source-menu-flathub-beta` passes on the branch and on a
+     build of `Main`; it stays, as the test that was missing. No code
+     changed.
+  2. The buttons of the application page: back at the right of the banner,
+     one under the other, on the right edge of the tiles (keyboard path,
+     six pictures).
+  3. The percentage during an update of RPMs: V2 (`ROADMAP.md`), a known
+     limit of lot 14. No code.
+  4. The binding loop of the Updates page in the log: `Main` prints the
+     same line from the file of KDE; known, nothing to fix.
+- Lot 14 fixes, what is left to the owner: the list "Lot 14 acceptance
+  test, second pass" below (four gestures: the buttons at the right, window
+  maximised then narrow; the menu of the sources of GIMP and of Firefox
+  with Flathub Beta added from the simple page), then read and merge pull
+  request 16. To decide: the page of GIMP opens on Flathub Beta when
+  Flathub Beta was added after Flathub, on `Main` too ("Found, not fixed"
+  of point 1). Checks of the end: "End of the lot 14 fixes" below.
+- At the start of the session of the fixes (`git fetch origin`, `gh api
+  repos/VertOurs/Emporium/pulls/16`, `gh api
   repos/VertOurs/Emporium/commits/0df57d828…/check-runs`, 17 Dec. 11:43
   UTC): head `0df57d828`, pull request 16 open and not merged, `test` and
   every job green, `origin/Main` at `3f1aae1d3`.
@@ -425,6 +434,104 @@ warnings: the path opens the page again instead.
 
 Not verified: a Plasma session (the owner's VM); it is on the list "Lot 14
 acceptance test, second pass".
+
+### Point 3 of the fixes: the percentage during an update of RPMs (V2)
+
+No code. Owner's acceptance test of 17 Dec., point 4 of the list: during a
+real update of RPMs the sign of work turns, then the update ends;
+"Tâches (n %)" never shows. Owner's decision (17 Dec.): a fix in V2.
+
+- `ROADMAP.md`, "V2": one line, "Pourcentage pendant une mise à jour RPM",
+  and a note under point 4 of lot 14.
+- **Known limit of lot 14:** what lot 14 did (point 4 below) is what shows
+  while no percentage is known ("Tasks" and a sign that turns, no bar that
+  looks full). It did not make a percentage come: in the owner's VM none
+  showed during a whole update. The scenario `rpm-update` updates one small
+  package (rootcerts) and accepts both cases ("a percentage and its bar
+  together, or neither with a sign that turns", header of
+  `tools/tests/real/update-rpm.qml`). Not verified in this session:
+  whether PackageKit sends no percentage during a large update or the
+  program does not show the one it gets (the session cannot see the VM,
+  and nothing was measured for this point).
+
+### Point 4 of the fixes: the binding loop of the Updates page in the log
+
+Owner's log (17 Dec.): "SoukUpdatesPage.qml:72:5: QML OverlaySheet: Binding
+loop detected for property "y"". Line 72 of `SoukUpdatesPage.qml` is the
+sheet "Update Issue", copied from `UpdatesPage.qml` of Discover (line 40
+there).
+
+**`Main` prints the same line, from the file of KDE: known, nothing to
+fix.** Checked (17 Dec., bench, test backend, the environment of
+`tools/check.sh`: `QT_QUICK_CONTROLS_STYLE=org.kde.desktop`, the style of a
+Plasma session, and `QT_QPA_PLATFORMTHEME=kde`; a throw-away script that
+opens the Updates page, `app.openMode("Update")`, on each build):
+
+| Build | Line of the log, when the Updates page opens |
+|---|---|
+| The branch (`31acc7b7c`) | "qrc:/qt/qml/org/kde/discover/qml/SoukUpdatesPage.qml:72:5: QML OverlaySheet: Binding loop detected for property "y":", then "qrc:/qt/qml/org/kde/kirigami/templates/OverlaySheet.qml:117:5" |
+| `Main` (`3f1aae1d3`, the worktree of point 1) | "qrc:/qt/qml/org/kde/discover/qml/UpdatesPage.qml:40:5: QML OverlaySheet: Binding loop detected for property "y":", then the same line of Kirigami |
+
+Once on each build, when the page is made; the sheet does not have to
+open. The second line names Kirigami (`templates/OverlaySheet.qml:117`):
+the loop is in how a Kirigami sheet places itself, as for the sheet of the
+add-ons (`AddonsView`) of the page of an application. It was already among
+the accepted warnings of `tools/qml-log.sh` ("SoukUpdatesPage.qml: the
+sheet of an update that failed, as in UpdatesPage.qml"); this measure is
+its proof on `Main`. Not verified: a real Plasma session (the bench has no
+KWin); an unmodified Discover (`tools/qml-log.sh` says a pristine v6.5.5
+prints the lines of the upstream pages).
+
+### End of the lot 14 fixes
+
+- Full run of the real scenarios (checked, 17 Dec. 13:24 to 13:43 UTC,
+  bench, root, `tools/check-real.sh` without a name, tree of `31acc7b7c`):
+  "Scenarios on the real backends: 28 passed, 0 failed", the new scenario
+  among them, in 19 minutes.
+- `tools/check.sh --screenshots` on the code of `31acc7b7c`, then
+  `tools/check.sh --no-build` on its documentation (user `tester`): "All
+  checks passed" both times (35 keyboard paths).
+- Nothing was taken from outside (rule 18): the scenario, the two scripts
+  and the layout were written here; the layout of the buttons follows the
+  one this repository had on `Main` (`3f1aae1d3`), itself from
+  `ApplicationPage.qml` of Discover (rule 9, already in the table of
+  "Moving to a newer Discover").
+- No string was added or changed (rule 11), no host is contacted that was
+  not already (rule 13: the scenario uses `dl.flathub.org`, listed), no C++
+  changed (rule 14), no name or identifier changed (rule 6).
+- The CI on the last commit pushed: see the description of pull request 16
+  and the summary of the session; the session waits for the check `test`.
+
+### Lot 14 acceptance test, second pass
+
+For the owner, in the Mageia 10 VM with a Plasma session, on
+`claude/lot14-finitions` (`tools/build-mageia.sh`, then `tools/build-mageia.sh
+run`). Only what the CI cannot see. One line per point: the gesture, then
+what is expected. Not run yet.
+
+- [ ] 1. The page of an application installed from Mageia (Firefox),
+      window maximised: "Supprimer", "Lancer" and "De Mageia" are one
+      under the other at the right of the banner, as wide as each other;
+      their right edge is the one of the last information tile ("Tout le
+      monde"); the icon, the name and the author are in the middle of the
+      banner.
+- [ ] 2. The same page, window made narrow (the tabs go to the bottom):
+      the three buttons are under the name, over the width; nothing is
+      cut.
+- [ ] 3. With Flathub added ("Pour moi seulement") and Flathub Beta added
+      from the simple Sources page ("Ajouter une source…", the address
+      `https://dl.flathub.org/beta-repo/flathub-beta.flatpakrepo`), Emporium
+      started again: the page of GIMP, the button "De …" of the banner:
+      its menu has one entry for Flathub Beta, one for Flathub and one for
+      Mageia.
+- [ ] 4. The page of Firefox, the same button: its menu has the same three
+      sources. (The page of KMines has Flathub and Mageia only: Flathub
+      Beta does not have KMines.)
+
+If the menu of point 3 or 4 has no Flathub Beta, the two commands of
+"Point 1 of the fixes" above say whether the VM has the remote and what it
+holds. To know before point 3: the page of GIMP opens on Flathub Beta, on
+`Main` too ("Found, not fixed" of point 1).
 
 ## Lot 14 (defects of the acceptance test of 16 Dec., then finishing)
 
