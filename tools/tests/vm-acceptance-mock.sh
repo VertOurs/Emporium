@@ -1,0 +1,296 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 VertOurs
+# SPDX-License-Identifier: BSD-3-Clause
+#
+# Checks tools/vm-acceptance.sh without VirtualBox: a fake VBoxManage, put
+# first in PATH from a temporary directory, plays the VM, its guest
+# additions and the helper of the guest (tools/vm-acceptance-guest.sh), with
+# one short scenario that asks for a picture, the password and a check of
+# the host. Run by tools/check.sh; needs bash, tar, base64 and coreutils.
+#
+# Cases: a full run to the report and the archive, with no file holding the
+# password; a password that leaks into a log (the file is deleted and the
+# report says so); the refusals (VM running, password file readable by
+# others, AZERTY keyboard with a password that moves on it, a failed build);
+# Ctrl-C during a scenario. Each case checks that the VM is powered off when
+# it was started, and that no command outside the allowed ones was run
+# (never "snapshot take", "delete", "edit", "export" or "modifyvm").
+#
+# Usage: tools/tests/vm-acceptance-mock.sh
+
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+FAILURES=0
+# A password made of the letters that are at the same place on AZERTY
+PASSWORD=nbvcxkjhgfdlp
+SHA=0123456789abcdef0123456789abcdef01234567
+
+fail() {
+    printf '  FAIL: %s\n' "$*"
+    FAILURES=$((FAILURES + 1))
+}
+pass() { printf '  ok: %s\n' "$*"; }
+
+mkdir -p "$WORK/bin"
+cat > "$WORK/bin/VBoxManage" << 'FAKE'
+#!/usr/bin/env bash
+# The fake VBoxManage of tools/tests/vm-acceptance-mock.sh. Its state is in
+# $MOCK_STATE; every call is written to calls.log (the verbs only).
+set -uo pipefail
+state=$MOCK_STATE
+printf '%s\n' "$*" | sed -E 's/--passwordfile [^ ]+/--passwordfile FILE/' >> "$state/calls.log"
+png() { printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' | base64 -d > "$1"; }
+
+case $1 in
+    showvminfo)
+        [ "$2" = Mageia-kde ] || { echo "VBoxManage: error: Could not find a registered machine named '$2'" >&2; exit 1; }
+        printf 'name="%s"\nVMState="%s"\n' "$2" "$(cat "$state/vmstate")"
+        ;;
+    snapshot)
+        case $3 in
+            list) printf 'SnapshotName="recette-base-1"\nSnapshotName-1="recette-base-2"\nCurrentSnapshotName="recette-base-2"\n' ;;
+            restore) [ "$4" = recette-base-2 ] || exit 1; echo saved > "$state/vmstate" ;;
+            *) echo "the mock does not know: $*" >&2; exit 2 ;;
+        esac
+        ;;
+    startvm) echo running > "$state/vmstate" ;;
+    controlvm)
+        [ "$(cat "$state/vmstate")" = running ] || { echo "VBoxManage: error: Machine is not running" >&2; exit 1; }
+        case $3 in
+            screenshotpng) png "$4" ;;
+            keyboardputfile)
+                # What a person would see typed: the mock only says that the file was typed
+                [ "$(stat -c %a "$4")" = 600 ] || exit 1
+                echo typed >> "$state/keyboard.log"
+                ;;
+            keyboardputscancode) echo "scancode ${*:4}" >> "$state/keyboard.log" ;;
+            poweroff) echo poweroff > "$state/vmstate" ;;
+            *) echo "the mock does not know: $*" >&2; exit 2 ;;
+        esac
+        ;;
+    guestcontrol)
+        [ "$(cat "$state/vmstate")" = running ] || exit 1
+        shift 3
+        passwordfile=
+        while [ $# -gt 0 ] && [ "$1" != -- ]; do
+            case $1 in
+                --passwordfile) passwordfile=$2; shift 2 ;;
+                --username | --putenv | --timeout) shift 2 ;;
+                *) shift ;;
+            esac
+        done
+        shift
+        # The guest checks the password as the user logs in
+        [ "$(head -n 1 "$passwordfile")" = "$MOCK_PASSWORD" ] || { echo "authentication failed" >&2; exit 1; }
+        guest() {
+            case $1 in
+                /usr/bin/id) echo 1000 ;;
+                /usr/bin/getent) echo "vertours:x:1000:1000::/home/vertours:/bin/bash" ;;
+                /usr/bin/sudo | /usr/bin/pgrep) return 0 ;;
+                /usr/bin/loginctl)
+                    if [ "$2" = show-user ]; then echo 2; else printf 'Type=wayland\nActive=yes\n'; fi
+                    ;;
+                /usr/bin/kreadconfig6) echo "${MOCK_LAYOUT:-fr}" ;;
+                /usr/bin/git)
+                    case $4 in
+                        log) echo "$MOCK_SHA test: the commit of the mock" ;;
+                        *) return 0 ;;
+                    esac
+                    ;;
+                /bin/bash) shift 2; helper "$@" ;;
+                *) echo "the mock does not know the program $1" >&2; return 1 ;;
+            esac
+        }
+        # The scenario of the mock: each line is given once the answer it waits for is there
+        scenario_lines() {
+            printf '%s\n' "0|qml: vm: WINDOWS: 1-1" "0|qml: vm: JUDGE: a point <judged> by a person" "0|qml: vm: SHOT: first" \
+                "1|qml: vm: PASSWORD: type" "2|qml: vm: HOST: kmines-running" "3|qml: vm: ok: the answers came"
+            if [ "${MOCK_LEAK:-0}" = 1 ]; then printf '%s\n' "3|qml: vm: the search field says: $MOCK_PASSWORD"; fi
+            if [ "${MOCK_HANG:-0}" = 1 ]; then printf '%s\n' "99|never"; fi
+            printf '%s\n' "3|qml: vm: RESULT: PASS (1 checks)"
+        }
+        helper() {
+            local dir=$state/scenario-${2:-none}
+            case $1 in
+                version) echo "emporium-vm-acceptance-guest 1" ;;
+                status) printf 'sudo: yes\nsession: 2 wayland active=yes\nemitted_finished: 0\n' ;;
+                build) [ "${MOCK_BUILD_FAIL:-0}" = 0 ] || { echo "ninja: build stopped"; return 1; }; echo "build: OK" ;;
+                show) echo "the log of the build" ;;
+                state) echo "state: ready" ;;
+                prepare) echo "prepared: $2" ;;
+                start) rm -rf "$dir"; mkdir -p "$dir/ack"; echo "started: $2" ;;
+                poll)
+                    local released=0 total=0 windows=0 line gate text
+                    : > "$dir/log"
+                    while IFS= read -r line; do
+                        gate=${line%%|*}
+                        text=${line#*|}
+                        total=$((total + 1))
+                        if [ "$gate" = 0 ] || [ -f "$dir/ack/$gate" ]; then
+                            printf '%s\n' "$text" >> "$dir/log"
+                            released=$((released + 1))
+                            [[ $text != *"PASSWORD:"* ]] || windows=$((windows + 1))
+                        else
+                            break
+                        fi
+                    done < <(scenario_lines)
+                    if [ "$released" = "$total" ]; then echo "STATE ended 0 $windows"; else echo "STATE running - $windows"; fi
+                    tail -c +"$(($3 + 1))" "$dir/log"
+                    ;;
+                ack) echo "$4" > "$dir/ack/$3"; echo "answered $3: $4" ;;
+                host-check) [ "$3" = kmines-stop ] && echo stopped || echo "yes (after 1 s)" ;;
+                stop) echo "stopped: $2" ;;
+                after)
+                    printf '== password windows\norg.freedesktop.packagekit.package-install\n== polkitd since the start of the scenario\n'
+                    printf 'Operator of unix-session:2 successfully authenticated as unix-user:vertours to gain TEMPORARY authorization\n'
+                    printf '== packagekitd: assertion emitted_finished since the start of the boot\n0\n== crashes since the start of the scenario (coredumpctl)\nNo coredumps found.\n'
+                    ;;
+                theme) echo "colour scheme: restored" ;;
+                *) echo "the mock does not know the command $1 of the helper" >&2; return 1 ;;
+            esac
+        }
+        rc=0
+        guest "$@" || rc=$?
+        # Guest codes 1 to 93 come back as 33 to 125
+        [ "$rc" = 0 ] || exit $((rc + 32))
+        ;;
+    *) echo "the mock does not know: $*" >&2; exit 2 ;;
+esac
+FAKE
+chmod +x "$WORK/bin/VBoxManage"
+
+# run CASE [VARIABLE=value...] -- [OPTIONS...]: one run of the script, in a state of its own
+run() {
+    local case=$1
+    shift
+    CASE_DIR=$WORK/$case
+    mkdir -p "$CASE_DIR/state" "$CASE_DIR/out"
+    echo "${VMSTATE:-poweroff}" > "$CASE_DIR/state/vmstate"
+    : > "$CASE_DIR/state/calls.log"
+    : > "$CASE_DIR/state/keyboard.log"
+    local environment=()
+    while [ "$1" != -- ]; do
+        environment+=("$1")
+        shift
+    done
+    shift
+    RC=0
+    env PATH="$WORK/bin:$PATH" MOCK_STATE="$CASE_DIR/state" MOCK_PASSWORD="${MOCK_PASSWORD:-$PASSWORD}" MOCK_SHA="$SHA" \
+        EMPORIUM_VM_POLL_SECONDS=0.05 EMPORIUM_VM_SHOT_PAUSE=0 EMPORIUM_VM_WINDOW_PAUSE=0 EMPORIUM_VM_WINDOW_WAIT=40 \
+        "${environment[@]}" "$ROOT/tools/vm-acceptance.sh" --commit "$SHA" --password-file "${PASSWORD_FILE:-$WORK/password}" \
+        --out "$CASE_DIR/out" "$@" > "$CASE_DIR/output.txt" 2>&1 || RC=$?
+}
+# Checks common to every case
+common() {
+    if grep -q -E '^snapshot [^ ]+ (take|delete|edit)|^export|^modifyvm|^unregistervm|^clonevm' "$CASE_DIR/state/calls.log"; then
+        fail "a command that is not allowed was run: $(grep -E 'take|delete|edit|export|modifyvm|unregistervm|clonevm' "$CASE_DIR/state/calls.log" | head -n 1)"
+    else
+        pass "only the allowed commands of VBoxManage were run"
+    fi
+    if grep -q '^startvm' "$CASE_DIR/state/calls.log"; then
+        if [ "$(cat "$CASE_DIR/state/vmstate")" = poweroff ]; then pass "the VM was powered off at the end"; else fail "the VM is left $(cat "$CASE_DIR/state/vmstate")"; fi
+    fi
+    if grep -r -l -F -- "$PASSWORD" "$CASE_DIR/out" "$CASE_DIR/output.txt" > /dev/null 2>&1; then
+        fail "a file written holds the password: $(grep -r -l -F -- "$PASSWORD" "$CASE_DIR/out" "$CASE_DIR/output.txt" | head -n 3 | tr '\n' ' ')"
+    else
+        pass "no file written holds the password"
+    fi
+    local archive
+    for archive in "$CASE_DIR"/out/*.tar.gz; do
+        [ -f "$archive" ] || continue
+        mkdir -p "$CASE_DIR/unpacked"
+        tar -xzf "$archive" -C "$CASE_DIR/unpacked"
+        if grep -r -q -F -- "$PASSWORD" "$CASE_DIR/unpacked"; then fail "the archive holds the password"; else pass "the archive does not hold the password"; fi
+    done
+}
+report_of() { find "$CASE_DIR/out" -name rapport.html | head -n 1; }
+
+(umask 077; printf '%s\n' "$PASSWORD" > "$WORK/password")
+
+echo "==> A full run of two scenarios"
+run full -- pages-light password-cancel
+common
+if [ "$RC" = 0 ]; then pass "exit code 0"; else fail "exit code $RC"; tail -n 20 "$CASE_DIR/output.txt"; fi
+report=$(report_of)
+if [ -n "$report" ]; then
+    pass "the report is written"
+    if grep -q "Avant de partager : vérifier qu'aucune capture ne montre de compte" "$report"; then pass "it starts with the warning about accounts"; else fail "no warning about accounts"; fi
+    if grep -q 'data:image/png;base64,iVBOR' "$report"; then pass "the pictures are in the report"; else fail "no picture in the report"; fi
+    if grep -q 'a point &lt;judged&gt; by a person' "$report"; then pass "the text of the log is escaped"; else fail "the text of the log is not escaped"; fi
+    if [ "$(grep -c 'à juger sur la capture' "$report")" -ge 2 ]; then pass "a point to judge says so"; else fail "no verdict \"à juger sur la capture\""; fi
+    if grep -q "$SHA" "$report"; then pass "the report names the commit"; else fail "the report does not name the commit"; fi
+    if grep -q '1 ouverte(s) (attendu : 1-1), 1 validée(s)' "$report"; then pass "the password windows are counted"; else fail "the password windows are not counted as expected"; fi
+else
+    fail "no report"
+fi
+if [ "$(grep -c '^typed$' "$CASE_DIR/state/keyboard.log")" = 2 ]; then pass "the password was typed once per scenario, and only then"; else fail "keyboard: $(tr '\n' ' ' < "$CASE_DIR/state/keyboard.log")"; fi
+if grep -q 'scancode 1c' "$CASE_DIR/state/keyboard.log"; then fail "Enter was pressed although the file ends with a line feed"; else pass "no Enter added: the line feed of the file is the Enter"; fi
+if ls "$CASE_DIR"/out/*.tar.gz > /dev/null 2>&1; then pass "the archive is written"; else fail "no archive"; fi
+
+echo "==> A password that leaks into a log"
+run leak MOCK_LEAK=1 -- pages-light
+common
+report=$(report_of)
+if grep -q 'Fichiers supprimés, ils contenaient le mot de passe' "$report"; then pass "the report says that a file held the password and was deleted"; else fail "the report does not say that a file was deleted"; fi
+if [ ! -f "$(dirname "$report")/01-pages-light/emporium.log" ]; then pass "the log that held it is deleted"; else fail "the log that held it is still there"; fi
+
+echo "==> The VM is running"
+VMSTATE=running run running -- pages-light
+common
+if [ "$RC" != 0 ] && grep -q 'not powered off' "$CASE_DIR/output.txt"; then pass "refused: $(grep -m 1 STOPPED "$CASE_DIR/output.txt")"; else fail "not refused (code $RC)"; fi
+if grep -q 'restore' "$CASE_DIR/state/calls.log"; then fail "the snapshot was restored"; else pass "nothing was restored"; fi
+if grep -q 'poweroff' "$CASE_DIR/state/calls.log"; then fail "the running VM was powered off"; else pass "the running VM was left alone"; fi
+
+echo "==> A password file the others can read"
+cp "$WORK/password" "$WORK/password-open"
+chmod 644 "$WORK/password-open"
+PASSWORD_FILE=$WORK/password-open run open -- pages-light
+common
+if [ "$RC" != 0 ] && grep -q 'can be read by others' "$CASE_DIR/output.txt"; then pass "refused: chmod 600 asked"; else fail "not refused (code $RC)"; fi
+if grep -q 'restore' "$CASE_DIR/state/calls.log"; then fail "the snapshot was restored"; else pass "nothing was restored"; fi
+
+echo "==> AZERTY and a password with a, q, z, w, m or a digit"
+(umask 077; printf '%s\n' "azerty12" > "$WORK/password-azerty")
+MOCK_PASSWORD=azerty12 PASSWORD_FILE=$WORK/password-azerty run azerty -- pages-light
+common
+if [ "$RC" != 0 ] && grep -q 'the keyboard of the VM is "fr"' "$CASE_DIR/output.txt"; then pass "stopped at the keyboard, with the letters to use"; else fail "not stopped (code $RC)"; fi
+if grep -q 'b c d e f g h i j k l n o p r s t u v x y' "$CASE_DIR/output.txt"; then pass "the advice lists the letters"; else fail "no list of letters"; fi
+if grep -q 'build' "$CASE_DIR/state/calls.log"; then fail "the build was started"; else pass "nothing was built"; fi
+MOCK_PASSWORD=azerty12 PASSWORD_FILE=$WORK/password-azerty run qwerty MOCK_LAYOUT=us -- pages-light
+if [ "$RC" = 0 ]; then pass "the same password on a US keyboard is accepted"; else fail "refused on a US keyboard (code $RC)"; fi
+
+echo "==> The build fails"
+run build MOCK_BUILD_FAIL=1 -- pages-light
+common
+if [ "$RC" != 0 ] && grep -q 'the build failed in the VM' "$CASE_DIR/output.txt"; then pass "stopped: the build failed"; else fail "not stopped (code $RC)"; fi
+report=$(report_of)
+if grep -q 'Arrêté pendant « Building' "$report"; then pass "the report says where it stopped"; else fail "the report does not say where it stopped"; fi
+
+echo "==> Ctrl-C during a scenario"
+CASE_DIR=$WORK/interrupt
+set -m
+( run interrupt MOCK_HANG=1 EMPORIUM_VM_SCENARIO_TIMEOUT=600 -- pages-light; echo "$RC" > "$WORK/interrupt-rc" ) &
+group=$!
+set +m
+for _ in $(seq 1 100); do
+    grep -q 'Scenario pages-light' "$WORK/interrupt/output.txt" 2> /dev/null && break
+    sleep 0.1
+done
+sleep 1
+kill -INT -- -"$group" 2> /dev/null || true
+wait "$group" 2> /dev/null || true
+common
+if [ "$(cat "$WORK/interrupt-rc" 2> /dev/null)" = 130 ]; then pass "exit code 130"; else fail "exit code $(cat "$WORK/interrupt-rc" 2> /dev/null)"; fi
+report=$(report_of)
+if grep -q 'interrupted (Ctrl-C)' "$report"; then pass "the report says it was interrupted"; else fail "the report does not say it was interrupted"; fi
+
+echo
+if [ "$FAILURES" = 0 ]; then
+    echo "VM acceptance tool against a fake VBoxManage: all cases passed"
+else
+    echo "VM acceptance tool against a fake VBoxManage: $FAILURES check(s) failed"
+    exit 1
+fi

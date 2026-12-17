@@ -46,6 +46,12 @@ Item {
     // this origin; "": not checked
     property string expectedApplicationsFrom: ""
     property string expectedApplicationWords: "kcolorchooser"
+    // Called with a function to call once done, before the verdict: the scenarios of
+    // tools/tests/vm/ take a picture there; null: the verdict comes at once
+    property var beforeEnd: null
+
+    // Emitted right after each click, with its number (1 for the first)
+    signal lineClicked(int number)
 
     readonly property Item page: appRoot?.pageStack.currentItem ?? null
     property Item row: null
@@ -126,6 +132,16 @@ Item {
         }
     }
 
+    function conclude(): void {
+        root.say("END");
+        const hook = root.beforeEnd;
+        if (hook) {
+            hook(() => verdict.end());
+        } else {
+            verdict.end();
+        }
+    }
+
     function finish(): void {
         if (root.expectedSameSourcesAtEnd) {
             const now = root.sources();
@@ -137,8 +153,7 @@ Item {
             waitForQuery.start();
             return;
         }
-        root.say("END");
-        verdict.end();
+        root.conclude();
     }
 
     Verdict {
@@ -160,8 +175,7 @@ Item {
             stop();
             const found = valid ? root.query.count.number : 0;
             verdict.check(found > 0, `a search for "${root.expectedApplicationWords}" finds applications of "${root.expectedApplicationsFrom}": ${found}`);
-            root.say("END");
-            verdict.end();
+            root.conclude();
         }
     }
 
@@ -256,6 +270,7 @@ Item {
             root.countsSeen = [];
             root.say(`click ${root.done} on "${root.row.text}"`);
             root.row.clicked();
+            root.lineClicked(root.done);
         }
     }
 }

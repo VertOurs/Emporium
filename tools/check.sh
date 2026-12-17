@@ -4,7 +4,9 @@
 #
 # Single check for the Emporium interface. It
 #   1. checks, before any build, that the copyright lines written for
-#      Emporium name VertOurs (tools/check-copyright.sh),
+#      Emporium name VertOurs (tools/check-copyright.sh), and runs the tool of
+#      the acceptance test in a VM against a fake VBoxManage
+#      (tools/tests/vm-acceptance-mock.sh),
 #   2. builds and installs into a private prefix inside the build directory,
 #   3. runs qmllint on every QML file added or changed since the upstream base,
 #   4. runs the unit tests that need no service,
@@ -93,6 +95,11 @@ mkdir -p "$LOG_DIR"
 step "Copyright lines written for Emporium"
 EMPORIUM_UPSTREAM_BASE=$UPSTREAM_BASE "$ROOT/tools/check-copyright.sh" \
     || fail "a copyright line written for Emporium does not name VertOurs (tools/check-copyright.sh)"
+
+step "The acceptance test in a VM, against a fake VBoxManage"
+"$ROOT/tools/tests/vm-acceptance-mock.sh" > "$LOG_DIR/vm-acceptance-mock.log" 2>&1 \
+    || { grep -E 'FAIL|==>' "$LOG_DIR/vm-acceptance-mock.log" | tail -n 30; fail "tools/vm-acceptance.sh (see $LOG_DIR/vm-acceptance-mock.log)"; }
+tail -n 1 "$LOG_DIR/vm-acceptance-mock.log"
 
 # --- 1. Build ----------------------------------------------------------------
 

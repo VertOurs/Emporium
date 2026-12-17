@@ -1,0 +1,509 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 VertOurs
+# SPDX-License-Identifier: BSD-3-Clause
+#
+# The part of tools/vm-acceptance.sh that runs inside the Mageia 10 VM, one
+# command at a time, through "VBoxManage guestcontrol run", as the user of
+# the Plasma session. It is the copy of the commit under test: the host
+# checks it out first, then asks for "version" and stops if it does not
+# speak the same protocol. Not meant to be run by hand, but harmless to:
+# "status" and "version" change nothing.
+#
+# Usage: tools/vm-acceptance-guest.sh COMMAND [ARGUMENTS]
+#   version                      the protocol it speaks
+#   status                       sudo, session, agent, keyboard, environment
+#   build                        tools/build-mageia.sh build, log in the run directory
+#   state                        the starting state of a run (sudo -n): no
+#                                KMines, no Flathub, one RPM update pending
+#   prepare SCENARIO             the starting state of one scenario
+#   start SCENARIO               polkit at the level "info", the recorder of
+#                                the password windows, then Emporium
+#   poll SCENARIO OFFSET         one line "STATE <running|ended|gone> <code>
+#                                <windows>", then the log from byte OFFSET
+#   ack SCENARIO NUMBER WORD     the answer to the request NUMBER of the scenario
+#   host-check SCENARIO CHECK    kmines-running, kmines-stop, flathub-system,
+#                                rootcerts-up-to-date
+#   stop SCENARIO                stops Emporium and the recorder
+#   after SCENARIO               what the system says after the scenario
+#   theme light|dark|restore     the colour scheme of the session
+#   show SCENARIO FILE | show build.log
+#                                prints a file of the run (fixed names)
+#
+# Everything it writes goes to <tree>/build-vm-acceptance/. Only the user of
+# the tree can write there. Root (sudo -n) is used for: dnf, flatpak
+# --system, journalctl, the level of polkitd, and the recorder of the
+# password windows (busctl monitor of the system bus).
+
+set -euo pipefail
+
+PROTOCOL=1
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+RUN=$ROOT/build-vm-acceptance
+FLATHUB=https://dl.flathub.org/repo/flathub.flatpakrepo
+SCRIPTS=$ROOT/tools/tests/vm
+BACKENDS=packagekit-backend,flatpak-backend
+MONITOR_UNIT=emporium-vm-acceptance-monitor
+
+# guestcontrol gives a short environment: what the commands below need
+export PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+USER_ID=$(id -u)
+USER_NAME=$(id -un)
+if [ -z "${HOME:-}" ]; then
+    HOME=$(getent passwd "$USER_NAME" | cut -d: -f6)
+    export HOME
+fi
+export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$USER_ID}
+export DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}
+
+fail() {
+    printf 'vm-acceptance-guest: %s\n' "$*" >&2
+    exit 1
+}
+
+# The arguments come from the host script; they are checked all the same
+scenario_name() {
+    [[ ${1:-} =~ ^[a-z0-9-]{1,40}$ ]] || fail "not a scenario name: ${1:-}"
+    [ -f "$SCRIPTS/$1.qml" ] || fail "no scenario $1 in tools/tests/vm/"
+    printf '%s' "$1"
+}
+
+unit_of() { printf 'emporium-vm-%s' "$1"; }
+
+say() { printf '%s\n' "$*"; }
+
+# --- Starting states (dnf and flatpak --system through sudo -n) --------------
+
+# root LOG COMMAND...: the command as root, its output in a log of the user
+root() {
+    local log=$1
+    shift
+    # shellcheck disable=SC2024  # the log belongs to the user on purpose
+    sudo -n "$@" > "$log" 2>&1
+}
+
+rpm_absent() {
+    local package
+    for package in "$@"; do
+        if rpm -q "$package" > /dev/null 2>&1; then
+            root "$RUN/dnf-$package.log" dnf remove -y "$package" || fail "dnf remove $package failed (see $RUN/dnf-$package.log)"
+            say "removed the RPM $package"
+            PACKAGES_CHANGED=1
+        fi
+    done
+}
+rpm_installed() {
+    local package
+    for package in "$@"; do
+        if ! rpm -q "$package" > /dev/null 2>&1; then
+            root "$RUN/dnf-$package.log" dnf install -y "$package" || fail "dnf install $package failed (see $RUN/dnf-$package.log)"
+            say "installed the RPM $package"
+            PACKAGES_CHANGED=1
+        fi
+    done
+}
+remote_absent() {
+    local remote=$1
+    if flatpak --user remotes --columns=name 2> /dev/null | grep -q -x -F "$remote"; then
+        flatpak --user remote-delete --force "$remote" > /dev/null 2>&1 || fail "could not remove the remote $remote of the user"
+        say "removed the Flatpak remote $remote of the user"
+    fi
+    if flatpak --system remotes --columns=name 2> /dev/null | grep -q -x -F "$remote"; then
+        sudo -n flatpak --system remote-delete --force "$remote" > /dev/null 2>&1 || fail "could not remove the remote $remote of the system"
+        say "removed the Flatpak remote $remote of the system"
+    fi
+}
+flatpak_app_absent() {
+    local id=$1
+    if flatpak --user list --app --columns=application 2> /dev/null | grep -q -x -F "$id"; then
+        flatpak --user uninstall -y --noninteractive "$id" > /dev/null 2>&1 || fail "could not remove the Flatpak $id of the user"
+        say "removed the Flatpak $id of the user"
+    fi
+    if flatpak --system list --app --columns=application 2> /dev/null | grep -q -x -F "$id"; then
+        sudo -n flatpak --system uninstall -y --noninteractive "$id" > /dev/null 2>&1 || fail "could not remove the Flatpak $id of the system"
+        say "removed the Flatpak $id of the system"
+    fi
+}
+flathub_for_user() {
+    if flatpak --system remotes --columns=name 2> /dev/null | grep -q -x flathub; then
+        sudo -n flatpak --system remote-delete --force flathub > /dev/null 2>&1 || fail "could not remove the remote flathub of the system"
+    fi
+    if ! flatpak --user remotes --columns=name 2> /dev/null | grep -q -x flathub; then
+        flatpak --user remote-add --if-not-exists flathub "$FLATHUB" > /dev/null 2>&1 || fail "could not add Flathub for the user"
+        say "added the Flatpak remote flathub for the user"
+    fi
+    # Its catalog on the disk before the start, as on the bench (tools/check-real.sh)
+    flatpak --user update --appstream flathub > "$RUN/flatpak-appstream.log" 2>&1 || fail "could not download the catalog of Flathub (see $RUN/flatpak-appstream.log)"
+}
+# dnf check-upgrade: code 100 when an update is pending
+update_pending() {
+    local rc=0
+    sudo -n dnf -q check-upgrade "$1" > /dev/null 2>&1 || rc=$?
+    [ "$rc" = 100 ]
+}
+rootcerts_pending() {
+    if update_pending rootcerts; then
+        say "an update of rootcerts is pending"
+        return
+    fi
+    root "$RUN/dnf-rootcerts.log" dnf downgrade -y rootcerts || fail "dnf downgrade rootcerts failed (see $RUN/dnf-rootcerts.log)"
+    PACKAGES_CHANGED=1
+    if update_pending rootcerts; then
+        say "rootcerts put back to an older version: an update is pending"
+    else
+        fail "no update of rootcerts is pending, even after dnf downgrade"
+    fi
+}
+# PackageKit keeps what it knew of the packages: after dnf changed them, the
+# next client starts a new daemon (D-Bus activation)
+restart_packagekit() {
+    if [ "${PACKAGES_CHANGED:-0}" = 1 ]; then
+        sudo -n systemctl stop packagekit.service > /dev/null 2>&1 || true
+        say "stopped packagekit: the next start of Emporium starts it again"
+    fi
+}
+nonfree_report() {
+    local on
+    on=$(dnf -q repolist --enabled 2> /dev/null | awk '{print $1}' | grep -c -E 'nonfree' || true)
+    say "non-free repositories on at the start: $on (the scenario expects 0)"
+}
+
+cmd_state() {
+    mkdir -p "$RUN"
+    PACKAGES_CHANGED=0
+    rpm_absent kmines
+    flatpak_app_absent org.kde.kmines
+    remote_absent flathub
+    remote_absent flathub-beta
+    rootcerts_pending
+    restart_packagekit
+    say "state: ready"
+}
+
+cmd_prepare() {
+    local name
+    name=$(scenario_name "${1:-}")
+    mkdir -p "$RUN"
+    PACKAGES_CHANGED=0
+    case $name in
+        pages-light)
+            theme_save
+            apply_scheme BreezeLight
+            ;;
+        pages-dark)
+            theme_save
+            apply_scheme BreezeDark
+            ;;
+        updates-applet)
+            remote_absent flathub
+            rootcerts_pending
+            ;;
+        password-install-remove | password-cancel)
+            rpm_absent kmines
+            remote_absent flathub
+            ;;
+        group-nonfree)
+            nonfree_report
+            ;;
+        maximized-remove)
+            rpm_installed kmines
+            remote_absent flathub
+            ;;
+        lot14-buttons)
+            # Flathub for the user: the page of KMines then has the button "From Mageia"
+            rpm_installed kmines
+            remote_absent flathub-beta
+            flathub_for_user
+            ;;
+        flathub-scope)
+            remote_absent flathub
+            ;;
+        lot14-add-beta)
+            remote_absent flathub
+            remote_absent flathub-beta
+            say "firefox: $(rpm -q firefox 2>&1 || true); gimp: $(rpm -q gimp 2>&1 || true)"
+            ;;
+        lot14-source-menu)
+            say "remotes of the user: $(flatpak --user remotes --columns=name 2> /dev/null | tr '\n' ' ')"
+            ;;
+        *)
+            say "nothing to prepare"
+            ;;
+    esac
+    restart_packagekit
+    say "prepared: $name"
+}
+
+# --- The colour scheme of the session ------------------------------------------
+
+theme_save() {
+    if [ ! -f "$RUN/theme-start" ]; then
+        kreadconfig6 --file kdeglobals --group General --key ColorScheme > "$RUN/theme-start" 2> /dev/null || : > "$RUN/theme-start"
+        say "colour scheme at the start: $(cat "$RUN/theme-start")"
+    fi
+}
+apply_scheme() {
+    [[ $1 =~ ^[A-Za-z0-9]+$ ]] || fail "not a colour scheme: $1"
+    plasma-apply-colorscheme "$1" > "$RUN/theme.log" 2>&1 || { cat "$RUN/theme.log"; fail "plasma-apply-colorscheme $1 failed"; }
+    say "colour scheme: $1 ($(kreadconfig6 --file kdeglobals --group General --key ColorScheme 2> /dev/null || true))"
+}
+cmd_theme() {
+    mkdir -p "$RUN"
+    case ${1:-} in
+        light) theme_save; apply_scheme BreezeLight ;;
+        dark) theme_save; apply_scheme BreezeDark ;;
+        restore)
+            local start=
+            [ -f "$RUN/theme-start" ] && start=$(cat "$RUN/theme-start")
+            if [ -n "$start" ]; then apply_scheme "$start"; else say "no colour scheme saved: left as it is"; fi
+            ;;
+        *) fail "theme light|dark|restore" ;;
+    esac
+}
+
+# --- Status ----------------------------------------------------------------------
+
+# The first layout of the keyboard of the session: Plasma's own setting,
+# else the one of the system
+keyboard_layout() {
+    local layout
+    layout=$(kreadconfig6 --file kxkbrc --group Layout --key LayoutList 2> /dev/null | cut -d, -f1 || true)
+    if [ -z "$layout" ]; then
+        layout=$(localectl status 2> /dev/null | sed -n 's/^ *X11 Layout: *//p' | cut -d, -f1 || true)
+    fi
+    printf '%s' "${layout:-unknown}"
+}
+
+cmd_status() {
+    local display type active
+    if sudo -n true 2> /dev/null; then say "sudo: yes"; else say "sudo: no"; fi
+    display=$(loginctl show-user "$USER_NAME" --property=Display --value 2> /dev/null || true)
+    if [ -n "$display" ]; then
+        type=$(loginctl show-session "$display" --property=Type --value 2> /dev/null || true)
+        active=$(loginctl show-session "$display" --property=Active --value 2> /dev/null || true)
+        say "session: $display $type active=$active"
+    else
+        say "session: none"
+    fi
+    if pgrep -u "$USER_ID" -f polkit-kde-authentication-agent-1 > /dev/null; then say "agent: yes"; else say "agent: no"; fi
+    say "keyboard: $(keyboard_layout)"
+    # The names of the variables of the user manager, and the values of a few
+    say "environment: $(systemctl --user show-environment 2> /dev/null | cut -d= -f1 | tr '\n' ' ')"
+    systemctl --user show-environment 2> /dev/null | grep -E '^(WAYLAND_DISPLAY|DISPLAY|XDG_CURRENT_DESKTOP|XDG_SESSION_TYPE|QT_QPA_PLATFORMTHEME|LANG)=' | sed 's/^/environment: /' || true
+    say "versions: $(rpm -q polkit polkit-kde-agent-1 packagekit flatpak systemd 2>&1 | tr '\n' ' ')"
+    # The crash of packagekitd of lot 13 (docs/internal/STATE.md): the count before the scenarios
+    say "emitted_finished: $(sudo -n journalctl -b -o cat --no-pager 2> /dev/null | grep -c 'emitted_finished' || true)"
+}
+
+# --- Build -----------------------------------------------------------------------
+
+cmd_build() {
+    mkdir -p "$RUN"
+    if "$ROOT/tools/build-mageia.sh" build > "$RUN/build.log" 2>&1; then
+        tail -n 3 "$RUN/build.log"
+        say "build: OK"
+    else
+        tail -n 20 "$RUN/build.log"
+        fail "the build failed (see $RUN/build.log)"
+    fi
+}
+
+# --- One scenario ------------------------------------------------------------------
+
+polkit_level() {
+    sudo -n busctl set-property org.freedesktop.PolicyKit1 /org/freedesktop/LogControl1 org.freedesktop.LogControl1 LogLevel s info > /dev/null 2>&1 || true
+    sudo -n busctl get-property org.freedesktop.PolicyKit1 /org/freedesktop/LogControl1 org.freedesktop.LogControl1 LogLevel 2> /dev/null || echo "unknown"
+}
+
+cmd_start() {
+    local name dir unit
+    name=$(scenario_name "${1:-}")
+    dir=$RUN/$name
+    unit=$(unit_of "$name")
+    rm -rf "$dir" "$RUN/ack"
+    mkdir -p "$dir" "$RUN/ack"
+    date +%s > "$dir/start-time"
+    say "polkit level: $(polkit_level)"
+    # The recorder of the password windows: every call of polkitd to the agent.
+    # stdbuf: one line at a time in the file, not a block (checked on the bench,
+    # docs/internal/STATE.md)
+    sudo -n systemctl stop "$MONITOR_UNIT.service" > /dev/null 2>&1 || true
+    sudo -n systemctl reset-failed "$MONITOR_UNIT.service" > /dev/null 2>&1 || true
+    sudo -n systemd-run --unit="$MONITOR_UNIT" --collect --quiet \
+        -p "StandardOutput=file:$dir/windows.log" -p "StandardError=file:$dir/windows.err" \
+        -- /usr/bin/stdbuf -oL /usr/bin/busctl monitor --system \
+        "--match=type='method_call',interface='org.freedesktop.PolicyKit1.AuthenticationAgent',member='BeginAuthentication'" \
+        || fail "could not start the recorder of the password windows"
+    # Emporium with --test keeps the settings of Qt in ~/.qttest: the colours of
+    # the session are copied there (tools/check.sh writes both places too)
+    mkdir -p "$HOME/.qttest/config"
+    if [ -f "$HOME/.config/kdeglobals" ]; then
+        cp "$HOME/.config/kdeglobals" "$HOME/.qttest/config/kdeglobals"
+    fi
+    systemctl --user stop "$unit.service" > /dev/null 2>&1 || true
+    systemctl --user reset-failed "$unit.service" > /dev/null 2>&1 || true
+    systemd-run --user --unit="$unit" --collect --quiet \
+        -- /bin/bash "$ROOT/tools/vm-acceptance-guest.sh" run-emporium "$name" \
+        || fail "systemd-run --user could not start Emporium"
+    say "started: $unit"
+}
+
+# Run by systemd --user (cmd_start): Emporium, its output in the log of the
+# scenario, its exit code in a file
+cmd_run_emporium() {
+    local name dir rc=0
+    name=$(scenario_name "${1:-}")
+    dir=$RUN/$name
+    export QT_FORCE_STDERR_LOGGING=1
+    export QML_XHR_ALLOW_FILE_READ=1
+    export QT_LOGGING_RULES="qml.debug=true;org.kde.plasma.libdiscover*.info=true"
+    "$ROOT/tools/build-mageia.sh" run --test "$SCRIPTS/$name.qml" --backends "$BACKENDS" > "$dir/emporium.log" 2>&1 || rc=$?
+    echo "$rc" > "$dir/exit-code"
+}
+
+cmd_poll() {
+    local name dir offset state=gone code=- windows=0
+    name=$(scenario_name "${1:-}")
+    [[ ${2:-} =~ ^[0-9]{1,12}$ ]] || fail "not an offset: ${2:-}"
+    offset=$2
+    dir=$RUN/$name
+    if [ -f "$dir/exit-code" ]; then
+        state=ended
+        code=$(head -c 8 "$dir/exit-code" | tr -dc '0-9')
+    elif systemctl --user is-active --quiet "$(unit_of "$name").service"; then
+        state=running
+    fi
+    if [ -f "$dir/windows.log" ]; then
+        windows=$(grep -c 'Member=BeginAuthentication' "$dir/windows.log" || true)
+    fi
+    printf 'STATE %s %s %s\n' "$state" "${code:--}" "$windows"
+    # At most 1 MiB at a time: the host asks again
+    if [ -f "$dir/emporium.log" ]; then
+        tail -c +"$((offset + 1))" "$dir/emporium.log" | head -c 1048576
+    fi
+}
+
+cmd_ack() {
+    local name number word
+    name=$(scenario_name "${1:-}")
+    [[ ${2:-} =~ ^[0-9]{1,4}$ ]] || fail "not a request number: ${2:-}"
+    number=$2
+    case ${3:-} in
+        ok | open | typed | cancelled | none | yes | no) word=$3 ;;
+        *) fail "not an answer: ${3:-}" ;;
+    esac
+    mkdir -p "$RUN/ack"
+    printf '%s\n' "$word" > "$RUN/ack/.$number"
+    mv "$RUN/ack/.$number" "$RUN/ack/$number"
+    say "answered $number: $word ($name)"
+}
+
+cmd_host_check() {
+    local waited
+    scenario_name "${1:-}" > /dev/null
+    case ${2:-} in
+        kmines-running)
+            for waited in $(seq 1 30); do
+                if pgrep -u "$USER_ID" -x kmines > /dev/null; then
+                    say "yes (after $waited s)"
+                    return
+                fi
+                sleep 1
+            done
+            say "no"
+            ;;
+        kmines-stop)
+            pkill -u "$USER_ID" -x kmines 2> /dev/null || true
+            say "stopped"
+            ;;
+        flathub-system)
+            if flatpak --system remotes --columns=name 2> /dev/null | grep -q -x flathub \
+                && ! flatpak --user remotes --columns=name 2> /dev/null | grep -q -x flathub; then
+                say "yes"
+            else
+                say "no"
+            fi
+            ;;
+        rootcerts-up-to-date)
+            if update_pending rootcerts; then say "no"; else say "yes"; fi
+            ;;
+        *) fail "not a check: ${2:-}" ;;
+    esac
+}
+
+cmd_stop() {
+    local name
+    name=$(scenario_name "${1:-}")
+    systemctl --user stop "$(unit_of "$name").service" > /dev/null 2>&1 || true
+    sudo -n systemctl stop "$MONITOR_UNIT.service" > /dev/null 2>&1 || true
+    pkill -u "$USER_ID" -x kmines 2> /dev/null || true
+    say "stopped: $name"
+}
+
+cmd_after() {
+    local name dir start
+    name=$(scenario_name "${1:-}")
+    dir=$RUN/$name
+    start=$(cat "$dir/start-time" 2> /dev/null || date +%s)
+    {
+        echo "== rpm -q"
+        rpm -q kmines gimp firefox rootcerts 2>&1 || true
+        echo "== update of rootcerts pending (dnf check-upgrade)"
+        if update_pending rootcerts; then echo yes; else echo no; fi
+        echo "== flatpak list --app (user, then system)"
+        flatpak --user list --app --columns=application,origin 2>&1 || true
+        flatpak --system list --app --columns=application,origin 2>&1 || true
+        echo "== flatpak remotes (user, then system)"
+        flatpak --user remotes --columns=name,url 2>&1 || true
+        flatpak --system remotes --columns=name,url 2>&1 || true
+        echo "== password windows (calls of polkitd to the agent: action)"
+        if [ -f "$dir/windows.log" ]; then
+            awk '/Member=BeginAuthentication/ { want = 1; next } want && /STRING "/ { sub(/^[^"]*"/, ""); sub(/".*$/, ""); print; want = 0 }' "$dir/windows.log"
+        fi
+        echo "== polkitd since the start of the scenario"
+        sudo -n journalctl -b --since "@$start" -u polkit.service -o short-iso --no-pager 2>&1 | grep -E 'successfully authenticated|FAILED to authenticate' || true
+        echo "== packagekitd: assertion emitted_finished since the start of the boot"
+        sudo -n journalctl -b -o cat --no-pager 2>/dev/null | grep -c 'emitted_finished' || true
+        echo "== packagekit.service"
+        systemctl show packagekit.service --property=ActiveState,SubState,NRestarts,Result 2>&1 || true
+        echo "== crashes since the start of the scenario (coredumpctl)"
+        if command -v coredumpctl > /dev/null; then
+            sudo -n coredumpctl list --no-pager --since "@$start" 2>&1 || true
+        else
+            echo "coredumpctl: not installed"
+        fi
+    } > "$dir/after.txt" 2>&1
+    cat "$dir/after.txt"
+}
+
+cmd_show() {
+    local name file
+    if [ "${1:-}" = build.log ]; then
+        file=$RUN/build.log
+    else
+        name=$(scenario_name "${1:-}")
+        case ${2:-} in
+            emporium.log | windows.log | after.txt) file=$RUN/$name/$2 ;;
+            *) fail "not a file of the run: ${2:-}" ;;
+        esac
+    fi
+    if [ -f "$file" ]; then cat "$file"; fi
+}
+
+case ${1:-} in
+    version) say "emporium-vm-acceptance-guest $PROTOCOL" ;;
+    status) cmd_status ;;
+    build) cmd_build ;;
+    state) cmd_state ;;
+    prepare) shift; cmd_prepare "$@" ;;
+    start) shift; cmd_start "$@" ;;
+    run-emporium) shift; cmd_run_emporium "$@" ;;
+    poll) shift; cmd_poll "$@" ;;
+    ack) shift; cmd_ack "$@" ;;
+    host-check) shift; cmd_host_check "$@" ;;
+    stop) shift; cmd_stop "$@" ;;
+    after) shift; cmd_after "$@" ;;
+    theme) shift; cmd_theme "$@" ;;
+    show) shift; cmd_show "$@" ;;
+    -h | --help) sed -n '4,/^$/{/^$/!p}' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+    *) fail "unknown command: ${1:-} (see --help)" ;;
+esac

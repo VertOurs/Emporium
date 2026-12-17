@@ -242,6 +242,52 @@ real password typed by `keyboardputfile`.
   local file with `GET` only when the variable `QML_XHR_ALLOW_FILE_READ` is
   1; otherwise it prints a warning and does nothing.
 
+### Checked on the bench (17 Dec.)
+
+"Checked" here means: in the `mageia:10` container above, or on the
+session's machine for the scripts that need neither.
+
+- `tools/check.sh` on the unchanged `c805c3c85` (user `tester`,
+  `EMPORIUM_LOCALE=en_US.UTF-8`): "All checks passed" (qmllint 73 files and
+  1296 notes, none new; 17 unit tests).
+- The recorder of the password windows: with a system bus, `polkitd
+  --replace`, a rule that answers `AUTH_SELF` to `tester` for
+  `org.freedesktop.policykit.exec`, `pkttyagent -p` in a terminal made by
+  `script`, then `pkexec true`: `stdbuf -oL busctl monitor --system
+  --match="type='method_call',interface='org.freedesktop.PolicyKit1.AuthenticationAgent',member='BeginAuthentication'"`
+  wrote the call to its file while it still ran, with the action as the
+  first `STRING` of the message (`org.freedesktop.policykit.exec`); polkitd
+  printed "Operator of unix-process:unknown FAILED to authenticate to gain
+  authorization for action org.freedesktop.policykit.exec for
+  unix-process:unknown [<unknown>] (owned by unix-user:tester)", the format
+  read in the source. `busctl get-property org.freedesktop.PolicyKit1
+  /org/freedesktop/LogControl1 org.freedesktop.LogControl1 LogLevel`: `s
+  "notice"`; `busctl set-property … LogLevel s info` as root: then `s
+  "info"`; the same as `tester`: "Only root can change the log level". Not
+  checked: the line "successfully authenticated" (the password typed into
+  `pkttyagent` was refused in the container).
+- The answer file: a scenario of `tools/tests/vm/` that asks for a picture
+  waited for `build-vm-acceptance/ack/1`, written 14 s after the start, and
+  read it ("the host answered "ok"", then "RESULT: PASS"), with
+  `QML_XHR_ALLOW_FILE_READ=1`; while the file did not exist, nothing was
+  printed in the log.
+- The programs the host runs by their path in the VM exist at that path in
+  Mageia 10 (`rpm -qf` in the container): `/usr/bin/id`, `getent`, `sudo`,
+  `loginctl`, `pgrep`, `kreadconfig6`, `localectl`, `git`, `stdbuf`,
+  `busctl`, `systemd-run`, `coredumpctl`, `/bin/bash`;
+  `/usr/bin/plasma-apply-colorscheme` is in `plasma-workspace` (`dnf
+  provides`), not installed in the container.
+- `tools/tests/vm-acceptance-mock.sh` (session's machine, then in the
+  container as `tester`): "all cases passed"; with the search for the
+  password and the power off taken out of the script for a trial, it
+  reported 7 failures, so it can fail.
+- `tools/check.sh --no-build` on the tree of the second commit of the lot
+  (user `tester`): "All checks passed" (the fake VBoxManage step, qmllint 87
+  files and 1347 notes, none new: the 51 notes of `tools/tests/vm/` have
+  their reason; 17 unit tests; keyboard paths; identity).
+- `shellcheck tools/*.sh tools/tests/*.sh` (shellcheck 0.11.0, the version of
+  `.github/requirements-ci.txt`): code 0.
+
 ### Plan and choices
 
 Files:
