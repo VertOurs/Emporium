@@ -10,6 +10,14 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
+- **VM acceptance tool: in progress; plan below, under "VM acceptance
+  tool".** Branch `claude/vm-acceptance`, from `origin/Main` at `c805c3c85`
+  (17 Dec., pull request 17, hygiene, merged), pull request into `Main`,
+  never merged by an agent, no rebase, no force push. One command on the
+  owner's computer (NixOS, VirtualBox) runs the acceptance test of a version
+  in the owner's Mageia 10 VM, in the real Plasma session with the real
+  password window, and writes one HTML report. VM acceptance tool: not run
+  on a VM yet.
 - **Hygiene: last point done: 4, the last one; no point in progress.**
   Pull request 17. The civil name is in no tracked file any more (128
   files before, 0 after); `tools/check-copyright.sh`, the first step of
@@ -151,6 +159,180 @@ proves it, or says "not verified".
   scenarios since lot 13), `tools/check-cpp.sh` after a change of C++, and, as the CI
   does, `tools/check.sh --sanitizers` and `--coverage` (`CONTRIBUTING.md`,
   "Checks before a pull request").
+
+## VM acceptance tool
+
+Brief of the owner (17 Dec.), for an autonomous session: a command on the
+owner's computer (NixOS, VirtualBox 7.2.22) that runs the acceptance test of
+a version in the owner's Mageia 10 VM (`Mageia-kde`, Plasma 6.5.5 on
+Wayland, French AZERTY keyboard), in the real session, with the real
+password window of Plasma, and writes one HTML report read in ten minutes.
+It covers what no CI sees (end of `docs/TESTING.md`): gestures 1 to 7 of
+"Point 8 of the quality lot" below, the second pass of lot 14 (the buttons
+of the application page, the menu of the sources of GIMP and Firefox with
+Flathub Beta), and the pages in the light and the dark theme. The session
+cannot start VirtualBox: the owner runs it two or three times to tune it and
+gives the archive back.
+
+Facts given by the owner in the brief (the owner's probe of 17 Dec. in the
+VM; not checked again by this session, which cannot reach the VM):
+`guestcontrol run` and its exit codes, `screenshotpng`, `keyboardputfile`,
+`keyboardputscancode 01 81` for Escape; `pkexec true` started by
+guestcontrol then `systemd-run --user` opens the real password window of
+Plasma, which has the keyboard focus; Escape closes it and pkexec then
+leaves with 127; `systemctl --user show-environment` has
+`WAYLAND_DISPLAY=wayland-0` and `DISPLAY=:1`; the snapshot was taken with
+the VM on, the session is open 5 s after `startvm`; the snapshot
+`recette-base-2` has `/etc/sudoers.d/90-recette` (NOPASSWD for `vertours`).
+Not verified by the owner: Emporium started by `systemd-run --user`; the
+real password typed by `keyboardputfile`.
+
+### Bench of the VM acceptance tool
+
+- `git fetch origin`, 17 Dec. 19:30 UTC: `origin/Main` at `c805c3c85`.
+- The checks of `c805c3c85` (`gh api
+  repos/VertOurs/Emporium/commits/c805c3c85…/check-runs`, 17 Dec. 19:31
+  UTC): `check`, `lint` and CodeQL green; `real`, `sanitizers` and
+  `coverage` still running, so `test` did not exist yet. Read again at the
+  end of the lot.
+- The `mageia:10` container of the earlier lots, made again: image
+  `public.ecr.aws/docker/library/mageia:10`, digest `sha256:384eb924d1ee…`
+  (`docker pull`), `--network host`, the certificate of the session's proxy,
+  `proxy=` in `dnf.conf`, `baseurl=` to the HTTPS mirror
+  `distrib-coffee.ipsl.jussieu.fr`; `tools/build-mageia.sh deps` and the
+  bench packages of lot 14 (exit code 0); `rpm -q`: packagekit
+  1.3.5-1.1.mga10, flatpak 1.16.6-1.3.mga10, polkit 127-3.1.mga10, kirigami
+  6.22.0-1.mga10, appstream 1.1.1-1.mga10, qtdeclarative6 6.10.0-2.mga10,
+  systemd 258.7-2.mga10. User `tester`, the tree copied with `rsync`.
+
+### Sources read for the tool (17 Dec.)
+
+- VirtualBox, branch `main` (github.com/VirtualBox/virtualbox,
+  `src/VBox/Frontends/VBoxManage/`): `VBoxManageGuestCtrl.cpp`: `run` waits
+  for the standard output and error by default (`fWaitForStdOut =
+  fRunCmd`), copies them without any change unless `--dos2unix` or
+  `--unix2dos` is given, has no standard input ("@todo stdin handling"),
+  and maps a guest exit code of 1 to 93 to 33 to 125 (`EXITCODEEXEC_MAPPED_*`),
+  a timeout to 20. `VBoxManageControlVM.cpp`: `keyboardputfile` types the
+  bytes of the file with the scancodes of a US keyboard: a line feed is
+  Enter (`0x1c`), a carriage return and every byte above 127 are skipped,
+  64 KiB at most. `VBoxManageInfo.cpp`: `showvminfo --machinereadable`
+  prints `VMState="poweroff"` (also `saved`, `aborted`, `running`,
+  `paused`…, `machineStateToName()`); the snapshot list prints
+  `SnapshotName…="…"` and `CurrentSnapshotName="…"`. There is no key
+  that says whether the current state differs from the snapshot.
+- polkit 127 (github.com/polkit-org/polkit, tag `127`):
+  `data/polkit.service.in` starts `polkitd --no-debug --log-level=notice`;
+  `polkitbackendauthority.c`: `polkit_backend_authority_log()` drops a
+  message above the level of the daemon (default `notice`) and sends the
+  others to syslog (no `openlog()` in `polkitd.c`: the identifier is the
+  name of the program, `polkitd`); the level can be changed by root only,
+  through the property `LogLevel` of `org.freedesktop.LogControl1` at
+  `/org/freedesktop/LogControl1`. `polkitbackendinteractiveauthority.c`:
+  after a password window, "Operator of %s successfully authenticated as %s
+  to gain TEMPORARY authorization for action %s for %s [%s] (owned by %s)"
+  (or "ONE-SHOT") at level `info`, or "Operator of %s FAILED to
+  authenticate to gain authorization for action %s for %s [%s] (owned by
+  %s)" at level `notice` (a window closed with Escape included); nothing
+  is logged when the window opens. So, at the default level, the journal
+  of the VM has the failures and not the successes. The patches of Mageia
+  (`polkit-127-3.1.mga10.src.rpm`) were not read yet.
+- Qt 6.10 (github.com/qt/qtdeclarative, branch `6.10`,
+  `src/qml/qml/qqmlxmlhttprequest.cpp`): a QML `XMLHttpRequest` may read a
+  local file with `GET` only when the variable `QML_XHR_ALLOW_FILE_READ` is
+  1; otherwise it prints a warning and does nothing.
+
+### Plan and choices
+
+Files:
+
+- `tools/vm-acceptance.sh`: the script of the owner's computer. Usage
+  `tools/vm-acceptance.sh [--vm NAME] [--snapshot NAME] [--commit
+  SHA|--branch NAME] [--keep-running] [SCENARIO...]`.
+- `tools/vm-acceptance-guest.sh`: what the script runs in the VM, one
+  command at a time, through `guestcontrol run` (start, poll, checks).
+  It is the copy of the tested commit: the host first fetches and checks
+  out the commit with plain `git` commands, then asks the helper for its
+  protocol version and stops if it is not the one it speaks ("use the
+  `tools/vm-acceptance.sh` of the same commit").
+- `tools/tests/vm/*.qml`: one scenario per gesture, written from the
+  scenarios of `tools/tests/real/` (`import "../real"` reuses `Verdict.qml`
+  and the other components).
+- `tools/tests/vm-acceptance-mock.sh`: a fake `VBoxManage` in a temporary
+  directory put first in `PATH`; the script runs to its report, and no file
+  it writes holds the password. `tools/check.sh` runs it.
+- `tools/check-real.sh`: scenarios `vm-…` that play the VM scenarios on
+  the bench, the password window replaced by a polkit rule that waits.
+
+How the script and a scenario talk:
+
+- The scenario prints lines (with `console.log`, so the log has `qml: vm:
+  …`): `SHOT: <name>` (the host takes a picture of the whole screen),
+  `PASSWORD: wait|type|cancel` (the host waits for the password window,
+  takes a picture, then leaves it open, types the password, or presses
+  Escape), `HOST: <check>` (a check only the host can make, from a fixed
+  list, for instance "KMines runs"), `WINDOWS: <min>-<max>` (how many
+  password windows the gesture expects), `JUDGE: <text>` (a point a person
+  judges on the picture), `RESULT: PASS|FAIL` (end).
+- After each request the host writes an answer file, numbered,
+  `<tree>/build-vm-acceptance/ack/<n>`, that the scenario reads with an
+  `XMLHttpRequest` (Emporium is started with `QML_XHR_ALLOW_FILE_READ=1`).
+  Only the user of the tree can write there; the scenario reads one word.
+- The host polls the log every second (`guestcontrol run` of the helper,
+  which prints the new bytes) instead of reading a `tail -f` as it goes:
+  whether VBoxManage passes the output of a running guest process at once
+  to a pipe was not verified; polling needs no such assumption.
+- A password window is seen when polkitd calls `BeginAuthentication` on
+  the agent: the helper records these calls with `busctl monitor` on the
+  system bus (root, through `sudo -n`, as a transient system unit). The
+  host types only after such a call (the window exists), never on a guess:
+  keys typed into another window could put the password on the screen.
+  The windows validated and failed are counted in the journal of polkitd,
+  once its level is set to `info` through `LogControl1` (the default
+  `notice` leaves out the successes, above).
+- Emporium is started by `systemd-run --user` (a named unit, its output in
+  a file), as `pkexec` in the owner's probe; `--test` puts the settings of
+  Qt in `~/.qttest`, so the helper copies `~/.config/kdeglobals` there
+  first: the run follows the colours of the session (the two places
+  `tools/check.sh` writes).
+- Every verdict waits for a state (a line of the log, `rpm -q`, `flatpak`,
+  `loginctl`, a D-Bus call), never only for a pause; short pauses are only
+  used before a picture.
+
+Scenarios (the order of a full run; each says what it stands for):
+
+| Scenario | Stands for | Starting state (helper, `sudo -n`) | Windows |
+|---|---|---|---|
+| `pages-light` | gesture 5, Breeze | as found | 0 |
+| `pages-dark` | gesture 5, Breeze Dark (`plasma-apply-colorscheme`, then the scheme of the start again) | as found | 0 |
+| `updates-applet` | gesture 7 (the picture of the panel is judged by the owner), and "Update All" asks no password (`docs/POLKIT.md`) | one RPM update pending (`dnf downgrade rootcerts`), no Flathub | 0 |
+| `password-install-remove` | gesture 1 | no KMines, no Flathub | 2 (1 with the option of `docs/POLKIT.md`) |
+| `password-cancel` | gesture 2 | no KMines, no Flathub | 1 |
+| `group-nonfree` | gesture 3 | the non-free repositories off | 1 |
+| `maximized-remove` | gesture 6 (the scenario maximises the window itself) | KMines installed as an RPM, no Flathub | 1 |
+| `lot14-buttons` | lot 14, second pass, 1 and 2, and "Launch" (KMines, never Firefox) | KMines installed as an RPM, no Flathub | 0 |
+| `flathub-scope` | gesture 4 | no Flathub | 1 |
+| `lot14-add-beta`, then `lot14-source-menu` | lot 14, second pass, 3 and 4 | no Flathub, no Flathub Beta | 0 |
+
+Choices made alone (the session works without anyone to ask):
+
+- Gesture 8 of "Point 8" (Discover next to Emporium) is not in the brief
+  (gestures 1 to 7): not covered.
+- "Never Firefox in a scenario": Firefox is never started. Its page is
+  opened by `lot14-source-menu` only, because the second pass of lot 14
+  names it; the buttons and "Launch" use KMines, installed as an RPM.
+- `PASSWORD: wait` is added to the two verbs of the brief: gesture 2 needs
+  the window open while the scenario looks at the Cancel button.
+- A VM in the state `saved` is accepted, as `poweroff` and `aborted`:
+  restoring a snapshot drops the current state whatever it is, and a run
+  stopped between the restore and the start leaves the VM saved. Any other
+  state stops the script.
+- On a keyboard that is not `us`, the password may only hold the letters
+  that are at the same place on AZERTY and QWERTY (b c d e f g h i j k l n
+  o p r s t u v x y, either case): punctuation moves too, not only a q z w
+  m and the digits.
+- The pictures stay PNG in the report (the owner's computer may have no
+  ImageMagick): a long report, about 2 MB per picture.
 
 ## Hygiene (VertOurs)
 
