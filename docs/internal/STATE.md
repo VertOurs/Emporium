@@ -10,9 +10,8 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Hygiene: last point done: 2 (the replacement; the guard,
-  `tools/check-copyright.sh`, passes); point in progress: 3** (the
-  screenshots of the About page). Pull request 17. Branch `claude/hygiene-vertours`, from
+- **Hygiene: last point done: 3 (the screenshots of the About page);
+  point in progress: 4** (the rules in `CONTRIBUTING.md` and `CLAUDE.md`). Pull request 17. Branch `claude/hygiene-vertours`, from
   `origin/Main` at `778ca77b9` (17 Dec., lot 14 and its fixes merged as
   pull request 16), pull request into `Main`, "chore: name VertOurs as
   the author of Emporium everywhere", never merged by an agent, no
@@ -338,6 +337,46 @@ Checked on 17 Dec., on the working tree after the replacement:
   SPDX line in the middle of a line is not read; the two changes of the
   files of KDE are reported (3 problems for the added line and the line
   ©, plus part 3 for `README.md`). 7 problems, exit code 1.
+
+### Point 3 of the hygiene lot: the screenshots of the About page
+
+Bench: a `mageia:10` container (the image of the CI, `sha256:384eb924d1ee…`),
+`docker run --network host`, the certificate of the session's proxy in
+`/etc/pki/ca-trust/source/anchors`, `proxy=` in `/etc/dnf/dnf.conf`, the
+`baseurl=` of `/etc/yum.repos.d/*.repo` on the HTTPS mirror
+`distrib-coffee.ipsl.jussieu.fr` (`mirrors.kernel.org` reset the
+connections during the downloads, 17 Dec.), then `tools/ci-setup.sh
+clang clang-tools-extra plasma-integration imagemagick` (exit code 0), as
+the job `check` does. The working tree after point 2 copied into the
+container with `rsync`.
+
+- `runuser -u ci -- env HOME=/home/ci EMPORIUM_LOCALE=en_US.UTF-8
+  tools/check.sh --screenshots` (17 Dec.): "All checks passed": the
+  copyright lines, the build, the desktop file, metainfo and French
+  catalogue, qmllint (73 files, no new note), 17 unit tests, the
+  headless start of every page, the keyboard paths, the modified upstream
+  files listed, the identity, the screenshots in light and dark.
+- `git status docs/screenshots` in the container: 20 pictures changed.
+  `tools/screenshot-report.sh origin/Main`: 10 changed, 10 within their
+  usual variation (`category-*`, `search-*`, `sources-busy-*`,
+  `sources-narrow-*`, the random order of the test backend and the sign of
+  work that turns), 35 unchanged. Of the 10 changed: `about-light.png`
+  (441 pixels differ) and `about-dark.png` (480), the change of this lot;
+  and the 8 pictures `tasks-unknown-*` and `tasks-progress-*`.
+- Why the 8 `tasks-*` pictures change: not this lot. The job `check` of
+  `Main` itself, on `778ca77b9` (log of the job, `gh api
+  repos/VertOurs/Emporium/actions/jobs/<id>/logs`), already reports them,
+  "8 changed", with the same numbers for `tasks-progress-*` (46169,
+  42875, 24038, 22293 pixels). The pictures in `Main` show the Updates
+  page as it was before point 7 of lot 14 (rows over the whole width); the
+  script now takes them right after the step `updates-details`, so they
+  show the Updates page of lot 14 with the details of its first row open.
+  They are not committed here ("Found, not fixed").
+- Only `about-light.png` and `about-dark.png` are copied back and
+  committed. Looked at (both): "Emporium 0.11.0", "Copyright", "© 2026
+  VertOurs", "© 2010-2025 KDE Discover", under "Authors" "VertOurs",
+  "Author and maintainer", then the three credits "Based on KDE Discover
+  6.5.6".
 
 ## Lot 14 fixes (acceptance test of 17 Dec.)
 
