@@ -942,9 +942,11 @@ Item {
         },
         {
             // Lot 14, point 9 (owner, 2026-12-10): "a harmonious banner that stands out, the logo
-            // in the middle, the install button at the bottom left of the banner; under the
-            // screenshots the text looks like old HTML without formatting".
-            name: "Application page: the icon is in the middle of the banner and the Install button at its bottom left, reached by Tab before the tiles; the banner stands out and its text stays readable in light and dark; the description is formatted (paragraphs, lists, the plain text of a package) in a column of limited width",
+            // in the middle; under the screenshots the text looks like old HTML without
+            // formatting". The buttons: the owner asked for them at the bottom left of the banner
+            // (2026-12-10), then, after the acceptance test of 2026-12-17, at the right, as
+            // before lot 14: one under the other, as wide as each other, the main one higher.
+            name: "Application page: the icon is in the middle of the banner and the buttons at its right, one under the other, at the right edge of the tiles, reached by Tab before the tiles; on a narrow window they are under the name, over the width; the banner stands out and its text stays readable in light and dark; the description is formatted (paragraphs, lists, the plain text of a package) in a column of limited width",
             steps: [
                 () => {
                     root.widthBefore = appRoot.width;
@@ -965,10 +967,37 @@ Item {
                     verify(Math.abs(iconMiddle - banner.width / 2) <= 2, `the icon is in the middle of the banner: its middle is at ${iconMiddle}, the middle of the banner at ${banner.width / 2}`);
                     const button = findItem(page, item => item.objectName === "installOrRemoveButton" && item.visible);
                     verify(button !== null, "the banner has the Install or Remove button");
+                    // The buttons are at the right, as on Main before lot 14: they end at the
+                    // right edge of the middle column, the one of the information tiles
+                    const tiles = findItem(page, item => item.objectName === "informationTiles");
+                    verify(tiles !== null, "the page has the information tiles");
+                    const rightEdge = item => item.mapToItem(page, item.width, 0).x;
+                    verify(Math.abs(rightEdge(button) - rightEdge(tiles)) <= 2,
+                           `the Install or Remove button ends at the right edge of the middle column, the one of the information tiles: ${rightEdge(button)} and ${rightEdge(tiles)}`);
                     const buttonAt = button.mapToItem(banner, 0, 0);
-                    verify(buttonAt.x < banner.width / 3, `the button is at the left of the banner: ${buttonAt.x} of ${banner.width}`);
-                    verify(buttonAt.y > icon.mapToItem(banner, 0, icon.height).y, "under the icon and the name");
-                    verify(buttonAt.y + button.height > banner.height * 0.6, `at the bottom of the banner: ${buttonAt.y + button.height} of ${banner.height}`);
+                    verify(buttonAt.x > iconMiddle + icon.width / 2, `it is at the right of the icon: ${buttonAt.x}, the icon ends at ${iconMiddle + icon.width / 2}`);
+                    // The block of the buttons: beside the icon and the name, one under the other,
+                    // as wide as each other, 14 grid units at least, the main one higher
+                    const actions = findItem(page, item => item.objectName === "bannerActions" && item.visible);
+                    verify(actions !== null, "the banner has the block of the buttons");
+                    const actionsAt = actions.mapToItem(banner, 0, 0);
+                    verify(Math.abs(actionsAt.y + actions.height / 2 - banner.height / 2) <= Kirigami.Units.gridUnit,
+                           `the block is beside the icon and the name, in the middle of the height of the banner: its middle is at ${actionsAt.y + actions.height / 2} of ${banner.height}`);
+                    const buttons = Array.from(actions.children).filter(child => child.visible && child.height > 0);
+                    compare(buttons.length, 2, "the buttons of an installed application that has one source: Remove and Launch");
+                    for (let index = 0; index < buttons.length; index++) {
+                        compare(Math.round(buttons[index].width), Math.round(actions.width), `button ${index + 1} is as wide as the block`);
+                        if (index > 0) {
+                            verify(buttons[index].y >= buttons[index - 1].y + buttons[index - 1].height, `button ${index + 1} is under button ${index}`);
+                        }
+                    }
+                    verify(actions.width >= Kirigami.Units.gridUnit * 14, `the block is at least 14 grid units wide: ${actions.width}`);
+                    verify(buttons[0].height > buttons[1].height, `the main button is higher than the other: ${buttons[0].height} and ${buttons[1].height}`);
+                    // The name is still in the middle of the banner
+                    const name = findItem(banner, item => item.text === page.application.name && item.level === 1);
+                    verify(name !== null, "the banner has the name of the application");
+                    const nameMiddle = name.mapToItem(banner, name.width / 2, 0).x;
+                    verify(Math.abs(nameMiddle - banner.width / 2) <= 2, `the name is in the middle of the banner: its middle is at ${nameMiddle}, the middle of the banner at ${banner.width / 2}`);
                     // Colours: the banner is not the plain background, and its text can be read
                     verify(!Qt.colorEqual(banner.color, page.Kirigami.Theme.backgroundColor), "the banner stands out from the background of the page");
                     verify(page.contrast(banner.color, Kirigami.Theme.textColor) >= 4.5, `the text of the banner has a contrast of at least 4.5 to 1: ${page.contrast(banner.color, Kirigami.Theme.textColor)}`);
@@ -995,6 +1024,27 @@ Item {
                     }
                     verify(reached, "Tab reaches the Install or Remove button");
                     compare(tilesBefore, 0, "before the information tiles");
+                    // A narrow window: 480 pixels with the fonts of the bench
+                    appRoot.width = Kirigami.Units.gridUnit * 26;
+                },
+                () => {
+                    // Narrow window: the buttons go under the name and take the width, as on Main
+                    const banner = findItem(page, item => item.objectName === "applicationBanner");
+                    const actions = findItem(page, item => item.objectName === "bannerActions" && item.visible);
+                    verify(banner !== null && actions !== null, "narrow window: the banner still has the block of the buttons");
+                    const name = findItem(banner, item => item.text === page.application.name && item.level === 1);
+                    const actionsAt = actions.mapToItem(banner, 0, 0);
+                    verify(actionsAt.y >= name.mapToItem(banner, 0, name.height).y, `narrow window: the block of the buttons is under the name: ${actionsAt.y}`);
+                    verify(actions.width > banner.width - Kirigami.Units.gridUnit * 5, `narrow window: it takes the width: ${actions.width} of ${banner.width}`);
+                    verify(Math.abs(actionsAt.x + actions.width / 2 - banner.width / 2) <= 2, "narrow window: in the middle");
+                    const buttons = Array.from(actions.children).filter(child => child.visible && child.height > 0);
+                    compare(buttons.length, 2, "narrow window: Remove and Launch");
+                    compare(Math.round(buttons[0].width), Math.round(actions.width), "narrow window: Remove takes the width of the block");
+                    compare(Math.round(buttons[1].width), Math.round(actions.width), "narrow window: Launch too");
+                    verify(buttons[1].y >= buttons[0].y + buttons[0].height, "narrow window: Launch is under Remove");
+                    const nameMiddle = name.mapToItem(banner, name.width / 2, 0).x;
+                    verify(Math.abs(nameMiddle - banner.width / 2) <= 2, `narrow window: the name is still in the middle: ${nameMiddle} of ${banner.width}`);
+                    appRoot.width = Kirigami.Units.gridUnit * 80;
                 },
                 () => {
                     const text = findItem(page, item => item.objectName === "applicationDescription");
