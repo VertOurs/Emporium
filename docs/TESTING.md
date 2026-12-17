@@ -273,7 +273,7 @@ list ("Lot 14" in `docs/internal/STATE.md`):
 | 6. Firefox is one entry right after Flathub is added | `ForeignCatalogsTest`; scenario `firefox-after-flathub` | nothing |
 | 7. The Updates page | keyboard path "Updates: the rows are centred with a maximal width…"; scenario `flatpak-update-listed`; pictures `updates-*`, `updates-narrow-*`, `updates-details-*` | the look on a real screen, with real names and versions |
 | 8. The Installed page, a list or tiles | keyboard path "Installed: the rows are centred with a maximal width; Tab and Space switch to tiles…"; pictures `installed-*`, `installed-tiles-*` | the choice after a restart; the look on a real screen |
-| 9. The page of an application | keyboard path "Application page: the icon is in the middle of the banner and the Install button at its bottom left…"; pictures `application-*`, `application-narrow-*` | the look on a real screen, with real applications |
+| 9. The page of an application | keyboard path "Application page: the icon is in the middle of the banner and the buttons at its right…" (the buttons were at the bottom left until the fixes of 17 Dec.); pictures `application-*`, `application-narrow-*` | the look on a real screen, with real applications |
 | 10. The page of the keyboard shortcuts | keyboard path "F5 refreshes from any page…; Ctrl+Alt+, opens the page of the shortcuts: groups, keys drawn as keys, and every shortcut the program declares is on it"; pictures `shortcuts-*` | the look on a real screen; Ctrl+Q |
 | 11. A description in French when the publisher wrote none | `InstalledDesktopCommentTest`; keyboard path "Application page: the icon is in the middle of the banner…" (its checks of the description: `looksEnglish`); scenario `french-comment` | the look of the line on a real screen; an application installed as a Flatpak |
 
@@ -283,6 +283,7 @@ The fixes after the acceptance test of 17 Dec. ("Lot 14 fixes" in
 | Point | Covered by | Still manual, and why |
 |---|---|---|
 | 1. Flathub Beta in the menu of the sources of a page | scenario `source-menu-flathub-beta` | the owner's VM, where it was said to be gone: not reproduced on the bench |
+| 2. The buttons of the application page at the right | keyboard path "Application page: the icon is in the middle of the banner and the buttons at its right, one under the other, at the right edge of the tiles…"; pictures `application-*`, `application-narrow-*`, `application-installed-*` | the look on a real screen, with real applications, window maximised then narrow |
 
 What no script sees, on any point: the real password window and how many
 times it shows, the look on a real screen in the light and the dark theme,

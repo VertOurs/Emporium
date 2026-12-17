@@ -33,6 +33,7 @@ Item {
     property Item inlineMessage: null
     property var installedTypes: []
     property var otherResource: null
+    property url bannerApplication
     property Item pageBefore: null
     property bool wasInstalled: false
     property Item switchRow: null
@@ -951,10 +952,25 @@ Item {
                 () => {
                     root.widthBefore = appRoot.width;
                     appRoot.width = Kirigami.Units.gridUnit * 80;
-                    app.openApplication("dummy://dummy.1");
+                    // An installed application that can be started: its banner has two buttons,
+                    // Remove and Launch (the paths above install and remove applications)
+                    appRoot.currentTopLevel = appRoot.topInstalledComp;
+                },
+                () => {
+                    let installed = null;
+                    for (let row = 0; row < Math.min(page.model.rowCount(), 200) && installed === null; row++) {
+                        const resource = page.model.data(page.model.index(row, 0), Discover.ResourcesProxyModel.ApplicationRole);
+                        if (resource && resource.isInstalled && resource.canExecute && resource.type === Discover.AbstractResource.Application) {
+                            installed = resource;
+                        }
+                    }
+                    verify(installed !== null, "the Installed page lists an installed application that can be started");
+                    root.bannerApplication = installed.url;
+                    app.openApplication(root.bannerApplication);
                 },
                 () => {
                     compare(typeName(page), "SoukApplicationPage", "page of the application");
+                    verify(page.application.isInstalled, "of an installed application");
                     const icon = findItem(page, item => item.source !== undefined && item.source === page.application.icon && item.width >= Kirigami.Units.iconSizes.huge && item.visible);
                     verify(icon !== null, "the banner shows the icon of the application");
                     // The banner: the coloured surface behind the icon, as wide as the page
@@ -1024,10 +1040,18 @@ Item {
                     }
                     verify(reached, "Tab reaches the Install or Remove button");
                     compare(tilesBefore, 0, "before the information tiles");
-                    // A narrow window: 480 pixels with the fonts of the bench
-                    appRoot.width = Kirigami.Units.gridUnit * 26;
+                    // The page is opened again on a narrow window rather than made narrow:
+                    // CarouselInlineView.qml of Discover reports binding loops when the window
+                    // shrinks under an open page (the same on Main, docs/internal/STATE.md)
+                    appRoot.currentTopLevel = appRoot.topBrowsingComp;
                 },
                 () => {
+                    // A narrow window: 468 pixels with the fonts of the bench
+                    appRoot.width = Kirigami.Units.gridUnit * 26;
+                    app.openApplication(root.bannerApplication);
+                },
+                () => {
+                    compare(typeName(page), "SoukApplicationPage", "narrow window: page of the application");
                     // Narrow window: the buttons go under the name and take the width, as on Main
                     const banner = findItem(page, item => item.objectName === "applicationBanner");
                     const actions = findItem(page, item => item.objectName === "bannerActions" && item.visible);
@@ -1044,9 +1068,14 @@ Item {
                     verify(buttons[1].y >= buttons[0].y + buttons[0].height, "narrow window: Launch is under Remove");
                     const nameMiddle = name.mapToItem(banner, name.width / 2, 0).x;
                     verify(Math.abs(nameMiddle - banner.width / 2) <= 2, `narrow window: the name is still in the middle: ${nameMiddle} of ${banner.width}`);
-                    appRoot.width = Kirigami.Units.gridUnit * 80;
+                    appRoot.currentTopLevel = appRoot.topBrowsingComp;
                 },
                 () => {
+                    appRoot.width = Kirigami.Units.gridUnit * 80;
+                    app.openApplication(root.bannerApplication);
+                },
+                () => {
+                    compare(typeName(page), "SoukApplicationPage", "wide window again: page of the application");
                     const text = findItem(page, item => item.objectName === "applicationDescription");
                     verify(text !== null && text.visible, "the page has the description");
                     verify(text.width <= Kirigami.Units.gridUnit * 50, `wide window: the description is a column of limited width: ${text.width}`);

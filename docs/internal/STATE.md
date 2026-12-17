@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Lot 14 fixes: last point done: 1; point in progress: 2.** Same branch
+- **Lot 14 fixes: last point done: 2; point in progress: 3.** Same branch
   (`claude/lot14-finitions`) and same pull request (16, into `Main`, never
   merged by an agent, no rebase, no force push). The owner ran the
   acceptance test of lot 14 on 17 Dec. (Mageia 10 VM, Plasma, `0df57d828`):
@@ -22,8 +22,10 @@ proves it, or says "not verified".
   owner's log, if time allows. Point 1: not reproduced, the new scenario
   `source-menu-flathub-beta` passes on the branch and on `Main` (it stays,
   as the test that was missing); found on the way, not fixed, the same on
-  `Main`: the page of GIMP opens on Flathub Beta. At the start of the
-  session (`git fetch
+  `Main`: the page of GIMP opens on Flathub Beta. Point 2: done, the
+  buttons are at the right of the banner, one under the other, on the
+  right edge of the tiles (keyboard path and six pictures). At the start
+  of the session (`git fetch
   origin`, `gh api repos/VertOurs/Emporium/pulls/16`, `gh api
   repos/VertOurs/Emporium/commits/0df57d828…/check-runs`, 17 Dec. 11:43
   UTC): head `0df57d828`, pull request 16 open and not merged, `test` and
@@ -299,6 +301,130 @@ Also checked: `tools/check.sh` (user `tester`): "All checks passed"
 (qmllint: the 22 notes of the two new scripts have their reason in
 `tools/qmllint-baseline.txt`); `shellcheck tools/*.sh` (0.11.0, the version
 of the CI): nothing.
+
+### Point 2 of the fixes: the buttons of the application page at the right
+
+Owner's choice (17 Dec., after the acceptance test; it replaces the request
+of 10 Dec., "bouton d'installation en bas à gauche de la bannière"): the
+buttons ("Supprimer", "Lancer", "De Mageia") at the right, as on `Main`.
+The rest of lot 14 stays in the banner: the icon and the name in the
+middle, the colour, the contrast, the description.
+
+Test written first (rule 19): the keyboard path "Application page: the
+icon is in the middle of the banner and the Install button at its bottom
+left…" of `tools/tests/interactions.qml` became "…and the buttons at its
+right, one under the other, at the right edge of the tiles, reached by Tab
+before the tiles; on a narrow window they are under the name, over the
+width…". It failed on the page of lot 14 (`b0ea61197`, checked,
+`tools/check.sh --no-build`, test backend): "step 2: the Install or Remove
+button ends at the right edge of the middle column, the one of the
+information tiles: 489 and 1160", "34 passed, 1 failed".
+
+The path as it is now, changed with the fix for two reasons found on the
+way, was run again on the page before the fix (checked, `tools/check.sh` on
+the tree with `discover/qml/SoukApplicationPage.qml` of `b0ea61197`): it
+fails the same way, "step 3: the Install or Remove button ends at the right
+edge of the middle column, the one of the information tiles: 476 and 1160",
+"34 passed, 1 failed". The two reasons:
+
+- It opens an installed application it finds on the Installed page, not
+  "Dummy 1": the paths before it install and remove "Dummy 1", which then
+  has one button only ("got "1", expected "2"" on the first run with the
+  fix), and two buttons are needed to check "one under the other, as wide
+  as each other, the main one higher".
+- It opens the page again on a narrow window, and again on a wide one,
+  instead of changing the width under an open page: see "Found, not fixed"
+  below.
+
+What the path wants: the icon and the name in the middle of the banner (2
+pixels); the Install or Remove button ends at the right edge of the
+information tiles (2 pixels), at the right of the icon; the block of the
+buttons is beside the icon and the name, in the middle of the height of the
+banner; its buttons are one under the other, each as wide as the block, 14
+grid units at least, the first one higher than the second; Tab reaches the
+button before any information tile; on a window of 26 grid units (468
+pixels) the block is under the name, in the middle, takes the width, and
+the name is still in the middle; then the checks of the colours and of the
+description, unchanged.
+
+Fix, in `discover/qml/SoukApplicationPage.qml` only (a file derived from
+`ApplicationPage.qml`, already in the table of "Moving to a newer
+Discover"; no string added or changed):
+
+- The banner is a grid again, as on `Main` at `3f1aae1d3` (`GridLayout
+  headerLayout`, `ColumnLayout appMetadataLayout`): the buttons one under
+  the other, each as wide as the block (`Layout.fillWidth`), the block 14
+  grid units wide at least, the main button 2.2 grid units high, the block
+  at the right and in the middle of the height (`Qt.AlignRight |
+  Qt.AlignVCenter`). "Launch" and the button of the source have their
+  normal height again (lot 14 gave the three buttons the same height, side
+  by side).
+- New compared with `Main`, to keep the icon and the name of lot 14 in the
+  middle: three columns, the first one an empty item as wide as the block
+  of the buttons. The name wraps between the two.
+- Side by side, the grid is as wide as the content of the page (the page
+  less its paddings, 50 grid units at most): the block ends where the
+  information tiles end, at any width. Measured in a real window
+  (`mapToItem`, bench, real backends, in French): block from 908 to 1160
+  and tiles from 260 to 1160 on a window of 1440 pixels; block from 569 to
+  821 and tiles from 18 to 821 on a window of 860 pixels.
+- Narrow window (`stackedMode`, as on `Main`): when twice the width of the
+  block and a name of 10 grid units do not fit, one column: the buttons
+  under the name, over the width, with the margins the banner had on
+  `Main` and in lot 14 (block from 36 to 423 on a window of 480 pixels).
+- A decision of the session, in passing: the author (and the rating, when
+  reviews are shown) is now in the middle, under the name. Lot 14 said "the
+  icon, the name and the author in its middle", but its own picture
+  (`application-light.png` of `0df57d828`) has "BananaPerson" at the left
+  edge of the column: a layout inside a layout takes the whole width unless
+  told otherwise, so its `Qt.AlignHCenter` did nothing. With the buttons at
+  the right, an author at the left edge would sit under nothing.
+- Behaviours of the block (rule 8), all kept: Install or Remove with its
+  progress and Cancel while a task runs (`InstallApplicationButton`), in
+  the Tab order before the tiles; "Launch" when the application is
+  installed and can be started; the button of the source, shown when the
+  application has several sources, which opens the menu of the sources
+  under itself; the names `bannerActions` and `sourceButton` that the tests
+  and the scenarios use.
+
+Checked, with the fix:
+
+- `tools/check.sh --screenshots` (user `tester`): "All checks passed"
+  (qmllint 73 files, 1296 notes, none new; 17 unit tests; 35 keyboard
+  paths; screenshots in light and dark).
+- Pictures of the test backend, looked at one by one:
+  `application-light`, `application-dark`, `application-installed-light`
+  (and `-dark`), `application-narrow-light`, `application-narrow-dark` of
+  `docs/screenshots`. Wide: "Remove" and "Launch" one under the other at the
+  right, their right edge on the one of the fourth tile, the icon, "Dummy 1"
+  and "BananaPerson" in the middle, in both themes. Narrow: the two buttons
+  under the name, over the width. Only these six pictures are committed
+  (the other pictures that differ from one run to the next are those of
+  `tools/screenshot-variation.txt`).
+- Real pages, in a real window on the bench (Xvfb and openbox, PackageKit
+  and Flatpak, in French, Flathub and Flathub Beta added for the user, a
+  throw-away script; looked at, not kept in the repository, rule 18.2 as
+  in lot 14): Firefox, installed from Mageia, on 1440 pixels: "Supprimer",
+  "Lancer" and "De Mageia" one under the other at the right, their right
+  edge on the one of the tiles, the icon, "Firefox" and "Mozilla" with the
+  sign "verified" in the middle; GIMP on 860 pixels: "Installer" and "De
+  Flathub beta (Utilisateur)" at the right, "Éditeur d'image GIMP" on one
+  line in the middle; Firefox and GIMP on 480 pixels: the buttons under the
+  name, over the width.
+
+Found, not fixed (the same on `Main`): making the window narrow while the
+page of an application is open prints "QML ListView: Binding loop detected
+for property "preferredHighlightBegin"" (and "…End") from
+`CarouselInlineView.qml`, the screenshots of the page, a file of Discover
+that Emporium does not change (`git diff v6.5.6 HEAD --stat` on it:
+nothing). Checked with a throw-away script on the test backend (the page of
+"Dummy 1" on 80 grid units, then 26, 80 and 45): 4 and 2 such lines on the
+branch, and the same 4 and 2 on the build of `Main`. Not looked at: what
+the screen shows at that moment. It is not accepted among the known
+warnings: the path opens the page again instead.
+
+Not verified: a Plasma session (the owner's VM); it is on the list "Lot 14
+acceptance test, second pass".
 
 ## Lot 14 (defects of the acceptance test of 16 Dec., then finishing)
 
