@@ -68,6 +68,7 @@ SCENARIOS=(
     flatpak-remove-data
     flatpak-add-repo
     flatpak-add-repo-simple
+    source-menu-flathub-beta
     flathub-for-all
     flathub-from-terminal
 )
@@ -112,6 +113,16 @@ REAL_KNOWN_WARNINGS=(
     # with screenshots is replaced right after it opens (scenario
     # installed-firefox: once on the bench, once in the CI, lot 13).
     'qml/CarouselInlineView\.qml:[0-9]+: Error: Invalid write to global property "model"'
+    # From Discover, a file Emporium does not change: FlatpakEolReason.qml,
+    # the message of a Flatpak application that is no longer maintained,
+    # binds its text to FlatpakResource::eolReason(), which asks the remote
+    # the first time it is read and says "changed" when the answer comes.
+    # Seen once, on a page that was replaced right after it opened (scenario
+    # source-menu-flathub-beta, the page of GIMP, bench of 2026-12-17, while
+    # another build used the processors); not in the two runs that followed.
+    # Two lines: the message, then the place of the binding.
+    'qml/FlatpakEolReason\.qml:[0-9]+:[0-9]+: QML FlatpakEolReason: Binding loop detected for property "text"'
+    '^qrc:/qml/FlatpakEolReason\.qml:[0-9]+:[0-9]+$'
 )
 
 step() { printf '\n==> %s\n' "$*"; }
@@ -740,6 +751,95 @@ scenario_flatpak-add-repo-simple() {
     expect_no_password
     expect_not 'at the end "flatpak remotes --user" does not list flathub-beta' flathub_beta_for_user
     rm -f /tmp/flathub-beta.flatpakrepo
+}
+
+# Lot 14 fixes, point 1 (acceptance test of 17 Dec.): "Flathub Beta a disparu
+# de la fiche alors qu'il était présent avant". The state of the owner's VM:
+# Flathub added for the user from the Sources page ("For me only"), Flathub
+# Beta added from "Add Source…" of the same page, then Emporium started
+# again. The menu of the sources of a page must have one entry per source
+# that has the application. What each remote has is asked on the day
+# ("flatpak remote-ls"), and written to the log of the scenario.
+scenario_source-menu-flathub-beta() {
+    local had_user=0 had_system=0 had_beta=0 where id name remote title lists wanted count
+    local -A titles=() names=([org.mozilla.firefox]=Firefox [org.gimp.GIMP]=GIMP [org.kde.kmines]=KMines)
+    local -A packages=([org.mozilla.firefox]=firefox [org.gimp.GIMP]=gimp [org.kde.kmines]=kmines)
+    # The remotes as they are found: they are put back at the end
+    if flathub_for_user; then had_user=1; fi
+    if flathub_for_system; then had_system=1; fi
+    if flathub_beta_for_user; then had_beta=1; fi
+    rpm_installed firefox
+    rpm_absent gimp
+    flathub_state none
+    if flathub_beta_for_user; then user_flatpak remote-delete --force flathub-beta; fi
+    if flatpak --system remotes --columns=name 2> /dev/null | grep -q -x flathub-beta; then flatpak --system remote-delete --force flathub-beta; fi
+
+    # The gestures of the owner, in a first run of the program
+    polkit_mark
+    SCRIPT_TIMEOUT=900 run_script source-menu-flathub-beta-add add-flathub-beta-simple.qml packagekit-backend,flatpak-backend
+    expect_no_password
+    expect '"flatpak remotes --user" lists flathub' flathub_for_user
+    expect_not '"flatpak remotes --system" does not' flathub_for_system
+    # Where "Add Source…" of the simple page put Flathub Beta
+    where=
+    if flathub_beta_for_user; then where="user"; fi
+    if flatpak --system remotes --columns=name 2> /dev/null | grep -q -x flathub-beta; then where="$where system"; fi
+    if [ "$where" = user ]; then
+        good "the simple page put flathub-beta in the installation of the user, not of the system"
+    else
+        bad "the simple page put flathub-beta in: ${where:-no installation}, expected the one of the user"
+    fi
+    user_flatpak remotes --show-details 2>&1 | sed 's/^/    flatpak remotes --user --show-details: /'
+
+    # What each remote has today, and the title its entries carry
+    for remote in flathub flathub-beta; do
+        if ! user_flatpak remote-ls "$remote" --app --columns=application > "$LOG_DIR/remote-ls-$remote.txt" 2>> "$LOG_DIR/flatpak.log"; then
+            bad "could not list the applications of $remote (flatpak remote-ls, see $LOG_DIR/flatpak.log)"
+            : > "$LOG_DIR/remote-ls-$remote.txt"
+        fi
+        titles[$remote]=$(user_flatpak remotes --columns=name,title 2> /dev/null | sed -n "s/^$remote\t//p" | head -n 1)
+        echo "  flatpak remote-ls $remote --app: $(wc -l < "$LOG_DIR/remote-ls-$remote.txt") applications; title of the remote: ${titles[$remote]:-none}"
+    done
+
+    # The program started again
+    SCRIPT_TIMEOUT=900 run_script source-menu-flathub-beta source-menu.qml packagekit-backend,flatpak-backend
+    for id in org.mozilla.firefox org.gimp.GIMP org.kde.kmines; do
+        name=${names[$id]}
+        count=0
+        lists=
+        # Mageia: its repositories have the package of the application, with
+        # AppStream metadata (KMines) or without (Firefox and GIMP, which the
+        # program knows by the name of their package, PackageAliases.h)
+        if [ -n "$(dnf5 repoquery --quiet "${packages[$id]}" 2>> "$LOG_DIR/dnf.log" | head -n 1)" ]; then
+            count=$((count + 1))
+            lists="Mageia"
+            expect_log "the menu of $name has an entry of Mageia" "source-menu: $id: entry: Mageia ["
+        fi
+        for remote in flathub flathub-beta; do
+            title=${titles[$remote]:-$remote}
+            if grep -q -x -F -- "$id" "$LOG_DIR/remote-ls-$remote.txt"; then
+                count=$((count + 1))
+                lists="$lists $remote"
+                expect_log "the menu of $name has an entry of $title" "source-menu: $id: entry: $title (user) ["
+            else
+                expect_no_log "the menu of $name has no entry of $title, which does not have it" "source-menu: $id: entry: $title (user) ["
+            fi
+        done
+        echo "  today $id is in:${lists:+ $lists}"
+        wanted="source-menu: $id: $count entries"
+        expect_log "the menu of $name has one entry per source that has it: $count" "$wanted"
+    done
+    # Why the scenario exists: without one of the two, it says nothing of Flathub Beta
+    expect 'Flathub Beta has Firefox or GIMP today' \
+        grep -q -x -e org.mozilla.firefox -e org.gimp.GIMP "$LOG_DIR/remote-ls-flathub-beta.txt"
+
+    # The remotes as they were found
+    if [ "$had_beta" = 0 ] && flathub_beta_for_user; then user_flatpak remote-delete --force flathub-beta; fi
+    if [ "$had_beta" = 1 ] && ! flathub_beta_for_user; then user_flatpak remote-add flathub-beta "$FLATHUB_BETA"; fi
+    if flatpak --system remotes --columns=name 2> /dev/null | grep -q -x flathub-beta; then flatpak --system remote-delete --force flathub-beta; fi
+    if [ "$had_user" = 0 ] && flathub_for_user; then user_flatpak remote-delete --force flathub; fi
+    if [ "$had_system" = 1 ] && ! flathub_for_system; then flatpak --system remote-add flathub "$FLATHUB"; fi
+    if [ "$had_user" = 1 ] && ! flathub_for_user; then user_flatpak remote-add flathub "$FLATHUB"; fi
 }
 
 # Point 12, to compare: "for the whole computer" asks for the password

@@ -216,6 +216,7 @@ The scenarios, in order, and what each one expects:
 | `flatpak-remove-data` | `remove-flatpak-data.qml`, Flatpak, in French, KColorChooser installed, `~/.var/app/org.kde.kcolorchooser` made by hand | the button says "Supprimer"; once removed, the page says "KColorChooser n'est plus installé, mais ses réglages et ses données sont encore sur cet ordinateur." above the tiles (Version, License), with one button, "Supprimer"; pressed, the message goes and the directory is deleted |
 | `flatpak-add-repo` | `add-flatpak-repo.qml`, Flatpak, the file of Flathub Beta downloaded to `/tmp` | the address adds "Flathub Beta"; removed; the file adds it again; a path that does not exist adds nothing; no request to polkit that needs a password |
 | `flatpak-add-repo-simple` | `add-repo-simple-page.qml`, PackageKit and Flatpak, Flathub added for the user, the file of Flathub Beta downloaded to `/tmp` | "Add Source…" of the card "Flatpak" of the simple Sources page, with the address, then with the file: as soon as the dialog closes a line says the repository is being added, with a sign of work; the line "Flathub Beta" then shows without a restart, between the switch of Flathub and "Add Source…", and the first line is gone; removed, it leaves the page; no request to polkit that needs a password |
+| `source-menu-flathub-beta` | `add-flathub-beta-simple.qml`, then the program started again with `source-menu.qml`; PackageKit and Flatpak, firefox installed as an RPM, gimp not installed, no Flathub and no Flathub Beta at the start (the remotes are put back as they were found) | first run: the switch of Flathub of the simple Sources page, answered "For me only", then "Add Source…" with the address of Flathub Beta: both remotes are in `flatpak remotes --user`, none in `--system`; no request to polkit that needs a password. Second run: the menu of the sources of the pages of Firefox, GIMP and KMines has one entry per source that has the application, by what `flatpak remote-ls` and `dnf5 repoquery` say on the day (17 Dec.: Mageia, Flathub and Flathub Beta for Firefox and GIMP; Mageia and Flathub for KMines, and no entry of Flathub Beta) |
 | `flathub-for-all` | `flathub-switch-system.qml`, Flatpak, no Flathub | the answer "For the whole computer" puts Flathub in `flatpak remotes --system`; polkit is asked for `org.freedesktop.Flatpak.configure-remote`, which is a password on a real session; the second click removes it |
 | `flathub-from-terminal` | `flatpak-remotes-watch.qml`, Flatpak, Flathub added for the whole computer | `flatpak remote-delete`, `remote-add`, `remote-modify --disable` and `--enable`, typed by `tools/check-real.sh` while Emporium runs: each time the row and the applications of Flathub follow (within 3 minutes at most), without a restart |
 
@@ -275,6 +276,13 @@ list ("Lot 14" in `docs/internal/STATE.md`):
 | 9. The page of an application | keyboard path "Application page: the icon is in the middle of the banner and the Install button at its bottom left…"; pictures `application-*`, `application-narrow-*` | the look on a real screen, with real applications |
 | 10. The page of the keyboard shortcuts | keyboard path "F5 refreshes from any page…; Ctrl+Alt+, opens the page of the shortcuts: groups, keys drawn as keys, and every shortcut the program declares is on it"; pictures `shortcuts-*` | the look on a real screen; Ctrl+Q |
 | 11. A description in French when the publisher wrote none | `InstalledDesktopCommentTest`; keyboard path "Application page: the icon is in the middle of the banner…" (its checks of the description: `looksEnglish`); scenario `french-comment` | the look of the line on a real screen; an application installed as a Flatpak |
+
+The fixes after the acceptance test of 17 Dec. ("Lot 14 fixes" in
+`docs/internal/STATE.md`):
+
+| Point | Covered by | Still manual, and why |
+|---|---|---|
+| 1. Flathub Beta in the menu of the sources of a page | scenario `source-menu-flathub-beta` | the owner's VM, where it was said to be gone: not reproduced on the bench |
 
 What no script sees, on any point: the real password window and how many
 times it shows, the look on a real screen in the light and the dark theme,

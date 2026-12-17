@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Lot 14 fixes: point in progress: 1.** Same branch
+- **Lot 14 fixes: last point done: 1; point in progress: 2.** Same branch
   (`claude/lot14-finitions`) and same pull request (16, into `Main`, never
   merged by an agent, no rebase, no force push). The owner ran the
   acceptance test of lot 14 on 17 Dec. (Mageia 10 VM, Plasma, `0df57d828`):
@@ -19,7 +19,11 @@ proves it, or says "not verified".
   sources (a real scenario first); 2, the buttons of the application page
   back at the right; 3, the percentage during an update of RPMs goes to V2
   (`ROADMAP.md`, no code); 4, the binding loop of the Updates page in the
-  owner's log, if time allows. At the start of the session (`git fetch
+  owner's log, if time allows. Point 1: not reproduced, the new scenario
+  `source-menu-flathub-beta` passes on the branch and on `Main` (it stays,
+  as the test that was missing); found on the way, not fixed, the same on
+  `Main`: the page of GIMP opens on Flathub Beta. At the start of the
+  session (`git fetch
   origin`, `gh api repos/VertOurs/Emporium/pulls/16`, `gh api
   repos/VertOurs/Emporium/commits/0df57d828…/check-runs`, 17 Dec. 11:43
   UTC): head `0df57d828`, pull request 16 open and not merged, `test` and
@@ -155,6 +159,146 @@ this session yet; point 1 measures them): the catalog of Flathub Beta has
 normal; the menu of the sources (`SoukApplicationPage.qml`, an
 `Instantiator` on a `ResourcesProxyModel` with `allBackends`) is the same
 on `Main` and on the branch.
+
+### Bench of the lot 14 fixes
+
+Same bench as "Bench of lot 14", made again on 17 Dec. in the session's
+machine ("checked" in the sections below means: in that container): image
+`public.ecr.aws/docker/library/mageia:10`, digest `sha256:384eb924d1ee…`
+(`docker images --digests`), `--network host`; the Mageia mirror,
+`dl.flathub.org/repo` and `dl.flathub.org/beta-repo` answered 200 (`curl`,
+17 Dec. 11:42 UTC); `tools/build-mageia.sh deps` (dnf5, exit code 0) and the
+bench packages of lot 14; `rpm -q`: packagekit 1.3.5-1.1.mga10, flatpak
+1.16.6-1.3.mga10, kirigami 6.22.0, appstream 1.1.1; user `tester`, the tree
+copied to its home with `rsync`. `tools/check.sh` on the first commit of
+the fixes (`89fa8b724`, documentation only): "All checks passed" (35
+keyboard paths).
+
+The build of `Main` used by point 1: `git worktree add --detach
+/home/tester/Emporium-main 3f1aae1d3` in the copy of the bench, then the
+`cmake` configuration, build and install of `tools/check.sh` (RelWithDebInfo,
+the same options) into its own `build-check`; `tools/check-real.sh` of the
+branch runs on it with `EMPORIUM_BUILD_DIR=/home/tester/Emporium-main/build-check`
+(the scripts are those of the branch, the program is the one of `Main`).
+
+### Point 1 of the fixes: Flathub Beta in the menu of the sources
+
+Owner's finding (17 Dec., under point 2 of the list, whose gesture is the
+page of KMines): "Flathub Beta a disparu de la fiche alors qu'il était
+présent avant". The page is not named.
+
+**Not reproduced: the scenario passes on the branch and on `Main`.** The
+menu of the sources has Flathub Beta on both builds, for the two
+applications Flathub Beta has; no code of the program was changed.
+
+The scenario, written first (new, `source-menu-flathub-beta` of
+`tools/check-real.sh`, PackageKit and Flatpak, firefox installed as an RPM,
+gimp not installed), puts the remotes in the state of the owner's VM by the
+gestures of a user, then starts the program again:
+
+1. `tools/tests/real/add-flathub-beta-simple.qml`, starting without Flathub
+   and without Flathub Beta: on the simple Sources page, the switch of
+   Flathub, answered "For me only"; then "Add Source…" of the card
+   "Flatpak" with the address of Flathub Beta, the path of
+   `flatpak-add-repo-simple`. Nothing is removed.
+2. `tools/tests/real/source-menu.qml`, a second run of the program: the
+   pages of Firefox, GIMP and KMines, each opened twice; it reads the
+   entries of the menu the button of the source opens (the menu itself, not
+   the model behind it), once they have not changed for 10 seconds.
+3. `tools/check-real.sh` asks what each source has on the day (`flatpak
+   remote-ls <remote> --app --columns=application` for the two remotes,
+   `dnf5 repoquery` for the package of Mageia) and wants one entry per
+   source that has the application, and no entry of a remote that does not
+   have it. At the end the remotes are as they were found.
+
+Measured (checked, 17 Dec. 12:13 to 12:22 UTC, root; the last runs, with
+the scenario as it is committed; the same result in an earlier run of each
+build):
+
+| Build | Command | Result | Entries of the menu |
+|---|---|---|---|
+| The branch (`89fa8b724` and the scenario; program of `build-check`) | `tools/check-real.sh flatpak-add-repo flatpak-add-repo-simple source-menu-flathub-beta flathub-for-all` (with its neighbours: they share the remotes) | `source-menu-flathub-beta`: "PASS (124 s)"; "4 passed, 0 failed" | Firefox: "Flathub Beta (user)", "Flathub (user)", "Mageia"; GIMP: the same three; KMines: "Flathub (user)", "Mageia" |
+| `Main` (`3f1aae1d3`, the worktree above) | `EMPORIUM_BUILD_DIR=/home/tester/Emporium-main/build-check tools/check-real.sh source-menu-flathub-beta` | "PASS (124 s)"; "1 passed, 0 failed" | the same, entry for entry |
+
+- What Flathub Beta has (same runs, `flatpak remote-ls flathub-beta --app
+  --columns=application`, 17 Dec. 12:05 UTC): 192 applications, among them
+  `org.gimp.GIMP`, `org.kde.krita` and `org.mozilla.firefox`; not
+  `org.kde.kmines`. Flathub: 3574 applications, the three of the scenario
+  among them. The log of the scenario has both counts and, per
+  application, "today <id> is in: …".
+- Where the simple page puts Flathub Beta: the installation of the user.
+  `flatpak remotes --user` lists `flathub` and `flathub-beta` after the
+  first run, `flatpak remotes --system` neither (three checks of the
+  scenario), and the program logs "FlatpakScope: new remotes go to
+  "…/real-home/data/flatpak" (for this user only)". Polkit was asked
+  nothing that needs a password.
+- So, for the page of KMines of point 2 of the owner's list: Flathub Beta
+  does not have KMines, and its menu having no Flathub Beta is what the
+  scenario expects. Not verified: which page the owner looked at, on
+  17 Dec. and "before"; the session cannot see the VM.
+
+Why no test saw it (owner's question). No scenario opened the page of an
+application while Flathub Beta was there: `flatpak-add-repo` and
+`flatpak-add-repo-simple` add Flathub Beta, look at the Sources page and
+remove it; `source-button-logo` reads the button of the source on the page
+of KMines with Flathub alone; nothing read the entries of the menu. A
+menu that lost a source would have passed every check. This scenario is
+that missing test; it stays, as the non-regression test of the menu.
+
+The first run on the branch failed, by the scenario and not by the program
+("FAIL (158 s)", made while the build of `Main` used the four processors):
+
+- "MISMATCH: the menu of GIMP has one entry per source that has it: 2": the
+  menu had three, the third being "Mageia". The catalog of Mageia has no
+  metadata for GIMP (`appstreamcli get org.gimp.GIMP`: "Unable to find
+  component"), but the program knows GIMP by the name of its package
+  ("PackageAliases: "org.gimp.gimp" has no package in the catalog of the
+  distribution - the table gives it the package "gimp""). The scenario now
+  asks `dnf5 repoquery` whether Mageia has the package.
+- "QML FlatpakEolReason: Binding loop detected for property "text"", once,
+  from `qrc:/qml/FlatpakEolReason.qml`, a file of Discover that Emporium
+  does not change (`git diff v6.5.6 HEAD --stat` on it: nothing), on the
+  first page of GIMP, replaced right after it opened. Not in the two runs
+  that followed (`Main`, then the branch again). Accepted in `REAL_KNOWN_WARNINGS` of `tools/check-real.sh`,
+  with its reason. Not verified: its cause (read:
+  `FlatpakResource::eolReason()` starts a question to the remote the first
+  time the text is read and emits its change signal when the answer comes).
+
+**Found, not fixed (the same on `Main`): the page of GIMP opens on Flathub
+Beta.** Both builds log "page of "GNU Image Manipulation Program", shown
+from "Flathub Beta (user)", installed: false": with Flathub Beta added
+after Flathub, an application that both have is shown from Flathub Beta,
+and "Install" would take the beta. Read, not changed:
+`FlatpakBackend::flatpakResourceLessThan()` orders two sources by their
+row in the list of the sources, `FlatpakSourcesBackend::addRemote()` puts a
+remote the saved list does not know at the first row, and
+`DiscoverObject::openApplication()` opens the first answer. It is the code
+of Discover, and it may be what the owner saw "before" (a page that said
+"De Flathub Beta"); a guess, not verified. Left to the owner: whether
+Flathub must stay ahead of a repository added later (the advanced
+settings can move a source up or down; not tried in this session).
+
+Two commands for the owner, to compare the VM with the bench (run on the
+bench as the test user, 17 Dec., with the two remotes added for the user):
+
+```sh
+flatpak remotes --show-details
+flatpak remote-ls flathub-beta --app --columns=application | grep -i -E 'firefox|gimp|krita|kmines'
+```
+
+On the bench the first one prints one line per remote, `flathub` and
+`flathub-beta`, each with `user` in the column of the options (what a
+remote for the whole computer prints there was not run); the second one
+prints
+`org.gimp.GIMP`, `org.kde.krita` and `org.mozilla.firefox` (twice: two
+branches), and no line for KMines. If the VM prints the same, the menu of
+GIMP and of Firefox must have "Flathub Beta (Utilisateur)" there too: it
+is on the list "Lot 14 acceptance test, second pass".
+
+Also checked: `tools/check.sh` (user `tester`): "All checks passed"
+(qmllint: the 22 notes of the two new scripts have their reason in
+`tools/qmllint-baseline.txt`); `shellcheck tools/*.sh` (0.11.0, the version
+of the CI): nothing.
 
 ## Lot 14 (defects of the acceptance test of 16 Dec., then finishing)
 
