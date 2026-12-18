@@ -11,8 +11,11 @@
 #   3. waits for the guest additions (/bin/true), reads the uid and the home
 #      of the user (id -u and getent passwd, one line each, the same uid),
 #      then waits for the Plasma session and its polkit agent,
-#   4. checks out the commit in the VM, builds it (tools/build-mageia.sh
-#      build) and sets the starting state through sudo -n,
+#   4. waits until the clone in the VM reaches origin (git ls-remote: after
+#      the restore the link of the VM goes down and comes back), checks out
+#      the commit (git fetch, up to 3 tries), builds it
+#      (tools/build-mageia.sh build) and sets the starting state through
+#      sudo -n,
 #   5. runs each scenario of tools/tests/vm/ (Emporium started by
 #      systemd-run --user, so that polkit shows its window in the session),
 #      takes the pictures, types the password or presses Escape when the
@@ -79,6 +82,10 @@
 #                                 asked for stays open before Escape (20)
 #   EMPORIUM_VM_SCENARIO_TIMEOUT  how long a scenario may last (1800)
 #   EMPORIUM_VM_BOOT_TIMEOUT      how long the start of the VM may last (300)
+#   EMPORIUM_VM_NETWORK_TIMEOUT   how long the VM may take to reach origin
+#                                 (GitHub) before the checkout (180)
+#   EMPORIUM_VM_NETWORK_POLL      seconds between two tries of origin (3)
+#   EMPORIUM_VM_FETCH_PAUSE       seconds between two tries of git fetch (10)
 
 set -euo pipefail
 
@@ -91,6 +98,9 @@ WINDOW_WAIT=${EMPORIUM_VM_WINDOW_WAIT:-90}
 UNEXPECTED_WAIT=${EMPORIUM_VM_UNEXPECTED_WAIT:-20}
 SCENARIO_TIMEOUT=${EMPORIUM_VM_SCENARIO_TIMEOUT:-1800}
 BOOT_TIMEOUT=${EMPORIUM_VM_BOOT_TIMEOUT:-300}
+NETWORK_TIMEOUT=${EMPORIUM_VM_NETWORK_TIMEOUT:-180}
+NETWORK_POLL=${EMPORIUM_VM_NETWORK_POLL:-3}
+FETCH_PAUSE=${EMPORIUM_VM_FETCH_PAUSE:-10}
 PROTOCOL=1
 
 VM=Mageia-kde
@@ -237,6 +247,21 @@ guest() {
 # what went wrong in the last call, for a message
 last_error() {
     { tail -n 5 "$1.err"; tail -n 5 "$1"; } 2> /dev/null | tr -s '\n' ' ' | cut -c 1-400
+}
+# fetch_origin OUTPUT [REF]: git fetch origin [REF] in the VM, up to 3 tries,
+# FETCH_PAUSE seconds apart: a network that has just come back may still
+# fail once. Each failed try goes to events.txt.
+fetch_origin() {
+    local output=$1 try code
+    shift
+    for try in 1 2 3; do
+        code=0
+        grun "$output" 900 /usr/bin/git -C "$GUEST_TREE" fetch --quiet origin "$@" || code=$?
+        [ "$code" != 0 ] || return 0
+        log "git fetch origin${*:+ $*}, try $try of 3: code $code, $(raw_call "$output")"
+        [ "$try" = 3 ] || sleep "$FETCH_PAUSE"
+    done
+    return 1
 }
 
 # What a command of the VM prints is data. A value (the uid, the home, the
@@ -1130,19 +1155,59 @@ if [ "$layout" != us ] && [ "$PASSWORD_NEUTRAL" = 0 ]; then
         "write it in the password file, take a new snapshot, and run this again."
 fi
 
-# --- 4. The commit, the build, the starting state ------------------------------------------
+# --- 4. The network, the commit, the build, the starting state ----------------------------
+
+stage "Waiting for the network of the VM"
+# Restoring a snapshot taken with the VM on makes its link go down and come
+# back: on the second run in the VM (18 Dec.), the DNS answered through IPv6
+# after about 7 s, the IPv4 address and its default route came after about
+# 17 s, and git fetch, sent before, failed. github.com is reached over IPv4
+# only. So, until EMPORIUM_VM_NETWORK_TIMEOUT: one "git ls-remote" of origin
+# every EMPORIUM_VM_NETWORK_POLL seconds; its code 0 proves that the clone
+# reaches origin. Only that code is used: what it prints (git in the VM,
+# from origin) goes escaped to events.txt, its first 160 bytes, one line for
+# a failed try at most every 15 s. The tree is still at the commit of the
+# snapshot, which may not have the helper: system programs only. git in
+# English (LC_ALL=C, so that its error fits the first bytes kept), and never
+# a prompt for a password (GIT_TERMINAL_PROMPT=0, git(1)).
+if [ -n "$BRANCH" ]; then probe=(--heads origin "$BRANCH"); else probe=(origin HEAD); fi
+started=$SECONDS
+tries=0
+said=
+while :; do
+    tries=$((tries + 1))
+    net_code=0
+    grun "$TMP/network" 20 /usr/bin/env LC_ALL=C GIT_TERMINAL_PROMPT=0 /usr/bin/git -C "$GUEST_TREE" ls-remote "${probe[@]}" || net_code=$?
+    [ "$net_code" != 0 ] || break
+    if [ -z "$said" ] || [ $((SECONDS - said)) -ge 15 ]; then
+        log "network: origin not reachable yet after $((SECONDS - started)) s (try $tries): code $net_code, $(raw_call "$TMP/network")"
+        said=$SECONDS
+    fi
+    if [ $((SECONDS - started)) -ge "$NETWORK_TIMEOUT" ]; then
+        # What the VM has: IPv4 addresses, routes, DNS servers (ip is in /usr/sbin)
+        grun "$TMP/ip-addr" 20 /usr/sbin/ip -4 -br addr || true
+        grun "$TMP/ip-route" 20 /usr/sbin/ip -4 route || true
+        grun "$TMP/resolv" 20 /bin/cat /etc/resolv.conf || true
+        die "origin (GitHub) is not reachable from the VM after $((SECONDS - started)) s ($tries tries of git ls-remote; the last one: code $net_code, $(raw_call "$TMP/network")); in the VM: ip -4 -br addr: $(raw_call "$TMP/ip-addr"); ip -4 route: $(raw_call "$TMP/ip-route"); /etc/resolv.conf: $(raw_call "$TMP/resolv")" \
+            "The VM needs the network to fetch $REF: an IPv4 address and a default route (github.com is reached over IPv4 only)." \
+            "Check the network adapter of the VM in VirtualBox (attached to NAT, cable connected), then, in the VM, ip -4 addr and the network service." \
+            "If the network only comes up late, wait longer: EMPORIUM_VM_NETWORK_TIMEOUT=600 bash tools/vm-acceptance.sh ..."
+    fi
+    sleep "$NETWORK_POLL"
+done
+log "network: GitHub reachable after $((SECONDS - started)) s (try $tries); git ls-remote: $(raw_call "$TMP/network")"
 
 stage "Checking out $REF in the VM"
 grun "$TMP/status" 60 /usr/bin/git -C "$GUEST_TREE" status --porcelain --untracked-files=no || die "git status failed in $GUEST_TREE: $(last_error "$TMP/status")"
 [ ! -s "$TMP/status" ] || die "the clone in the VM has changes that are not committed: $(tr '\n' ' ' < "$TMP/status" | cut -c 1-200)" \
     "This script does not throw them away: commit them, or take the snapshot again from a clean clone."
 if [ -n "$BRANCH" ]; then
-    grun "$TMP/fetch" 900 /usr/bin/git -C "$GUEST_TREE" fetch --quiet origin "$BRANCH" || die "git fetch origin $BRANCH failed in the VM: $(last_error "$TMP/fetch")"
+    fetch_origin "$TMP/fetch" "$BRANCH" || die "git fetch origin $BRANCH failed in the VM (3 tries): $(last_error "$TMP/fetch")"
     grun "$TMP/checkout" 120 /usr/bin/git -C "$GUEST_TREE" checkout --quiet --detach FETCH_HEAD || die "git checkout failed in the VM: $(last_error "$TMP/checkout")"
 else
-    grun "$TMP/fetch" 900 /usr/bin/git -C "$GUEST_TREE" fetch --quiet origin || die "git fetch origin failed in the VM: $(last_error "$TMP/fetch")"
+    fetch_origin "$TMP/fetch" || die "git fetch origin failed in the VM (3 tries): $(last_error "$TMP/fetch")"
     if ! grun "$TMP/checkout" 120 /usr/bin/git -C "$GUEST_TREE" checkout --quiet --detach "$COMMIT"; then
-        grun "$TMP/fetch" 900 /usr/bin/git -C "$GUEST_TREE" fetch --quiet origin "$COMMIT" || die "the commit $COMMIT is not on origin (git fetch failed in the VM)" "Push it first."
+        fetch_origin "$TMP/fetch" "$COMMIT" || die "the commit $COMMIT is not on origin (git fetch failed in the VM, 3 tries): $(last_error "$TMP/fetch")" "Push it first."
         grun "$TMP/checkout" 120 /usr/bin/git -C "$GUEST_TREE" checkout --quiet --detach FETCH_HEAD || die "git checkout of $COMMIT failed in the VM: $(last_error "$TMP/checkout")"
     fi
 fi
