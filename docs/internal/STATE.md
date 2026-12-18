@@ -10,9 +10,9 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **VM acceptance tool: tuning 1 done (18 Dec., code in `d5134ee`); the
-  first run in the VM stopped before the build; details under "VM
-  acceptance tool", "First run on the VM (18 Dec.)" below.** Branch
+- **VM acceptance tool: tuning 2 done (18 Dec., code in `c3c965e`); the
+  second run in the VM stopped at the checkout, before the build; details
+  under "VM acceptance tool", "Second run on the VM (18 Dec.)" below.** Branch
   `claude/vm-acceptance`, from `origin/Main` at `c805c3c85` (17 Dec., pull
   request 17, hygiene, merged), pull request 18 into `Main`, never merged
   by an agent, no rebase, no force push. One command on the owner's
@@ -21,7 +21,16 @@ proves it, or says "not verified".
   window, and writes one HTML report. On the bench, its 11 scenarios pass
   (`tools/check-real.sh --vm`, 17 Dec.), and the script itself passes
   against a fake VBoxManage (`tools/tests/vm-acceptance-mock.sh`, a step
-  of `tools/check.sh`: 11 cases since tuning 1).
+  of `tools/check.sh`: 13 cases since tuning 2).
+- Second run in the VM (owner, 18 Dec. 15:40, `94bd7bb`): tuning 1 works
+  (uid 1000, home, session, polkit agent, keyboard `fr`); then `git fetch`
+  failed, "Could not resolve host: github.com". The owner's diagnostics:
+  each restore of the snapshot makes the link of the VM go down and come
+  back, and IPv4 comes about 17 s after `startvm`; the tool fetched before.
+  Tuning 2: a stage "Waiting for the network of the VM" before the
+  checkout (`git ls-remote` of origin every 3 s, up to
+  `EMPORIUM_VM_NETWORK_TIMEOUT`, 180 s; on a timeout, a stop with the
+  network of the VM), and `git fetch` up to 3 tries, 10 s apart.
 - First run in the VM (owner, 18 Dec. 14:10, `91de8b9`): the uid of the
   user was read as 100010001000, so the tool waited 300 s for the polkit
   agent; Ctrl-C, the trap powered the VM off and wrote the report. Tuning
@@ -30,9 +39,10 @@ proves it, or says "not verified".
   of the first calls goes to `events.txt`; a password under 8 characters
   is searched as a whole word; the sudoers file is `zz-recette`. Cause of
   100010001000: not known, the next run shows the raw output.
-- VM acceptance tool, what is left to the owner: the second short run,
-  `bash tools/vm-acceptance.sh --branch claude/vm-acceptance pages-light
-  password-install-remove`, then give the archive back to a session; then
+- VM acceptance tool, what is left to the owner: the third short run,
+  after `git pull`, `bash tools/vm-acceptance.sh --branch
+  claude/vm-acceptance pages-light password-install-remove`, then give the
+  archive back to a session; then
   the full run; then read and merge pull request 18. The CI of the last
   commit: the description of pull request 18. The checks of `Main` at
   `c805c3c85` are green (`gh api …/commits/c805c3c85…/check-runs`, 17 Dec.
@@ -756,6 +766,179 @@ Emporium, after `git pull`): `bash tools/vm-acceptance.sh --branch
 claude/vm-acceptance pages-light password-install-remove`, then give the
 archive back to a session. In `events.txt`: "its first answer
 (/bin/true)" and "id -u, try 1" give the raw outputs.
+
+### Second run on the VM (18 Dec.)
+
+Facts given by the owner (18 Dec.; not checked again by this session, which
+cannot reach the VM):
+
+- The tool of `94bd7bb`, the same command as the first run (`bash
+  tools/vm-acceptance.sh --branch claude/vm-acceptance pages-light
+  password-install-remove`), 18 Dec. 2026 15:40 (Paris time), VBoxManage
+  7.2.22r175245. Tuning 1 works: "id -u, try 1: code 0, output "1000\n" (5
+  bytes)", "uid 1000 (the same in getent passwd), home /home/vertours",
+  session c2 wayland active, the polkit agent of Plasma found, keyboard
+  `fr`. So 100010001000 did not come back; its cause stays unknown. Then:
+
+  ```
+  ==> Checking out claude/vm-acceptance in the VM
+  STOPPED during "Checking out claude/vm-acceptance in the VM": git fetch origin claude/vm-acceptance failed in the VM: fatal : impossible d'accéder à 'https://github.com/VertOurs/Emporium.git/' : Could not resolve host: github.com
+  ```
+
+- Diagnostics of the owner (15:44 and 15:46, same VM, same snapshot), a
+  script of its own: restore of `recette-base-2`, `startvm`, then probes by
+  guestcontrol every 3 s. The VM is on NAT (`nic1="nat"`, one adapter,
+  cable connected). The network of Mageia 10 in the VM: the service
+  `network` (`ifcfg-enp0s3`) with dhcpcd and ifplugd; NetworkManager and
+  systemd-networkd inactive.
+  - Right after the restore (the snapshot was taken with the VM on), the
+    link `enp0s3` is DOWN (NO-CARRIER): no IPv4 address, no IPv4 route,
+    `/etc/resolv.conf` empty.
+  - At about 7 s: the DNS answers through the IPv6 of the NAT of
+    VirtualBox (`nameserver fd17:625c:f037:2::3`) and `getent hosts
+    github.com` answers, but still no IPv4; `git ls-remote`: "Failed to
+    connect to github.com:443 after 20 ms" (github.com has IPv4 addresses
+    only).
+  - 17 s after `startvm`, with nothing done: IPv4 `10.0.2.15/24`, default
+    route via `10.0.2.2`, a TCP connection to github.com:443 works.
+  - The journal of the VM (dhcpcd, ifplugd, the kernel): "carrier lost",
+    "NIC Link is Down", addresses and routes removed; 4 s later "carrier
+    acquired", "Router Advertisement from fe80::2" (IPv6 at once),
+    "rebinding lease of 10.0.2.15", "probing address", then 7 s later
+    "leased 10.0.2.15 for 86400 seconds", "adding default route via
+    10.0.2.2".
+  - So: at each restore of the snapshot the link goes down and comes back,
+    and IPv4 comes about 10 to 20 s after the start. The tool was faster:
+    it ran `git fetch` before.
+- Noted only, nothing done about it (the owner's brief): once the network
+  is back, `/etc/resolv.conf` of the VM holds "nameserver 192.168.1.1",
+  "nameserver 2.168.1.1", "nameserver 0.168.1.1", then the IPv6 server of
+  the NAT. Lines 2 and 3 are strange; no visible effect.
+
+What changed (tuning 2, commit `c3c965e`, `tools/vm-acceptance.sh` and
+`tools/tests/vm-acceptance-mock.sh` only; the helper of the guest and its
+protocol, 1, are unchanged):
+
+- A stage of its own right before "Checking out", "Waiting for the network
+  of the VM": every `EMPORIUM_VM_NETWORK_POLL` seconds (3), until
+  `EMPORIUM_VM_NETWORK_TIMEOUT` (180 s; both in the header of the tool with
+  the other variables), one `git ls-remote` of origin in the clone of the
+  VM, through `grun` with a timeout of 20 s: `--heads origin BRANCH` with
+  `--branch`, `origin HEAD` otherwise. Its code 0 proves that the clone
+  reaches origin; only the code is used. The tree is still at the commit of
+  the snapshot (`c805c3c`), which has no `tools/vm-acceptance-guest.sh`:
+  system programs only (`/usr/bin/env`, `/usr/bin/git`, `/usr/sbin/ip`,
+  `/bin/cat`). git runs with `LC_ALL=C` (its error in English, shorter: it
+  fits the 160 bytes kept) and `GIT_TERMINAL_PROMPT=0` (never a prompt for
+  a password).
+- `events.txt`: one line for a failed try at most every 15 s ("network:
+  origin not reachable yet after N s (try K): code C, output "…", error
+  output "…""), then "network: GitHub reachable after N s (try K); git
+  ls-remote: output "…"" (the line of the branch on origin, so its
+  commit).
+- After the timeout: a stop, with the last error of git and the network of
+  the VM (`/usr/sbin/ip -4 -br addr`, `/usr/sbin/ip -4 route`, `/bin/cat
+  /etc/resolv.conf`, each escaped, its first 160 bytes) in the reason (the
+  terminal, `events.txt`, the report), and an advice in English: an IPv4
+  address and a default route are needed; the adapter of the VM in
+  VirtualBox (NAT, cable connected), then `ip -4 addr` and the network
+  service in the VM; `EMPORIUM_VM_NETWORK_TIMEOUT=600` to wait longer. The
+  trap powers the VM off and writes the report, as for every stop.
+- `git fetch` (its three places: the branch, origin, the commit): up to 3
+  tries, `EMPORIUM_VM_FETCH_PAUSE` (10) seconds apart, each failed try in
+  `events.txt` (code and raw output, escaped); the stop says "3 tries".
+- `tools/tests/vm-acceptance-mock.sh`: 2 cases more (13):
+  - with `--branch claude/vm-acceptance` (the owner's command), origin
+    answers at the fourth try and the first `git fetch` fails: the tool
+    waits, fetches again and goes to the report with code 0. Checks: 4
+    tries of origin with the branch, `GIT_TERMINAL_PROMPT=0`, one line for
+    the 3 failed tries (less than 15 s apart), the error of git escaped,
+    "GitHub reachable after N s (try 4)", the failed fetch in `events.txt`,
+    2 fetches, no fetch before origin answered;
+  - origin never answers (`EMPORIUM_VM_NETWORK_TIMEOUT=2`): stopped at
+    "Waiting for the network of the VM" with the advice, nothing fetched or
+    built, one line for the failed tries, the VM powered off, the report
+    says where it stopped and holds the network of the VM, escaped.
+  - The waits of the test are short for every case
+    (`EMPORIUM_VM_NETWORK_POLL=0.05`, `EMPORIUM_VM_FETCH_PAUSE=0`). The
+    fake VBoxManage now maps a guest code of 94 and above to 126, as
+    VBoxManage does ("Sources read for the tool" above): the code 128 of
+    git comes back as 94.
+
+Decisions made alone (the session works without anyone to ask):
+
+- The probe is `git ls-remote`, the example of the brief, rather than a
+  DNS or TCP check: it proves all that the fetch needs (the name, IPv4,
+  TLS, the repository).
+- `--heads` only with a branch: `git ls-remote --heads origin HEAD` prints
+  nothing (below), so with a commit the probe is `origin HEAD`. A branch
+  that is not on origin also gives code 0 and no line: the network is
+  fine, and the fetch then fails 3 times with its own message (not checked
+  against a real VM).
+- The two pauses (`EMPORIUM_VM_NETWORK_POLL`, `EMPORIUM_VM_FETCH_PAUSE`) are
+  variables of the header, like the other waits, so that the test stays
+  short; the 15 s between two lines of failed tries is fixed.
+- The stop "the commit is not on origin" now also gives the last error of
+  git.
+
+Checked in this session (session's machine, Ubuntu 24.04.5, GNU bash
+5.2.21, GNU grep 3.11; and the image `mageia:10`, digest
+`sha256:384eb924d1ee…`, the one of the bench of the tool):
+
+- git 2.43.0, a new repository whose origin is
+  `https://github.com/VertOurs/Emporium.git`, 18 Dec. about 14:55 UTC:
+  `git ls-remote --heads origin claude/vm-acceptance` printed `94bd7bb…`
+  and `refs/heads/claude/vm-acceptance`, code 0; a branch that does not
+  exist: nothing, code 0; `ls-remote origin HEAD`: `c805c3c…` and `HEAD`,
+  code 0; `ls-remote --heads origin HEAD`: nothing, code 0; a host that
+  does not answer: "fatal: unable to access …", code 128. `LC_ALL=C
+  GIT_TERMINAL_PROMPT=0 git ls-remote` of a repository of GitHub that does
+  not exist, standard input `/dev/null`: "fatal: could not read Username
+  for 'https://github.com': terminal prompts disabled", code 128.
+- In the image `mageia:10`: `/bin` is a link to `usr/bin` and `/sbin` to
+  `usr/sbin`; `/usr/sbin/ip` (iproute2 6.18.0-2.mga10), `/usr/bin/env` and
+  `/bin/cat` (coreutils 9.8-3.mga10) exist; `/usr/sbin/ip -4 -br addr` and
+  `/usr/sbin/ip -4 route` print one line per address and per route, code
+  0. git is not in the image: not run there.
+- `shellcheck` 0.11.0 (`shellcheck-py==0.11.0.1`, in a virtualenv):
+  `shellcheck tools/*.sh tools/tests/*.sh` (the form of the job `lint`) and
+  `shellcheck -x tools/vm-acceptance.sh tools/tests/vm-acceptance-mock.sh`:
+  code 0. `shellcheck tools/vm-acceptance.sh
+  tools/tests/vm-acceptance-mock.sh` without `-x`: code 1, one note,
+  SC1091 (info), "Not following: tools/qml-log.sh was not specified as
+  input", on the line `source "$ROOT/tools/qml-log.sh"`; the same note and
+  code on `94bd7bb` (a worktree): not of this tuning.
+- `tools/tests/vm-acceptance-mock.sh` on `c3c965e`: "all cases passed", 13
+  cases, 114 checks, code 0. The same in the image `mageia:10` (bash
+  5.3-2.mga10, coreutils 9.8-3, grep 3.12-3, tar 1.35-4.1), as a user
+  `tester`: code 0, 114 checks.
+- The same test against the script of `94bd7bb` (a worktree, the new test
+  copied into it): code 1, 16 failures, all in the two new cases (the 11
+  others pass). With the late network it stops at "Checking out" with "git
+  fetch origin claude/vm-acceptance failed in the VM: fatal: unable to
+  access …", as the second run did; with no network it goes on to the
+  report. So the new cases can fail. The first try of that check found a
+  defect of the test itself (under `set -e`, a `grep` that found nothing in
+  an assignment stopped the whole test): fixed before the commit.
+- `tools/check-copyright.sh` (after `git fetch origin tag v6.5.6`):
+  "Copyright lines: OK".
+- Not run in this session: `tools/check.sh` in full (it needs a build of
+  Emporium and all its dependencies in the `mageia:10` container; this
+  tuning changes no file of the program); the job `check` of the CI runs
+  it, with the fake VBoxManage as its first step: the description of pull
+  request 18. Not run: anything in the VM.
+
+Found, not fixed:
+
+- A branch that is not on origin costs the 3 tries of `git fetch` (20 s)
+  before the stop: the probe cannot tell it from a fine network without
+  reading the lines of `ls-remote`, and that check was not asked.
+
+What the owner runs next (third short run, on NixOS, in the clone of
+Emporium, after `git pull`): `bash tools/vm-acceptance.sh --branch
+claude/vm-acceptance pages-light password-install-remove`, then give the
+archive back to a session. In `events.txt`, the lines "network: …" give how
+long the VM took to reach GitHub.
 
 ## Hygiene (VertOurs)
 
