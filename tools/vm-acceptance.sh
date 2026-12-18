@@ -8,7 +8,9 @@
 #   1. checks VBoxManage, the VM (powered off, saved or aborted: never
 #      running), the snapshot, the password file and later the keyboard,
 #   2. restores the snapshot and starts the VM in a window,
-#   3. waits for the guest additions, the Plasma session and its polkit agent,
+#   3. waits for the guest additions (/bin/true), reads the uid and the home
+#      of the user (id -u and getent passwd, one line each, the same uid),
+#      then waits for the Plasma session and its polkit agent,
 #   4. checks out the commit in the VM, builds it (tools/build-mageia.sh
 #      build) and sets the starting state through sudo -n,
 #   5. runs each scenario of tools/tests/vm/ (Emporium started by
@@ -41,9 +43,12 @@
 #   - the guest additions of VirtualBox, running;
 #   - automatic login of the user into Plasma (or a snapshot taken with the
 #     session open: both work);
-#   - sudo without a password for that user, in a file of /etc/sudoers.d,
-#     for instance /etc/sudoers.d/90-recette, made with visudo -f, holding
-#     "vertours ALL=(ALL) NOPASSWD: ALL" (a VM for tests only);
+#   - sudo without a password for that user, in /etc/sudoers.d/zz-recette,
+#     made with visudo -f, holding "vertours ALL=(ALL) NOPASSWD: ALL" (a VM
+#     for tests only). sudo reads /etc/sudoers.d in sorted lexical order and
+#     the last rule that matches wins: a file named after the user (a rule
+#     with the password) sorts after "90-recette" and would win over it;
+#     "zz-recette" comes last. No "." in the name: sudo skips such files;
 #   - Emporium cloned in ~/Emporium, its dependencies installed
 #     (tools/build-mageia.sh deps) and the network on;
 #   - with a keyboard that is not "us" (AZERTY), a password made only of the
@@ -156,6 +161,9 @@ STARTED=0
 RUN_DIR=
 TMP=$(mktemp -d)
 declare -A VERDICT=()
+# The search for the password (set by the checks of the password file)
+LEAK_GREP=(grep -F)
+PASSWORD_SHORT=0
 START_TIME=$(date '+%Y-%m-%d %H:%M')
 
 log() {
@@ -231,6 +239,61 @@ last_error() {
     { tail -n 5 "$1.err"; tail -n 5 "$1"; } 2> /dev/null | tr -s '\n' ' ' | cut -c 1-400
 }
 
+# What a command of the VM prints is data. A value (the uid, the home, the
+# session, the keyboard, the commit, a count, an answer of the helper) is
+# taken only from an output of exactly one line in the expected form, never
+# by keeping some characters of the whole output: on the first run in the
+# VM (18 Dec.), "tr -dc 0-9" on the output of "id -u" gave the uid
+# 100010001000 ("First run on the VM" in docs/internal/STATE.md).
+#
+# one_line FILE PATTERN: prints the content of FILE when it is one line (its
+# line feed or not), 1 KiB at most, without a NUL byte, that matches the
+# extended regular expression PATTERN (anchored by the caller); else status 1
+one_line() {
+    local file=$1 pattern=$2 size content
+    size=$(wc -c < "$file" 2> /dev/null) || return 1
+    { [ "$size" -ge 1 ] && [ "$size" -le 1024 ]; } || return 1
+    [ "$(LC_ALL=C tr -d '\000' < "$file" | wc -c)" -eq "$size" ] || return 1
+    content=$(
+        cat "$file"
+        printf x
+    )
+    content=${content%x}
+    content=${content%$'\n'}
+    [[ $content != *$'\n'* ]] || return 1
+    [[ $content =~ $pattern ]] || return 1
+    printf '%s\n' "$content"
+}
+# escaped FILE: the bytes of FILE on one line, for events.txt and the report:
+# "..." (N bytes), as in C (\n a line feed, \xHH a byte that is not
+# printable ASCII), the first 160 bytes
+escaped() {
+    local byte out='' char size
+    size=$(wc -c < "$1" 2> /dev/null) || size=0
+    for byte in $(od -An -v -tx1 -N 160 "$1" 2> /dev/null); do
+        case $byte in
+            0a) out+='\n' ;;
+            0d) out+='\r' ;;
+            09) out+='\t' ;;
+            5c) out+="\\\\" ;;
+            22) out+='\"' ;;
+            2[0-9a-f] | [3-6][0-9a-f] | 7[0-9a-e])
+                printf -v char '%b' "\\x$byte"
+                out+=$char
+                ;;
+            *) out+="\\x$byte" ;;
+        esac
+    done
+    [ "$size" -le 160 ] || out+='...'
+    printf '"%s" (%s bytes)' "$out" "$size"
+}
+# raw_call OUTPUT: what the last call printed, escaped: its output, and its
+# error output when there is one
+raw_call() {
+    printf 'output %s' "$(escaped "$1")"
+    if [ -s "$1.err" ]; then printf ', error output %s' "$(escaped "$1.err")"; fi
+}
+
 # --- The scenarios ---------------------------------------------------------------------------
 
 # The log of a scenario is written by Emporium in the VM, and by anything that
@@ -266,11 +329,23 @@ screenshot() {
 ack() {
     guest "$TMP/ack" 30 ack "$SCENARIO" "$1" "$2" || note "KO: the answer $1 ($2) could not be written in the VM: $(last_error "$TMP/ack")"
 }
+# state_of OUTPUT: reads the first line of an answer of "poll" of the helper,
+# "STATE <running|ended|gone> <code|-> <windows>", into RUN_STATE, RUN_CODE
+# and BEGUN; status 1, and nothing changed, when it is not such a line
+STATE_LINE='^STATE (running|ended|gone) (-|[0-9]{1,8}) (0|[1-9][0-9]{0,5})$'
+state_of() {
+    local first
+    first=$(head -n 1 "$1" 2> /dev/null | head -c 100) || return 1
+    [[ $first =~ $STATE_LINE ]] || return 1
+    RUN_STATE=${BASH_REMATCH[1]}
+    RUN_CODE=${BASH_REMATCH[2]}
+    BEGUN=${BASH_REMATCH[3]}
+}
 # Reads the state of the scenario without its log: the number of password
 # windows (BEGUN) and whether Emporium still runs (RUN_STATE)
 poll_state() {
     if guest "$TMP/state" 60 poll "$SCENARIO" 999999999999; then
-        read -r _ RUN_STATE RUN_CODE BEGUN < "$TMP/state" || true
+        state_of "$TMP/state" || log "  poll: not a state line: $(escaped "$TMP/state")"
     fi
 }
 password() {
@@ -318,29 +393,43 @@ password() {
             ;;
     esac
 }
+# answer_of OUTPUT: the answer of a check of the helper, one line "yes",
+# "yes (after N s)" or "no"; "unreadable" for anything else
+answer_of() {
+    one_line "$1" '^(yes|no)( \(after [0-9]{1,3} s\))?$' || echo unreadable
+}
 host_check() {
+    local answer
     case $1 in
         kmines-running)
             guest "$TMP/check" 90 host-check "$SCENARIO" kmines-running || true
-            if grep -q '^yes' "$TMP/check"; then
+            answer=$(answer_of "$TMP/check")
+            if [[ $answer == yes* ]]; then
                 sleep "$SHOT_PAUSE"
                 sleep "$SHOT_PAUSE"
                 screenshot kmines
-                printf 'ok: KMines runs (%s)\n' "$(head -c 60 "$TMP/check")" >> "$SDIR/host-checks.txt"
+                printf 'ok: KMines runs (%s)\n' "$answer" >> "$SDIR/host-checks.txt"
                 guest "$TMP/check-stop" 60 host-check "$SCENARIO" kmines-stop || true
                 ack "$REQUESTS" yes
-            else
+            elif [ "$answer" = no ]; then
                 printf 'MISMATCH: KMines does not run 30 s after "Launch"\n' >> "$SDIR/host-checks.txt"
+                ack "$REQUESTS" no
+            else
+                printf 'MISMATCH: kmines-running, the answer is not one line yes or no: %s\n' "$(escaped "$TMP/check")" >> "$SDIR/host-checks.txt"
                 ack "$REQUESTS" no
             fi
             ;;
         flathub-system | rootcerts-up-to-date)
             guest "$TMP/check" 300 host-check "$SCENARIO" "$1" || true
-            if grep -q '^yes' "$TMP/check"; then
+            answer=$(answer_of "$TMP/check")
+            if [[ $answer == yes* ]]; then
                 printf 'ok: %s\n' "$1" >> "$SDIR/host-checks.txt"
                 ack "$REQUESTS" yes
-            else
+            elif [ "$answer" = no ]; then
                 printf 'MISMATCH: %s\n' "$1" >> "$SDIR/host-checks.txt"
+                ack "$REQUESTS" no
+            else
+                printf 'MISMATCH: %s, the answer is not one line yes or no: %s\n' "$1" "$(escaped "$TMP/check")" >> "$SDIR/host-checks.txt"
                 ack "$REQUESTS" no
             fi
             ;;
@@ -409,7 +498,7 @@ close_unasked() {
 }
 
 run_scenario() {
-    local number=$1 offset=0 processed=0 total started failures=0 line unasked_since=0
+    local number=$1 offset=0 processed=0 total started failures=0 line unasked_since=0 poll_error
     SDIR=$RUN_DIR/$(printf '%02d' "$number")-$SCENARIO
     mkdir -p "$SDIR"
     : > "$SDIR/notes.txt"
@@ -434,9 +523,16 @@ run_scenario() {
     sed 's/^/  /' "$SDIR/start.txt"
     started=$SECONDS
     while :; do
-        if guest "$TMP/poll" 60 poll "$SCENARIO" "$offset"; then
+        poll_error=
+        if ! guest "$TMP/poll" 60 poll "$SCENARIO" "$offset"; then
+            poll_error=$(last_error "$TMP/poll")
+        elif ! state_of "$TMP/poll"; then
+            # Not even the log is taken: the first line says where it starts
+            poll_error="the answer does not start with a state line: $(head -c 100 "$TMP/poll" > "$TMP/poll-head"; escaped "$TMP/poll-head")"
+            log "  poll: $poll_error"
+        fi
+        if [ -z "$poll_error" ]; then
             failures=0
-            read -r _ RUN_STATE RUN_CODE BEGUN < "$TMP/poll" || true
             tail -n +2 "$TMP/poll" >> "$SDIR/emporium.log"
             offset=$(wc -c < "$SDIR/emporium.log")
             # Complete lines only: the last one may still be written
@@ -450,7 +546,7 @@ run_scenario() {
             fi
         else
             failures=$((failures + 1))
-            [ "$failures" -lt 5 ] || { note "KO: the log could not be read 5 times in a row: $(last_error "$TMP/poll")"; break; }
+            [ "$failures" -lt 5 ] || { note "KO: the log could not be read 5 times in a row: $poll_error"; break; }
         fi
         [ "$RUN_STATE" = running ] || break
         if [ "${BEGUN:-0}" -gt "$SEEN" ]; then
@@ -515,7 +611,9 @@ judge() {
     fi
     validated=$(grep -c 'successfully authenticated' "$SDIR/after.txt" 2> /dev/null || true)
     failed=$(grep -c 'FAILED to authenticate' "$SDIR/after.txt" 2> /dev/null || true)
-    emitted=$(sed -n '/^== packagekitd: assertion emitted_finished/{n;p;}' "$SDIR/after.txt" 2> /dev/null | tr -dc '0-9')
+    # The line after the heading, alone and a number; else unknown
+    emitted=$(sed -n '/^== packagekitd: assertion emitted_finished/{n;p;}' "$SDIR/after.txt" 2> /dev/null || true)
+    [[ $emitted =~ ^(0|[1-9][0-9]{0,8})$ ]] || emitted=
     if [ -n "$emitted" ] && [ -n "${EMITTED_BEFORE:-}" ] && [ "$emitted" -gt "$EMITTED_BEFORE" ]; then
         reasons+=("packagekitd s'est arrêté sur l'assertion emitted_finished ($((emitted - EMITTED_BEFORE)) fois)")
     fi
@@ -622,7 +720,29 @@ remove_leaks() {
         rm -f "$file"
         LEAKED+=("${file#"$RUN_DIR"/}")
         printf 'DELETED, it held the password: %s\n' "$file" >&2
-    done < <(find "$RUN_DIR" -type f ! -name '*.png' -print0 | xargs -0 -r env LC_ALL=C grep -l -F -f "$PASSWORD_FILE" -- 2> /dev/null || true)
+    done < <(find "$RUN_DIR" -type f ! -name '*.png' -print0 | xargs -0 -r env LC_ALL=C "${LEAK_GREP[@]}" -l -f "$PASSWORD_FILE" -- 2> /dev/null || true)
+}
+# report_text REPORT: the text of the report searched for the password. The
+# pictures are left out (base64 holds any short string by chance). With a
+# short password, so are the parts that the script writes alone: the head
+# (its style: "top", "font", "border") and the tags ("pre", "src", "code");
+# every value inside a tag is also in the text (names of scenarios and of
+# pictures), and the escaped characters are read back as they were.
+report_text() {
+    if [ "$PASSWORD_SHORT" = 1 ]; then
+        sed -E 's/data:image\/[a-z]+;base64,[A-Za-z0-9+\/=]*//g' "$1" | sed -e '1,/<\/style>/d' -e 's/<[^>]*>/ /g' \
+            -e 's/&lt;/</g' -e 's/&gt;/>/g' -e 's/&quot;/"/g' -e 's/&rsquo;/\x27/g' -e 's/&amp;/\&/g'
+    else
+        sed -E 's/data:image\/[a-z]+;base64,[A-Za-z0-9+\/=]*//g' "$1"
+    fi
+}
+# The search, as the report says it
+leak_check_label() {
+    if [ "$PASSWORD_SHORT" = 1 ]; then
+        echo "comme mot entier (<code>grep -w -F</code>), car il a moins de 8 caractères : seul ou entre des espaces ou des signes, il est trouvé ; collé à d&rsquo;autres lettres, chiffres ou « _ », il ne l&rsquo;est pas"
+    else
+        echo "partout, même au milieu d&rsquo;un mot (<code>grep -F</code>)"
+    fi
 }
 
 write_report() {
@@ -655,6 +775,7 @@ EOF
         if [ -n "$STOP_REASON" ]; then
             printf '<p class="ko"><strong>Arrêté pendant « %s » :</strong> %s</p>\n' "$(printf '%s' "$STAGE" | escape)" "$(printf '%s' "$STOP_REASON" | escape)"
         fi
+        printf '<p>Mot de passe cherché dans les fichiers écrits et dans ce rapport : %s.</p>\n' "$(leak_check_label)"
         if [ "${#LEAKED[@]}" -gt 0 ]; then
             printf '<p class="ko"><strong>Fichiers supprimés, ils contenaient le mot de passe :</strong> %s</p>\n' "$(printf '%s ' "${LEAKED[@]}" | escape)"
         fi
@@ -753,9 +874,12 @@ finish_report() {
     remove_leaks
     write_report "$report"
     # The report without its pictures must not hold the password either
-    if sed -E 's/data:image\/[a-z]+;base64,[A-Za-z0-9+\/=]*//g' "$report" | LC_ALL=C grep -q -F -f "$PASSWORD_FILE"; then
+    if report_text "$report" | LC_ALL=C "${LEAK_GREP[@]}" -q -f "$PASSWORD_FILE"; then
         rm -f "$report"
         echo "DELETED: the report held the password; nothing was archived. The logs are in $RUN_DIR." >&2
+        if [ "$PASSWORD_SHORT" = 1 ]; then
+            echo "A short password that is a common word may be a word of the report itself: then choose another one." >&2
+        fi
         return
     fi
     # Everything but the PNG files, which the report holds: the archive is
@@ -833,8 +957,20 @@ password_length=$((password_bytes - password_newlines))
 if LC_ALL=C grep -q '[^ -~]' "$PASSWORD_FILE"; then
     die "the password holds a character that is not printable ASCII" "VBoxManage only types ASCII (keyboardputfile skips the other bytes and the carriage return)."
 fi
+# The search for the password in the files written and in the report. From
+# 8 characters: everywhere, even inside a word (grep -F). Shorter: as a
+# whole word only (grep -w -F: not preceded or followed by a letter, a digit
+# or "_"): inside other words, 3 letters are in most logs by chance, and the
+# file, or the report, would be deleted for nothing. A short password typed
+# into a field shows as a word of its own; typed after other text, it is not
+# found (the limit of this choice, said in the report).
 if [ "$password_length" -lt 8 ]; then
-    log "Note: the password is short ($password_length characters): the files written are searched for it, and a short one may be found there by chance (the file is then deleted)."
+    LEAK_GREP=(grep -w -F)
+    PASSWORD_SHORT=1
+    log "Note: the password is short ($password_length characters): the files written are searched for it as a whole word only (grep -w); a file that holds it as a word, by chance, is deleted."
+else
+    LEAK_GREP=(grep -F)
+    PASSWORD_SHORT=0
 fi
 # keyboardputfile types the line feed as Enter; without one, Enter is pressed after
 PASSWORD_ENTER=0
@@ -873,58 +1009,117 @@ STARTED=1
 
 stage "Waiting for the guest additions (guestcontrol)"
 started=$SECONDS
-until grun "$TMP/id" 20 /usr/bin/id -u; do
-    [ $((SECONDS - started)) -lt "$BOOT_TIMEOUT" ] || die "guestcontrol does not answer after $BOOT_TIMEOUT s: $(last_error "$TMP/id")" \
+until grun "$TMP/true" 20 /bin/true; do
+    [ $((SECONDS - started)) -lt "$BOOT_TIMEOUT" ] || die "guestcontrol does not answer after $BOOT_TIMEOUT s: $(last_error "$TMP/true")" \
         "Are the guest additions installed and running in the snapshot? Is the password of $GUEST_USER the one of the file?"
     sleep 3
 done
-GUEST_UID=$(tr -dc '0-9' < "$TMP/id")
-[ -n "$GUEST_UID" ] || die "could not read the uid of $GUEST_USER in the VM"
-grun "$TMP/passwd" 20 /usr/bin/getent passwd "$GUEST_USER" || die "getent passwd $GUEST_USER failed in the VM"
-GUEST_HOME=$(cut -d: -f6 "$TMP/passwd" | head -n 1)
-[[ $GUEST_HOME =~ ^/[A-Za-z0-9._/-]+$ ]] || die "could not read the home of $GUEST_USER in the VM"
+log "guestcontrol answers after $((SECONDS - started)) s; its first answer (/bin/true): code 0, $(raw_call "$TMP/true")"
+
+stage "The uid and the home of $GUEST_USER in the VM"
+
+# The uid and the home: "id -u" must print one line of digits, and that
+# number must be the third field of the one line of "getent passwd USER".
+# Up to 5 tries, 2 s apart; the output of every try of "id -u" goes to
+# events.txt, escaped, whatever it is.
+GUEST_UID=
+GUEST_HOME=
+PASSWD_LINE="^$GUEST_USER:[^:]*:([0-9]{1,10}):[0-9]{1,10}:[^:]*:(/[A-Za-z0-9._/-]{1,200}):[^:]*\$"
+for attempt in 1 2 3 4 5; do
+    [ "$attempt" = 1 ] || sleep 2
+    id_code=0
+    grun "$TMP/id" 20 /usr/bin/id -u || id_code=$?
+    log "id -u, try $attempt: code $id_code, $(raw_call "$TMP/id")"
+    passwd_code=0
+    grun "$TMP/passwd" 20 /usr/bin/getent passwd "$GUEST_USER" || passwd_code=$?
+    uid=
+    entry=
+    if [ "$id_code" = 0 ]; then uid=$(one_line "$TMP/id" '^[0-9]{1,10}$') || uid=; fi
+    if [ "$passwd_code" = 0 ]; then entry=$(one_line "$TMP/passwd" "$PASSWD_LINE") || entry=; fi
+    if [ "$id_code" != 0 ]; then
+        log "  not accepted: id -u failed"
+    elif [ -z "$uid" ]; then
+        log "  not accepted: not one line of digits"
+    elif [ -z "$entry" ]; then
+        log "  not accepted: getent passwd $GUEST_USER: code $passwd_code, $(raw_call "$TMP/passwd")"
+    else
+        [[ $entry =~ $PASSWD_LINE ]]
+        if [ "${BASH_REMATCH[1]}" = "$uid" ]; then
+            GUEST_UID=$uid
+            GUEST_HOME=${BASH_REMATCH[2]}
+            break
+        fi
+        log "  not accepted: getent passwd $GUEST_USER gives the uid ${BASH_REMATCH[1]}"
+    fi
+done
+[ -n "$GUEST_UID" ] || die "the uid of $GUEST_USER could not be read in the VM (5 tries): id -u printed $(escaped "$TMP/id"), getent passwd $(escaped "$TMP/passwd")" \
+    "Accepted: \"id -u\" prints one line of digits, the uid of the line of \"getent passwd $GUEST_USER\"." \
+    "The output of every try is in events.txt. Give the archive of this run to a session."
 GUEST_TREE=${GUEST_TREE:-$GUEST_HOME/Emporium}
 # What a program of the session needs to reach systemd --user and the session bus
 GUEST_ENV=(--putenv "HOME=$GUEST_HOME" --putenv "XDG_RUNTIME_DIR=/run/user/$GUEST_UID"
     --putenv "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$GUEST_UID/bus")
-log "guestcontrol answers after $((SECONDS - started)) s (uid $GUEST_UID, tree $GUEST_TREE)"
+log "uid $GUEST_UID (the same in getent passwd), home $GUEST_HOME, tree $GUEST_TREE"
 
 grun "$TMP/sudo" 30 /usr/bin/sudo -n true || die "sudo -n true fails in the VM: $(last_error "$TMP/sudo")" \
-    "In the VM, as root: visudo -f /etc/sudoers.d/90-recette, write" \
+    "In the VM, as root: visudo -f /etc/sudoers.d/zz-recette, write" \
     "  $GUEST_USER ALL=(ALL) NOPASSWD: ALL" \
-    "then take a new snapshot (a VM for tests only)."
+    "then take a new snapshot (a VM for tests only). The name: sudo reads /etc/sudoers.d in" \
+    "sorted lexical order and the last rule that matches wins; zz-recette comes after a file named after the user."
 
 stage "Waiting for the Plasma session and its polkit agent"
 started=$SECONDS
 session=
+seen="no answer yet"
 while :; do
+    session=
     if grun "$TMP/display" 20 /usr/bin/loginctl show-user "$GUEST_USER" --property=Display --value; then
-        session=$(tr -dc 'A-Za-z0-9' < "$TMP/display")
-        if [ -n "$session" ] && grun "$TMP/session" 20 /usr/bin/loginctl show-session "$session" --property=Type --property=Active \
-            && grep -q -x -E 'Type=(wayland|x11)' "$TMP/session" && grep -q -x 'Active=yes' "$TMP/session"; then
-            break
-        fi
+        session=$(one_line "$TMP/display" '^[A-Za-z0-9]{1,32}$') || session=
+        seen="Display $(escaped "$TMP/display")"
     fi
-    [ $((SECONDS - started)) -lt "$BOOT_TIMEOUT" ] || die "no active graphical session of $GUEST_USER after $BOOT_TIMEOUT s ($(tr '\n' ' ' < "$TMP/session" 2> /dev/null))" \
+    # One property a call, each its value alone on one line
+    if [ -n "$session" ] && grun "$TMP/type" 20 /usr/bin/loginctl show-session "$session" --property=Type --value \
+        && grun "$TMP/active" 20 /usr/bin/loginctl show-session "$session" --property=Active --value; then
+        session_type=$(one_line "$TMP/type" '^[a-z0-9]{1,20}$') || session_type=
+        session_active=$(one_line "$TMP/active" '^[a-z]{1,10}$') || session_active=
+        seen="$seen, Type $(escaped "$TMP/type"), Active $(escaped "$TMP/active")"
+        if [[ $session_type =~ ^(wayland|x11)$ ]] && [ "$session_active" = yes ]; then break; fi
+    fi
+    [ $((SECONDS - started)) -lt "$BOOT_TIMEOUT" ] || die "no active graphical session of $GUEST_USER after $BOOT_TIMEOUT s (last answers: $seen)" \
         "Is the automatic login of $GUEST_USER on, or was the snapshot taken with the session open?"
     sleep 3
 done
-log "session $session: $(tr '\n' ' ' < "$TMP/session")"
+log "session $session: Type=$session_type Active=$session_active"
 started=$SECONDS
 until grun "$TMP/agent" 20 /usr/bin/pgrep -u "$GUEST_UID" -f polkit-kde-authentication-agent-1; do
-    [ $((SECONDS - started)) -lt "$BOOT_TIMEOUT" ] || die "the polkit agent of Plasma does not run after $BOOT_TIMEOUT s" \
+    [ $((SECONDS - started)) -lt "$BOOT_TIMEOUT" ] || die "the polkit agent of Plasma does not run after $BOOT_TIMEOUT s (pgrep -u $GUEST_UID)" \
         "Without it no password window can show (/usr/libexec/polkit-kde-authentication-agent-1)."
     sleep 3
 done
 log "polkit agent of Plasma: running"
 
 stage "Keyboard of the session"
+# LAYOUTS: "fr" or "fr,us", one line; the first layout is the one typed with
+LAYOUTS='[A-Za-z0-9_-]{1,32}(,[A-Za-z0-9_-]{0,32}){0,8}'
 layout=
 if grun "$TMP/kxkbrc" 20 /usr/bin/kreadconfig6 --file kxkbrc --group Layout --key LayoutList; then
-    layout=$(cut -d, -f1 < "$TMP/kxkbrc" | tr -dc 'A-Za-z0-9_-')
+    if layout=$(one_line "$TMP/kxkbrc" "^$LAYOUTS\$"); then
+        layout=${layout%%,*}
+    else
+        layout=
+        # An empty key prints an empty line: nothing to say then
+        if grep -q . "$TMP/kxkbrc"; then log "kreadconfig6 LayoutList: not one line of layouts: $(raw_call "$TMP/kxkbrc")"; fi
+    fi
 fi
 if [ -z "$layout" ] && grun "$TMP/localectl" 20 /usr/bin/localectl status; then
-    layout=$(sed -n 's/^ *X11 Layout: *//p' "$TMP/localectl" | cut -d, -f1 | tr -dc 'A-Za-z0-9_-')
+    # A report of several lines: the one line "X11 Layout: ..." of it
+    grep -E '^ *X11 Layout:' "$TMP/localectl" > "$TMP/x11-layout" || true
+    if layout=$(one_line "$TMP/x11-layout" "^ *X11 Layout: *$LAYOUTS\$"); then
+        layout=$(sed -E 's/^ *X11 Layout: *//; s/,.*//' <<< "$layout")
+    else
+        layout=
+        log "localectl status: not one line \"X11 Layout\": $(escaped "$TMP/x11-layout")"
+    fi
 fi
 layout=${layout:-unknown}
 log "first keyboard layout: $layout"
@@ -952,19 +1147,26 @@ else
     fi
 fi
 grun "$TMP/head" 30 /usr/bin/git -C "$GUEST_TREE" log -1 --format='%H %s' || die "git log failed in the VM"
-TESTED=$(head -c 300 "$TMP/head" | head -n 1)
+TESTED=$(one_line "$TMP/head" '^[0-9a-f]{40}( .*)?$') || die "could not read the commit checked out in the VM: git log printed $(escaped "$TMP/head")"
+TESTED=${TESTED:0:300}
 TESTED_SHA=${TESTED%% *}
-[[ $TESTED_SHA =~ ^[0-9a-f]{40}$ ]] || die "could not read the commit checked out in the VM"
 if [ -n "$COMMIT" ] && [[ $TESTED_SHA != "$COMMIT"* ]]; then
     die "the VM checked out $TESTED_SHA, not $COMMIT"
 fi
 log "checked out: $TESTED"
 guest "$TMP/version" 30 version || die "the commit $TESTED_SHA has no tools/vm-acceptance-guest.sh, or it failed: $(last_error "$TMP/version")" \
     "This script only tests commits that have it."
-[ "$(head -n 1 "$TMP/version")" = "emporium-vm-acceptance-guest $PROTOCOL" ] || die "the helper of the commit speaks \"$(head -c 80 "$TMP/version")\", this script speaks protocol $PROTOCOL" \
+helper_version=$(one_line "$TMP/version" '^emporium-vm-acceptance-guest [0-9]{1,4}$') \
+    || die "the helper of the commit answers $(escaped "$TMP/version") to \"version\", not one line \"emporium-vm-acceptance-guest N\""
+[ "$helper_version" = "emporium-vm-acceptance-guest $PROTOCOL" ] || die "the helper of the commit speaks \"$helper_version\", this script speaks protocol $PROTOCOL" \
     "Run the tools/vm-acceptance.sh of the same commit (git checkout $TESTED_SHA here)."
 guest "$RUN_DIR/status.txt" 60 status || log "the status of the VM could not be read: $(last_error "$RUN_DIR/status.txt")"
-EMITTED_BEFORE=$(sed -n 's/^emitted_finished: //p' "$RUN_DIR/status.txt" | tr -dc '0-9')
+# A count in a report of several lines: one line "emitted_finished: N", else unknown
+EMITTED_BEFORE=$(sed -n 's/^emitted_finished: //p' "$RUN_DIR/status.txt" 2> /dev/null || true)
+if ! [[ $EMITTED_BEFORE =~ ^(0|[1-9][0-9]{0,8})$ ]]; then
+    log "status: not one line \"emitted_finished: N\"; the crashes of packagekitd are not counted"
+    EMITTED_BEFORE=
+fi
 
 stage "Building $TESTED_SHA in the VM (tools/build-mageia.sh build)"
 build_started=$SECONDS

@@ -10,11 +10,15 @@
 #
 # Cases: a full run to the report and the archive, with no file holding the
 # password; a password that leaks into a log (the file is deleted and the
-# report says so); the refusals (VM running, password file readable by
-# others, AZERTY keyboard with a password that moves on it, a failed build);
-# Ctrl-C during a scenario. Each case checks that the VM is powered off when
-# it was started, and that no command outside the allowed ones was run
-# (never "snapshot take", "delete", "edit", "export" or "modifyvm").
+# report says so); a short password (3 letters) inside a word of a log (the
+# log is kept) and alone in a log (deleted); "id -u" that prints three lines
+# the first time (the uid is read on the next try), or always the whole line
+# of "id" (stopped, the output in the report); the refusals (VM running,
+# password file readable by others, AZERTY keyboard with a password that
+# moves on it, a failed build); Ctrl-C during a scenario. Each case checks
+# that the VM is powered off when it was started, and that no command
+# outside the allowed ones was run (never "snapshot take", "delete", "edit",
+# "export" or "modifyvm").
 #
 # Usage: tools/tests/vm-acceptance-mock.sh
 
@@ -86,12 +90,41 @@ case $1 in
         # The guest checks the password as the user logs in
         [ "$(head -n 1 "$passwordfile")" = "$MOCK_PASSWORD" ] || { echo "authentication failed" >&2; exit 1; }
         guest() {
+            local count
             case $1 in
-                /usr/bin/id) echo 1000 ;;
+                /bin/true) return 0 ;;
+                /usr/bin/id)
+                    count=$(($(cat "$state/id-calls" 2> /dev/null || echo 0) + 1))
+                    echo "$count" > "$state/id-calls"
+                    # MOCK_ID: thrice-first, the first output three times
+                    # (one guess of the first run of 18 Dec.); whole, "id"
+                    # without its "-u" (the other guess)
+                    case ${MOCK_ID:-} in
+                        thrice-first) if [ "$count" = 1 ]; then printf '1000\n1000\n1000\n'; else echo 1000; fi ;;
+                        whole) echo "uid=1000(vertours) gid=1000(vertours) groupes=1000(vertours),10(wheel)" ;;
+                        *) if [ "${2:-}" = -u ]; then echo 1000; else echo "uid=1000(vertours) gid=1000(vertours) groupes=1000(vertours)"; fi ;;
+                    esac
+                    ;;
                 /usr/bin/getent) echo "vertours:x:1000:1000::/home/vertours:/bin/bash" ;;
                 /usr/bin/sudo | /usr/bin/pgrep) return 0 ;;
                 /usr/bin/loginctl)
-                    if [ "$2" = show-user ]; then echo 2; else printf 'Type=wayland\nActive=yes\n'; fi
+                    # show-user|show-session NAME --property=P... [--value]
+                    local argument value=0 property answer properties=()
+                    for argument in "${@:4}"; do
+                        case $argument in
+                            --property=*) properties+=("${argument#--property=}") ;;
+                            --value) value=1 ;;
+                        esac
+                    done
+                    for property in "${properties[@]}"; do
+                        case $2/$property in
+                            show-user/Display) answer=c2 ;;
+                            show-session/Type) answer=wayland ;;
+                            show-session/Active) answer=yes ;;
+                            *) echo "the mock does not know: loginctl ${*:2}" >&2; return 1 ;;
+                        esac
+                        if [ "$value" = 1 ]; then echo "$answer"; else echo "$property=$answer"; fi
+                    done
                     ;;
                 /usr/bin/kreadconfig6) echo "${MOCK_LAYOUT:-fr}" ;;
                 /usr/bin/git)
@@ -109,6 +142,7 @@ case $1 in
             printf '%s\n' "0|qml: vm: WINDOWS: 1-1" "0|qml: vm: JUDGE: a point <judged> by a person" "0|qml: vm: SHOT: first" \
                 "1|qml: vm: PASSWORD: type" "2|qml: vm: HOST: kmines-running" "3|qml: vm: ok: the answers came"
             if [ "${MOCK_LEAK:-0}" = 1 ]; then printf '%s\n' "3|qml: vm: the search field says: $MOCK_PASSWORD"; fi
+            if [ "${MOCK_LEAK:-0}" = word ]; then printf '%s\n' "3|qml: vm: a longer word of the log: un${MOCK_PASSWORD}ed"; fi
             if [ "${MOCK_HANG:-0}" = 1 ]; then printf '%s\n' "99|never"; fi
             printf '%s\n' "3|qml: vm: RESULT: PASS (1 checks)"
         }
@@ -185,7 +219,10 @@ run() {
         "${environment[@]}" "$ROOT/tools/vm-acceptance.sh" --commit "$SHA" --password-file "${PASSWORD_FILE:-$WORK/password}" \
         --out "$CASE_DIR/out" "$@" > "$CASE_DIR/output.txt" 2>&1 || RC=$?
 }
-# Checks common to every case
+# Checks common to every case. LEAK_PASSWORD and LEAK_OPTIONS: the password
+# of the case and how the script searches it (-w for a short one)
+LEAK_PASSWORD=$PASSWORD
+LEAK_OPTIONS=-F
 common() {
     if grep -q -E '^snapshot [^ ]+ (take|delete|edit)|^export|^modifyvm|^unregistervm|^clonevm' "$CASE_DIR/state/calls.log"; then
         fail "a command that is not allowed was run: $(grep -E 'take|delete|edit|export|modifyvm|unregistervm|clonevm' "$CASE_DIR/state/calls.log" | head -n 1)"
@@ -195,8 +232,10 @@ common() {
     if grep -q '^startvm' "$CASE_DIR/state/calls.log"; then
         if [ "$(cat "$CASE_DIR/state/vmstate")" = poweroff ]; then pass "the VM was powered off at the end"; else fail "the VM is left $(cat "$CASE_DIR/state/vmstate")"; fi
     fi
-    if grep -r -l -F -- "$PASSWORD" "$CASE_DIR/out" "$CASE_DIR/output.txt" > /dev/null 2>&1; then
-        fail "a file written holds the password: $(grep -r -l -F -- "$PASSWORD" "$CASE_DIR/out" "$CASE_DIR/output.txt" | head -n 3 | tr '\n' ' ')"
+    # shellcheck disable=SC2086  # one or two options
+    if grep -r -l $LEAK_OPTIONS -- "$LEAK_PASSWORD" "$CASE_DIR/out" "$CASE_DIR/output.txt" > /dev/null 2>&1; then
+        # shellcheck disable=SC2086
+        fail "a file written holds the password: $(grep -r -l $LEAK_OPTIONS -- "$LEAK_PASSWORD" "$CASE_DIR/out" "$CASE_DIR/output.txt" | head -n 3 | tr '\n' ' ')"
     else
         pass "no file written holds the password"
     fi
@@ -205,7 +244,8 @@ common() {
         [ -f "$archive" ] || continue
         mkdir -p "$CASE_DIR/unpacked"
         tar -xzf "$archive" -C "$CASE_DIR/unpacked"
-        if grep -r -q -F -- "$PASSWORD" "$CASE_DIR/unpacked"; then fail "the archive holds the password"; else pass "the archive does not hold the password"; fi
+        # shellcheck disable=SC2086
+        if grep -r -q $LEAK_OPTIONS -- "$LEAK_PASSWORD" "$CASE_DIR/unpacked"; then fail "the archive holds the password"; else pass "the archive does not hold the password"; fi
     done
 }
 report_of() { find "$CASE_DIR/out" -name rapport.html | head -n 1; }
@@ -225,6 +265,7 @@ if [ -n "$report" ]; then
     if [ "$(grep -c 'à juger sur la capture' "$report")" -ge 2 ]; then pass "a point to judge says so"; else fail "no verdict \"à juger sur la capture\""; fi
     if grep -q "$SHA" "$report"; then pass "the report names the commit"; else fail "the report does not name the commit"; fi
     if grep -q '1 ouverte(s) (attendu : 1-1), 1 validée(s)' "$report"; then pass "the password windows are counted"; else fail "the password windows are not counted as expected"; fi
+    if grep -q 'Mot de passe cherché dans les fichiers écrits et dans ce rapport : partout, même au milieu' "$report"; then pass "the report says how the password was searched (everywhere)"; else fail "the report does not say how the password was searched"; fi
 else
     fail "no report"
 fi
@@ -252,6 +293,50 @@ report=$(report_of)
 if grep -q 'scancode 01 81' "$CASE_DIR/state/keyboard.log"; then pass "it was closed with Escape"; else fail "Escape was not pressed: $(tr '\n' ' ' < "$CASE_DIR/state/keyboard.log")"; fi
 if grep -q -E 'a password window (that the scenario did not ask for|was still open when Emporium ended)' "$report"; then pass "the report says so"; else fail "the report does not say so"; fi
 if grep -q 'id="pages-light">pages-light : KO' "$report"; then pass "the scenario is KO"; else fail "the scenario is not KO"; fi
+
+echo "==> A short password (3 letters) inside a word of a log, then alone"
+(umask 077; printf '%s\n' kfj > "$WORK/password-short")
+LEAK_PASSWORD=kfj
+LEAK_OPTIONS='-w -F'
+MOCK_PASSWORD=kfj PASSWORD_FILE=$WORK/password-short run short-word MOCK_LEAK=word -- pages-light
+common
+if [ "$RC" = 0 ]; then pass "exit code 0"; else fail "exit code $RC"; fi
+report=$(report_of)
+log=$(dirname "$report")/01-pages-light/emporium.log
+if [ -f "$log" ] && grep -q 'unkfjed' "$log"; then pass "the log that holds it inside a word is kept"; else fail "the log that holds it inside a word is deleted"; fi
+if grep -q 'Fichiers supprimés' "$report"; then fail "the report says that a file was deleted"; else pass "no file was deleted"; fi
+if grep -q 'Mot de passe cherché dans les fichiers écrits et dans ce rapport : comme mot entier' "$report"; then pass "the report says how the password was searched (a whole word)"; else fail "the report does not say that it searched a whole word"; fi
+if ls "$CASE_DIR"/out/*.tar.gz > /dev/null 2>&1; then pass "the archive is written"; else fail "no archive"; fi
+MOCK_PASSWORD=kfj PASSWORD_FILE=$WORK/password-short run short-alone MOCK_LEAK=1 -- pages-light
+common
+report=$(report_of)
+if [ ! -f "$(dirname "$report")/01-pages-light/emporium.log" ]; then pass "the log that holds it alone is deleted"; else fail "the log that holds it alone is kept"; fi
+if grep -q 'Fichiers supprimés, ils contenaient le mot de passe' "$report"; then pass "the report says so"; else fail "the report does not say that a file was deleted"; fi
+LEAK_PASSWORD=$PASSWORD
+LEAK_OPTIONS=-F
+
+echo "==> id -u prints three lines the first time"
+run id-thrice MOCK_ID=thrice-first -- pages-light
+common
+events=$(find "$CASE_DIR/out" -name events.txt | head -n 1)
+if [ "$RC" = 0 ] && [ -n "$(report_of)" ]; then pass "it goes on to the report (exit code 0)"; else fail "exit code $RC"; tail -n 20 "$CASE_DIR/output.txt"; fi
+if grep -q -F 'id -u, try 1: code 0, output "1000\n1000\n1000\n" (15 bytes)' "$events"; then pass "events.txt has the raw output of the first try, escaped"; else fail "events.txt does not have the raw output of the first try"; fi
+if grep -q -F 'uid 1000 (the same in getent passwd)' "$events"; then pass "the uid read is 1000"; else fail "the uid read is not 1000: $(grep -m 1 '^.* uid ' "$events")"; fi
+if grep -q 'XDG_RUNTIME_DIR=/run/user/1000 ' "$CASE_DIR/state/calls.log" && ! grep -q '100010001000' "$CASE_DIR/state/calls.log"; then
+    pass "the commands of the session are given /run/user/1000"
+else
+    fail "the environment given to the VM is not the one of uid 1000"
+fi
+
+echo "==> id -u always prints the whole line of id"
+run id-whole MOCK_ID=whole -- pages-light
+common
+report=$(report_of)
+events=$(find "$CASE_DIR/out" -name events.txt | head -n 1)
+if [ "$RC" != 0 ] && grep -q 'the uid of vertours could not be read in the VM (5 tries)' "$CASE_DIR/output.txt"; then pass "stopped: the uid could not be read"; else fail "not stopped (code $RC)"; fi
+if [ "$(grep -c '^[0-9:]* id -u, try [1-5]: code 0, output "uid=1000(vertours) gid=1000' "$events")" = 5 ]; then pass "events.txt has the raw output of the 5 tries"; else fail "events.txt does not have the 5 tries"; fi
+if grep -q -F 'id -u printed &quot;uid=1000(vertours) gid=1000(vertours) groupes=1000(vertours),10(wheel)\n&quot;' "$report"; then pass "the report has the raw output"; else fail "the report does not have the raw output"; fi
+if grep -q -E 'build|git' "$CASE_DIR/state/calls.log"; then fail "it went on after the uid"; else pass "nothing was checked out or built"; fi
 
 echo "==> The VM is running"
 VMSTATE=running run running -- pages-light
