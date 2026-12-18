@@ -880,6 +880,10 @@ Decisions made alone (the session works without anyone to ask):
   short; the 15 s between two lines of failed tries is fixed.
 - The stop "the commit is not on origin" now also gives the last error of
   git.
+- `CHANGELOG.md` is unchanged: its line on the tool stays true ("A first
+  run in the owner's VM (18 Dec.) stopped before the build … No full run in
+  a VM yet"), and the brief of this tuning lists STATE and the description
+  of the pull request only.
 
 Checked in this session (session's machine, Ubuntu 24.04.5, GNU bash
 5.2.21, GNU grep 3.11; and the image `mageia:10`, digest
