@@ -111,7 +111,9 @@ Base: KDE Discover `v6.5.6`.
   end. `tools/tests/vm-acceptance-mock.sh`, run by `tools/check.sh`, plays it
   against a fake VBoxManage; `tools/check-real.sh --vm` plays the same
   scenarios on the bench, the password window replaced by a polkit rule
-  that waits. Not run on a VM yet.
+  that waits. A first run in the owner's VM (18 Dec.) stopped before the
+  build: the uid of the user was misread; every value read in the VM now
+  comes from one line in the expected form. No full run in a VM yet.
 - `tools/check.sh --sanitizers` and a `sanitizers` job in the CI: a build
   with the address and undefined behaviour sanitizers
   (`ECM_ENABLE_SANITIZERS`), on which the unit tests, the headless starts,

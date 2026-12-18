@@ -10,23 +10,33 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **VM acceptance tool: done on the bench, not run on a VM yet; details
-  under "VM acceptance tool" below.** Branch `claude/vm-acceptance`, from `origin/Main` at `c805c3c85`
-  (17 Dec., pull request 17, hygiene, merged), pull request into `Main`,
-  never merged by an agent, no rebase, no force push. One command on the
-  owner's computer (NixOS, VirtualBox) runs the acceptance test of a version
-  in the owner's Mageia 10 VM, in the real Plasma session with the real
-  password window, and writes one HTML report. VM acceptance tool: not run
-  on a VM yet. On the bench, its 11 scenarios pass (`tools/check-real.sh
-  --vm`), and the script itself passes against a fake VBoxManage
-  (`tools/tests/vm-acceptance-mock.sh`, a step of `tools/check.sh`).
-- VM acceptance tool, what is left to the owner: two or three runs in the
-  VM to tune it ("First run" in the header of `tools/vm-acceptance.sh`),
-  then give the archive of each run back to a session; then read and merge
-  pull request 18. The checks of `Main` at `c805c3c85` are green (`gh api
-  …/commits/c805c3c85…/check-runs`, 17 Dec. 20:17 UTC: `test`, `real`,
-  `sanitizers`, `coverage` success): the red `test` of the hygiene lot
-  is no longer red.
+- **VM acceptance tool: tuning 1 done (18 Dec., code in `d5134ee`); the
+  first run in the VM stopped before the build; details under "VM
+  acceptance tool", "First run on the VM (18 Dec.)" below.** Branch
+  `claude/vm-acceptance`, from `origin/Main` at `c805c3c85` (17 Dec., pull
+  request 17, hygiene, merged), pull request 18 into `Main`, never merged
+  by an agent, no rebase, no force push. One command on the owner's
+  computer (NixOS, VirtualBox) runs the acceptance test of a version in the
+  owner's Mageia 10 VM, in the real Plasma session with the real password
+  window, and writes one HTML report. On the bench, its 11 scenarios pass
+  (`tools/check-real.sh --vm`, 17 Dec.), and the script itself passes
+  against a fake VBoxManage (`tools/tests/vm-acceptance-mock.sh`, a step
+  of `tools/check.sh`: 11 cases since tuning 1).
+- First run in the VM (owner, 18 Dec. 14:10, `91de8b9`): the uid of the
+  user was read as 100010001000, so the tool waited 300 s for the polkit
+  agent; Ctrl-C, the trap powered the VM off and wrote the report. Tuning
+  1: every value read in the VM is taken from one line in the expected
+  form only (the uid also checked against `getent passwd`), the raw output
+  of the first calls goes to `events.txt`; a password under 8 characters
+  is searched as a whole word; the sudoers file is `zz-recette`. Cause of
+  100010001000: not known, the next run shows the raw output.
+- VM acceptance tool, what is left to the owner: the second short run,
+  `bash tools/vm-acceptance.sh --branch claude/vm-acceptance pages-light
+  password-install-remove`, then give the archive back to a session; then
+  the full run; then read and merge pull request 18. The CI of the last
+  commit: the description of pull request 18. The checks of `Main` at
+  `c805c3c85` are green (`gh api …/commits/c805c3c85…/check-runs`, 17 Dec.
+  20:17 UTC: `test`, `real`, `sanitizers`, `coverage` success).
 - **Hygiene: last point done: 4, the last one; no point in progress.**
   Pull request 17. The civil name is in no tracked file any more (128
   files before, 0 after); `tools/check-copyright.sh`, the first step of
@@ -192,7 +202,9 @@ Plasma, which has the keyboard focus; Escape closes it and pkexec then
 leaves with 127; `systemctl --user show-environment` has
 `WAYLAND_DISPLAY=wayland-0` and `DISPLAY=:1`; the snapshot was taken with
 the VM on, the session is open 5 s after `startvm`; the snapshot
-`recette-base-2` has `/etc/sudoers.d/90-recette` (NOPASSWD for `vertours`).
+`recette-base-2` has a sudoers file with NOPASSWD for `vertours`, named
+`/etc/sudoers.d/zz-recette` (the brief said `90-recette`; corrected by the
+owner on 18 Dec.: "First run on the VM (18 Dec.)" below).
 Not verified by the owner: Emporium started by `systemd-run --user`; the
 real password typed by `keyboardputfile`.
 
@@ -540,6 +552,210 @@ Found, not fixed (also in the description of pull request 18):
   boot for "emitted_finished" and compare it with the count before the
   first scenario: a crash of packagekitd caused by something else than
   Emporium during the run would be counted too.
+
+### First run on the VM (18 Dec.)
+
+Facts given by the owner (18 Dec.; not checked again by this session, which
+cannot reach the VM):
+
+- Host NixOS, VBoxManage 7.2.22r175245, VM `Mageia-kde`, snapshot
+  `recette-base-2`, the tool of `91de8b9`. Command, 18 Dec. 2026 14:10
+  (Paris time): `bash tools/vm-acceptance.sh --branch claude/vm-acceptance
+  pages-light password-install-remove`. Its `events.txt`, whole:
+
+  ```
+  14:10:04 Report and logs: /home/vertours/emporium-vm-acceptance/20261218-141004-claude-vm-acceptance
+  14:10:04 ==> Restoring the snapshot "recette-base-2" and starting the VM
+  14:10:18 ==> Waiting for the guest additions (guestcontrol)
+  14:10:18 guestcontrol answers after 0 s (uid 100010001000, tree /home/vertours/Emporium)
+  14:10:18 ==> Waiting for the Plasma session and its polkit agent
+  14:10:19 session c2: Type=wayland Active=yes
+  14:14:45 Powering the VM off
+  ```
+
+- The owner pressed Ctrl-C at 14:14. The trap worked: the VM powered off,
+  the report and the archive written, every verdict "non joué". The
+  terminal also said "Note: the password is short (3 characters)".
+- The wrong uid made `XDG_RUNTIME_DIR` and `DBUS_SESSION_BUS_ADDRESS` of
+  `GUEST_ENV` wrong, and `pgrep -u 100010001000 -f
+  polkit-kde-authentication-agent-1` failed: the tool waited 300 s
+  (`EMPORIUM_VM_BOOT_TIMEOUT`) for an agent that runs.
+- `sudo -n true` passed in that run: the stage after it ("Waiting for the
+  Plasma session") started. The sudoers file of the snapshot is
+  `/etc/sudoers.d/zz-recette`, not `90-recette` as the header of the tool
+  and the brief said: the VM also has a file `vertours` (a rule with the
+  password), which sorts after `90-recette`.
+- Diagnosis of the owner right after (14:16, same VM, same snapshot), a
+  script of its own: restore, `startvm`, a loop of `guestcontrol run --
+  /bin/true` until it answers, then 6 calls `VBoxManage guestcontrol
+  Mageia-kde run --username vertours --passwordfile F --timeout 30000 --
+  …`, the output in a file, the standard input the terminal (not
+  `/dev/null`). Exact outputs (`od -c`):
+  1. `/usr/bin/id -u`: "1000\n", code 0;
+  2. the same, a second time: "1000\n";
+  3. `/bin/bash -c 'id -u'`: "1000\n";
+  4. `/bin/echo avant -u apres`: "avant -u apres\n" (the argument `-u`
+     passes intact);
+  5. `/usr/bin/getent passwd vertours`:
+     "vertours:x:1000:1000:VertOurs:/home/vertours:/bin/bash\n";
+  6. `/bin/bash -c 'pgrep -a -u "$(id -u)" -f
+     polkit-kde-authentication-agent-1'`: "1982
+     /usr/libexec/polkit-kde-authentication-agent-1\n", code 0.
+
+  So VBoxManage, the guest additions, the uid (1000) and the agent of
+  Plasma are fine.
+- What differed in the tool: its very first guestcontrol call was
+  `/usr/bin/id -u`, right after `startvm` (the snapshot was taken with the
+  VM on: the VM resumes in 14 s), with `< /dev/null`, and `GUEST_UID=$(tr
+  -dc '0-9' < "$TMP/id")` (line 881 of `91de8b9`) gave 100010001000. Two
+  explanations, neither proved: the output of that first call repeated
+  three times ("1000" three times), or `id` run without `-u`
+  (`uid=1000(…) gid=1000(…) groupes=1000(…)`: the same digits). The owner
+  read VBoxManage at tag v7.2.22 (`VBoxManageGuestCtrl.cpp`, `run`;
+  `src/VBox/Runtime/common/misc/getopt.cpp`): it honours `--`, nothing
+  there explains a lost argument. The owner's brief: do not search the
+  cause further; make the tool safe in both cases, and make it show the
+  raw output, so that the next run gives it.
+
+What changed (tuning 1, commit `d5134ee`, `tools/vm-acceptance.sh` and
+`tools/tests/vm-acceptance-mock.sh` only; the helper of the guest and its
+protocol, 1, are unchanged):
+
+- A value read in the VM is taken only from an output of exactly one line
+  (its line feed or not, 1 KiB at most, no NUL byte) in the expected form
+  (`one_line`), never by keeping some characters of the whole output:
+  - guestcontrol is first waited for with `/bin/true`; `events.txt` gets
+    its first answer, escaped;
+  - then `id -u`, up to 5 times, 2 s apart: accepted only as one line
+    `^[0-9]{1,10}$` that is also the third field of the one line of
+    `getent passwd vertours` that starts with `vertours:`; the home is the
+    sixth field of that line. Every try of `id -u` goes to `events.txt`,
+    escaped ("id -u, try N: code C, output "…" (N bytes)"), and the reason
+    of a refusal; after 5 refusals the run stops, with the raw outputs of
+    `id -u` and `getent` in the reason of the stop (`events.txt`, the
+    terminal and the report: "Arrêté pendant « The uid and the home of
+    vertours in the VM »"), the VM powered off by the trap. A stage of its
+    own: "The uid and the home of vertours in the VM";
+  - the session: `loginctl show-user vertours --property=Display --value`
+    (one line `^[A-Za-z0-9]{1,32}$`), then `Type` and `Active`, one
+    property a call with `--value`, each one line; the stop after 300 s
+    gives the last answers, escaped;
+  - the keyboard: one line of layouts from `kreadconfig6`, or the one line
+    "X11 Layout:" of `localectl status`; otherwise "unknown" (with a
+    password that is not neutral, the run stops, as before);
+  - the commit checked out (`git log -1`), the version of the helper, the
+    line `STATE …` of each `poll` (a poll whose first line is not one is a
+    failed read: 5 in a row make the scenario KO, the log of that answer
+    is not taken), the answers of the checks of the host (one line `yes`,
+    `yes (after N s)` or `no`; anything else is a MISMATCH with the raw
+    answer), and the counts of `emitted_finished` (one line, a number;
+    otherwise not counted, and said).
+  - The raw output is written as in C, on one line: `\n` a line feed,
+    `\xHH` a byte that is not printable ASCII, the first 160 bytes, and
+    the size (`escaped`). The brief suggested `od -c | head -n 4`: one
+    line said the same and fits a line of `events.txt`.
+- The search for the password (`LEAK_GREP`): from 8 characters, as before
+  (`grep -F`, even inside a word); under 8, as a whole word (`grep -w -F`,
+  `LC_ALL=C`: not preceded or followed by a letter, a digit or `_`), in
+  the files written and in the report. For the report, a short password is
+  searched in its text without the pictures (as before), without its head
+  (the style: "top", "font", "border") and without its tags ("pre", "src",
+  "code"), the escaped characters read back (`report_text`): every value
+  inside a tag is also in the text. The report says which search was made
+  ("Mot de passe cherché dans les fichiers écrits et dans ce rapport :
+  comme mot entier …" or "partout, même au milieu d'un mot"); the length is
+  only printed in the terminal, as before. The proposal of the brief, kept
+  as it was; nothing simpler and as safe was found.
+- The sudoers file: `/etc/sudoers.d/zz-recette` in the header of the tool
+  and in its message when `sudo -n true` fails, with the reason: sudoers(5)
+  (www.sudo.ws/docs/man/sudoers.man/, read on 18 Dec.): "Files are parsed
+  in sorted lexical order", "Where there are multiple matches, the last
+  match is used", and `@includedir` skips "file names that end in '~' or
+  contain a '.' character".
+- `tools/tests/vm-acceptance-mock.sh`: 3 cases more (11): `id -u` that
+  prints "1000\n1000\n1000\n" the first time and "1000\n" after (the tool
+  reads 1000 on the second try, gives `/run/user/1000` to the VM, goes to
+  the report with code 0, and `events.txt` has the first output escaped);
+  `id -u` that always prints the whole line of `id` (stopped after 5
+  tries, the raw output in `events.txt` and in the report, nothing checked
+  out or built, the VM powered off); a password of 3 letters (`kfj`) inside
+  a word of a log (`unkfjed`: the log is kept, the report says "comme mot
+  entier") and alone in a log (deleted, and said). The fake `loginctl`
+  answers both forms (several `--property`, with or without `--value`), as
+  the real one.
+
+Decisions made alone (the session works without anyone to ask):
+
+- `getent passwd` is read again at each try of `id -u`: a getent that
+  answers badly once does not stop the run either.
+- `Type` and `Active` of the session: one call each with `--value`
+  (loginctl(1), freedesktop.org, systemd 263, read on 18 Dec.: "When
+  showing session/user/seat properties, only print the value, and skip the
+  property name and "="", added in version 230; `--value` with
+  `show-user` worked in the owner's run). Two values in one call would be
+  two lines in an order the page does not give.
+- A short password that is a common word ("les", "run", "yes") may still
+  be found in a log or in the French text of the report by chance: the
+  file, or the report, is deleted, and the terminal says so; no attempt to
+  tell the report's own words from a leak.
+- The checks of the host and the counts are not retried when their output
+  is not one line: they are reported (MISMATCH, "not counted") with the
+  raw output; only the uid is retried, as the brief asked.
+
+Checked in this session (session's machine, Ubuntu 24.04, GNU bash, GNU
+grep 3.11, coreutils):
+
+- `shellcheck tools/*.sh tools/tests/*.sh` and `shellcheck -x
+  tools/vm-acceptance.sh tools/tests/vm-acceptance-mock.sh` (shellcheck
+  0.11.0, from `shellcheck-py==0.11.0.1` of `.github/requirements-ci.txt`,
+  in a virtualenv): code 0.
+- `tools/tests/vm-acceptance-mock.sh` on `d5134ee`: "all cases passed",
+  11 cases, 90 checks, code 0.
+- The same test against the script of `91de8b9` (a worktree of `91de8b9`,
+  the test of `d5134ee` copied into it): code 1, 11 failures, all in the
+  new checks: the report does not say how the password was searched; the
+  log with `unkfjed` deleted, and the report says a file was deleted, and
+  not "comme mot entier"; no raw output of the first try, the uid not 1000,
+  not `/run/user/1000`; with the whole line of `id`, not stopped (code 0),
+  no 5 tries in `events.txt`, no raw output in the report, the build
+  started. The 8 old cases pass there. So the new cases can fail.
+- By hand against the fake VBoxManage (the two `id` cases), `events.txt`
+  has: `id -u, try 1: code 0, output "1000\n1000\n1000\n" (15 bytes)`,
+  `not accepted: not one line of digits`, `id -u, try 2: code 0, output
+  "1000\n" (5 bytes)`, `uid 1000 (the same in getent passwd), home
+  /home/vertours, tree /home/vertours/Emporium`; and with the whole line,
+  5 tries, then "STOPPED during … the uid of vertours could not be read in
+  the VM (5 tries): id -u printed "uid=1000(vertours) gid=1000(vertours)
+  groupes=1000(vertours),10(wheel)\n" (71 bytes), getent passwd …".
+- `grep -w -F` (GNU grep 3.11, `LC_ALL=C`) with the pattern `kfj`: found
+  in "says: kfj", "a-kfj-b", and "xkfj kfj" (grep tries the next
+  occurrence on the line); not in "unkfjed", "kfj_x", "kfjkfj", "Kfj".
+- `tools/check-copyright.sh` (after `git fetch origin tag v6.5.6`):
+  "Copyright lines: OK".
+- Not run in this session: `tools/check.sh` in full (it needs the
+  `mageia:10` container and a build); the job `check` of the CI runs it,
+  with the fake VBoxManage as its first step: the description of pull
+  request 18. Not run: anything in the VM; the cause of 100010001000 is
+  still not known.
+
+Found, not fixed:
+
+- A short password typed right after other text of a field (one word with
+  it) is not found by the search as a whole word: the limit of the choice,
+  said in the report.
+- From 8 characters, the report is searched as written: a password that
+  holds `&`, `<`, `>` or `"` and reaches the report only through a message
+  of the tool (the reason of a stop) is escaped there and not found. The
+  files are searched as they are, before the report.
+- A log of a scenario whose answer to `poll` came back several times would
+  be appended several times: the logs are journals, read line by line, not
+  values; not protected.
+
+What the owner runs next (second short run, on NixOS, in the clone of
+Emporium, after `git pull`): `bash tools/vm-acceptance.sh --branch
+claude/vm-acceptance pages-light password-install-remove`, then give the
+archive back to a session. In `events.txt`: "its first answer
+(/bin/true)" and "id -u, try 1" give the raw outputs.
 
 ## Hygiene (VertOurs)
 
