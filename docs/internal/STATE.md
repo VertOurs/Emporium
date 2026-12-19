@@ -10,6 +10,16 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
+- **First-launch refresh lot: point in progress: 1** (the test that fails
+  on `Main`). Branch `claude/first-launch-refresh`, from `origin/Main` at
+  `310d99f07` (19 Dec., pull request 18, the VM acceptance tool, merged:
+  `gh api repos/VertOurs/Emporium/pulls/18`, `merged: true`, 19 Dec. 14:18
+  UTC; no other pull request open into `Main`), pull request into `Main`,
+  never merged by an agent, no rebase, no force push. The defect: the
+  window "Problème de mises à jour" ("Did not receive a reply") and an
+  empty Installed page while packagekitd downloads the lists (the known
+  defect below). Details: "First-launch refresh lot" below.
+
 - **VM acceptance tool: tuning 4 done (19 Dec., the commits after
   `5a9b116`), from the second full run in the VM (19 Dec. 12:20 to 12:51,
   `5a9b116`, snapshot `recette-base-3`): the screen stayed on, 5 scenarios
@@ -218,6 +228,14 @@ proves it, or says "not verified".
   scenarios since lot 13), `tools/check-cpp.sh` after a change of C++, and, as the CI
   does, `tools/check.sh --sanitizers` and `--coverage` (`CONTRIBUTING.md`,
   "Checks before a pull request").
+
+## First-launch refresh lot
+
+Brief of 19 Dec.: no error window and a filled Installed page while
+packagekitd is busy with a refresh that downloads, whoever started it; the
+button "Logiciels non libres et codecs" turns the 4 repositories on. In
+progress; the facts, the choice and the proofs come here as each point is
+done.
 
 ## VM acceptance tool
 
