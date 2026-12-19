@@ -61,8 +61,12 @@ Item {
     // The window "Update Issue" of SoukWindow.qml, once found (watchWindows())
     property var messagesSheet: null
     property int searches: 0
-    // The ResourcesUpdatesModel of the Updates page, when it is the current page
-    readonly property var updatesBackend: host.appRoot?.pageStack?.currentItem?.updateModel?.backend ?? null
+    // The ResourcesUpdatesModel of the Updates page, when it is the current page. Read
+    // once the page is there, not bound: UpdateModel.backend has no signal of change
+    // (a binding on it is a warning of Qt in the log)
+    readonly property var updateModel: host.appRoot?.pageStack?.currentItem?.updateModel ?? null
+    property var updatesBackend: null
+    onUpdateModelChanged: host.updatesBackend = host.updateModel?.backend ?? null
 
     // A step that was given an answer failed with a script error
     signal failed(string what)
