@@ -10,17 +10,25 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **README lot: last point done: 3; next: the end of the lot.** Branch
-  `claude/readme-v1`, from `origin/Main` at `796a34f0a` (19 Dec., pull
-  request 19, the first-launch refresh lot, merged: "fix: keep Emporium
-  usable while PackageKit refreshes its lists (#19)"), pull request 20
-  into `Main`, "docs: show real screenshots from a Mageia 10 VM in the
-  README", never merged by an agent, no rebase, no force push. The owner's decision of 15 Dec.: before
-  V1, a finished README with real screenshots of the owner's Mageia 10 VM
-  instead of the pictures of the bench. Points: 1, the start; 2, the
-  screenshots (read from the branch `readme-captures`, cropped, made
-  lighter, under `docs/screenshots/readme/`); 3, the text of the README.
-  Details and proofs: "README lot" below.
+- **README lot: last point done: 3, the last one; no point in
+  progress.** Branch `claude/readme-v1`, from `origin/Main` at
+  `796a34f0a` (19 Dec., pull request 19, the first-launch refresh lot,
+  merged: "fix: keep Emporium usable while PackageKit refreshes its lists
+  (#19)"), pull request 20 into `Main`, "docs: show real screenshots from
+  a Mageia 10 VM in the README", never merged by an agent, no rebase, no
+  force push. The owner's decision of 15 Dec.: before V1, a finished
+  README with real screenshots of the owner's Mageia 10 VM instead of the
+  pictures of the bench. Points: 1, the start; 2, the screenshots (read
+  from the branch `readme-captures`, cropped, made lighter, under
+  `docs/screenshots/readme/`); 3, the text of the README. Details and
+  proofs: "README lot" below.
+- README lot, what is left to the owner: "README acceptance test" below
+  (look at the README of the branch on github.com; no VM), then read and
+  merge pull request 20. After the merge, the branch `readme-captures`
+  can be deleted (this lot only read it). Kept aside: the two pictures of
+  the About page (person names other than VertOurs). "Found, not fixed":
+  "End of the README lot" below. The CI of the last commit: the
+  description of pull request 20.
 
 - **First-launch refresh lot: last point done: 3, the last one; no point
   in progress.** Branch `claude/first-launch-refresh`, from `origin/Main`
@@ -451,6 +459,69 @@ In English (rule 20). What changed, and what each line rests on:
   a missing file, a missing picture and a missing anchor: the three are
   reported, exit code 1. The pictures of the bench are all kept:
   `tools/check.sh` renders them.
+
+### End of the README lot
+
+- Commits of the branch: `5f276b7f4` (point 1), `b36be2755` (point 2),
+  `4bc8bc476` (point 3), then this end. Before each one,
+  `tools/check.sh` in the container ("All checks passed";
+  `--screenshots` before point 2). The CI of the last commit: the
+  description of pull request 20.
+- The checks of `Main` at `796a34f0a`, read again at the end (`gh api
+  repos/VertOurs/Emporium/commits/796a34f0a…/check-runs`): at 21:35
+  UTC, `lint`, `check`, `coverage` and the three `Analyze` success;
+  `real` and `sanitizers` still running, so no `test` yet. Read again
+  with the checks of this pull request: its description.
+- Found, not fixed (not in the scope of this lot):
+  1. Explore in the VM, which has no Flathub (known from the owner's
+     acceptance test of 19 Dec., brief of this lot): in the "Mageia
+     Selection", Firefox and Thunderbird show under the names of their RPM
+     packages ("firefox", "thunderbird"), which have no AppStream
+     metadata, and Thunderbird with the generic icon (`PackageAliases.h`;
+     the brief names "lot 13, point 6", which is not the numbering of the
+     sections of lot 13 below). Kept as it is in `explore-light.png` and
+     `explore-dark.png`: it is the state of `Main`.
+  2. Sources in the VM: under Flathub, off, a line "-" shows a switch and
+     a "View Applications" button, both greyed (`sources-light.png`,
+     `sources-dark.png`). Kept as it is: the state of `Main`.
+  3. Installed in Breeze Dark: the icon of Cantarell ("Aa") is black on
+     the dark background and can hardly be seen (`installed-dark.png`).
+  4. Updates: the picture of the VM shows the new version of rootcerts
+     alone, not "old → new" as CHANGELOG "Changed" (Updates page, lot 14)
+     says. Probable cause, not verified: the column is 14 grid units wide
+     (`SoukUpdatesPage.qml`) and `AbstractResource::upgradeText()` gives
+     its short form, the new version alone, when "old → new" does not fit
+     the long versions of Mageia.
+  5. The About page says "Licence GPL v2" (`05-about-*.png`):
+     `KAboutLicense::GPL` in `discover/main.cpp`, as in `v6.5.6`; the
+     files of Emporium say GPL-2.0-only OR GPL-3.0-only.
+  6. Stale sentences seen in passing:
+     - `CHANGELOG.md`, `### Unchanged`: "The Installed, Settings (sources)
+       and About pages, and the search results list": the Installed,
+       Sources and About pages have changed since (see "Changed").
+     - `CHANGELOG.md`, "Changed": "Keyboard Shortcuts (Ctrl+Alt+,, a
+       dialog listing them)": a page since lot 14, point 10.
+     - `CHANGELOG.md`, "Removed": the lines from "Flatpak is the preferred
+       source of a new installation" to "The search field shows the search
+       of the current page" are not removals.
+     - `ROADMAP.md`, "Où on en est" (17 Dec.): lot 14 "dans la demande de
+       fusion 16 … à relire et à fusionner": merged since (`3f1aae1d3`,
+       then `778ca77b9`); "Dépôt et publication": "Hygiène du dépôt :
+       faite, demande de fusion 17, à relire et à fusionner": merged
+       (`c805c3c85`).
+     - This "Reprise" block: the first-launch refresh lot and the VM
+       acceptance tool still say "read and merge pull request 19" and
+       "18", and "pull request 19, not merged yet": both are merged
+       (`796a34f0a`, `310d99f07`).
+  7. The 8 pictures `tasks-*` of the bench, known since the hygiene lot,
+     are not touched.
+
+### README acceptance test
+
+Open the branch `claude/readme-v1` on github.com (or pull request 20,
+"Files changed", `README.md`, "View file") and look at the README: the
+picture at the top, the block "More screenshots" opened, every picture
+shown and sharp, the text true to what you know of `Main`. No VM.
 
 ## First-launch refresh lot
 
