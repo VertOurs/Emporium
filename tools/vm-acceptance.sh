@@ -764,18 +764,20 @@ run_scenario() {
 # The verdict of one scenario: OK, KO, or JUGER (the checks pass and a
 # picture is to be judged by a person)
 # The crashes already given to a scenario ("time pid"), the scenarios played
-# in order, and the start of each one (clock of the VM, from after.txt)
+# in order, and the start and the end of each one (the start of Emporium and
+# the end of its checks, clock of the VM, the line WINDOW of after.txt)
 declare -A CRASH_SEEN=()
 declare -A SCENARIO_START=()
+declare -A SCENARIO_END=()
 PLAYED=()
 # attribute_crashes FILE CURRENT: the lines "CRASH <time> <pid> <signal>
 # <program>" of FILE (the helper, crash_list) not seen yet, each one written
-# to crashes.txt of the scenario whose start is the last one before the time
-# of the crash. A crash written in the journal after the checks of its own
-# scenario (the first full run, 18 Dec.) is found by the next ones and goes
-# back to its scenario, which becomes KO. Before the first scenario: in
-# events.txt only. CURRENT ("" at the end): the scenario that gets the
-# crashes when its start is not known.
+# to crashes.txt of the scenario that ran at the time of the crash. A crash
+# written in the journal after the checks of its own scenario (the first
+# full run, 18 Dec.) is found by the next ones and goes back to its
+# scenario, which becomes KO. Before the first scenario, or between two
+# (a starting state): in events.txt only. CURRENT ("" at the end): the
+# scenario that gets the crashes when its window is not known.
 attribute_crashes() {
     local file=$1 current=$2 line time pid signal program owner name dir when
     while IFS= read -r line; do
@@ -790,11 +792,13 @@ attribute_crashes() {
             owner=$current
         else
             for name in "${PLAYED[@]}"; do
-                if [ -n "${SCENARIO_START[$name]:-}" ] && [ "${SCENARIO_START[$name]}" -le "$time" ]; then owner=$name; fi
+                if [ -n "${SCENARIO_START[$name]:-}" ] && [ "${SCENARIO_START[$name]}" -le "$time" ] && [ "$time" -le "${SCENARIO_END[$name]}" ]; then
+                    owner=$name
+                fi
             done
         fi
         if [ -z "$owner" ]; then
-            log "  crash before the first scenario, not counted: $program (pid $pid, $signal) at $when"
+            log "  crash outside the scenarios (before the first one, or in a starting state), not counted: $program (pid $pid, $signal) at $when"
             continue
         fi
         dir=$(scenario_dir "$owner")
@@ -854,6 +858,7 @@ judge() {
     window=$(grep -a -E -x 'WINDOW [0-9]{1,12} [0-9]{1,12}' "$SDIR/after.txt" 2> /dev/null | head -n 2 || true)
     if [[ $window =~ ^WINDOW\ ([0-9]+)\ ([0-9]+)$ ]]; then
         SCENARIO_START[$SCENARIO]=${BASH_REMATCH[1]}
+        SCENARIO_END[$SCENARIO]=${BASH_REMATCH[2]}
     else
         log "  after.txt has not one line WINDOW: the new crashes are given to $SCENARIO"
     fi

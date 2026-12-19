@@ -10,8 +10,8 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **VM acceptance tool: tuning 3 done (19 Dec., code in `1a7a055` and
-  `84ae260`); the first full run in the VM (18 Dec. evening) is not valid:
+- **VM acceptance tool: tuning 3 done (19 Dec., code in `1a7a055`,
+  `84ae260` and the commit after `7441845`); the first full run in the VM (18 Dec. evening) is not valid:
   Plasma locked the screen 5 minutes after the start; details under "VM
   acceptance tool", "First full run on the VM (18 Dec.)" below.** Branch
   `claude/vm-acceptance`, from `origin/Main` at `c805c3c85` (17 Dec., pull
@@ -23,7 +23,7 @@ proves it, or says "not verified".
   (`tools/check-real.sh --vm`, 19 Dec., tree of `84ae260`: 11 passed), and
   the script itself passes against a fake VBoxManage
   (`tools/tests/vm-acceptance-mock.sh`, a step of `tools/check.sh`: 25 runs
-  of the tool, 182 checks, since tuning 3).
+  of the tool, 183 checks, since tuning 3).
 - Tuning 3 (19 Dec.), from the first full run: the screen of the VM kept on
   and unlocked at every run (kwriteconfig6, read back, then `configure` and
   `refreshStatus`; a failure stops the run); LockedHint read before every
@@ -1102,7 +1102,8 @@ copied:
   `ResourcesUpdatesModel.passiveMessage`. `UpdateModel.backend` has no
   signal of change (`libdiscover/UpdateModel/UpdateModel.h`).
 
-What changed (tuning 3, commits `1a7a055` and `84ae260`; files of `tools/`
+What changed (tuning 3, commits `1a7a055`, `84ae260` and the one after
+`7441845`, which ends the window of a scenario with its checks; files of `tools/`
 and `tools/tests/vm/` only, nothing of the program; protocol 2 between the
 host and the helper):
 
@@ -1185,14 +1186,16 @@ host and the helper):
    (sudo), one line "CRASH <time of the crash> <pid> <signal> <program>",
    after waiting (2 minutes at most) for the services
    `systemd-coredump@*` still at work; and "WINDOW <start> <now>" of the
-   scenario. The host gives each crash not seen yet to the scenario whose
-   start is the last one before the time of the crash: the current one
-   (reason "plantage pendant le scénario (heure du plantage) : …"), or an
-   earlier one, which becomes KO ("trouvé après ses vérifications"); before
-   the first scenario: `events.txt` only. A stage after the last scenario
-   reads the crashes once more.
+   scenario (the start of Emporium, the end of its checks). The host gives
+   each crash not seen yet to the scenario whose window holds the time of
+   the crash: the current one (reason "plantage pendant le scénario (heure
+   du plantage) : …"), or an earlier one, which becomes KO ("trouvé après
+   ses vérifications"); before the first scenario or between two (a
+   starting state, a colour scheme): `events.txt` only ("crash outside the
+   scenarios … not counted"). A stage after the last scenario reads the
+   crashes once more.
 7. `tools/tests/vm-acceptance-mock.sh`: 25 runs of the tool (15 before),
-   182 checks. New: in the full run, the three values written and read
+   183 checks. New: in the full run, the three values written and read
    back, `configure` then `refreshStatus` on their service and object, the
    screen before the keyboard and the fetch, LockedHint read 5 times (the
    screen stage, 2 scenarios, 2 passwords); `busctl` fails, and a value that
@@ -1204,7 +1207,8 @@ host and the helper):
    (Emporium not started for `updates-applet`, KO with the reason in
    French) and 0 (it runs); an error shown (KO, its text, the picture
    marked); a crash of the first scenario that reaches the journal at the
-   checks of the second (given back to the first, KO, the second not KO);
+   checks of the second (given back to the first, KO, the second not KO),
+   and one between the two (said, counted for none);
    the colour scheme that cannot be applied (its error in `events.txt`) and
    the fallback to BreezeLight (said). The fake has a clock of the VM of
    its own (1000 s a scenario), so that the windows of the scenarios are
@@ -1269,6 +1273,14 @@ bash 5.2; and the bench below):
   the script of `cd4abbe` (a worktree, the new test copied into it, the
   fake answering protocol 1): code 1, 32 failures, all in the new checks;
   the old cases pass. So the new cases can fail.
+- Then a crash between two scenarios (in a starting state) was still given
+  to the scenario before it: the window of a scenario now ends with its
+  checks (the commit after `7441845`). The test, with a second crash of the
+  fake between the two scenarios: 183 checks, code 0; the same test against
+  the script of `7441845` (a worktree): code 1, one failure, "a crash
+  between two scenarios is not handled as such". `tools/check.sh
+  --no-build` on the bench with it: "All checks passed"; `shellcheck`, both
+  forms: code 0.
 - `tools/check-real.sh --vm` (root, user `ci`): on the tree of `1a7a055`,
   9 passed, 2 failed: `vm-updates-applet` (Qt printed "depends on
   non-bindable properties" for the binding of `VmHost.qml` on

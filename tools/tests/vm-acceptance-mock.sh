@@ -276,8 +276,9 @@ case $1 in
                     printf '== packagekitd: assertion emitted_finished since the start of the boot\n0\n'
                     # MOCK_CRASH=late: packagekitd crashed during the first scenario, and its
                     # entry reaches the journal only after the checks of that scenario
+                    # and one between the two scenarios (a starting state), counted for none
                     if [ "${MOCK_CRASH:-}" = late ] && [ "$(cat "$dir/start-time")" = 1700002000 ]; then
-                        echo "CRASH 1700001050 4242 SIGABRT /usr/libexec/packagekitd" >> "$state/crashes"
+                        printf '%s\n' "CRASH 1700001050 4242 SIGABRT /usr/libexec/packagekitd" "CRASH 1700001950 4343 SIGSEGV /usr/libexec/packagekitd" >> "$state/crashes"
                     fi
                     printf '== crashes of the boot (time of the crash, systemd-coredump)\n'
                     cat "$state/crashes" 2> /dev/null
@@ -603,7 +604,13 @@ report=$(report_of)
 events=$(find "$CASE_DIR/out" -name events.txt | head -n 1)
 if grep -q 'crash of /usr/libexec/packagekitd (pid 4242, SIGABRT) at .*: scenario pages-light' "$events"; then pass "the crash is given to the scenario of its time"; else fail "the crash is not given to pages-light"; fi
 if [ -n "$report" ] && grep -q 'id="pages-light">pages-light : KO' "$report" && grep -q 'trouvé après ses vérifications' "$report"; then pass "pages-light is KO, said so"; else fail "pages-light is not KO for the crash"; fi
-if grep -q 'id="password-cancel">password-cancel : KO' "$report"; then fail "password-cancel is KO although the crash is not its own"; else pass "password-cancel is not KO for it"; fi
+if grep -q 'id="password-cancel">password-cancel : KO' "$report"; then fail "password-cancel is KO although the crashes are not its own"; else pass "password-cancel is not KO for them"; fi
+if grep -q 'crash outside the scenarios (before the first one, or in a starting state), not counted: /usr/libexec/packagekitd (pid 4343' "$events" \
+    && ! grep -q 'pid 4343, SIGSEGV) at .*: scenario' "$events"; then
+    pass "a crash between two scenarios is said and counted for none"
+else
+    fail "a crash between two scenarios is not handled as such"
+fi
 
 echo "==> The colour scheme of the start cannot be applied again after pages-dark"
 run theme MOCK_THEME_FAIL=1 -- pages-dark
