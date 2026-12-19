@@ -4,7 +4,9 @@
  *   SPDX-License-Identifier: LGPL-2.0-or-later
  */
 
+import QtQml.Models
 import QtQuick
+import org.kde.discover as Discover
 
 /*
  * What a scenario of tools/tests/vm/ asks the host (tools/vm-acceptance.sh in
@@ -17,10 +19,27 @@ import QtQuick
  *                                    open, type the password, or press Escape
  *   vm: HOST: <check>                a check only the host can make
  *
- * Two lines tell the host what to expect, without an answer:
+ * Three lines tell the host something, without an answer:
  *
  *   vm: WINDOWS: <min>-<max>         password windows of the gesture
  *   vm: JUDGE: <text>                what a person judges on the pictures
+ *   vm: ERROR: <text>                an error message Emporium showed
+ *
+ * The error messages (first full run in the VM, 18 Dec.: the window "Update
+ * Issue" of Emporium over the pages, and a scenario that still said PASS).
+ * This file is the code that every scenario of tools/tests/vm/ shares
+ * (VmScenario.qml has one, group-nonfree.qml too), so it watches them for
+ * all: what feeds the window "Update Issue" of SoukWindow.qml
+ * (ResourcesModel.passiveMessage, Transaction.passiveMessage, unableToFind
+ * of the program), the error dialog of a transaction (distroErrorMessage),
+ * the error page (openErrorPage) and the sheet of the Updates page
+ * (ResourcesUpdatesModel.passiveMessage, SoukUpdatesPage.qml). Each one is a
+ * line "vm: ERROR:" and a failed check of the verdict of the scenario
+ * ("Emporium showed an error: <text>"): the scenario cannot say PASS. A
+ * window already open when the script starts is found by looking at the
+ * window itself. A picture asked for while such a window is open is
+ * "vm: SHOT: <name> sheet": the report marks it (not for the README).
+ * Nothing here closes or hides a window, nothing changes the program.
  *
  * The answer of request number n is one word in the file
  * build-vm-acceptance/ack/<n> of the tree, written by the host (the user of
@@ -34,6 +53,16 @@ Item {
     property double startedAt: Date.now()
     property int requests: 0
     readonly property url ackDirectory: Qt.resolvedUrl("../../../build-vm-acceptance/ack/")
+
+    // The window of the program: the scenario that holds this host has it (set from C++)
+    readonly property var appRoot: host.parent?.appRoot ?? null
+    // The error messages shown, as written in the lines "vm: ERROR:"
+    property var errors: []
+    // The window "Update Issue" of SoukWindow.qml, once found (watchWindows())
+    property var messagesSheet: null
+    property int searches: 0
+    // The ResourcesUpdatesModel of the Updates page, when it is the current page
+    readonly property var updatesBackend: host.appRoot?.pageStack?.currentItem?.updateModel?.backend ?? null
 
     // A step that was given an answer failed with a script error
     signal failed(string what)
@@ -58,7 +87,169 @@ Item {
     }
 
     function shot(name: string, then: var): void {
-        host.ask("SHOT: " + name, then);
+        host.ask("SHOT: " + name + (host.errorWindowOpen() ? " sheet" : ""), then);
+    }
+
+    // --- The error messages of Emporium ---------------------------------------------
+
+    // The text of a message on one line, without markup, 300 characters at most
+    function plain(text: var): string {
+        return String(text ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 300);
+    }
+
+    function recordError(where: string, text: var): void {
+        const message = `${where}: ${host.plain(text) || "(no text)"}`;
+        host.errors = host.errors.concat([message]);
+        console.log("vm:", "ERROR:", message);
+        const verdict = host.findObject(host.parent, object => object !== host.parent && typeof object.check === "function"
+                                        && typeof object.end === "function" && object.tag !== undefined, 2);
+        if (verdict) {
+            verdict.check(false, `Emporium showed an error: ${message}`);
+        } else {
+            host.say(`MISMATCH: Emporium showed an error: ${message} (the verdict of the scenario was not found)`);
+        }
+    }
+
+    // findObject(start, accept, depth): the first object under start (its
+    // children, and its resources, where a Popup declared in an item is kept)
+    // that accept() takes; depth levels at most, 50000 objects at most
+    function findObject(start: var, accept: var, depth: int): var {
+        const stack = start ? [[start, 0]] : [];
+        let visited = 0;
+        while (stack.length > 0 && visited < 50000) {
+            const [object, level] = stack.pop();
+            visited++;
+            try {
+                if (accept(object)) {
+                    return object;
+                }
+            } catch (error) {
+                // an object that cannot be read is not the one searched
+            }
+            if (level >= depth) {
+                continue;
+            }
+            for (const list of [object.children, object.resources]) {
+                if (!list) {
+                    continue;
+                }
+                for (let i = 0; i < list.length; i++) {
+                    stack.push([list[i], level + 1]);
+                }
+            }
+        }
+        return null;
+    }
+
+    function topItem(): var {
+        let item = host.appRoot?.contentItem ?? null;
+        while (item?.parent) {
+            item = item.parent;
+        }
+        return item;
+    }
+
+    // The sheet of the errors of the Updates page (SoukUpdatesPage.qml), when it is the current page
+    function updatesSheet(): var {
+        const page = host.appRoot?.pageStack?.currentItem ?? null;
+        if (!page || page.updateModel === undefined) {
+            return null;
+        }
+        return host.findObject(page, object => typeof object.errorMessage === "string" && typeof object.visible === "boolean", 40);
+    }
+
+    // Whether an error window of Emporium is open now. When the window
+    // "Update Issue" was not found, one shown during the scenario counts as
+    // still open: no scenario closes it.
+    function errorWindowOpen(): bool {
+        if (host.messagesSheet?.visible || host.updatesSheet()?.visible) {
+            return true;
+        }
+        return host.messagesSheet === null && host.errors.length > 0;
+    }
+
+    // The texts the window "Update Issue" shows: the property "message" of its rows
+    function sheetTexts(): var {
+        const texts = [];
+        const content = host.messagesSheet?.contentItem ?? null;
+        host.findObject(content, object => {
+            if (typeof object.message === "string" && object.message.length > 0) {
+                texts.push(host.plain(object.message));
+            }
+            return false;
+        }, 40);
+        return texts;
+    }
+
+    function watchWindows(): void {
+        if (!host.appRoot) {
+            return;
+        }
+        if (!host.messagesSheet && host.searches < 30) {
+            host.searches++;
+            host.messagesSheet = host.findObject(host.topItem(), object => typeof object.showTechnicalDetails === "boolean"
+                                                 && typeof object.addMessage === "function", 200);
+            if (host.messagesSheet) {
+                host.say(`the window "Update Issue" of Emporium is found (search ${host.searches}), open: ${host.messagesSheet.visible}`);
+            } else if (host.searches === 30) {
+                host.say("NOT found: the window \"Update Issue\" of Emporium (an error shown counts as open until the end)");
+            }
+        }
+        // A window opened by a message sent before this script was there
+        if (host.errors.length === 0 && host.messagesSheet?.visible) {
+            const texts = host.sheetTexts();
+            host.recordError("Update Issue (open before the script)", texts.length > 0 ? texts.join(" | ") : "its text was not read");
+        }
+    }
+
+    Timer {
+        interval: 2000
+        repeat: true
+        running: true
+        onTriggered: host.watchWindows()
+    }
+
+    Connections {
+        target: Discover.ResourcesModel
+        function onPassiveMessage(message: string): void {
+            host.recordError("Update Issue", message);
+        }
+    }
+
+    Connections {
+        target: app
+        ignoreUnknownSignals: true
+        function onUnableToFind(resid: string): void {
+            host.recordError("Update Issue", `Unable to find resource: ${resid}`);
+        }
+        function onOpenErrorPage(errorMessage, errorExplanation, buttonText, buttonIcon, buttonUrl): void {
+            host.recordError("Error page", `${errorMessage} ${errorExplanation}`);
+        }
+    }
+
+    Connections {
+        target: host.updatesBackend
+        ignoreUnknownSignals: true
+        function onPassiveMessage(message: string): void {
+            host.recordError("Updates page", message);
+        }
+    }
+
+    Instantiator {
+        model: Discover.TransactionModel
+
+        delegate: Connections {
+            required property Discover.Transaction transaction
+
+            target: transaction
+
+            function onPassiveMessage(message: string): void {
+                host.recordError("Update Issue", message);
+            }
+            function onDistroErrorMessage(message: string): void {
+                host.recordError("Error dialog", message);
+            }
+        }
     }
 
     function password(verb: string, then: var): void {

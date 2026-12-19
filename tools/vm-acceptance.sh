@@ -10,7 +10,12 @@
 #   2. restores the snapshot and starts the VM in a window,
 #   3. waits for the guest additions (/bin/true), reads the uid and the home
 #      of the user (id -u and getent passwd, one line each, the same uid),
-#      then waits for the Plasma session and its polkit agent,
+#      then waits for the Plasma session and its polkit agent, and keeps the
+#      screen on and unlocked for the whole run (kwriteconfig6, then the
+#      screen locker and PowerDevil read their settings again: nothing of the
+#      snapshot changes, it is done again at every run); the run stops before
+#      a scenario, and before the password is typed, when the screen of the
+#      VM is locked (LockedHint of the session),
 #   4. waits until the clone in the VM reaches origin (git ls-remote: after
 #      the restore the link of the VM goes down and comes back), checks out
 #      the commit (git fetch, up to 3 tries), builds it
@@ -86,6 +91,7 @@
 #                                 (GitHub) before the checkout (180)
 #   EMPORIUM_VM_NETWORK_POLL      seconds between two tries of origin (3)
 #   EMPORIUM_VM_FETCH_PAUSE       seconds between two tries of git fetch (10)
+#   EMPORIUM_VM_LOCK_PAUSE        seconds between two reads of the lock (2)
 
 set -euo pipefail
 
@@ -101,7 +107,10 @@ BOOT_TIMEOUT=${EMPORIUM_VM_BOOT_TIMEOUT:-300}
 NETWORK_TIMEOUT=${EMPORIUM_VM_NETWORK_TIMEOUT:-180}
 NETWORK_POLL=${EMPORIUM_VM_NETWORK_POLL:-3}
 FETCH_PAUSE=${EMPORIUM_VM_FETCH_PAUSE:-10}
-PROTOCOL=1
+LOCK_PAUSE=${EMPORIUM_VM_LOCK_PAUSE:-2}
+# 2 since the first full run (18 Dec.): the helper counts the pending updates
+# and lists the crashes with the time they happened
+PROTOCOL=2
 
 VM=Mageia-kde
 SNAPSHOT=recette-base-2
@@ -167,6 +176,8 @@ fi
 
 STAGE="checks"
 STOP_REASON=
+# The reason of a stop in French, for the report, when the owner must act on it
+STOP_REASON_FR=
 STARTED=0
 RUN_DIR=
 TMP=$(mktemp -d)
@@ -319,6 +330,102 @@ raw_call() {
     if [ -s "$1.err" ]; then printf ', error output %s' "$(escaped "$1.err")"; fi
 }
 
+# log_lines PREFIX FILE...: each line of the files (text of the VM) in
+# events.txt and the terminal, 10 lines a file and 300 characters a line at
+# most, without the control characters
+log_lines() {
+    local prefix=$1 file line
+    shift
+    for file in "$@"; do
+        [ -s "$file" ] || continue
+        while IFS= read -r line; do
+            log "$prefix$(printf '%s' "${line:0:300}" | LC_ALL=C tr -d '\000-\037\177')"
+        done < <(head -n 10 "$file")
+    done
+}
+
+# --- The screen of the VM ------------------------------------------------------------------
+
+# On the first full run (18 Dec.) Plasma locked the screen 5 minutes after
+# the restore (no key and no mouse: the scenarios type nothing) and turned it
+# off 60 s later: 34 pictures of 39 showed the lock screen or a black screen,
+# and a password typed by keyboardputfile went into the lock screen.
+GUEST_SESSION=
+LOCKED=
+# read_locked_hint: LockedHint of the session (logind; the screen locker of
+# Plasma sets it when it locks, logind.cpp of kscreenlocker 6.5.5) into
+# LOCKED, "yes" or "no"; status 1 when it is not one line yes or no after 3
+# tries, 2 s apart (each failed try goes to events.txt)
+read_locked_hint() {
+    local try
+    LOCKED=
+    for try in 1 2 3; do
+        [ "$try" = 1 ] || sleep "$LOCK_PAUSE"
+        if grun "$TMP/locked" 20 /usr/bin/loginctl show-session "$GUEST_SESSION" --property=LockedHint --value; then
+            LOCKED=$(one_line "$TMP/locked" '^(yes|no)$') || LOCKED=
+            [ -z "$LOCKED" ] || return 0
+        fi
+        log "  LockedHint of session $GUEST_SESSION not read (try $try of 3): $(raw_call "$TMP/locked")"
+    done
+    return 1
+}
+# stop_locked WHEN WHEN_FR REASON REASON_FR: the stop of a run whose screen
+# is locked, or whose lock cannot be read. The scenario under way is KO,
+# with the reason in French; the trap powers the VM off and writes the report.
+stop_locked() {
+    local when=$1 when_fr=$2 reason=$3 reason_fr=$4
+    STOP_REASON_FR="$reason_fr : le passage est arrêté $when_fr. Aucun mot de passe n'est tapé quand l'écran est verrouillé : il irait dans l'écran de verrouillage. Les scénarios qui suivent ne sont pas joués."
+    if [ -n "${SCENARIO:-}" ] && [ -n "${SDIR:-}" ] && [ -d "$SDIR" ]; then
+        VERDICT[$SCENARIO]=KO
+        printf '%s : passage arrêté %s\n' "$reason_fr" "$when_fr" >> "$SDIR/reasons.txt"
+    fi
+    die "$reason: the run stops $when; no password is typed while the screen is locked (it would go into the lock screen)" \
+        "The screen is kept on and unlocked at the start of the run (stage \"Keeping the screen of the VM on and unlocked\"):" \
+        "something locked it since. Look at the VM, then run this again; give the archive of this run to a session."
+}
+# guard_unlocked WHEN WHEN_FR: stops the run unless LockedHint says "no"
+guard_unlocked() {
+    local when=$1 when_fr=$2
+    if ! read_locked_hint; then
+        stop_locked "$when" "$when_fr" "the lock state of the screen of the VM (LockedHint of session $GUEST_SESSION) could not be read" \
+            "L'état de verrouillage de l'écran de la VM n'a pas pu être lu"
+    fi
+    if [ "$LOCKED" != no ]; then
+        stop_locked "$when" "$when_fr" "the screen of the VM is locked (LockedHint=yes, session $GUEST_SESSION)" "L'écran de la VM est verrouillé"
+    fi
+}
+# die_screen REASON: the screen of the VM could not be kept on and unlocked
+die_screen() {
+    STOP_REASON_FR="L'écran de la VM n'a pas pu être tenu allumé et déverrouillé (raison ci-dessus, en anglais) : sans cela, Plasma verrouille l'écran 5 minutes après la dernière touche et un passage complet ne vaut rien."
+    die "$1" \
+        "Without it, Plasma locks the screen of the VM 5 minutes after the last key, and a full run is worth nothing (18 Dec.)." \
+        "In the VM, by hand: System Settings, Screen Locking: lock automatically off; Power Management: no dimming, screen never turned off; then take the snapshot again."
+}
+# screen_setting FILE KEY GROUP...: KEY=false in GROUP of FILE, in ~/.config
+# of the user. Two groups are a group inside a group: kwriteconfig6 opens
+# each --group inside the one before (kwriteconfig.cpp of KConfig 6.22,
+# "use repeatedly for nested groups"). Then read back: kwriteconfig6 does
+# not check that its file was written (it ignores what sync() returns).
+screen_setting() {
+    local file=$1 key=$2 code=0 label groups=() group
+    shift 2
+    label=$(printf '[%s]' "$@")
+    for group in "$@"; do groups+=(--group "$group"); done
+    grun "$TMP/kwrite" 20 /usr/bin/kwriteconfig6 --file "$file" "${groups[@]}" --key "$key" --type bool false || code=$?
+    [ "$code" = 0 ] || die_screen "kwriteconfig6 could not write $key=false in $label of $file in the VM: code $code, $(raw_call "$TMP/kwrite")"
+    grun "$TMP/kread" 20 /usr/bin/kreadconfig6 --file "$file" "${groups[@]}" --key "$key" || code=$?
+    one_line "$TMP/kread" '^false$' > /dev/null \
+        || die_screen "$key in $label of $file is not false after kwriteconfig6: kreadconfig6 code $code, $(raw_call "$TMP/kread")"
+}
+# screen_call OUTPUT SERVICE OBJECT INTERFACE METHOD: a method without
+# arguments on the session bus of the user; stops the run when it fails
+screen_call() {
+    local output=$1 code=0
+    shift
+    grun "$output" 30 /usr/bin/busctl --user call "$@" || code=$?
+    [ "$code" = 0 ] || die_screen "busctl --user call $* failed in the VM: code $code, $(raw_call "$output")"
+}
+
 # --- The scenarios ---------------------------------------------------------------------------
 
 # The log of a scenario is written by Emporium in the VM, and by anything that
@@ -331,10 +438,15 @@ raw_call() {
 #                                flathub-system, rootcerts-up-to-date
 #   WINDOWS: <min>-<max>         the password windows the gesture expects
 #   JUDGE: <text>                a point a person judges on a picture
+#   ERROR: <text>                an error message Emporium showed (its
+#                                window "Update Issue", or the one of the
+#                                Updates page): the scenario is KO
 #   RESULT: <text>               the verdict of the scenario itself
+# A picture asked for while an error window of Emporium is open says so:
+# "SHOT: <name> sheet"; the report marks it (not for the README).
 # Every request (SHOT, PASSWORD, HOST) is answered with one word in the file
 # build-vm-acceptance/ack/<number> of the tree, that the scenario waits for.
-PROTOCOL_LINE='^qml: vm: (SHOT|PASSWORD|HOST|WINDOWS|JUDGE|RESULT): (.{1,2000})$'
+PROTOCOL_LINE='^qml: vm: (SHOT|PASSWORD|HOST|WINDOWS|JUDGE|ERROR|RESULT): (.{1,2000})$'
 MAX_REQUESTS=100
 
 note() {
@@ -345,6 +457,7 @@ screenshot() {
     SHOTS=$((SHOTS + 1))
     local file
     file=$SDIR/$(printf '%02d' "$SHOTS")-$1.png
+    LAST_SHOT=$(basename "$file" .png)
     if "$VBOXMANAGE" controlvm "$VM" screenshotpng "$file" < /dev/null > "$TMP/shot" 2>&1; then
         log "  picture: $(basename "$file")"
     else
@@ -397,6 +510,8 @@ password() {
             ack "$REQUESTS" open
             ;;
         type)
+            # Never into the lock screen: stops the run when the screen is locked
+            guard_unlocked "before the password of window $SEEN of $SCENARIO" "avant de taper le mot de passe (fenêtre $SEEN de $SCENARIO)"
             if "$VBOXMANAGE" controlvm "$VM" keyboardputfile "$PASSWORD_FILE" < /dev/null > "$TMP/type" 2>&1; then
                 if [ "$PASSWORD_ENTER" = 1 ]; then
                     "$VBOXMANAGE" controlvm "$VM" keyboardputscancode 1c 9c < /dev/null > /dev/null 2>&1 || note "KO: Enter could not be pressed"
@@ -480,9 +595,13 @@ handle_line() {
     esac
     case $verb in
         SHOT)
-            if [[ $argument =~ ^[a-z0-9-]{1,40}$ ]]; then
+            if [[ $argument =~ ^([a-z0-9-]{1,40})( sheet)?$ ]]; then
                 sleep "$SHOT_PAUSE"
-                screenshot "$argument"
+                screenshot "${BASH_REMATCH[1]}"
+                if [ -n "${BASH_REMATCH[2]}" ]; then
+                    printf '%s\n' "$LAST_SHOT" >> "$SDIR/sheet-shots.txt"
+                    log "  (an error window of Emporium is open on it)"
+                fi
                 ack "$REQUESTS" ok
             else
                 note "a picture with a name that is not allowed was asked for"
@@ -503,6 +622,12 @@ handle_line() {
             fi
             ;;
         JUDGE) [ "$(wc -l < "$SDIR/judge.txt")" -ge 20 ] || printf '%s\n' "${argument:0:400}" >> "$SDIR/judge.txt" ;;
+        ERROR)
+            # Text of the VM: its control characters dropped, the terminal shows it
+            argument=$(printf '%s' "${argument:0:400}" | LC_ALL=C tr -d '\000-\037\177')
+            [ "$(wc -l < "$SDIR/errors.txt")" -ge 20 ] || printf '%s\n' "$argument" >> "$SDIR/errors.txt"
+            log "  Emporium showed an error: ${argument:0:200}"
+            ;;
         RESULT) RESULT_LINE=${argument:0:300} ;;
     esac
 }
@@ -522,6 +647,30 @@ close_unasked() {
     note "KO: $1: closed with Escape"
 }
 
+# updates_alone: before updates-applet, whether the update of rootcerts is
+# the only one pending. "Update All" installs every update: with others
+# pending (54 on the first full run, 18 Dec.) the scenario would update the
+# VM for real in the middle of the run. The helper writes one line "other
+# pending updates: N" (prepare.txt); anything else counts as unknown. When it
+# is not 0, Emporium is not started, and the scenario is KO with the reason.
+updates_alone() {
+    local line others
+    line=$(grep -a -E -x 'other pending updates: (0|[1-9][0-9]{0,5})' "$SDIR/prepare.txt" | head -n 2)
+    if [[ $line =~ ^other\ pending\ updates:\ ([0-9]+)$ ]]; then
+        others=${BASH_REMATCH[1]}
+        [ "$others" != 0 ] || return 0
+        printf "la VM a %s autre(s) mise(s) à jour en attente : la mettre à jour (dnf upgrade) et refaire l'instantané ; « Tout mettre à jour » n'a pas été pressé, le scénario n'a pas été joué\n" \
+            "$others" > "$SDIR/reasons.txt"
+        note "KO: the VM has $others other pending update(s): updates-applet is not run (\"Update All\" would update the VM for real); update the VM (dnf upgrade) and take the snapshot again"
+    else
+        printf "le nombre des autres mises à jour en attente n'a pas pu être lu (prepare.txt) : « Tout mettre à jour » n'a pas été pressé, le scénario n'a pas été joué\n" > "$SDIR/reasons.txt"
+        note "KO: the count of the other pending updates could not be read in prepare.txt: updates-applet is not run"
+    fi
+    VERDICT[$SCENARIO]=KO
+    log "  verdict: KO (Emporium not started)"
+    return 1
+}
+
 run_scenario() {
     local number=$1 offset=0 processed=0 total started failures=0 line unasked_since=0 poll_error
     SDIR=$RUN_DIR/$(printf '%02d' "$number")-$SCENARIO
@@ -529,16 +678,22 @@ run_scenario() {
     : > "$SDIR/notes.txt"
     : > "$SDIR/judge.txt"
     : > "$SDIR/host-checks.txt"
+    : > "$SDIR/errors.txt"
+    : > "$SDIR/sheet-shots.txt"
     : > "$SDIR/emporium.log"
     SHOTS=0 REQUESTS=0 SEEN=0 HANDLED=0 TYPED=0 CANCELLED=0 BEGUN=0
     WINDOWS_MIN='' WINDOWS_MAX='' RESULT_LINE='' RUN_STATE=running RUN_CODE=-
     stage "Scenario $SCENARIO ($number of ${#WANTED[@]})"
+    guard_unlocked "before the scenario $SCENARIO" "avant le scénario $SCENARIO"
     if ! guest "$SDIR/prepare.txt" 1800 prepare "$SCENARIO"; then
         note "KO: the starting state could not be set: $(last_error "$SDIR/prepare.txt")"
         VERDICT[$SCENARIO]=KO
         return
     fi
     sed 's/^/  /' "$SDIR/prepare.txt"
+    if [ "$SCENARIO" = updates-applet ] && ! updates_alone; then
+        return
+    fi
     if ! guest "$SDIR/start.txt" 120 start "$SCENARIO"; then
         note "KO: Emporium could not be started: $(last_error "$SDIR/start.txt")"
         guest "$TMP/stop" 60 stop "$SCENARIO" || true
@@ -608,8 +763,56 @@ run_scenario() {
 
 # The verdict of one scenario: OK, KO, or JUGER (the checks pass and a
 # picture is to be judged by a person)
+# The crashes already given to a scenario ("time pid"), the scenarios played
+# in order, and the start of each one (clock of the VM, from after.txt)
+declare -A CRASH_SEEN=()
+declare -A SCENARIO_START=()
+PLAYED=()
+# attribute_crashes FILE CURRENT: the lines "CRASH <time> <pid> <signal>
+# <program>" of FILE (the helper, crash_list) not seen yet, each one written
+# to crashes.txt of the scenario whose start is the last one before the time
+# of the crash. A crash written in the journal after the checks of its own
+# scenario (the first full run, 18 Dec.) is found by the next ones and goes
+# back to its scenario, which becomes KO. Before the first scenario: in
+# events.txt only. CURRENT ("" at the end): the scenario that gets the
+# crashes when its start is not known.
+attribute_crashes() {
+    local file=$1 current=$2 line time pid signal program owner name dir when
+    while IFS= read -r line; do
+        [[ $line =~ ^CRASH\ ([0-9]{1,12})\ ([0-9]{1,10})\ ([A-Z0-9-]{1,12})\ (.{1,300})$ ]] || continue
+        time=${BASH_REMATCH[1]} pid=${BASH_REMATCH[2]} signal=${BASH_REMATCH[3]}
+        program=$(printf '%s' "${BASH_REMATCH[4]}" | LC_ALL=C tr -d '\000-\037\177')
+        [ -z "${CRASH_SEEN["$time $pid"]:-}" ] || continue
+        CRASH_SEEN["$time $pid"]=1
+        when=$(date -d "@$time" '+%H:%M:%S' 2> /dev/null || echo "$time")
+        owner=
+        if [ -n "$current" ] && [ -z "${SCENARIO_START[$current]:-}" ]; then
+            owner=$current
+        else
+            for name in "${PLAYED[@]}"; do
+                if [ -n "${SCENARIO_START[$name]:-}" ] && [ "${SCENARIO_START[$name]}" -le "$time" ]; then owner=$name; fi
+            done
+        fi
+        if [ -z "$owner" ]; then
+            log "  crash before the first scenario, not counted: $program (pid $pid, $signal) at $when"
+            continue
+        fi
+        dir=$(scenario_dir "$owner")
+        [ -n "$dir" ] || continue
+        printf '%s à %s (pid %s, %s)\n' "$program" "$when" "$pid" "$signal" >> "$dir/crashes.txt"
+        log "  crash of $program (pid $pid, $signal) at $when: scenario $owner"
+        if [ "$owner" != "$current" ]; then
+            # Its verdict is already given: it becomes KO, with the reason
+            printf 'plantage pendant le scénario, trouvé après ses vérifications (heure du plantage) : %s à %s (pid %s, %s)\n' \
+                "$program" "$when" "$pid" "$signal" >> "$dir/reasons.txt"
+            VERDICT[$owner]=KO
+            log "  (found after the checks of $owner: $owner is now KO)"
+        fi
+    done < <(grep -a -E '^CRASH ' "$file" 2> /dev/null | head -n 200)
+}
+
 judge() {
-    local reasons=() validated failed emitted errors
+    local reasons=() validated failed emitted errors window
     case $RUN_STATE in
         ended) [ "$RUN_CODE" = 0 ] || reasons+=("Emporium s'est terminé avec le code $RUN_CODE") ;;
         running) reasons+=("Emporium tournait encore à la fin du temps donné") ;;
@@ -623,6 +826,10 @@ judge() {
     fi
     if grep -q '^MISMATCH' "$SDIR/host-checks.txt"; then
         reasons+=("une vérification de l'hôte a échoué")
+    fi
+    # The error windows of Emporium (VmScenario.qml): never a PASS with one
+    if [ -s "$SDIR/errors.txt" ]; then
+        reasons+=("Emporium a montré $(wc -l < "$SDIR/errors.txt") message(s) d'erreur (liste ci-dessous) ; le premier : $(head -n 1 "$SDIR/errors.txt" | cut -c 1-300)")
     fi
     errors=$(unknown_qml_errors "$SDIR/emporium.log" | head -n 10 || true)
     if [ -n "$errors" ]; then
@@ -643,8 +850,17 @@ judge() {
         reasons+=("packagekitd s'est arrêté sur l'assertion emitted_finished ($((emitted - EMITTED_BEFORE)) fois)")
     fi
     [ -z "$emitted" ] || EMITTED_BEFORE=$emitted
-    if sed -n '/^== crashes since/,$p' "$SDIR/after.txt" 2> /dev/null | grep -q -E '^[A-Z][a-z]{2} [0-9]{4}-'; then
-        reasons+=("coredumpctl liste un plantage pendant le scénario")
+    # The crashes, each one given to the scenario that ran at the time of the crash
+    window=$(grep -a -E -x 'WINDOW [0-9]{1,12} [0-9]{1,12}' "$SDIR/after.txt" 2> /dev/null | head -n 2 || true)
+    if [[ $window =~ ^WINDOW\ ([0-9]+)\ ([0-9]+)$ ]]; then
+        SCENARIO_START[$SCENARIO]=${BASH_REMATCH[1]}
+    else
+        log "  after.txt has not one line WINDOW: the new crashes are given to $SCENARIO"
+    fi
+    PLAYED+=("$SCENARIO")
+    attribute_crashes "$SDIR/after.txt" "$SCENARIO"
+    if [ -s "$SDIR/crashes.txt" ]; then
+        reasons+=("plantage pendant le scénario (heure du plantage) : $(head -n 3 "$SDIR/crashes.txt" | tr '\n' ';' | sed 's/;$//; s/;/ ; /g')")
     fi
     {
         echo "windows=$BEGUN"
@@ -800,6 +1016,9 @@ EOF
         if [ -n "$STOP_REASON" ]; then
             printf '<p class="ko"><strong>Arrêté pendant « %s » :</strong> %s</p>\n' "$(printf '%s' "$STAGE" | escape)" "$(printf '%s' "$STOP_REASON" | escape)"
         fi
+        if [ -n "$STOP_REASON_FR" ]; then
+            printf '<p class="ko"><strong>%s</strong></p>\n' "$(printf '%s' "$STOP_REASON_FR" | escape)"
+        fi
         printf '<p>Mot de passe cherché dans les fichiers écrits et dans ce rapport : %s.</p>\n' "$(leak_check_label)"
         if [ "${#LEAKED[@]}" -gt 0 ]; then
             printf '<p class="ko"><strong>Fichiers supprimés, ils contenaient le mot de passe :</strong> %s</p>\n' "$(printf '%s ' "${LEAKED[@]}" | escape)"
@@ -852,9 +1071,18 @@ EOF
                 escape < "$dir/notes.txt"
                 echo '</pre>'
             fi
+            if [ -s "$dir/errors.txt" ]; then
+                echo '<p><strong>Messages d&rsquo;erreur montrés par Emporium</strong> (fenêtre « Problème de mises à jour », ou celle de l&rsquo;onglet Mises à jour) :</p><pre>'
+                escape < "$dir/errors.txt"
+                echo '</pre>'
+            fi
             for shot in "$dir"/*.png; do
                 [ -f "$shot" ] || continue
-                printf '<p>%s<br>' "$(basename "$shot" .png)"
+                printf '<p>%s' "$(basename "$shot" .png)"
+                if [ -f "$dir/sheet-shots.txt" ] && grep -q -x -F -- "$(basename "$shot" .png)" "$dir/sheet-shots.txt"; then
+                    printf ' <span class="ko">(une fenêtre d&rsquo;erreur d&rsquo;Emporium est ouverte sur cette capture : ne pas la prendre pour le README)</span>'
+                fi
+                printf '<br>'
                 embed "$shot"
                 echo '</p>'
             done
@@ -873,7 +1101,7 @@ EOF
             fi
         done
         echo '<h2>Préparation</h2>'
-        for item in status.txt state.txt; do
+        for item in status.txt state.txt theme-restore.txt theme-restore.txt.err; do
             if [ -s "$RUN_DIR/$item" ]; then
                 printf '<p>%s</p><pre>' "$item"
                 head -n 40 "$RUN_DIR/$item" | cut -c 1-300 | escape
@@ -1122,6 +1350,36 @@ until grun "$TMP/agent" 20 /usr/bin/pgrep -u "$GUEST_UID" -f polkit-kde-authenti
     sleep 3
 done
 log "polkit agent of Plasma: running"
+GUEST_SESSION=$session
+
+stage "Keeping the screen of the VM on and unlocked"
+# At every run: the snapshot is restored each time, and stays as it is. The
+# tree of the VM is still at the commit of the snapshot here, which may not
+# have the helper: system programs only. Read in the sources of Plasma 6.5.5:
+# kscreenlocker (settings/kscreenlockersettings.kcfg: kscreenlockerrc,
+# [Daemon] Autolock, default true, Timeout 5 minutes; the method configure
+# of org.kde.screensaver, object /ScreenSaver of org.freedesktop.ScreenSaver,
+# calls KSldApp::configure(), which reads the file again and drops the idle
+# timeout when Autolock is false); PowerDevil (PowerDevilProfileSettings.kcfg:
+# powerdevilrc, [AC][Display] DimDisplayWhenIdle and TurnOffDisplayWhenIdle,
+# default true: on AC, dimmed after 300 s, off after 600 s; the profile of a
+# computer without a battery is AC, Core::loadProfile(); the method
+# refreshStatus of org.kde.Solid.PowerManagement reads the file again and
+# loads the profile again, as its settings module does after a save).
+if ! read_locked_hint; then
+    die_screen "the lock state of the screen of the VM (LockedHint of session $GUEST_SESSION) could not be read: $(raw_call "$TMP/locked")"
+fi
+if [ "$LOCKED" = yes ]; then
+    STOP_REASON_FR="L'écran de la VM est déjà verrouillé juste après la remise à l'instantané (LockedHint=yes) : l'instantané a été pris écran verrouillé. Démarrer la VM, déverrouiller l'écran, refaire l'instantané, puis relancer."
+    die "the screen of the VM is already locked right after the restore (LockedHint=yes, session $GUEST_SESSION): the snapshot was taken with the screen locked" \
+        "Start the VM, unlock the screen, take the snapshot \"$SNAPSHOT\" again, then run this again."
+fi
+screen_setting kscreenlockerrc Autolock Daemon
+screen_setting powerdevilrc DimDisplayWhenIdle AC Display
+screen_setting powerdevilrc TurnOffDisplayWhenIdle AC Display
+screen_call "$TMP/configure" org.freedesktop.ScreenSaver /ScreenSaver org.kde.screensaver configure
+screen_call "$TMP/refresh" org.kde.Solid.PowerManagement /org/kde/Solid/PowerManagement org.kde.Solid.PowerManagement refreshStatus
+log "screen kept on: lock off, dimming off, screen off off (kscreenlockerrc [Daemon] Autolock, powerdevilrc [AC][Display] DimDisplayWhenIdle and TurnOffDisplayWhenIdle: false, read back; configure and refreshStatus called); LockedHint: $LOCKED"
 
 stage "Keyboard of the session"
 # LAYOUTS: "fr" or "fr,us", one line; the first layout is the one typed with
@@ -1245,6 +1503,15 @@ log "build: OK ($((SECONDS - build_started)) s)"
 stage "Starting state (no KMines, no Flathub, one RPM update pending)"
 guest "$RUN_DIR/state.txt" 1800 state || die "the starting state could not be set: $(last_error "$RUN_DIR/state.txt")"
 sed 's/^/  /' "$RUN_DIR/state.txt"
+pending_line=$(grep -a -E -x 'other pending updates: (0|[1-9][0-9]{0,5})' "$RUN_DIR/state.txt" | head -n 2)
+if [[ $pending_line =~ ^other\ pending\ updates:\ ([0-9]+)$ ]]; then
+    log "other pending updates at the start: ${BASH_REMATCH[1]}"
+    if [ "${BASH_REMATCH[1]}" != 0 ]; then
+        log "Note: with other updates pending, updates-applet is not run (KO); update the VM (dnf upgrade) and take the snapshot again"
+    fi
+else
+    log "other pending updates at the start: not read (state.txt)"
+fi
 
 # --- 5. The scenarios --------------------------------------------------------------------
 
@@ -1253,9 +1520,25 @@ for SCENARIO in "${WANTED[@]}"; do
     number=$((number + 1))
     run_scenario "$number"
     if [ "$SCENARIO" = pages-dark ]; then
-        guest "$TMP/theme" 120 theme restore || log "the colour scheme of the start could not be applied again"
+        # The session in a light scheme again for the next pictures. What the helper says
+        # (and the error of plasma-apply-colorscheme) goes to theme-restore.txt, archived,
+        # and to events.txt, line by line
+        theme_code=0
+        guest "$RUN_DIR/theme-restore.txt" 120 theme restore || theme_code=$?
+        if [ "$theme_code" != 0 ]; then
+            log "the colour scheme of the start could not be applied again (code $theme_code); what the VM said:"
+        fi
+        log_lines "colour scheme after pages-dark: " "$RUN_DIR/theme-restore.txt" "$RUN_DIR/theme-restore.txt.err"
     fi
 done
+if [ "${#PLAYED[@]}" -gt 0 ]; then
+    stage "Crashes written in the journal after the checks of their scenario"
+    if guest "$RUN_DIR/crashes-end.txt" 180 crashes; then
+        attribute_crashes "$RUN_DIR/crashes-end.txt" ""
+    else
+        log "the crashes of the end could not be read: $(last_error "$RUN_DIR/crashes-end.txt")"
+    fi
+fi
 STAGE="end"
 log ""
 log "==> All scenarios were run"

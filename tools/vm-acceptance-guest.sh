@@ -14,7 +14,8 @@
 #   status                       sudo, session, agent, keyboard, environment
 #   build                        tools/build-mageia.sh build, log in the run directory
 #   state                        the starting state of a run (sudo -n): no
-#                                KMines, no Flathub, one RPM update pending
+#                                KMines, no Flathub, one RPM update pending;
+#                                the count of the other pending updates
 #   prepare SCENARIO             the starting state of one scenario
 #   start SCENARIO               polkit at the level "info", the recorder of
 #                                the password windows, then Emporium
@@ -25,6 +26,7 @@
 #                                rootcerts-up-to-date
 #   stop SCENARIO                stops Emporium and the recorder
 #   after SCENARIO               what the system says after the scenario
+#   crashes                      the crashes of the boot, with their time
 #   theme light|dark|restore     the colour scheme of the session
 #   show SCENARIO FILE | show build.log
 #                                prints a file of the run (fixed names)
@@ -36,7 +38,7 @@
 
 set -euo pipefail
 
-PROTOCOL=1
+PROTOCOL=2
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 RUN=$ROOT/build-vm-acceptance
 FLATHUB=https://dl.flathub.org/repo/flathub.flatpakrepo
@@ -140,17 +142,46 @@ update_pending() {
     sudo -n dnf -q check-upgrade "$1" > /dev/null 2>&1 || rc=$?
     [ "$rc" = 100 ]
 }
+# The names of the packages that have an update, one a line, sorted (dnf5
+# repoquery --upgrades; checked on the bench, dnf5 5.4.0.0)
+pending_names() {
+    sudo -n dnf -q repoquery --upgrades --queryformat '%{name}\n' 2> "$RUN/dnf-pending.err" | LC_ALL=C sort -u
+}
 rootcerts_pending() {
     if update_pending rootcerts; then
         say "an update of rootcerts is pending"
         return
     fi
+    pending_names > "$RUN/pending-before" || : > "$RUN/pending-before"
     root "$RUN/dnf-rootcerts.log" dnf downgrade -y rootcerts || fail "dnf downgrade rootcerts failed (see $RUN/dnf-rootcerts.log)"
     PACKAGES_CHANGED=1
     if update_pending rootcerts; then
         say "rootcerts put back to an older version: an update is pending"
     else
         fail "no update of rootcerts is pending, even after dnf downgrade"
+    fi
+    # What the downgrade made pending (rootcerts, and what it took along): not "other" updates
+    if pending_names > "$RUN/pending-after"; then
+        LC_ALL=C comm -13 "$RUN/pending-before" "$RUN/pending-after" > "$RUN/pending-ours"
+        say "made pending by dnf downgrade rootcerts: $(tr '\n' ' ' < "$RUN/pending-ours")"
+    fi
+}
+# The updates pending other than rootcerts and what its downgrade made
+# pending: "Update All" of updates-applet would install them, a real update
+# of the VM in the middle of a run (first full run, 18 Dec.: 54 updates
+# known). One line "other pending updates: N" (the host reads it), then their
+# first names; "unknown" when dnf could not list them.
+pending_report() {
+    local others
+    if ! pending_names > "$RUN/pending-now"; then
+        say "other pending updates: unknown (dnf repoquery --upgrades failed: $(head -c 300 "$RUN/dnf-pending.err" | tr '\n' ' '))"
+        return
+    fi
+    [ -f "$RUN/pending-ours" ] || : > "$RUN/pending-ours"
+    others=$(LC_ALL=C comm -23 "$RUN/pending-now" "$RUN/pending-ours" | grep -v -x -F rootcerts || true)
+    say "other pending updates: $(printf '%s' "$others" | grep -c . || true)"
+    if [ -n "$others" ]; then
+        say "other pending updates, the first 20: $(printf '%s\n' "$others" | head -n 20 | tr '\n' ' ')"
     fi
 }
 # PackageKit keeps what it knew of the packages: after dnf changed them, the
@@ -179,6 +210,7 @@ cmd_state() {
     if ! (rootcerts_pending); then
         say "WARNING: no update of rootcerts could be made pending (see $RUN/dnf-rootcerts.log)"
     fi
+    pending_report
     PACKAGES_CHANGED=1
     restart_packagekit
     say "state: ready"
@@ -201,6 +233,7 @@ cmd_prepare() {
         updates-applet)
             remote_absent flathub
             rootcerts_pending
+            pending_report
             ;;
         password-install-remove | password-cancel)
             rpm_absent kmines
@@ -252,8 +285,22 @@ apply_scheme() {
     # kcms/colors/plasma-apply-colorscheme.cpp) and guestcontrol gives no
     # display: the platform "offscreen" is enough, it only writes kdeglobals
     # and tells the session over D-Bus
-    QT_QPA_PLATFORM=offscreen plasma-apply-colorscheme "$1" > "$RUN/theme.log" 2>&1 || { cat "$RUN/theme.log"; fail "plasma-apply-colorscheme $1 failed"; }
-    say "colour scheme: $1 ($(kreadconfig6 --file kdeglobals --group General --key ColorScheme 2> /dev/null || true))"
+    local rc=0
+    QT_QPA_PLATFORM=offscreen plasma-apply-colorscheme "$1" > "$RUN/theme.log" 2>&1 || rc=$?
+    if [ "$rc" != 0 ]; then
+        # Its message says why (for instance a scheme that does not exist, with the list of those that do)
+        cat "$RUN/theme.log"
+        fail "plasma-apply-colorscheme $1 failed (code $rc): $(head -c 600 "$RUN/theme.log" | tr '\n' ' ')"
+    fi
+    say "colour scheme: $1 (kdeglobals: $(kreadconfig6 --file kdeglobals --group General --key ColorScheme 2> /dev/null || true))"
+}
+# scheme_known NAME: whether plasma-apply-colorscheme --list-schemes lists
+# NAME (lines " * NAME" or " * NAME (current color scheme)", the second one
+# translated; plasma-workspace 6.5.5, plasma-apply-colorscheme.cpp)
+scheme_known() {
+    [[ $1 =~ ^[A-Za-z0-9]+$ ]] || return 1
+    QT_QPA_PLATFORM=offscreen plasma-apply-colorscheme --list-schemes > "$RUN/theme-list.log" 2>&1 || return 1
+    grep -q -E "^ \* $1( |\$)" "$RUN/theme-list.log"
 }
 cmd_theme() {
     mkdir -p "$RUN"
@@ -261,9 +308,20 @@ cmd_theme() {
         light) theme_save; apply_scheme BreezeLight ;;
         dark) theme_save; apply_scheme BreezeDark ;;
         restore)
+            # The session goes back to a light scheme after pages-dark. The name kept at the
+            # start may not be one plasma-apply-colorscheme knows: on the first full run
+            # (18 Dec.) it was "Breeze", and Breeze 6.5.5 has BreezeClassic, BreezeDark and
+            # BreezeLight only (colors/ of plasma/breeze, tag v6.5.5).
             local start=
-            [ -f "$RUN/theme-start" ] && start=$(cat "$RUN/theme-start")
-            if [ -n "$start" ]; then apply_scheme "$start"; else say "no colour scheme saved: left as it is"; fi
+            [ -f "$RUN/theme-start" ] && start=$(head -n 1 "$RUN/theme-start")
+            if [ -z "$start" ]; then
+                say "no colour scheme kept at the start: BreezeLight"
+                start=BreezeLight
+            elif ! scheme_known "$start"; then
+                say "the colour scheme of the start, \"$(printf '%s' "$start" | head -c 60)\", is not in plasma-apply-colorscheme --list-schemes: BreezeLight instead"
+                start=BreezeLight
+            fi
+            apply_scheme "$start"
             ;;
         *) fail "theme light|dark|restore" ;;
     esac
@@ -474,14 +532,44 @@ cmd_after() {
         sudo -n journalctl -b -o cat --no-pager 2>/dev/null | grep -c 'emitted_finished' || true
         echo "== packagekit.service"
         systemctl show packagekit.service --property=ActiveState,SubState,NRestarts,Result 2>&1 || true
-        echo "== crashes since the start of the scenario (coredumpctl)"
-        if command -v coredumpctl > /dev/null; then
-            sudo -n coredumpctl list --no-pager --since "@$start" 2>&1 || true
-        else
-            echo "coredumpctl: not installed"
-        fi
+        crash_list
+        echo "== the scenario (start and now, seconds since 1970, clock of the VM)"
+        echo "WINDOW $start $(date +%s)"
     } > "$dir/after.txt" 2>&1
     cat "$dir/after.txt"
+}
+
+# The crashes of the boot, one line each, "CRASH <time> <pid> <signal>
+# <program>", the time being the one of the crash (seconds since 1970): the
+# field COREDUMP_TIMESTAMP that systemd-coredump writes from the kernel ("%t:
+# time of dump", coredump.c of systemd 258). The time of the entry in the
+# journal is later: systemd-coredump writes it once the core is saved and
+# read, and "coredumpctl list --since" and its column TIME use that one
+# (sd_journal_seek_realtime_usec() and sd_journal_get_realtime_usec(),
+# coredumpctl.c). On the first full run (18 Dec.) a crash of 20:06:02 was
+# listed by the next scenario, started at 20:06:39. The host gives each
+# crash to the scenario that ran at its time. The services of systemd-coredump
+# still at work are waited for first (2 minutes at most), so that a crash
+# that already happened is in the journal.
+crash_list() {
+    local waited entry time pid signal program
+    echo "== crashes of the boot (time of the crash, systemd-coredump)"
+    for waited in $(seq 0 60); do
+        systemctl list-units --no-legend --plain --state=active,activating 'systemd-coredump@*' 2> /dev/null | grep -q . || break
+        [ "$waited" -lt 60 ] || { echo "systemd-coredump still at work after 120 s"; break; }
+        sleep 2
+    done
+    sudo -n journalctl -b MESSAGE_ID=fc2e22bc6ee647b6b90729ab34a250b1 -o json --no-pager \
+        --output-fields=COREDUMP_TIMESTAMP,COREDUMP_PID,COREDUMP_SIGNAL_NAME,COREDUMP_EXE 2> /dev/null | head -n 200 \
+        | while IFS= read -r entry; do
+            # One JSON object a line (journalctl -o json); its fields are strings
+            time=$(printf '%s\n' "$entry" | sed -n -E 's/.*"COREDUMP_TIMESTAMP" *: *"([0-9]{7,20})".*/\1/p')
+            pid=$(printf '%s\n' "$entry" | sed -n -E 's/.*"COREDUMP_PID" *: *"([0-9]{1,10})".*/\1/p')
+            signal=$(printf '%s\n' "$entry" | sed -n -E 's/.*"COREDUMP_SIGNAL_NAME" *: *"([A-Z0-9]{1,12})".*/\1/p')
+            program=$(printf '%s\n' "$entry" | sed -n -E 's/.*"COREDUMP_EXE" *: *"([^"]{1,300})".*/\1/p')
+            [ "${#time}" -gt 6 ] || continue
+            echo "CRASH ${time%??????} ${pid:-0} ${signal:--} ${program:-?}"
+        done || true
 }
 
 cmd_show() {
@@ -512,6 +600,7 @@ case ${1:-} in
     stop) shift; cmd_stop "$@" ;;
     after) shift; cmd_after "$@" ;;
     theme) shift; cmd_theme "$@" ;;
+    crashes) crash_list ;;
     show) shift; cmd_show "$@" ;;
     -h | --help) sed -n '4,/^$/{/^$/!p}' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
     *) fail "unknown command: ${1:-} (see --help)" ;;

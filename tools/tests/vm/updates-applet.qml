@@ -15,11 +15,20 @@ import org.kde.discover as Discover
  * 1. A picture of the whole screen with the panel: whether Mageia's update
  *    applet shows the update is judged by the owner on it (a script cannot
  *    read the panel).
- * 2. The Updates tab, F5: it lists rootcerts (checked).
- * 3. "Update All": no password window (org.freedesktop.packagekit.system-update
- *    is "yes", docs/POLKIT.md); a picture of the line of the tasks while it
- *    works; at the end nothing is left to update, and the host checks that
- *    dnf has no update of rootcerts pending.
+ * 2. The Updates tab, F5: rootcerts is in the model of the page (checked).
+ *    The model, not the rows drawn: with many updates the row of rootcerts
+ *    may never be made (first full run, 18 Dec.: 54 updates known, rootcerts
+ *    not found in 300 s).
+ * 3. "Update All" only when the model holds nothing but rootcerts and the
+ *    packages of the same name family ("rootcerts-…", which the host's
+ *    downgrade of rootcerts may take along): with any other update it would
+ *    update the VM for real in the middle of a run, so the scenario fails
+ *    without pressing it. The host checks the same before starting
+ *    Emporium (tools/vm-acceptance.sh, updates_alone). Then: no password
+ *    window (org.freedesktop.packagekit.system-update is "yes",
+ *    docs/POLKIT.md); a picture of the line of the tasks while it works; at
+ *    the end nothing is left to update, and the host checks that dnf has no
+ *    update of rootcerts pending.
  *
  *   tools/vm-acceptance.sh updates-applet      in the VM
  *   tools/check-real.sh vm-updates-applet      on the bench
@@ -36,13 +45,34 @@ VmScenario {
         }
     }
 
+    // The package names of the updates in the model of the Updates page
+    function updateNames(): var {
+        const model = root.page?.updateModel ?? null;
+        const names = [];
+        if (!model) {
+            return names;
+        }
+        for (let row = 0; row < model.rowCount(); row++) {
+            const resource = model.data(model.index(row, 0), Discover.UpdateModel.ResourceRole);
+            names.push(resource ? String(resource.packageName || resource.name) : "?");
+        }
+        return names;
+    }
+
     function rootcertsListed(): bool {
-        return root.findItem(root.page, item => typeof item.text === "string" && /rootcerts/i.test(item.text) && item.visible) !== null;
+        return root.updateNames().includes("rootcerts");
     }
 
     function listed(ok: bool): void {
-        root.check(ok, `after F5 the Updates page lists rootcerts: page state "${root.page?.state}", ${Discover.ResourcesModel.updatesCount} update(s) known`);
+        const names = root.updateNames();
+        const others = names.filter(name => !/^rootcerts(-.+)?$/.test(name));
+        root.check(ok, `after F5 the model of the Updates page holds rootcerts: page state "${root.page?.state}", ${names.length} update(s) in it, ${Discover.ResourcesModel.updatesCount} known`);
         root.shot("updates-listed", () => {
+            if (!root.check(others.length === 0, `no update but rootcerts is listed, so "Update All" updates nothing else: ${others.length} other(s)${others.length > 0 ? " (" + others.slice(0, 20).join(", ") + ")" : ""}`)) {
+                root.say(`"Update All" is NOT pressed: it would update the VM for real; update the VM and take the snapshot again`);
+                root.end();
+                return;
+            }
             const action = root.page?.actions[0] ?? null;
             if (!root.check(ok && action !== null && action.enabled, `the first action of the page can be pressed: "${action?.text}"`)) {
                 root.end();

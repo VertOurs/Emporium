@@ -1058,7 +1058,8 @@ vm_line() {
     esac
     case $verb in
         SHOT)
-            if [[ $argument =~ ^[a-z0-9-]{1,40}$ ]]; then
+            # "<name> sheet": an error window of Emporium is open (VmHost.qml)
+            if [[ $argument =~ ^[a-z0-9-]{1,40}( sheet)?$ ]]; then
                 echo "    picture asked: $argument (no screen on the bench)"
                 vm_ack "$VM_REQUESTS" ok
             else

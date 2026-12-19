@@ -16,7 +16,15 @@
 # of "id" (stopped, the output in the report); origin reachable from the VM
 # only at the fourth try, and a first git fetch that fails (the tool waits,
 # fetches again and goes on to the report), or never reachable (stopped
-# before the fetch, the network of the VM in the report); the refusals (VM running,
+# before the fetch, the network of the VM in the report); the screen kept on
+# and unlocked (kwriteconfig6 and busctl, before the keyboard and the build),
+# or not (busctl fails, a value does not read back: stopped), locked right
+# after the restore (stopped), locked while a password window is open
+# (stopped, keyboardputfile never called); other updates pending
+# (updates-applet not run, KO); an error shown by Emporium (KO, the picture
+# marked); a crash found after the checks of its scenario (given back to
+# it); the colour scheme of the start that cannot be applied again (its
+# error in events.txt); the refusals (VM running,
 # password file readable by others, AZERTY keyboard with a password that
 # moves on it, a failed build); Ctrl-C during a scenario. Each case checks
 # that the VM is powered off when it was started, and that no command
@@ -124,12 +132,37 @@ case $1 in
                             show-user/Display) answer=c2 ;;
                             show-session/Type) answer=wayland ;;
                             show-session/Active) answer=yes ;;
+                            # MOCK_LOCKED=start: locked from the start; the file "locked": locked since
+                            show-session/LockedHint) if [ "${MOCK_LOCKED:-}" = start ] || [ -f "$state/locked" ]; then answer=yes; else answer=no; fi ;;
                             *) echo "the mock does not know: loginctl ${*:2}" >&2; return 1 ;;
                         esac
                         if [ "$value" = 1 ]; then echo "$answer"; else echo "$property=$answer"; fi
                     done
                     ;;
-                /usr/bin/kreadconfig6) echo "${MOCK_LAYOUT:-fr}" ;;
+                /usr/bin/kreadconfig6)
+                    # --file FILE --group G... --key K: the keyboard, or what kwriteconfig6 wrote (default true)
+                    if [ "$3" = kxkbrc ]; then
+                        echo "${MOCK_LAYOUT:-fr}"
+                    elif [ "${MOCK_SCREEN_FAIL:-}" = readback ]; then
+                        echo true
+                    else
+                        grep -x -F -- "${*:2}" "$state/written" > /dev/null 2>&1 && echo false || echo true
+                    fi
+                    ;;
+                /usr/bin/kwriteconfig6)
+                    # the same arguments as kreadconfig6, then --type bool false
+                    [ "${MOCK_SCREEN_FAIL:-}" != kwrite ] || { echo "kwriteconfig6: could not write" >&2; return 2; }
+                    local wanted=("${@:2}")
+                    printf '%s\n' "${wanted[*]:0:$((${#wanted[@]} - 3))}" >> "$state/written"
+                    ;;
+                /usr/bin/busctl)
+                    # --user call SERVICE OBJECT INTERFACE METHOD
+                    echo "${7:-}" >> "$state/screen.log"
+                    if [ "${MOCK_SCREEN_FAIL:-}" = busctl ] && [ "${7:-}" = configure ]; then
+                        echo "Call failed: The name org.freedesktop.ScreenSaver was not provided by any .service files" >&2
+                        return 1
+                    fi
+                    ;;
                 /usr/bin/env)
                     # env NAME=VALUE... PROGRAM ARGUMENT...
                     shift
@@ -180,8 +213,13 @@ case $1 in
         }
         # The scenario of the mock: each line is given once the answer it waits for is there
         scenario_lines() {
-            printf '%s\n' "0|qml: vm: WINDOWS: 1-1" "0|qml: vm: JUDGE: a point <judged> by a person" "0|qml: vm: SHOT: first" \
-                "1|qml: vm: PASSWORD: type" "2|qml: vm: HOST: kmines-running" "3|qml: vm: ok: the answers came"
+            if [ "${MOCK_ERROR:-0}" = 1 ]; then
+                # Emporium shows an error, then a picture is asked for with the window open (VmHost.qml)
+                printf '%s\n' "0|qml: vm: WINDOWS: 1-1" "0|qml: vm: ERROR: Update Issue: Did not receive a reply" "0|qml: vm: SHOT: first sheet"
+            else
+                printf '%s\n' "0|qml: vm: WINDOWS: 1-1" "0|qml: vm: JUDGE: a point <judged> by a person" "0|qml: vm: SHOT: first"
+            fi
+            printf '%s\n' "1|qml: vm: PASSWORD: type" "2|qml: vm: HOST: kmines-running" "3|qml: vm: ok: the answers came"
             if [ "${MOCK_LEAK:-0}" = 1 ]; then printf '%s\n' "3|qml: vm: the search field says: $MOCK_PASSWORD"; fi
             if [ "${MOCK_LEAK:-0}" = word ]; then printf '%s\n' "3|qml: vm: a longer word of the log: un${MOCK_PASSWORD}ed"; fi
             if [ "${MOCK_HANG:-0}" = 1 ]; then printf '%s\n' "99|never"; fi
@@ -190,13 +228,23 @@ case $1 in
         helper() {
             local dir=$state/scenario-${2:-none}
             case $1 in
-                version) echo "emporium-vm-acceptance-guest 1" ;;
+                version) echo "emporium-vm-acceptance-guest 2" ;;
                 status) printf 'sudo: yes\nsession: 2 wayland active=yes\nemitted_finished: 0\n' ;;
                 build) [ "${MOCK_BUILD_FAIL:-0}" = 0 ] || { echo "ninja: build stopped"; return 1; }; echo "build: OK" ;;
                 show) echo "the log of the build" ;;
-                state) echo "state: ready" ;;
-                prepare) echo "prepared: $2" ;;
-                start) rm -rf "$dir"; mkdir -p "$dir/ack"; echo "started: $2" ;;
+                state) printf 'state: ready\nother pending updates: %s\n' "${MOCK_OTHER_UPDATES:-0}" ;;
+                prepare)
+                    [ "$2" != updates-applet ] || echo "other pending updates: ${MOCK_OTHER_UPDATES:-0}"
+                    echo "prepared: $2"
+                    ;;
+                start)
+                    rm -rf "$dir"
+                    mkdir -p "$dir/ack"
+                    # A clock of the VM of its own: 1000 s a scenario, so that the windows are apart
+                    echo $(($(cat "$state/clock" 2> /dev/null || echo 1700000000) + 1000)) > "$state/clock"
+                    cp "$state/clock" "$dir/start-time"
+                    echo "started: $2"
+                    ;;
                 poll)
                     local released=0 total=0 windows=0 line gate text
                     : > "$dir/log"
@@ -208,6 +256,8 @@ case $1 in
                             printf '%s\n' "$text" >> "$dir/log"
                             released=$((released + 1))
                             [[ $text != *"PASSWORD:"* ]] || windows=$((windows + 1))
+                            # MOCK_LOCKED=password: the screen locks while the window is open
+                            if [ "${MOCK_LOCKED:-}" = password ] && [[ $text == *"PASSWORD:"* ]]; then : > "$state/locked"; fi
                             # A window that the scenario does not ask for
                             if [ "${MOCK_UNASKED:-0}" = 1 ] && [[ $text == *"SHOT: first"* ]]; then windows=$((windows + 1)); fi
                         else
@@ -223,9 +273,26 @@ case $1 in
                 after)
                     printf '== password windows\norg.freedesktop.packagekit.package-install\n== polkitd since the start of the scenario\n'
                     printf 'Operator of unix-session:2 successfully authenticated as unix-user:vertours to gain TEMPORARY authorization\n'
-                    printf '== packagekitd: assertion emitted_finished since the start of the boot\n0\n== crashes since the start of the scenario (coredumpctl)\nNo coredumps found.\n'
+                    printf '== packagekitd: assertion emitted_finished since the start of the boot\n0\n'
+                    # MOCK_CRASH=late: packagekitd crashed during the first scenario, and its
+                    # entry reaches the journal only after the checks of that scenario
+                    if [ "${MOCK_CRASH:-}" = late ] && [ "$(cat "$dir/start-time")" = 1700002000 ]; then
+                        echo "CRASH 1700001050 4242 SIGABRT /usr/libexec/packagekitd" >> "$state/crashes"
+                    fi
+                    printf '== crashes of the boot (time of the crash, systemd-coredump)\n'
+                    cat "$state/crashes" 2> /dev/null
+                    printf '== the scenario\nWINDOW %s %s\n' "$(cat "$dir/start-time")" "$(($(cat "$dir/start-time") + 900))"
                     ;;
-                theme) echo "colour scheme: restored" ;;
+                crashes) printf '== crashes of the boot (time of the crash, systemd-coredump)\n'; cat "$state/crashes" 2> /dev/null; true ;;
+                theme)
+                    if [ "${MOCK_THEME_FAIL:-0}" = 1 ]; then
+                        echo 'Could not find theme "Breeze". The theme should be one of the following options: BreezeClassic, BreezeDark, BreezeLight'
+                        echo "vm-acceptance-guest: plasma-apply-colorscheme Breeze failed (code 255)" >&2
+                        return 1
+                    fi
+                    echo 'the colour scheme of the start, "Breeze", is not in plasma-apply-colorscheme --list-schemes: BreezeLight instead'
+                    echo "colour scheme: BreezeLight (kdeglobals: BreezeLight)"
+                    ;;
                 *) echo "the mock does not know the command $1 of the helper" >&2; return 1 ;;
             esac
         }
@@ -318,6 +385,36 @@ fi
 if [ "$(grep -c '^typed$' "$CASE_DIR/state/keyboard.log")" = 2 ]; then pass "the password was typed once per scenario, and only then"; else fail "keyboard: $(tr '\n' ' ' < "$CASE_DIR/state/keyboard.log")"; fi
 if grep -q 'scancode 1c' "$CASE_DIR/state/keyboard.log"; then fail "Enter was pressed although the file ends with a line feed"; else pass "no Enter added: the line feed of the file is the Enter"; fi
 if ls "$CASE_DIR"/out/*.tar.gz > /dev/null 2>&1; then pass "the archive is written"; else fail "no archive"; fi
+# The screen kept on and unlocked (first full run, 18 Dec.: locked after 5 minutes)
+events=$(find "$CASE_DIR/out" -name events.txt | head -n 1)
+calls=$CASE_DIR/state/calls.log
+for key in "--file kscreenlockerrc --group Daemon --key Autolock" "--file powerdevilrc --group AC --group Display --key DimDisplayWhenIdle" \
+    "--file powerdevilrc --group AC --group Display --key TurnOffDisplayWhenIdle"; do
+    if grep -q -F -- "/usr/bin/kwriteconfig6 $key --type bool false" "$calls" && grep -q -F -- "/usr/bin/kreadconfig6 $key" "$calls"; then
+        pass "written and read back: $key"
+    else
+        fail "not written and read back: $key"
+    fi
+done
+if [ "$(tr '\n' ' ' < "$CASE_DIR/state/screen.log")" = "configure refreshStatus " ]; then pass "configure, then refreshStatus, called"; else fail "busctl calls: $(tr '\n' ' ' < "$CASE_DIR/state/screen.log")"; fi
+if grep -q -F 'busctl --user call org.freedesktop.ScreenSaver /ScreenSaver org.kde.screensaver configure' "$calls" \
+    && grep -q -F 'busctl --user call org.kde.Solid.PowerManagement /org/kde/Solid/PowerManagement org.kde.Solid.PowerManagement refreshStatus' "$calls"; then
+    pass "the methods are called on their service and object"
+else
+    fail "the methods are not called on their service and object"
+fi
+# Line numbers in calls.log: the screen before the keyboard and the checkout
+screen_at=$(grep -n -m 1 'refreshStatus' "$calls" | cut -d : -f 1 || true)
+keyboard_at=$(grep -n -m 1 'kreadconfig6 --file kxkbrc' "$calls" | cut -d : -f 1 || true)
+fetch_at=$(grep -n -m 1 ' fetch ' "$calls" | cut -d : -f 1 || true)
+if [ -n "$screen_at" ] && [ -n "$keyboard_at" ] && [ -n "$fetch_at" ] && [ "$screen_at" -lt "$keyboard_at" ] && [ "$screen_at" -lt "$fetch_at" ]; then
+    pass "the screen is kept on before the keyboard, the network and the build"
+else
+    fail "the screen is not kept on first (lines $screen_at, $keyboard_at, $fetch_at)"
+fi
+if grep -q 'screen kept on: lock off, dimming off, screen off off' "$events"; then pass "events.txt says the screen is kept on"; else fail "events.txt does not say the screen is kept on"; fi
+# Before the screen stage, before each of the 2 scenarios and before each of the 2 passwords
+if [ "$(grep -c -- '--property=LockedHint --value' "$calls")" = 5 ]; then pass "LockedHint read 5 times"; else fail "LockedHint read $(grep -c -- '--property=LockedHint' "$calls") times"; fi
 listing=$(tar -tzf "$CASE_DIR"/out/*.tar.gz)
 if grep -q 'rapport.html$' <<< "$listing" && grep -q 'emporium.log$' <<< "$listing" && ! grep -q '\.png$' <<< "$listing"; then
     pass "the archive holds the report and the logs, not the PNG files"
@@ -428,6 +525,99 @@ if grep -q -F 'ip -4 -br addr: output &quot;lo               UNKNOWN        127.
 else
     fail "the report does not have the network of the VM"
 fi
+
+echo "==> The screen of the VM cannot be kept on: busctl fails, or a value does not read back"
+for failing in busctl readback; do
+    run "screen-$failing" MOCK_SCREEN_FAIL=$failing -- pages-light
+    common
+    report=$(report_of)
+    if [ "$RC" != 0 ] && grep -q 'STOPPED during "Keeping the screen of the VM on and unlocked"' "$CASE_DIR/output.txt"; then
+        pass "$failing: stopped at the screen"
+    else
+        fail "$failing: not stopped at the screen (code $RC)"
+    fi
+    if grep -q -E ' fetch |build|ls-remote' "$CASE_DIR/state/calls.log"; then fail "$failing: it went on after the screen"; else pass "$failing: nothing fetched or built"; fi
+    if [ -n "$report" ] && grep -q "L'écran de la VM n'a pas pu être tenu allumé" "$report"; then pass "$failing: the report says why, in French"; else fail "$failing: the report does not say why in French"; fi
+done
+if grep -q 'org.freedesktop.ScreenSaver was not provided' "$WORK/screen-busctl/output.txt"; then pass "the error of busctl is in the reason"; else fail "the error of busctl is not in the reason"; fi
+if grep -q 'Autolock in \[Daemon\] of kscreenlockerrc is not false after kwriteconfig6' "$WORK/screen-readback/output.txt"; then pass "a value that does not read back is said"; else fail "a value that does not read back is not said"; fi
+
+echo "==> The screen of the VM is locked right after the restore"
+run locked-start MOCK_LOCKED=start -- pages-light
+common
+report=$(report_of)
+if [ "$RC" != 0 ] && grep -q 'already locked right after the restore' "$CASE_DIR/output.txt"; then pass "stopped: the snapshot was taken locked"; else fail "not stopped (code $RC)"; fi
+if grep -q -E 'kwriteconfig6| fetch |build' "$CASE_DIR/state/calls.log"; then fail "it went on"; else pass "nothing written, fetched or built"; fi
+if [ -n "$report" ] && grep -q "instantané a été pris écran verrouillé" "$report"; then pass "the report says so, in French"; else fail "the report does not say so in French"; fi
+
+echo "==> The screen of the VM locks while a password window is open"
+run locked-password MOCK_LOCKED=password -- pages-light password-cancel
+common
+report=$(report_of)
+if [ "$RC" != 0 ] && grep -q 'the screen of the VM is locked (LockedHint=yes, session c2): the run stops before the password' "$CASE_DIR/output.txt"; then
+    pass "stopped before the password, with a clear message"
+else
+    fail "not stopped before the password (code $RC)"
+fi
+if grep -q '^typed$' "$CASE_DIR/state/keyboard.log"; then fail "the password was typed: $(tr '\n' ' ' < "$CASE_DIR/state/keyboard.log")"; else pass "the password was not typed"; fi
+if grep -q 'keyboardputfile' "$CASE_DIR/state/calls.log"; then fail "keyboardputfile was called"; else pass "keyboardputfile was never called"; fi
+if [ -n "$report" ] && grep -q "L&#39;écran de la VM est verrouillé\|L'écran de la VM est verrouillé" "$report" && grep -q 'id="pages-light">pages-light : KO' "$report" \
+    && grep -q 'id="password-cancel">password-cancel : non joué' "$report"; then
+    pass "the report says so in French; the scenario is KO, the next one not run"
+else
+    fail "the report does not say that the screen is locked, or the verdicts are wrong"
+fi
+
+echo "==> Other updates pending: updates-applet is not run"
+run pending MOCK_OTHER_UPDATES=54 -- updates-applet
+common
+report=$(report_of)
+events=$(find "$CASE_DIR/out" -name events.txt | head -n 1)
+if [ "$RC" = 0 ]; then pass "it goes on to the report (exit code 0)"; else fail "exit code $RC"; fi
+if grep -q 'start updates-applet' "$CASE_DIR/state/calls.log"; then fail "Emporium was started"; else pass "Emporium was not started"; fi
+if grep -q 'other pending updates at the start: 54' "$events"; then pass "events.txt has the count of the start"; else fail "events.txt does not have the count"; fi
+if [ -n "$report" ] && grep -q 'id="updates-applet">updates-applet : KO' "$report" && grep -q 'la VM a 54 autre(s) mise(s) à jour en attente : la mettre à jour' "$report"; then
+    pass "KO, and the report says why in French"
+else
+    fail "not KO with the reason in French"
+fi
+run pending-none MOCK_OTHER_UPDATES=0 -- updates-applet
+if grep -q 'start updates-applet' "$CASE_DIR/state/calls.log" && [ "$RC" = 0 ]; then pass "with no other update, the scenario runs"; else fail "with no other update, the scenario did not run (code $RC)"; fi
+
+echo "==> Emporium shows an error"
+run error MOCK_ERROR=1 -- pages-light
+common
+report=$(report_of)
+if [ -n "$report" ] && grep -q 'id="pages-light">pages-light : KO' "$report" && grep -q 'Emporium a montré 1 message(s) d&#39;erreur\|Emporium a montré 1 message(s) d' "$report"; then
+    pass "the scenario is KO because of the error"
+else
+    fail "the scenario is not KO because of the error"
+fi
+if grep -q 'Update Issue: Did not receive a reply' "$report"; then pass "the report has the text of the error"; else fail "the report does not have the text of the error"; fi
+if grep -q '01-first <span class="ko">(une fenêtre d&rsquo;erreur' "$report"; then pass "the picture taken with the window open is marked"; else fail "the picture taken with the window open is not marked"; fi
+
+echo "==> A crash that reaches the journal after the checks of its scenario"
+run crash-late MOCK_CRASH=late -- pages-light password-cancel
+common
+report=$(report_of)
+events=$(find "$CASE_DIR/out" -name events.txt | head -n 1)
+if grep -q 'crash of /usr/libexec/packagekitd (pid 4242, SIGABRT) at .*: scenario pages-light' "$events"; then pass "the crash is given to the scenario of its time"; else fail "the crash is not given to pages-light"; fi
+if [ -n "$report" ] && grep -q 'id="pages-light">pages-light : KO' "$report" && grep -q 'trouvé après ses vérifications' "$report"; then pass "pages-light is KO, said so"; else fail "pages-light is not KO for the crash"; fi
+if grep -q 'id="password-cancel">password-cancel : KO' "$report"; then fail "password-cancel is KO although the crash is not its own"; else pass "password-cancel is not KO for it"; fi
+
+echo "==> The colour scheme of the start cannot be applied again after pages-dark"
+run theme MOCK_THEME_FAIL=1 -- pages-dark
+common
+events=$(find "$CASE_DIR/out" -name events.txt | head -n 1)
+if grep -q 'could not be applied again (code ' "$events" && grep -q 'colour scheme after pages-dark: Could not find theme "Breeze". The theme should be one of' "$events" \
+    && grep -q 'colour scheme after pages-dark: vm-acceptance-guest: plasma-apply-colorscheme Breeze failed' "$events"; then
+    pass "events.txt has the text of the error"
+else
+    fail "events.txt does not have the text of the error"
+fi
+run theme-ok -- pages-dark
+events=$(find "$CASE_DIR/out" -name events.txt | head -n 1)
+if grep -q 'colour scheme after pages-dark: .*BreezeLight instead' "$events"; then pass "a scheme that does not exist: BreezeLight, said in one line"; else fail "the fallback to BreezeLight is not said"; fi
 
 echo "==> The VM is running"
 VMSTATE=running run running -- pages-light
