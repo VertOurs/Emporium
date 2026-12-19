@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **README lot: last point done: 2; point in progress: 3.** Branch
+- **README lot: last point done: 3; next: the end of the lot.** Branch
   `claude/readme-v1`, from `origin/Main` at `796a34f0a` (19 Dec., pull
   request 19, the first-launch refresh lot, merged: "fix: keep Emporium
   usable while PackageKit refreshes its lists (#19)"), pull request 20
@@ -383,6 +383,74 @@ changed.
   `.github/requirements-ci.txt`) on the files added since `v6.5.6`: exit
   code 0.
 - `docs/screenshots/README.md`: one paragraph on `readme/`.
+
+### Point 3 of the README lot: the text of the README
+
+In English (rule 20). What changed, and what each line rests on:
+
+- The pictures: `docs/screenshots/readme/explore-light.png` at the top;
+  "More screenshots": the page of KMines, Installed, Sources and Updates,
+  then the four pages in Breeze Dark (every picture of `readme/` is
+  used). Each has an alternative text that says what it shows, read from
+  the picture itself.
+- The sentence on the pictures of the bench becomes: taken in December
+  2026 (the date of `004baca56` and the clock of the panel) in a Mageia 10
+  VM (Plasma 6.5.5: "VM acceptance tool" below; no Flathub: the Sources
+  pictures, Flathub off), by `tools/vm-acceptance.sh`, cropped on the
+  window.
+- Status: unofficial, not released, no RPM package; announced and open to
+  testers at the end of V2 (`ROADMAP.md`, "Visibilité du projet", owner's
+  choice of 15 Dec.); built and checked in a `mageia:10` container (the
+  CI, `.github/workflows/ci.yml`); tested by the owner in a Mageia 10 VM
+  with `tools/vm-acceptance.sh` (the pictures of this lot come from it).
+- "Features", each line read in `CHANGELOG.md` `[Unreleased]` and in the
+  code of `origin/Main`:
+  - one page per application, source button with a menu, Flatpak
+    preferred by default, Preferences change it: CHANGELOG "Fixed" (one
+    entry per application; the button of the source and its menu),
+    `PreferredDuplicate.h` ("Flatpak by default in Emporium"),
+    `SoukPreferencesPage.qml` (the section "general" of
+    `SoukSourcesPage.qml`, with "Preferred Source");
+  - the page of an application (tinted banner, buttons at its right,
+    tiles, formatted description): CHANGELOG "Changed", lot 14;
+  - Installed as a list or tiles, sections by type, badges: CHANGELOG
+    "Added" and "Changed"; "Tiles" in `SoukInstalledPage.qml`;
+  - Updates: the badge and the version in a column of its own
+    (`SoukUpdatesPage.qml`, `updateVersions`); the refresh at start and
+    with F5; waiting while PackageKit refreshes (CHANGELOG "Fixed", pull
+    request 19, scenarios of `tools/check-real.sh`). Not written: "old →
+    new". The column shows `upgradeText` of `AbstractResource.cpp`, whose
+    short form is the new version alone, and the picture of the VM shows
+    the new version of rootcerts alone ("Found, not fixed" below);
+  - Sources in plain words, Flathub one switch, "Add Source…", the groups
+    by their names in `SoukSourceLabels.qml`, "Advanced Settings…"
+    (`SoukSourcesPage.qml`): CHANGELOG "Changed" and "Added";
+  - "For me only" or "for the whole computer": CHANGELOG "Added";
+    `flatpakForAllUsers`, default `false`, in `discoversettings.kcfg`;
+  - the password kept one hour, as an option: `docs/POLKIT.md`, "Choix
+    retenu" (nothing installed by default), and point 10 of "Lot 13
+    acceptance test" below (OK in the VM: `pkcheck --list-temp`, 59 min);
+  - the page of the keyboard shortcuts and Ctrl+Alt+,: CHANGELOG
+    "Changed", `SoukWindow.qml`; the keyboard paths: 35 passed in this lot.
+  Kept from the old list: the tabs, Explore, privacy, next to Discover,
+  the French translation. Dropped: "one card per application" on
+  Installed (now a list or tiles) and "Settings: the preferred source,
+  then the sources" (now two entries of the menu).
+- "Install / Build": `origin/Main` has no RPM package (`git ls-tree -r
+  --name-only origin/Main | grep -i -E '\.spec$|packaging/'`: the two
+  files of `packaging/polkit/` only), so the build from source stays, with
+  no date for an RPM. The commands are the ones of `tools/build-mageia.sh`
+  (its usage lines: `deps`, `build`, `run`, and no argument for "build,
+  then run").
+- Links: a short script, kept out of the repository (it extracts the
+  targets of `](…)` and `src="…"` outside code blocks, leaves out the
+  addresses with a scheme, and checks each path with `git cat-file -e
+  REF:path`, or `git ls-files` for the index, and each anchor against the
+  headings of its file). On the staged README: 22 relative links and
+  pictures, 0 missing; the README has no anchor. Against a test file with
+  a missing file, a missing picture and a missing anchor: the three are
+  reported, exit code 1. The pictures of the bench are all kept:
+  `tools/check.sh` renders them.
 
 ## First-launch refresh lot
 
