@@ -61,13 +61,15 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/before" "$WORK/diff" "$(dirname "$OUTPUT")"
 
-# The pictures of the reference, by name
-mapfile -t BEFORE < <(git ls-tree -r --name-only "$REFERENCE" -- "$SHOTS" | grep '\.png$' | sed "s|^$SHOTS/||" | sort)
+# The pictures of the reference, by name. Only the top of docs/screenshots/,
+# where tools/check.sh renders: the pictures of the README, in
+# docs/screenshots/readme/, are taken in a VM and never rendered again.
+mapfile -t BEFORE < <(git ls-tree --name-only "$REFERENCE" -- "$SHOTS/" | grep '\.png$' | sed "s|^$SHOTS/||" | sort)
 for name in "${BEFORE[@]}"; do
     mkdir -p "$WORK/before/$(dirname "$name")"
     git show "$REFERENCE:$SHOTS/$name" > "$WORK/before/$name"
 done
-mapfile -t AFTER < <(cd "$SHOTS" && find . -name '*.png' | sed 's|^\./||' | sort)
+mapfile -t AFTER < <(cd "$SHOTS" && find . -maxdepth 1 -name '*.png' | sed 's|^\./||' | sort)
 mapfile -t NAMES < <(printf '%s\n' "${BEFORE[@]}" "${AFTER[@]}" | grep -v '^$' | sort -u)
 
 # allowed_for NAME: how many pixels of this picture may differ
