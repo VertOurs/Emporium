@@ -162,13 +162,14 @@ continuous integration runs it on every pull request.
 
 ```sh
 tools/check.sh                   # as an unprivileged user: the build
-tools/check-real.sh              # as root: every scenario, about 20 minutes
+tools/check-real.sh              # as root: every scenario, about 30 minutes
 tools/check-real.sh --list       # the names of the scenarios
 tools/check-real.sh rpm-install  # one scenario; it prepares its own state
 ```
 
 What it does (run on 15 Dec. 2026 in the bench of
-`docs/internal/STATE.md`, "Bench of the quality lot": 17 scenarios passed):
+`docs/internal/STATE.md`, "Bench of the quality lot": 17 scenarios passed;
+on 19 Dec., "First-launch refresh lot": 32 scenarios passed in 29 minutes):
 
 - The bench: the system bus, `polkitd` with a rule that logs every request
   and answers yes to the test user (a container has no session, so no

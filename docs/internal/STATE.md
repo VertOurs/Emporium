@@ -10,22 +10,28 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **First-launch refresh lot: points 1 (the tests that fail on `Main`) and
-  2 (the fix) done; point in progress: 3 (the checks of the end and the
-  CI).** Branch `claude/first-launch-refresh`, from `origin/Main` at
-  `310d99f07` (19 Dec., pull request 18, the VM acceptance tool, merged:
-  `gh api repos/VertOurs/Emporium/pulls/18`, `merged: true`, 19 Dec. 14:18
-  UTC; no other pull request open into `Main`), pull request 19 into
-  `Main`, never merged by an agent, no rebase, no force push. The defect:
+- **First-launch refresh lot: last point done: 3, the last one; no point
+  in progress.** Branch `claude/first-launch-refresh`, from `origin/Main`
+  at `310d99f07` (19 Dec., pull request 18, the VM acceptance tool,
+  merged: `gh api repos/VertOurs/Emporium/pulls/18`, `merged: true`, 19
+  Dec. 14:18 UTC; no other pull request open into `Main`), pull request 19
+  into `Main`, "fix: keep Emporium usable while PackageKit refreshes its
+  lists", never merged by an agent, no rebase, no force push. The defect:
   the window "Problème de mises à jour" ("Did not receive a reply") and an
   empty Installed page while packagekitd downloads the lists. The fix: the
   calls to packagekitd wait while it cannot answer (`PackageKitBusy.h`),
   and the refresh of the start comes once the installed applications are
-  known. Four scenarios of `tools/check-real.sh` (`first-launch`,
-  `refresh-error`, `busy-at-start`, `group-slow`), with a repository served
-  slowly: three fail on `Main`, the four pass on the branch. Details and
-  proofs: "First-launch refresh lot" below; what the owner runs next:
-  "First-launch refresh lot, acceptance test".
+  known. Points: 1, four scenarios of `tools/check-real.sh` with a
+  repository served slowly (`first-launch`, `refresh-error`,
+  `busy-at-start`, `group-slow`): three fail on `Main`, `refresh-error`
+  passes there (it guards criterion 3); 2, the fix: the four pass;
+  3, the checks of the end: `tools/check.sh`, `tools/check-cpp.sh`, the
+  full `tools/check-real.sh` (32 passed), an emulation of the VM scenarios.
+  Details and proofs: "First-launch refresh lot" below.
+- First-launch refresh lot, what is left to the owner: the run of
+  "First-launch refresh lot, acceptance test" below in the VM, then read
+  and merge pull request 19. The CI of the last commit: the description of
+  pull request 19.
 
 - **VM acceptance tool: tuning 4 done (19 Dec., the commits after
   `5a9b116`), from the second full run in the VM (19 Dec. 12:20 to 12:51,
@@ -355,7 +361,10 @@ each one expects):
    in 35 s each; the group on, then the refresh the page starts (forced: the
    last one was 10 minutes ago), and 5 s into it the group off.
 
-Results on `Main` (`310d99f07`, `/work/main`):
+Results on `Main` (`310d99f07`, `/work/main`; first with the test files
+as they were then: `first-launch` waited 480 s for the Installed page, and
+`group-slow` came later; the run with the final files is in "Checks of the
+end", same verdicts):
 
 - `first-launch`: FAIL, 3 of 6 checks: "the Installed page lists
   applications: 0" (after 480 s, the wait of the script then), the page
@@ -476,6 +485,26 @@ group-slow`: "4 passed"; `slow-repo.py` before its paths were checked, see
 Before `afterFirstLoad()` (build of `0037a9627`) the four passed too, the
 Installed page then waiting for the end of the refresh (58 s).
 
+### The VM scenarios, emulated on the bench (not committed)
+
+A copy of `tools/check-real.sh` on the bench only, where `vm-pages-light`
+and `vm-updates-applet` start like the VM after the restore of its snapshot:
+the extra slow repository on, no forced refresh of Emporium in its state,
+the refresh of the start lasting 150 s (`vm-pages-light`) or 90 s
+(`vm-updates-applet`). `tools/check-real-emul.sh vm-pages-light
+vm-updates-applet`, 19 Dec. 17:25 to 17:45 UTC:
+
+- on the branch: "2 passed": `vm-pages-light` PASS (7 checks, 42 s: the
+  Installed page lists applications, no error), `vm-updates-applet` PASS
+  (8 checks: the refresh waited for, "Update All", rootcerts updated, no
+  error);
+- on `Main`: "0 passed, 2 failed": `vm-pages-light` FAIL (7 of 13: six
+  messages "Update Issue: Did not receive a reply" and "the Installed page
+  lists applications: 0" after the 120 s of `VmPages.qml`, the result of
+  the VM on 18 and 19 Dec.), `vm-updates-applet` FAIL (2 of 10: two
+  messages "Did not receive a reply", as in the VM on 19 Dec. at 15:00,
+  rootcerts updated all the same).
+
 ### Known limits
 
 - A refresh another program starts while Emporium already runs: a call made
@@ -517,8 +546,50 @@ Installed page then waiting for the end of the refresh (58 s).
   letters, digits, ".", "_" and "-", and its real path must be under the
   root of the server (checked on the session's machine: a valid path 200, a
   symbolic link out of the root 400, `%2e%2e` 400, mode "fail" 503).
-- RUN_FULL
-
+- `tools/check-real.sh` (root, `EMPORIUM_REAL_USER=ci`, the default run,
+  so every scenario of `docs/TESTING.md`), on the build of the tree with
+  `afterFirstLoad()` and the `slow-repo.py` that checks its paths
+  (`/work/branch`, 19 Dec. 16:20 to 16:48 UTC): "Scenarios on the real
+  backends: 32 passed, 0 failed", among them `pages`, `group-switch`,
+  `rpm-update` ("dnf5 says no update of rootcerts is pending"),
+  `flatpak-update-listed` and the four of this lot. The scenarios add up to
+  1759 s. (The parameter of `afterFirstLoad()` became a reference after this
+  build, for clang-tidy: the same code.)
+- The four scenarios again on `Main`, with the final test files
+  (`/work/main`, 19 Dec. 16:51 to 17:20 UTC, `tools/check-real.sh
+  first-launch refresh-error busy-at-start group-slow`): "1 passed, 3
+  failed": `first-launch` FAIL (3 of 6 checks: Installed 0, "Nothing
+  found", 4 messages "Did not receive a reply"), `refresh-error` PASS (7
+  checks), `busy-at-start` FAIL (3 of 13: the same, 5 messages),
+  `group-slow` FAIL (4 of 12: "Sources: Did not receive a reply" 25 s after
+  the second click, the switch never off, `dnf5 repolist` changed, then the
+  two files of the non-free repositories put back by `repos_put_back`).
+- The CI of `3ffd95214` (pull request 19): `lint`, `check` and CodeQL
+  green; `coverage` red: `busy-at-start` failed there ("31 passed, 1
+  failed"). Its logs (artifact `coverage-logs`): `pkgcli refresh` at full
+  speed, then `pkgcli refresh force`, both "Error: Failed to connect to
+  PackageKit: Error calling StartServiceByName for org.freedesktop.PackageKit:
+  Timeout was reached", then three messages "The PackageKit daemon has
+  crashed". The start of packagekitd on a busy runner, the case the
+  refresh before the scenarios already tries three times; without the cache
+  of the slow repository, the next packagekitd loaded it at its start,
+  slowly. And the check "Emporium did not force a refresh of its own at its
+  start" read the whole log: the scenario lasted more than 5 minutes there,
+  so the refresh the page starts once the repositories are on was forced.
+  Fixed in the scenarios: the refresh at full speed is tried up to three
+  times, packagekitd must answer (60 s) before `pkgcli refresh force` and
+  once the non-free repositories are moved, and the check only looks before
+  the first click.
+- After that fix and the reference of `afterFirstLoad()`, on the bench
+  (`/work/branch`, 19 Dec. 17:20 to 17:45 UTC): `tools/check.sh` "All
+  checks passed" (the fake VBoxManage "all cases passed", 18 tests, 35
+  keyboard paths); `tools/check-real.sh first-launch refresh-error
+  busy-at-start group-slow`: `first-launch` PASS, `refresh-error` PASS, then
+  the script stopped after `busy-at-start` (code 1): a `grep` of the new
+  check found nothing under `set -e` and `pipefail`; fixed (`|| true`), then
+  `tools/check-real.sh busy-at-start group-slow`: "2 passed": `busy-at-start` PASS (13
+  checks, "ok: Emporium did not force a refresh of its own at its start"),
+  `group-slow` PASS (12 checks).
 ## First-launch refresh lot, acceptance test
 
 On the owner's computer (NixOS), in the clone of Emporium, after `git pull`:

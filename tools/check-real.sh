@@ -984,10 +984,21 @@ slow_repo_mode() {
 # packagekitd that starts loads every repository that is on, in its main
 # loop, and an empty cache would make its own start slow
 slow_repo_cache() {
+    local attempt
     slow_repo_mode fast
     restart_packagekit
-    env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY pkgcli refresh >> "$LOG_DIR/pkgcli-refresh.log" 2>&1 \
-        || bad "pkgcli refresh with the slow repository at full speed failed (see $LOG_DIR/pkgcli-refresh.log)"
+    # Up to three times, as the refresh before the scenarios: on a busy runner
+    # of the CI, D-Bus once gave up starting packagekitd ("Error calling
+    # StartServiceByName for org.freedesktop.PackageKit: Timeout was
+    # reached", job "coverage", 19 Dec.)
+    for attempt in 1 2 3; do
+        if env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY pkgcli refresh >> "$LOG_DIR/pkgcli-refresh.log" 2>&1; then
+            return 0
+        fi
+        echo "  pkgcli refresh at full speed failed (attempt $attempt of 3): $(tail -n 1 "$LOG_DIR/pkgcli-refresh.log")"
+        sleep 10
+    done
+    bad "pkgcli refresh with the slow repository at full speed failed 3 times (see $LOG_DIR/pkgcli-refresh.log)"
 }
 # The extra repository, on; its cache made
 slow_repo_on() {
@@ -1017,6 +1028,7 @@ slow_nonfree_on() {
         done
     } > "$SLOW_OVERRIDE"
     restart_packagekit
+    packagekitd_up || bad "packagekitd did not answer within 60 s once the non-free repositories were moved"
 }
 slow_repo_off() {
     slow_repo_mode fast
@@ -1051,6 +1063,14 @@ slow_sent() { tail -n +"$((SLOW_MARK + 1))" "$LOG_DIR/slow-repo.log" | grep -c '
 # Whether packagekitd answers a call that its main loop handles, within 2 s
 packagekitd_answers() {
     busctl --system --timeout=2 call org.freedesktop.PackageKit /org/freedesktop/PackageKit org.freedesktop.PackageKit GetTransactionList > /dev/null 2>&1
+}
+# Waits (60 s at most) until packagekitd runs and answers; it is started by D-Bus if needed
+packagekitd_up() {
+    for _ in $(seq 1 30); do
+        packagekitd_answers && return 0
+        sleep 2
+    done
+    return 1
 }
 
 # The date of the last forced refresh Emporium asked for (PackageKitBackend.cpp,
@@ -1101,11 +1121,14 @@ scenario_refresh-error() {
 # 60 s; Emporium starts while packagekitd is busy with it, without a refresh of
 # its own; then the switch of the non-free repositories
 scenario_busy-at-start() {
-    local pkgcli_pid busy=0 rc=0
+    local pkgcli_pid busy=0 rc=0 first_refresh first_click
     rpm_installed kmines
     repos_keep
     slow_repo_on
     forced_refresh now
+    # packagekitd running first: the forced refresh of pkgcli must not be
+    # the call that starts it
+    packagekitd_up || bad "packagekitd did not answer within 60 s before \"pkgcli refresh force\""
     slow_repo_mode slow 60
     slow_mark
     env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY pkgcli refresh force > "$LOG_DIR/pkgcli-refresh-force.log" 2>&1 &
@@ -1121,7 +1144,15 @@ scenario_busy-at-start() {
     SCRIPT_TIMEOUT=1200 run_script busy-at-start busy-at-start.qml packagekit-backend
     wait "$pkgcli_pid" || rc=$?
     if [ "$rc" = 0 ]; then good "pkgcli refresh force succeeded"; else bad "pkgcli refresh force failed, code $rc (see $LOG_DIR/pkgcli-refresh-force.log)"; fi
-    expect_no_log "Emporium did not force a refresh of its own at its start" 'Refreshing the package lists, forced: true'
+    # At its start: before the first click; the refresh the page starts once the
+    # repositories are on may be forced, when the scenario lasted more than 5 minutes
+    first_refresh=$(grep -a -n -m 1 -F 'Refreshing the package lists, forced: true' "$LAST_LOG" | cut -d: -f1 || true)
+    first_click=$(grep -a -n -m 1 -F 'step 4: click 1' "$LAST_LOG" | cut -d: -f1 || true)
+    if [ -z "$first_refresh" ] || { [ -n "$first_click" ] && [ "$first_refresh" -gt "$first_click" ]; }; then
+        good "Emporium did not force a refresh of its own at its start"
+    else
+        bad "Emporium forced a refresh of its own at its start (line $first_refresh of the log, before the first click)"
+    fi
     if [ "$(slow_sent)" -ge 1 ]; then good "the refresh of pkgcli downloaded the slow repomd.xml"; else bad "the slow repository was not refreshed during the run (see $LOG_DIR/slow-repo.log)"; fi
     slow_repo_off
     repos_put_back
