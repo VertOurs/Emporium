@@ -22,18 +22,22 @@
 #
 # Who writes what it reads: ROOT and CONTROL are written by tools/check-real.sh,
 # as root, in a throw-away container; the requests come from dnf on the same
-# machine. Bounds: SECONDS 0 to 600, a path of 200 characters at most, without
-# "..", a file of 64 MiB at most. Each request is logged on stderr.
+# machine. Bounds: SECONDS 0 to 600, a path of 200 characters at most, of
+# letters, digits, ".", "_" and "-", whose real path is under ROOT, a file of
+# 64 MiB at most. Each request is logged on stderr.
 #
 # Usage: slow-repo.py ROOT PORT CONTROL
 
 import http.server
 import os
+import re
 import sys
 import time
 
 RATE = 2048  # bytes per second, twice the minrate of dnf
 CHUNK = 512
+# A path the server answers: names of letters, digits, ".", "_" and "-" only
+PATH = re.compile(r"^(/[A-Za-z0-9_][A-Za-z0-9._-]{0,99}){1,4}$")
 
 
 def log(text):
@@ -70,7 +74,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def answer(self, send_body):
         mode, seconds = read_mode(self.control)
         path = self.path.split("?", 1)[0]
-        if len(path) > 200 or ".." in path or not path.startswith("/"):
+        # The file asked must be under ROOT, its real path checked
+        root = os.path.realpath(self.root)
+        file_path = os.path.realpath(os.path.join(root, path.lstrip("/")))
+        if len(path) > 200 or not PATH.match(path) or not file_path.startswith(root + os.sep):
             log(f"refused: {path[:80]!r}")
             self.send_error(400)
             return
@@ -78,7 +85,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
             log(f"{path}: 503 (mode fail)")
             self.send_error(503)
             return
-        file_path = os.path.join(self.root, path.lstrip("/"))
         try:
             if os.path.getsize(file_path) > 64 * 1024 * 1024:
                 raise OSError("too big")

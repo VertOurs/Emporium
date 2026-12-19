@@ -254,9 +254,9 @@ PackageKitBackend::PackageKitBackend(QObject *parent)
             // Emporium (2026): at the start, download the lists again if this program has not done so
             // for an hour, whatever other programs refreshed without forcing
             if (forcedRefreshOlderThan(60 * 60)) {
-                refreshCache(true);
+                PackageKitBusy::afterFirstLoad(this, [this] { refreshCache(true); }); // Emporium: the installed applications first, see PackageKitBusy.h
             } else if (timeSince > 3600) {
-                refreshCache(false);
+                PackageKitBusy::afterFirstLoad(this, [this] { refreshCache(false); }); // Emporium: the installed applications first, see PackageKitBusy.h
             } else if (!PackageKit::Daemon::global()->offline()->upgradeTriggered()) {
                 fetchUpdates();
             }

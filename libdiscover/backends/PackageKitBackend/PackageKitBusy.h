@@ -20,6 +20,7 @@
 #include <QTimer>
 #include <QVariantMap>
 #include <functional>
+#include <resources/AbstractResourcesBackend.h>
 
 /**
  * Emporium (first-launch refresh lot, docs/internal/STATE.md): the calls to
@@ -50,6 +51,8 @@
  * A call with a key is not queued twice for the same object. A call waits 15
  * minutes at most, then it is made all the same, as before. forget() drops
  * the calls of an object that no longer wants them (a task cancelled).
+ * afterFirstLoad() delays the refresh of the start until the installed
+ * applications are known.
  *
  * Who writes what is read here: the answer of the question comes from
  * packagekitd, a daemon of root on the system bus; only its kind (an answer,
@@ -250,6 +253,39 @@ inline void refreshing(PackageKit::Transaction *refresher)
 inline void forget(QObject *context)
 {
     Gate::self()->forget(context);
+}
+
+/**
+ * The refresh at the start of the program, once the installed applications
+ * are known: the search of the Installed page (loadAllPackages(), then a
+ * Resolve of every package of the catalog) runs first, then the refresh.
+ * During that refresh packagekitd answers nothing for minutes on a slow
+ * network (31 MB): the Installed page, the buttons of the pages and the
+ * selection of Explore show what they are at once, instead of waiting for
+ * the end. Three minutes at most: then the refresh starts all the same.
+ */
+template<typename Backend>
+inline void afterFirstLoad(Backend *backend, const std::function<void()> &refresh)
+{
+    qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "packagekitd: the installed applications are read first, then the lists are refreshed";
+    auto done = std::make_shared<bool>(false);
+    auto start = [done, refresh](const char *why) {
+        if (*done) {
+            return;
+        }
+        *done = true;
+        qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "packagekitd:" << why << "- the refresh of the lists starts";
+        refresh();
+    };
+    AbstractResourcesBackend::Filters filter;
+    filter.state = AbstractResource::Installed;
+    ResultsStream *stream = backend->search(filter);
+    QObject::connect(stream, &QObject::destroyed, backend, [start] {
+        start("the installed applications are known");
+    });
+    QTimer::singleShot(3 * 60 * 1000, backend, [start] {
+        start("the installed applications were not known after 3 minutes");
+    });
 }
 
 /**
