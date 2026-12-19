@@ -27,8 +27,9 @@ proves it, or says "not verified".
   merge pull request 20. After the merge, the branch `readme-captures`
   can be deleted (this lot only read it). Kept aside: the two pictures of
   the About page (person names other than VertOurs). "Found, not fixed":
-  "End of the README lot" below. The CI of the last commit: the
-  description of pull request 20.
+  "End of the README lot" below, among them the red `test` of `Main`
+  (job `sanitizers`, scenarios `preferred-source` and `group-slow`). The
+  CI of the last commit: the description of pull request 20.
 
 - **First-launch refresh lot: last point done: 3, the last one; no point
   in progress.** Branch `claude/first-launch-refresh`, from `origin/Main`
@@ -468,10 +469,24 @@ In English (rule 20). What changed, and what each line rests on:
   `--screenshots` before point 2). The CI of the last commit: the
   description of pull request 20.
 - The checks of `Main` at `796a34f0a`, read again at the end (`gh api
-  repos/VertOurs/Emporium/commits/796a34f0a…/check-runs`): at 21:35
-  UTC, `lint`, `check`, `coverage` and the three `Analyze` success;
-  `real` and `sanitizers` still running, so no `test` yet. Read again
-  with the checks of this pull request: its description.
+  repos/VertOurs/Emporium/commits/796a34f0a…/check-runs`, 22:05 UTC):
+  **`test` failure** (21:53 UTC), because `sanitizers` failed; `lint`,
+  `check`, `real`, `coverage` and the three `Analyze` success. The log
+  of the job (`gh api …/actions/jobs/155936540318/logs`): "Scenarios on
+  the real backends: 30 passed, 2 failed": `preferred-source` ("MISMATCH:
+  a list of several hundred applications of Mageia asks Flathub about
+  256 of them, not more"; the scenario itself says PASS, the check of
+  `tools/check-real.sh` on its log fails) and `group-slow` ("click 2: the
+  count went from 1 to 4: saw "1 of 4"", then "the sources that are on
+  are those of the start"; the log says "group nonfree stopped before the
+  end, 0 of 4 changed"). Not this lot, which changes no code; not fixed
+  here (guard 3 of the brief). `preferred-source` under the sanitizers
+  was already red on `Main` at the hygiene lot ("End of the hygiene
+  lot"); `group-slow` is a scenario of pull request 19.
+- The first CI run of `8a892644a` (run 50544179187): the job
+  `sanitizers` failed before any step of the repository: the runner
+  could not pull `docker.io/library/mageia:10@sha256:384eb924…` (three
+  tries, "dial tcp …:443: i/o timeout"). Not this lot either.
 - Found, not fixed (not in the scope of this lot):
   1. Explore in the VM, which has no Flathub (known from the owner's
      acceptance test of 19 Dec., brief of this lot): in the "Mageia
@@ -515,6 +530,9 @@ In English (rule 20). What changed, and what each line rests on:
        (`796a34f0a`, `310d99f07`).
   7. The 8 pictures `tasks-*` of the bench, known since the hygiene lot,
      are not touched.
+  8. The red `test` of `Main` (`sanitizers`: `preferred-source` and
+     `group-slow`), above. The same job runs on this pull request: its
+     result is in the description of pull request 20.
 
 ### README acceptance test
 
