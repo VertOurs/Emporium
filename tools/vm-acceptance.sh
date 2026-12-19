@@ -24,7 +24,9 @@
 #   5. runs each scenario of tools/tests/vm/ (Emporium started by
 #      systemd-run --user, so that polkit shows its window in the session),
 #      takes the pictures, types the password or presses Escape when the
-#      scenario asks, and checks the system after each scenario,
+#      scenario asks, and checks the system after each scenario; the
+#      repositories of dnf that a scenario left changed are put back as at
+#      the start (the scenario is KO), and the run stops when they cannot be,
 #   6. powers the VM off, on an error and on Ctrl-C too, then writes one HTML
 #      report in French (the pictures in it, as JPEG when ImageMagick is
 #      there) and an archive of the report and the logs, to hand over.
@@ -109,8 +111,10 @@ NETWORK_POLL=${EMPORIUM_VM_NETWORK_POLL:-3}
 FETCH_PAUSE=${EMPORIUM_VM_FETCH_PAUSE:-10}
 LOCK_PAUSE=${EMPORIUM_VM_LOCK_PAUSE:-2}
 # 2 since the first full run (18 Dec.): the helper counts the pending updates
-# and lists the crashes with the time they happened
-PROTOCOL=2
+# and lists the crashes with the time they happened; 3 since the second full
+# run (19 Dec.): the helper keeps the repositories of dnf of the start and
+# puts them back after a scenario ("repos check")
+PROTOCOL=3
 
 VM=Mageia-kde
 SNAPSHOT=recette-base-2
@@ -441,12 +445,13 @@ screen_call() {
 #   ERROR: <text>                an error message Emporium showed (its
 #                                window "Update Issue", or the one of the
 #                                Updates page): the scenario is KO
-#   RESULT: <text>               the verdict of the scenario itself
+#   RESULT: <text>               the verdict of the scenario itself, read
+#                                whatever its length (its first 300 characters)
 # A picture asked for while an error window of Emporium is open says so:
 # "SHOT: <name> sheet"; the report marks it (not for the README).
 # Every request (SHOT, PASSWORD, HOST) is answered with one word in the file
 # build-vm-acceptance/ack/<number> of the tree, that the scenario waits for.
-PROTOCOL_LINE='^qml: vm: (SHOT|PASSWORD|HOST|WINDOWS|JUDGE|ERROR|RESULT): (.{1,2000})$'
+PROTOCOL_LINE='^qml: vm: (SHOT|PASSWORD|HOST|WINDOWS|JUDGE|ERROR): (.{1,2000})$'
 MAX_REQUESTS=100
 
 note() {
@@ -581,6 +586,15 @@ host_check() {
 }
 handle_line() {
     local line=${1%$'\r'} verb argument
+    # The verdict of the scenario, whatever the length of its line: on the
+    # second full run (19 Dec.), "RESULT: FAIL (11 of 17 checks): ..." was 2601
+    # characters long (the messages of the failures copied whole), did not
+    # match PROTOCOL_LINE, and the report said "no line RESULT". Only its
+    # start is kept, without the control characters (text of the VM).
+    if [[ ${line:0:17} == "qml: vm: RESULT: " ]]; then
+        RESULT_LINE=$(printf '%s' "${line:17:300}" | LC_ALL=C tr -d '\000-\037\177')
+        return 0
+    fi
     [[ $line =~ $PROTOCOL_LINE ]] || return 0
     verb=${BASH_REMATCH[1]}
     argument=${BASH_REMATCH[2]}
@@ -628,7 +642,6 @@ handle_line() {
             [ "$(wc -l < "$SDIR/errors.txt")" -ge 20 ] || printf '%s\n' "$argument" >> "$SDIR/errors.txt"
             log "  Emporium showed an error: ${argument:0:200}"
             ;;
-        RESULT) RESULT_LINE=${argument:0:300} ;;
     esac
 }
 
@@ -671,7 +684,86 @@ updates_alone() {
     return 1
 }
 
+# The repositories of dnf after a scenario (second full run, 19 Dec.:
+# group-nonfree stopped with one of the four non-free repositories turned on,
+# and the scenarios after it ran with it on). The helper compares the
+# repositories on, and the files of /etc/yum.repos.d, with those it kept at
+# the starting state, puts the files of the start back when they differ, and
+# says so in one last line "GUARD same|files-restored|restored|not-restored|
+# unknown" (repos.txt, text of the VM: only that line is read, the others
+# are shown, escaped). Other repositories on at the end: the scenario is KO,
+# with what changed; still not as at the start once put back: KO, and the run
+# stops after this scenario (REPOS_STOP), the next ones would run with other
+# repositories. The verdict of the guard goes to repos-reason.txt (judge()).
+REPOS_STOP=0
+repos_guard() {
+    local code=0 line guard changed
+    : > "$SDIR/repos-reason.txt"
+    guest "$SDIR/repos.txt" 240 repos check || code=$?
+    log_lines "  repositories of dnf: " "$SDIR/repos.txt"
+    line=$(grep -a -E -x 'GUARD (same|files-restored|restored|not-restored|unknown)' "$SDIR/repos.txt" | head -n 2 || true)
+    if [[ $line =~ ^GUARD\ ([a-z-]+)$ ]]; then
+        guard=${BASH_REMATCH[1]}
+    else
+        guard=unknown
+        log "  repos check: not one line GUARD (code $code): $(raw_call "$SDIR/repos.txt")"
+    fi
+    # What changed, from the first comparison (before the files were put back)
+    changed=$(sed '/^after the files of the start were put back:$/q' "$SDIR/repos.txt" | grep -a -E -x '(on now, off at the start|off now, on at the start): [A-Za-z0-9._: -]{1,2000}' | head -n 2 \
+        | sed 's/^on now, off at the start: /actifs à la fin et pas au départ : /; s/^off now, on at the start: /actifs au départ et plus à la fin : /' \
+        | cut -c 1-300 | tr '\n' ';' | sed 's/;$//; s/;/ ; /g' || true)
+    case $guard in
+        same)
+            printf 'ok: the repositories of dnf on at the end are those of the start\n' >> "$SDIR/host-checks.txt"
+            ;;
+        files-restored)
+            printf 'ok: the repositories of dnf on at the end are those of the start (files of /etc/yum.repos.d rewritten, put back as at the start)\n' >> "$SDIR/host-checks.txt"
+            # Not a problem of the scenario: the same repositories on (not a note, which makes it KO)
+            log "  the files of /etc/yum.repos.d were rewritten by $SCENARIO (the same repositories on): put back as at the start"
+            ;;
+        restored)
+            printf 'ok: after the files of the start were put back, the repositories of dnf on are those of the start\n' >> "$SDIR/host-checks.txt"
+            printf "les dépôts de dnf actifs à la fin du scénario ne sont pas ceux du départ (%s) : l'outil a remis les fichiers .repo du départ, les dépôts actifs sont de nouveau ceux du départ (vérifié)\n" \
+                "${changed:-détail dans « Les dépôts de dnf après le scénario »}" > "$SDIR/repos-reason.txt"
+            log "  the repositories of dnf were changed by $SCENARIO: put back as at the start (checked)"
+            ;;
+        not-restored)
+            printf 'MISMATCH: the repositories of dnf are not those of the start, even after the files of the start were put back\n' >> "$SDIR/host-checks.txt"
+            printf "les dépôts de dnf actifs à la fin du scénario ne sont pas ceux du départ (%s), et ils ne le sont toujours pas après la remise des fichiers .repo du départ : le passage s'arrête après ce scénario\n" \
+                "${changed:-détail dans « Les dépôts de dnf après le scénario »}" > "$SDIR/repos-reason.txt"
+            REPOS_STOP=1
+            ;;
+        *)
+            printf 'MISMATCH: the repositories of dnf could not be compared with those of the start\n' >> "$SDIR/host-checks.txt"
+            printf "l'état des dépôts de dnf n'a pas pu être comparé avec celui du départ (détail dans « Les dépôts de dnf après le scénario ») : rien ne prouve que les scénarios suivants tournent avec les dépôts du départ\n" > "$SDIR/repos-reason.txt"
+            ;;
+    esac
+}
+# stop_repos: the run stops after a scenario whose repositories could not be put back
+stop_repos() {
+    STOP_REASON_FR="Les dépôts de dnf de la VM n'ont pas pu être remis comme au départ après le scénario $SCENARIO (détail dans son paragraphe) : les scénarios suivants ne sont pas joués, ils tourneraient avec d'autres dépôts que ceux du départ."
+    die "the repositories of dnf in the VM are not those of the start after $SCENARIO, even after the files of the start were put back: the next scenarios are not run" \
+        "What the VM said is in repos.txt of the scenario, and in the report. Look at /etc/yum.repos.d in the VM (dnf repolist --enabled)."
+}
+
+# run_scenario NUMBER: one scenario, then the guard of the repositories of dnf
+# (also when Emporium was not started: a starting state may have failed half
+# way); the run stops here when they could not be put back
 run_scenario() {
+    REPOS_STOP=0
+    play_scenario "$1"
+    if [ ! -f "$SDIR/repos.txt" ]; then
+        # Not played to its end: its verdict is KO already
+        repos_guard
+        if [ -s "$SDIR/repos-reason.txt" ]; then
+            cat "$SDIR/repos-reason.txt" >> "$SDIR/reasons.txt"
+            VERDICT[$SCENARIO]=KO
+        fi
+    fi
+    [ "$REPOS_STOP" = 0 ] || stop_repos
+}
+
+play_scenario() {
     local number=$1 offset=0 processed=0 total started failures=0 line unasked_since=0 poll_error
     SDIR=$RUN_DIR/$(printf '%02d' "$number")-$SCENARIO
     mkdir -p "$SDIR"
@@ -758,6 +850,7 @@ run_scenario() {
     done
     guest "$TMP/stop" 60 stop "$SCENARIO" || true
     guest "$SDIR/after.txt" 300 after "$SCENARIO" || note "the checks after the scenario failed: $(last_error "$SDIR/after.txt")"
+    repos_guard
     judge
 }
 
@@ -828,7 +921,12 @@ judge() {
     if grep -q -v -E '^(no password window|$)' "$SDIR/notes.txt"; then
         reasons+=("l'outil a noté un problème (voir les notes)")
     fi
-    if grep -q '^MISMATCH' "$SDIR/host-checks.txt"; then
+    # The repositories of dnf (repos_guard): its own reason, said in full
+    if [ -s "$SDIR/repos-reason.txt" ]; then
+        reasons+=("$(head -n 1 "$SDIR/repos-reason.txt")")
+    fi
+    # The other checks of the host (the one of the repositories has its reason above)
+    if grep '^MISMATCH' "$SDIR/host-checks.txt" | grep -q -v 'repositories of dnf'; then
         reasons+=("une vérification de l'hôte a échoué")
     fi
     # The error windows of Emporium (VmScenario.qml): never a PASS with one
@@ -1097,6 +1195,12 @@ EOF
             if [ -s "$dir/qml-errors.txt" ]; then
                 echo '<p>Erreurs QML :</p><pre>'
                 cut -c 1-400 "$dir/qml-errors.txt" | escape
+                echo '</pre>'
+            fi
+            # The guard of the repositories of dnf, when they were not as at the start
+            if [ -s "$dir/repos.txt" ] && ! grep -q -x 'GUARD same' "$dir/repos.txt"; then
+                echo '<p><strong>Les dépôts de dnf après le scénario</strong> (comparés avec ceux du départ, puis remis ; texte de la VM, en anglais) :</p><pre>'
+                head -n 30 "$dir/repos.txt" | cut -c 1-300 | escape
                 echo '</pre>'
             fi
             if [ -s "$dir/after.txt" ]; then
@@ -1516,6 +1620,13 @@ if [[ $pending_line =~ ^other\ pending\ updates:\ ([0-9]+)$ ]]; then
     fi
 else
     log "other pending updates at the start: not read (state.txt)"
+fi
+# The repositories of dnf kept by the helper, that each scenario is compared with
+repos_line=$(grep -a -E -x 'repositories on at the start: [0-9]{1,4} \([A-Za-z0-9._: -]{0,4000}\)' "$RUN_DIR/state.txt" | head -n 1 | cut -c 1-300 || true)
+if [ -n "$repos_line" ]; then
+    log "$repos_line"
+else
+    log "repositories on at the start: not kept by the helper (state.txt); each scenario will be KO for it"
 fi
 
 # --- 5. The scenarios --------------------------------------------------------------------

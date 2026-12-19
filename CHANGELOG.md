@@ -117,8 +117,15 @@ Base: KDE Discover `v6.5.6`.
   evening) is not valid: Plasma locked the screen 5 minutes after the
   start, and most pictures show the lock screen. The tool now keeps the
   screen on and unlocked, never types the password while the screen is
-  locked, and makes a scenario KO when Emporium shows an error message. No
-  valid full run in a VM yet.
+  locked, and makes a scenario KO when Emporium shows an error message. The
+  second full run (19 Dec.) went to its end with the screen on; it found
+  three defects of the tool: the scenario of the Updates page read the
+  list of before the refresh and pressed "Refresh" for "Update All", a
+  scenario left a repository of dnf on for the next ones, and a long line
+  RESULT was not read. The tool now waits for the end of the refresh,
+  finds "Update All" by what it is, puts the repositories of dnf of the
+  start back after every scenario (and stops when it cannot), and keeps
+  the line RESULT short. No valid full run in a VM yet.
 - `tools/check.sh --sanitizers` and a `sanitizers` job in the CI: a build
   with the address and undefined behaviour sanitizers
   (`ECM_ENABLE_SANITIZERS`), on which the unit tests, the headless starts,

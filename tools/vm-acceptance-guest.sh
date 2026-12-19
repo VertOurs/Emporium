@@ -15,7 +15,8 @@
 #   build                        tools/build-mageia.sh build, log in the run directory
 #   state                        the starting state of a run (sudo -n): no
 #                                KMines, no Flathub, one RPM update pending;
-#                                the count of the other pending updates
+#                                the count of the other pending updates; the
+#                                repositories of dnf of the start kept
 #   prepare SCENARIO             the starting state of one scenario
 #   start SCENARIO               polkit at the level "info", the recorder of
 #                                the password windows, then Emporium
@@ -27,18 +28,22 @@
 #   stop SCENARIO                stops Emporium and the recorder
 #   after SCENARIO               what the system says after the scenario
 #   crashes                      the crashes of the boot, with their time
+#   repos check                  after a scenario: the repositories of dnf
+#                                compared with those of the start, and put
+#                                back when they differ (sudo -n)
 #   theme light|dark|restore     the colour scheme of the session
 #   show SCENARIO FILE | show build.log
 #                                prints a file of the run (fixed names)
 #
 # Everything it writes goes to <tree>/build-vm-acceptance/. Only the user of
 # the tree can write there. Root (sudo -n) is used for: dnf, flatpak
-# --system, journalctl, the level of polkitd, and the recorder of the
-# password windows (busctl monitor of the system bus).
+# --system, journalctl, the level of polkitd, the recorder of the password
+# windows (busctl monitor of the system bus), and the files of
+# /etc/yum.repos.d put back after a scenario that changed them.
 
 set -euo pipefail
 
-PROTOCOL=2
+PROTOCOL=3
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 RUN=$ROOT/build-vm-acceptance
 FLATHUB=https://dl.flathub.org/repo/flathub.flatpakrepo
@@ -198,6 +203,155 @@ nonfree_report() {
     say "non-free repositories on at the start: $on (the scenario expects 0)"
 }
 
+# --- The repositories of dnf: one guard for every scenario -------------------
+
+# On the second full run in the VM (19 Dec.), group-nonfree stopped after it
+# had turned on one of the four non-free repositories (mageia-x86_64-tainted),
+# and the scenarios after it ran with that repository on. PackageKit 1.3.5,
+# backend dnf5, role RepoEnable (backends/dnf5/dnf5-backend-thread.cpp of the
+# source package of Mageia 10, whose two patches do not touch the backend):
+# repo->enable() or disable(), then libdnf5::ConfigParser reads the file of
+# the repository (repo->get_repo_file_path()), sets "enabled" in its section
+# and writes the whole file back. On Mageia 10 these files are
+# /etc/yum.repos.d/*.repo (package mageia-repos; the other directories of
+# reposdir, /etc/distro.repos.d and /usr/share/dnf5/repos.d, hold none). So
+# "state" keeps a copy of these files and the list of the repositories on,
+# and "repos check", after each scenario, puts the files of the start back
+# when they differ.
+REPOS_DIR=/etc/yum.repos.d
+REPOS_START=$RUN/repos-start
+
+# enabled_repos: the ids of the repositories dnf has on, one a line, sorted
+# (dnf5 5.4: "repolist --enabled --json" writes one object per repository,
+# its "id" among its keys; checked on the bench). Status 1 when dnf fails or
+# lists none.
+enabled_repos() {
+    local list
+    list=$(dnf -q repolist --enabled --json 2> "$RUN/repolist.err" | grep -o -E '"id" *: *"[A-Za-z0-9._:-]{1,100}"' \
+        | sed -E 's/^"id" *: *"//; s/"$//' | LC_ALL=C sort -u) || return 1
+    [ -n "$list" ] || return 1
+    printf '%s\n' "$list"
+}
+# repo_sums DIRECTORY: "SHA256  NAME" of each .repo file of the directory, sorted
+repo_sums() {
+    (cd "$1" && sha256sum -- *.repo) | LC_ALL=C sort -k 2
+}
+repos_save() {
+    rm -rf "$REPOS_START"
+    mkdir -p "$REPOS_START/files"
+    cp -p -- "$REPOS_DIR"/*.repo "$REPOS_START/files/" || return 1
+    repo_sums "$REPOS_START/files" > "$REPOS_START/sums" || return 1
+    enabled_repos > "$REPOS_START/enabled" || return 1
+}
+# The names of the .repo files that are not as at the start: changed, added
+# or gone (from the two lists of sums, written here)
+repo_files_changed() {
+    awk 'NR == FNR { start[$2] = $1; next } { now[$2] = $1 }
+         END { for (f in start) if (now[f] != start[f]) print f; for (f in now) if (!(f in start)) print f }' \
+        "$REPOS_START/sums" "$RUN/repos-sums-now" | LC_ALL=C sort -u
+}
+# PackageKit with no transaction running or ready (GetTransactionList,
+# src/pk-scheduler.c of PackageKit 1.3.5: the transactions committed and not
+# finished), 60 s at most: a RepoEnable still at work would write a file after
+# the check. A daemon that does not run is not started (--auto-start=no).
+packagekit_idle() {
+    local waited reply=
+    for waited in $(seq 0 60); do
+        if ! reply=$(busctl --system --auto-start=no call org.freedesktop.PackageKit /org/freedesktop/PackageKit \
+            org.freedesktop.PackageKit GetTransactionList 2> /dev/null); then
+            say "PackageKit: not running"
+            return
+        fi
+        if [ "$reply" = "ao 0" ]; then
+            say "PackageKit: no transaction (after $waited s)"
+            return
+        fi
+        sleep 1
+    done
+    say "PackageKit: still at work after 60 s ($(printf '%s' "$reply" | head -c 200)); compared all the same"
+}
+# repos_compare: the differences with the start, in lines "on now, off at the
+# start: …", "off now, on at the start: …", "files not as at the start: …";
+# status 0 when the repositories on are those of the start, 1 otherwise (2
+# when they cannot be read). REPOS_FILES: the files that differ.
+repos_compare() {
+    local on off
+    REPOS_FILES=
+    if ! enabled_repos > "$RUN/repos-now"; then
+        say "the repositories on could not be read (dnf repolist: $(head -c 300 "$RUN/repolist.err" | tr '\n' ' '))"
+        return 2
+    fi
+    repo_sums "$REPOS_DIR" > "$RUN/repos-sums-now" 2> /dev/null || : > "$RUN/repos-sums-now"
+    REPOS_FILES=$(repo_files_changed | tr '\n' ' ')
+    REPOS_FILES=${REPOS_FILES% }
+    on=$(LC_ALL=C comm -13 "$REPOS_START/enabled" "$RUN/repos-now" | tr '\n' ' ')
+    off=$(LC_ALL=C comm -23 "$REPOS_START/enabled" "$RUN/repos-now" | tr '\n' ' ')
+    say "repositories on: $(wc -l < "$RUN/repos-now") (at the start: $(wc -l < "$REPOS_START/enabled"))"
+    [ -z "$on" ] || say "on now, off at the start: ${on% }"
+    [ -z "$off" ] || say "off now, on at the start: ${off% }"
+    [ -z "$REPOS_FILES" ] || say "files not as at the start: $REPOS_FILES"
+    [ -z "$on$off" ]
+}
+# The files of the start back (sudo -n), the files added removed; packagekit
+# stopped first, so that it writes nothing meanwhile and reads them again at
+# its next start (the next start of Emporium starts it, D-Bus activation)
+repos_restore() {
+    local file
+    sudo -n systemctl stop packagekit.service > /dev/null 2>&1 || true
+    for file in $REPOS_FILES; do
+        # Names from the lists of sums written above; checked all the same
+        [[ $file =~ ^[A-Za-z0-9._-]{1,100}\.repo$ ]] || { say "not a name of a .repo file: $(printf '%s' "$file" | head -c 100)"; return 1; }
+        if [ -f "$REPOS_START/files/$file" ]; then
+            sudo -n cp --preserve=mode,timestamps -- "$REPOS_START/files/$file" "$REPOS_DIR/$file" || return 1
+            say "put back: $REPOS_DIR/$file, as at the start"
+        else
+            sudo -n rm -f -- "$REPOS_DIR/$file" || return 1
+            say "removed: $REPOS_DIR/$file, not there at the start"
+        fi
+    done
+    say "stopped packagekit: it reads the files again at its next start"
+}
+# repos check: the last line, for the host, is "GUARD same" (nothing
+# changed), "GUARD files-restored" (files rewritten, the same repositories
+# on: put back), "GUARD restored" (other repositories on: put back, and on
+# again as at the start), "GUARD not-restored" (still not as at the start
+# after the files were put back) or "GUARD unknown" (nothing kept at the
+# start, or dnf could not list them)
+cmd_repos() {
+    local code=0
+    [ "${1:-}" = check ] || fail "repos check"
+    if [ ! -s "$REPOS_START/enabled" ] || [ ! -s "$REPOS_START/sums" ]; then
+        say "the repositories of the start were not kept (stage of the starting state)"
+        say "GUARD unknown"
+        return
+    fi
+    packagekit_idle
+    repos_compare || code=$?
+    if [ "$code" = 2 ]; then
+        say "GUARD unknown"
+        return
+    fi
+    if [ "$code" = 0 ] && [ -z "$REPOS_FILES" ]; then
+        say "GUARD same"
+        return
+    fi
+    if ! repos_restore; then
+        say "the files of the start could not be put back (sudo -n)"
+        say "GUARD not-restored"
+        return
+    fi
+    say "after the files of the start were put back:"
+    local again=0
+    repos_compare || again=$?
+    if [ "$again" != 0 ] || [ -n "$REPOS_FILES" ]; then
+        say "GUARD not-restored"
+    elif [ "$code" = 0 ]; then
+        say "GUARD files-restored"
+    else
+        say "GUARD restored"
+    fi
+}
+
 cmd_state() {
     mkdir -p "$RUN"
     PACKAGES_CHANGED=0
@@ -211,6 +365,14 @@ cmd_state() {
         say "WARNING: no update of rootcerts could be made pending (see $RUN/dnf-rootcerts.log)"
     fi
     pending_report
+    # What "repos check" compares each scenario with (above)
+    if repos_save; then
+        say "repositories on at the start: $(wc -l < "$REPOS_START/enabled") ($(head -n 40 "$REPOS_START/enabled" | tr '\n' ' '))"
+        say "repository files kept: $(wc -l < "$REPOS_START/sums") of $REPOS_DIR"
+    else
+        rm -rf "$REPOS_START"
+        say "WARNING: the repositories of the start could not be kept: no scenario can be checked for them (dnf repolist: $(head -c 300 "$RUN/repolist.err" 2> /dev/null | tr '\n' ' '))"
+    fi
     PACKAGES_CHANGED=1
     restart_packagekit
     say "state: ready"
@@ -601,6 +763,7 @@ case ${1:-} in
     after) shift; cmd_after "$@" ;;
     theme) shift; cmd_theme "$@" ;;
     crashes) crash_list ;;
+    repos) shift; cmd_repos "$@" ;;
     show) shift; cmd_show "$@" ;;
     -h | --help) sed -n '4,/^$/{/^$/!p}' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
     *) fail "unknown command: ${1:-} (see --help)" ;;

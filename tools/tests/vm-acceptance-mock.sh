@@ -24,7 +24,11 @@
 # (updates-applet not run, KO); an error shown by Emporium (KO, the picture
 # marked); a crash found after the checks of its scenario (given back to
 # it); the colour scheme of the start that cannot be applied again (its
-# error in events.txt); the refusals (VM running,
+# error in events.txt); the repositories of dnf left changed by a scenario
+# and put back (KO, the next scenario runs), still changed once put back (KO,
+# the run stops), or an answer of the guard that is not one line GUARD (KO);
+# a line RESULT of 2601 characters (read, its start in the report); the
+# refusals (VM running,
 # password file readable by others, AZERTY keyboard with a password that
 # moves on it, a failed build); Ctrl-C during a scenario. Each case checks
 # that the VM is powered off when it was started, and that no command
@@ -223,19 +227,54 @@ case $1 in
             if [ "${MOCK_LEAK:-0}" = 1 ]; then printf '%s\n' "3|qml: vm: the search field says: $MOCK_PASSWORD"; fi
             if [ "${MOCK_LEAK:-0}" = word ]; then printf '%s\n' "3|qml: vm: a longer word of the log: un${MOCK_PASSWORD}ed"; fi
             if [ "${MOCK_HANG:-0}" = 1 ]; then printf '%s\n' "99|never"; fi
-            printf '%s\n' "3|qml: vm: RESULT: PASS (1 checks)"
+            if [ "${MOCK_RESULT:-}" = long ]; then
+                # The second full run (19 Dec.): 11 error messages copied whole, 2601 characters
+                printf '3|qml: vm: RESULT: FAIL (11 of 17 checks): Emporium showed an error: Update Issue: Did not receive a reply'
+                printf '; Emporium showed an error: Update Issue: Did not receive a reply. Possible causes include: the remote application did not send a reply, the message bus security policy blocked the reply, the reply timeout expired, or the network connection was broken.%.0s' $(seq 1 11)
+                printf '\n'
+            else
+                printf '%s\n' "3|qml: vm: RESULT: PASS (1 checks)"
+            fi
         }
         helper() {
             local dir=$state/scenario-${2:-none}
             case $1 in
-                version) echo "emporium-vm-acceptance-guest 2" ;;
+                version) echo "emporium-vm-acceptance-guest 3" ;;
                 status) printf 'sudo: yes\nsession: 2 wayland active=yes\nemitted_finished: 0\n' ;;
                 build) [ "${MOCK_BUILD_FAIL:-0}" = 0 ] || { echo "ninja: build stopped"; return 1; }; echo "build: OK" ;;
                 show) echo "the log of the build" ;;
-                state) printf 'state: ready\nother pending updates: %s\n' "${MOCK_OTHER_UPDATES:-0}" ;;
+                state)
+                    printf 'other pending updates: %s\n' "${MOCK_OTHER_UPDATES:-0}"
+                    printf 'repositories on at the start: 2 (mageia-x86_64 updates-x86_64 )\nrepository files kept: 9 of /etc/yum.repos.d\nstate: ready\n'
+                    ;;
                 prepare)
+                    echo "$2" > "$state/current"
                     [ "$2" != updates-applet ] || echo "other pending updates: ${MOCK_OTHER_UPDATES:-0}"
                     echo "prepared: $2"
+                    ;;
+                repos)
+                    echo "$(cat "$state/current" 2> /dev/null)" >> "$state/repos-checks"
+                    printf 'PackageKit: no transaction (after 0 s)\n'
+                    # MOCK_REPOS: what the scenario MOCK_REPOS_SCENARIO (default: all) left;
+                    # restored: one repository on, put back; stuck: still on once put back;
+                    # garbage: no line GUARD that the host knows
+                    local repos=${MOCK_REPOS:-}
+                    if [ -n "${MOCK_REPOS_SCENARIO:-}" ] && [ "$(cat "$state/current" 2> /dev/null)" != "$MOCK_REPOS_SCENARIO" ]; then repos=; fi
+                    case $repos in
+                        restored | stuck)
+                            printf '%s\n' "repositories on: 3 (at the start: 2)" "on now, off at the start: mageia-x86_64-tainted" \
+                                "files not as at the start: mageia-tainted-x86_64.repo" \
+                                "put back: /etc/yum.repos.d/mageia-tainted-x86_64.repo, as at the start" \
+                                "stopped packagekit: it reads the files again at its next start" "after the files of the start were put back:"
+                            if [ "$repos" = restored ]; then
+                                printf '%s\n' "repositories on: 2 (at the start: 2)" "GUARD restored"
+                            else
+                                printf '%s\n' "repositories on: 3 (at the start: 2)" "on now, off at the start: mageia-x86_64-tainted" "GUARD not-restored"
+                            fi
+                            ;;
+                        garbage) printf '%s\n' "GUARD maybe" "GUARD same, or not" ;;
+                        *) printf '%s\n' "repositories on: 2 (at the start: 2)" "GUARD same" ;;
+                    esac
                     ;;
                 start)
                     rm -rf "$dir"
@@ -416,6 +455,15 @@ fi
 if grep -q 'screen kept on: lock off, dimming off, screen off off' "$events"; then pass "events.txt says the screen is kept on"; else fail "events.txt does not say the screen is kept on"; fi
 # Before the screen stage, before each of the 2 scenarios and before each of the 2 passwords
 if [ "$(grep -c -- '--property=LockedHint --value' "$calls")" = 5 ]; then pass "LockedHint read 5 times"; else fail "LockedHint read $(grep -c -- '--property=LockedHint' "$calls") times"; fi
+# The guard of the repositories of dnf: after each scenario, compared with the start
+if [ "$(tr '\n' ' ' < "$CASE_DIR/state/repos-checks")" = "pages-light password-cancel " ]; then pass "the repositories of dnf are checked after each scenario"; else fail "repos check after: $(tr '\n' ' ' < "$CASE_DIR/state/repos-checks" 2> /dev/null)"; fi
+if grep -q 'repositories on at the start: 2 (mageia-x86_64 updates-x86_64 )' "$events"; then pass "events.txt has the repositories of the start"; else fail "events.txt does not have the repositories of the start"; fi
+if grep -q -x 'ok: the repositories of dnf on at the end are those of the start' "$(find "$CASE_DIR/out" -path '*01-pages-light/host-checks.txt')"; then
+    pass "the check of the host says the repositories are those of the start"
+else
+    fail "no check of the host for the repositories"
+fi
+if grep -q 'Les dépôts de dnf après le scénario' "$report"; then fail "the report shows the repositories although they did not change"; else pass "nothing about the repositories in the report when they did not change"; fi
 listing=$(tar -tzf "$CASE_DIR"/out/*.tar.gz)
 if grep -q 'rapport.html$' <<< "$listing" && grep -q 'emporium.log$' <<< "$listing" && ! grep -q '\.png$' <<< "$listing"; then
     pass "the archive holds the report and the logs, not the PNG files"
@@ -582,6 +630,7 @@ if [ -n "$report" ] && grep -q 'id="updates-applet">updates-applet : KO' "$repor
 else
     fail "not KO with the reason in French"
 fi
+if [ "$(cat "$CASE_DIR/state/repos-checks" 2> /dev/null)" = updates-applet ]; then pass "the repositories are checked although Emporium was not started"; else fail "the repositories are not checked when Emporium is not started"; fi
 run pending-none MOCK_OTHER_UPDATES=0 -- updates-applet
 if grep -q 'start updates-applet' "$CASE_DIR/state/calls.log" && [ "$RC" = 0 ]; then pass "with no other update, the scenario runs"; else fail "with no other update, the scenario did not run (code $RC)"; fi
 
@@ -611,6 +660,62 @@ if grep -q 'crash outside the scenarios (before the first one, or in a starting 
 else
     fail "a crash between two scenarios is not handled as such"
 fi
+
+echo "==> A scenario leaves a repository of dnf on: put back, the next scenario runs"
+run repos-restored MOCK_REPOS=restored MOCK_REPOS_SCENARIO=group-nonfree -- group-nonfree lot14-buttons
+common
+report=$(report_of)
+events=$(find "$CASE_DIR/out" -name events.txt | head -n 1)
+if [ "$RC" = 0 ]; then pass "it goes on to the report (exit code 0)"; else fail "exit code $RC"; tail -n 20 "$CASE_DIR/output.txt"; fi
+if [ -n "$report" ] && grep -q 'id="group-nonfree">group-nonfree : KO' "$report" \
+    && grep -q "les dépôts de dnf actifs à la fin du scénario ne sont pas ceux du départ (actifs à la fin et pas au départ : mageia-x86_64-tainted) : l&#39;outil a remis\|les dépôts de dnf actifs à la fin du scénario ne sont pas ceux du départ (actifs à la fin et pas au départ : mageia-x86_64-tainted) : l'outil a remis" "$report"; then
+    pass "group-nonfree is KO, the report says what changed and that it was put back"
+else
+    fail "group-nonfree is not KO with the repository named"
+fi
+if grep -q 'Les dépôts de dnf après le scénario' "$report" && grep -q 'put back: /etc/yum.repos.d/mageia-tainted-x86_64.repo, as at the start' "$report"; then pass "the report shows what the VM said"; else fail "the report does not show what the VM said"; fi
+if grep -q 'repositories of dnf: on now, off at the start: mageia-x86_64-tainted' "$events" && grep -q 'changed by group-nonfree: put back as at the start (checked)' "$events"; then pass "events.txt says so"; else fail "events.txt does not say so"; fi
+if grep -q 'id="lot14-buttons">lot14-buttons : à juger' "$report"; then pass "lot14-buttons runs after it, not KO"; else fail "lot14-buttons is not \"à juger\" after it"; fi
+if grep -q -x 'ok: after the files of the start were put back, the repositories of dnf on are those of the start' "$(find "$CASE_DIR/out" -path '*01-group-nonfree/host-checks.txt')"; then
+    pass "the check of the host proves the repositories are those of the start again"
+else
+    fail "no check of the host after the files were put back"
+fi
+
+echo "==> A repository of dnf still on after the files of the start were put back: the run stops"
+run repos-stuck MOCK_REPOS=stuck MOCK_REPOS_SCENARIO=group-nonfree -- group-nonfree lot14-buttons
+common
+report=$(report_of)
+if [ "$RC" != 0 ] && grep -q 'are not those of the start after group-nonfree, even after the files of the start were put back: the next scenarios are not run' "$CASE_DIR/output.txt"; then
+    pass "stopped after group-nonfree, with a clear message"
+else
+    fail "not stopped after group-nonfree (code $RC)"
+fi
+if grep -q 'start lot14-buttons' "$CASE_DIR/state/calls.log"; then fail "lot14-buttons was started"; else pass "lot14-buttons was not started"; fi
+if [ -n "$report" ] && grep -q 'id="group-nonfree">group-nonfree : KO' "$report" && grep -q 'id="lot14-buttons">lot14-buttons : non joué' "$report" \
+    && grep -q "Les dépôts de dnf de la VM n&#39;ont pas pu être remis\|Les dépôts de dnf de la VM n'ont pas pu être remis" "$report"; then
+    pass "the report says so in French; group-nonfree KO, lot14-buttons not run"
+else
+    fail "the report does not say that the repositories could not be put back, or the verdicts are wrong"
+fi
+
+echo "==> The guard of the repositories answers no line GUARD that the host knows"
+run repos-garbage MOCK_REPOS=garbage -- pages-light
+common
+report=$(report_of)
+if [ "$RC" = 0 ] && grep -q 'id="pages-light">pages-light : KO' "$report" && grep -q "pas pu être comparé avec celui du départ" "$report"; then
+    pass "KO with the reason, the run goes on"
+else
+    fail "not KO for an unreadable guard (code $RC)"
+fi
+
+echo "==> A line RESULT of 2601 characters"
+run result-long MOCK_RESULT=long -- pages-light
+common
+report=$(report_of)
+if [ -n "$report" ] && grep -q 'le scénario ne dit pas PASS : FAIL (11 of 17 checks): Emporium showed an error' "$report"; then pass "the line RESULT is read, its start in the report"; else fail "the line RESULT is not read"; fi
+if grep -q 'aucune ligne RESULT' "$report"; then fail "the report says there is no line RESULT"; else pass "the report does not say there is no line RESULT"; fi
+if grep -q 'id="pages-light">pages-light : KO' "$report"; then pass "the scenario is KO"; else fail "the scenario is not KO"; fi
 
 echo "==> The colour scheme of the start cannot be applied again after pages-dark"
 run theme MOCK_THEME_FAIL=1 -- pages-dark
