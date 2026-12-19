@@ -113,7 +113,12 @@ Base: KDE Discover `v6.5.6`.
   scenarios on the bench, the password window replaced by a polkit rule
   that waits. A first run in the owner's VM (18 Dec.) stopped before the
   build: the uid of the user was misread; every value read in the VM now
-  comes from one line in the expected form. No full run in a VM yet.
+  comes from one line in the expected form. The first full run (18 Dec.
+  evening) is not valid: Plasma locked the screen 5 minutes after the
+  start, and most pictures show the lock screen. The tool now keeps the
+  screen on and unlocked, never types the password while the screen is
+  locked, and makes a scenario KO when Emporium shows an error message. No
+  valid full run in a VM yet.
 - `tools/check.sh --sanitizers` and a `sanitizers` job in the CI: a build
   with the address and undefined behaviour sanitizers
   (`ECM_ENABLE_SANITIZERS`), on which the unit tests, the headless starts,

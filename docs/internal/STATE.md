@@ -10,18 +10,35 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **VM acceptance tool: tuning 2 done (18 Dec., code in `c3c965e`); the
-  second run in the VM stopped at the checkout, before the build; details
-  under "VM acceptance tool", "Second run on the VM (18 Dec.)" below.** Branch
+- **VM acceptance tool: tuning 3 done (19 Dec., code in `1a7a055` and
+  `84ae260`); the first full run in the VM (18 Dec. evening) is not valid:
+  Plasma locked the screen 5 minutes after the start; details under "VM
+  acceptance tool", "First full run on the VM (18 Dec.)" below.** Branch
   `claude/vm-acceptance`, from `origin/Main` at `c805c3c85` (17 Dec., pull
   request 17, hygiene, merged), pull request 18 into `Main`, never merged
   by an agent, no rebase, no force push. One command on the owner's
   computer (NixOS, VirtualBox) runs the acceptance test of a version in the
   owner's Mageia 10 VM, in the real Plasma session with the real password
   window, and writes one HTML report. On the bench, its 11 scenarios pass
-  (`tools/check-real.sh --vm`, 17 Dec.), and the script itself passes
-  against a fake VBoxManage (`tools/tests/vm-acceptance-mock.sh`, a step
-  of `tools/check.sh`: 13 cases since tuning 2).
+  (`tools/check-real.sh --vm`, 19 Dec., tree of `84ae260`: 11 passed), and
+  the script itself passes against a fake VBoxManage
+  (`tools/tests/vm-acceptance-mock.sh`, a step of `tools/check.sh`: 25 runs
+  of the tool, 182 checks, since tuning 3).
+- Tuning 3 (19 Dec.), from the first full run: the screen of the VM kept on
+  and unlocked at every run (kwriteconfig6, read back, then `configure` and
+  `refreshStatus`; a failure stops the run); LockedHint read before every
+  scenario and every password (locked or unreadable: a stop, the password
+  never typed); every error message of Emporium makes the scenario KO and
+  marks the pictures taken with it open (`VmHost.qml`); `updates-applet`
+  searches rootcerts in the model and is not played while other updates
+  are pending (54 in `recette-base-2`); the colour scheme falls back to
+  BreezeLight with its error in `events.txt`; each crash goes to the
+  scenario of its time (`COREDUMP_TIMESTAMP`).
+- **Known defect of Emporium, not fixed, the owner's choice of where to fix
+  it is pending:** at the first start after more than an hour, Emporium
+  refreshes the lists and shows the window "Problème de mises à jour"
+  ("Did not receive a reply", fact 2 of "First full run on the VM (18
+  Dec.)"); the tool now shows it and makes the scenario KO.
 - Second run in the VM (owner, 18 Dec. 15:40, `94bd7bb`): tuning 1 works
   (uid 1000, home, session, polkit agent, keyboard `fr`); then `git fetch`
   failed, "Could not resolve host: github.com". The owner's diagnostics:
@@ -39,11 +56,13 @@ proves it, or says "not verified".
   of the first calls goes to `events.txt`; a password under 8 characters
   is searched as a whole word; the sudoers file is `zz-recette`. Cause of
   100010001000: not known, the next run shows the raw output.
-- VM acceptance tool, what is left to the owner: the third short run,
-  after `git pull`, `bash tools/vm-acceptance.sh --branch
-  claude/vm-acceptance pages-light password-install-remove`, then give the
-  archive back to a session; then
-  the full run; then read and merge pull request 18. The CI of the last
+- VM acceptance tool, what is left to the owner: the full run again,
+  after `git pull`: `bash tools/vm-acceptance.sh --branch
+  claude/vm-acceptance` (all the scenarios); `updates-applet` is played only
+  once the VM has no other update pending: `sudo dnf upgrade` in the VM, a
+  new snapshot taken with the screen unlocked, and `--snapshot <name>`
+  ("First full run on the VM (18 Dec.)", end). Then give the archive back
+  to a session, then read and merge pull request 18. The CI of the last
   commit: the description of pull request 18. The checks of `Main` at
   `c805c3c85` are green (`gh api …/commits/c805c3c85…/check-runs`, 17 Dec.
   20:17 UTC: `test`, `real`, `sanitizers`, `coverage` success).
@@ -433,7 +452,9 @@ How the script and a scenario talk:
   Escape), `HOST: <check>` (a check only the host can make, from a fixed
   list, for instance "KMines runs"), `WINDOWS: <min>-<max>` (how many
   password windows the gesture expects), `JUDGE: <text>` (a point a person
-  judges on the picture), `RESULT: PASS|FAIL` (end).
+  judges on the picture), `RESULT: PASS|FAIL` (end). Since tuning 3 (19
+  Dec.): `ERROR: <text>` (an error message Emporium showed) and `SHOT:
+  <name> sheet` (a picture asked for while such a window is open).
 - After each request the host writes an answer file, numbered,
   `<tree>/build-vm-acceptance/ack/<n>`, that the scenario reads with an
   `XMLHttpRequest` (Emporium is started with `QML_XHR_ALLOW_FILE_READ=1`).
@@ -474,7 +495,9 @@ How the script and a scenario talk:
   code 0, the scenario did not say "PASS", the log has a QML error that
   `tools/qml-log.sh` does not know, the number of password windows is out
   of the range the scenario gave, packagekitd stopped on its assertion
-  "emitted_finished", `coredumpctl` lists a crash, or a check of the host
+  "emitted_finished", `coredumpctl` lists a crash (since tuning 3: a crash
+  whose time is in the scenario, "First full run on the VM"), Emporium
+  showed an error message (tuning 3), or a check of the host
   failed; otherwise "à juger sur la capture" when the scenario gave points
   to judge, else OK. A point of the report takes the worst verdict of its
   scenarios.
@@ -943,6 +966,391 @@ Emporium, after `git pull`): `bash tools/vm-acceptance.sh --branch
 claude/vm-acceptance pages-light password-install-remove`, then give the
 archive back to a session. In `events.txt`, the lines "network: …" give how
 long the VM took to reach GitHub.
+
+### First full run on the VM (18 Dec.)
+
+Facts given by the owner (18 Dec.; not checked again by this session, which
+cannot reach the VM):
+
+- Third short run (18 Dec. 19:33, `cd4abbe`, `pages-light
+  password-install-remove`): the whole chain in 6 minutes. The password
+  typed by `keyboardputfile` reached the real window of Plasma (2 lines
+  "successfully authenticated"), no crash.
+- First full run (18 Dec. 19:45 to 20:31, `cd4abbe`, the 11 scenarios):
+  restore, guestcontrol after 0 s, uid 1000, session c2 wayland, polkit
+  agent, keyboard `fr`, the network after 11 s, build 106 s, starting state
+  ready. Verdicts: `pages-light` KO, `pages-dark` JUGER, `updates-applet`
+  KO, `password-install-remove` KO, `password-cancel` KO, `group-nonfree`
+  KO, `maximized-remove` KO (assertion of packagekitd), `lot14-buttons` KO,
+  `flathub-scope` KO, `lot14-add-beta` OK, `lot14-source-menu` JUGER.
+- Fact 1, the screen of the VM locked after 5 minutes. Plasma locks the
+  screen after 5 minutes without a key or the mouse, and turns it off 60 s
+  later; the scenarios type nothing (only `keyboardputfile` and Escape reset
+  the idle time). The pictures of the whole screen: only the 5 of
+  `pages-light` (19:47 to 19:50:11) show Emporium; `pages-dark` 01
+  (19:50:26, about 5 minutes after the restore) shows the lock screen
+  already: 34 pictures of 39 cannot be used. `pages-dark` 02 to 05 and
+  `updates-applet` 01: 5 pictures identical byte for byte, the dimmed lock
+  screen (clock 19:50). 17 pictures all black (0 everywhere), identical byte
+  for byte, from 19:56 to 20:31: the screen off. `password-install-remove`
+  05 (20:06:36): the lock screen with "Échec du déverrouillage" and dots in
+  the field: the password typed by the tool went into the lock screen, not
+  into the window of polkit. polkitd: "FAILED to authenticate" at 20:05:54,
+  20:06:00, 20:17:05 (`package-remove`), 20:28:06
+  (`org.freedesktop.Flatpak.configure-remote`), at the end of the delay of
+  the agent; then packagekitd SIGABRT on the assertion `emitted_finished`
+  at 20:06:02 and 20:17:07, the assertion of "Point 1 of lot 13". So the
+  verdicts from `updates-applet` to `lot14-source-menu` say nothing about
+  Emporium: to be played again with the screen kept on. The owner's brief:
+  change none of `lot14-buttons`, `password-*`, `group-nonfree`,
+  `flathub-scope`, `maximized-remove` on the strength of this run.
+- Fact 2, a defect of Emporium at the first start (out of the scope of the
+  tool: seen only). `pages-light`, pictures 03 to 05 (before the lock): the
+  window "Problème de mises à jour" of Emporium over the page, and the
+  Installed page says "Rien n'a été trouvé" (the check: "the Installed page
+  lists applications: 0"). `emporium.log`: 10 times "Did not receive a
+  reply" (12 in the third short run, where the scenario said PASS with the
+  same window). Cause read in the code by the owner: at the start, a forced
+  refresh of the lists when the last one is more than 1 hour old
+  (`libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` l. 252 to
+  255), and the transactions of PackageKit started meanwhile pass the delay
+  of D-Bus (l. 598 to 601: `transactionError` to `passiveMessage`). **Known
+  defect, not fixed: where it is fixed is the owner's choice, pending.**
+- Fact 3, 54 real updates pending in the VM. `updates-applet`: "page state
+  "has-updates", 54 update(s) known", rootcerts not found in 300 s. The
+  snapshot `recette-base-2` is of 17 Dec. and the repositories of Mageia
+  moved on. `rootcertsListed()` looked for a visible item whose text holds
+  rootcerts: with 54 rows the row of rootcerts may never be made
+  (hypothesis, not verified). Had it been found, the scenario would have
+  pressed "Update All": 54 real updates installed in the middle of the run.
+- Fact 4, the colour scheme did not come back after `pages-dark`. events:
+  "the colour scheme of the start could not be applied again";
+  `01-pages-light/prepare.txt`: "colour scheme at the start: Breeze". Breeze
+  v6.5.5 has BreezeClassic, BreezeDark and BreezeLight only (`colors/` of
+  plasma/breeze, tag v6.5.5, read by the owner on 18 Dec.). The rest of the
+  run stayed in BreezeDark. The text of the error was not in the archive.
+- Fact 5, a crash counted in the wrong scenario. `password-cancel` (start
+  20:06:39) listed the crash of packagekitd of 20:06:02, which belongs to
+  `password-install-remove`; `cmd_after` used `coredumpctl list --since
+  "@$start"`.
+
+Sources read by this session (19 Dec.), to know how they behave; nothing is
+copied:
+
+- kscreenlocker, tag `v6.5.5` (`744652b71`, github.com/KDE/kscreenlocker):
+  `settings/kscreenlockersettings.kcfg`: file `kscreenlockerrc`, group
+  `Daemon`, `Autolock` (default true), `Timeout` (default 5, minutes).
+  `interface.cpp` l. 87 to 94 and 237 to 239: the service
+  `org.freedesktop.ScreenSaver`, the object `/ScreenSaver`, the method
+  `configure` of `dbus/org.kde.screensaver.xml` calls
+  `KSldApp::configure()`; `ksldapp.cpp` l. 395 to 405 and 811 to 826:
+  `configure()` calls `KScreenSaverSettings::self()->load()`, drops the
+  idle timeout, then `updateIdleTimeout()` adds one only when `autolock()`
+  is true. `logind.cpp` l. 188 to 196: the lock calls `SetLockedHint` on the
+  session of logind.
+- KConfig, tag `v6.22.0` (`0bb25d131`; the VM and the bench have
+  `kconfig-6.22.0-1.mga10`, `rpm -qf /usr/bin/kwriteconfig6` on the bench):
+  `src/kreadconfig/kwriteconfig.cpp`: each `--group` opens a group inside
+  the one before ("use repeatedly for nested groups"); `--type bool`
+  writes `true` or `false`; code 2 when the file cannot be written or the
+  key is immutable; the result of `sync()` is not checked, so the tool reads
+  the value back. `kreadconfig.cpp`: without `--type`, the value is printed
+  on one line. `src/core/kcoreconfigskeleton.cpp` l. 1320 to 1324: `load()`
+  calls `reparseConfiguration()` then `read()`.
+- PowerDevil, tag `v6.5.5` (`d2643f03a`, github.com/KDE/powerdevil):
+  `PowerDevilProfileSettings.kcfg`: file `powerdevilrc`, group of the
+  profile, then `Display`: `DimDisplayWhenIdle`, `TurnOffDisplayWhenIdle`,
+  `TurnOffDisplayIdleTimeoutWhenLockedSec` (60).
+  `daemon/powerdevilsettingsdefaults.cpp`: dim and turn off true by
+  default; on AC 300 s and 600 s; no automatic suspend in a virtual machine
+  (`defaultAutoSuspendWhenIdle()`, "Don't auto suspend by default when
+  running in a virtual machine"). `daemon/powerdevilcore.cpp`
+  `Core::loadProfile()`: no battery, the profile `AC`; `Core::refreshStatus()`
+  calls `reparseConfiguration()` (`m_globalSettings->load()`: the same
+  `KSharedConfig` of `powerdevilrc` as the profile, `ksharedconfig.cpp`
+  `openConfig()` gives back the one already open) then `loadProfile(true)`.
+  `kcm/PowerKCM.cpp` l. 240 to 252: the settings module calls
+  `refreshStatus` after a save; `daemon/dbus/org.kde.Solid.PowerManagement.xml`
+  declares it on the interface `org.kde.Solid.PowerManagement`.
+- systemd, tag `v258` (`781d9d078`, github.com/systemd/systemd; the VM and
+  the bench have systemd 258.7-2.mga10): `src/coredump/coredumpctl.c`: `list
+  --since` seeks with `sd_journal_seek_realtime_usec()` and the column TIME
+  is `sd_journal_get_realtime_usec()`, both the time of the journal entry,
+  not of the crash. `src/coredump/coredump.c`: `COREDUMP_TIMESTAMP` is `%t`
+  of the kernel ("time of dump", seconds, padded with six zeros to
+  microseconds); `submit_coredump()` writes the entry only after the core
+  is saved and read. So the cause of fact 5 is this one (read in the
+  source; the delay of 37 s itself was not measured). `src/systemd/sd-messages.h`:
+  `SD_MESSAGE_COREDUMP` is `fc2e22bc6ee647b6b90729ab34a250b1`.
+  `src/shared/logs-show.c`: `-o json` writes one object a line, keeps only
+  the `--output-fields` given (and the fields `__CURSOR`, `__REALTIME_TIMESTAMP`
+  and the like); `-o cat` with several fields prints them in the order of a
+  hash set, one a line, and skips a missing one (not used for that reason).
+- plasma-workspace, tag `v6.5.5` (`cd778dd9e`):
+  `kcms/colors/plasma-apply-colorscheme.cpp`: a name that is not a scheme
+  prints "Could not find theme "…". The theme should be one of the
+  following options: …" and leaves with code -1 (255); `--list-schemes`
+  prints " * NAME", or " * NAME (current color scheme)" (translated). The
+  scheme "Breeze" of fact 4 is not a scheme of Breeze 6.5.5: this is the
+  likely cause, now printed (not verified in the VM).
+- Emporium: the main window is `discover/qml/SoukWindow.qml`
+  (`DiscoverObject.cpp` l. 156), not `DiscoverWindow.qml`: its dialog
+  `messagesSheet` ("Update Issue") gets `ResourcesModel.passiveMessage`,
+  `Transaction.passiveMessage`, `unableToFind` of the program; a
+  transaction also has `distroErrorMessage` (a dialog "Error"), the program
+  `openErrorPage` (a page), and `SoukUpdatesPage.qml` has its own sheet for
+  `ResourcesUpdatesModel.passiveMessage`. `UpdateModel.backend` has no
+  signal of change (`libdiscover/UpdateModel/UpdateModel.h`).
+
+What changed (tuning 3, commits `1a7a055` and `84ae260`; files of `tools/`
+and `tools/tests/vm/` only, nothing of the program; protocol 2 between the
+host and the helper):
+
+1. The screen kept on and unlocked. A stage of its own right after the
+   session and the polkit agent, before the keyboard, the network and the
+   build, at every run (the snapshot is restored each time and does not
+   change): "Keeping the screen of the VM on and unlocked". Through `grun`
+   and `GUEST_ENV`, system programs only (the tree is still at `c805c3c`):
+   LockedHint of the session first (`yes`: a stop, "the snapshot was taken
+   with the screen locked", French in the report); then
+   `/usr/bin/kwriteconfig6` writes `false` to `kscreenlockerrc [Daemon]
+   Autolock` and to `powerdevilrc [AC][Display] DimDisplayWhenIdle` and
+   `TurnOffDisplayWhenIdle` (`--group AC --group Display`), each value read
+   back with `/usr/bin/kreadconfig6` (one line `false`); then
+   `/usr/bin/busctl --user call org.freedesktop.ScreenSaver /ScreenSaver
+   org.kde.screensaver configure` and `… org.kde.Solid.PowerManagement
+   /org/kde/Solid/PowerManagement org.kde.Solid.PowerManagement
+   refreshStatus`. Any failure stops the run (`die_screen`: the error,
+   escaped, and in the report "L'écran de la VM n'a pas pu être tenu
+   allumé…"). `events.txt`: "screen kept on: lock off, dimming off, screen
+   off off (…); LockedHint: no".
+2. The guard. Before every scenario and right before every
+   `keyboardputfile`, `loginctl show-session <session>
+   --property=LockedHint --value` (one line `yes` or `no`, 3 tries 2 s
+   apart, `EMPORIUM_VM_LOCK_PAUSE`). `yes`, or not readable: the password is
+   never typed, the run stops (the trap powers the VM off and writes the
+   report), the scenario under way is KO, the terminal says in English "the
+   screen of the VM is locked (LockedHint=yes, session c2): the run stops
+   before the password of window 1 of pages-light; no password is typed
+   while the screen is locked", the report in French "L'écran de la VM est
+   verrouillé : le passage est arrêté avant de taper le mot de passe (…)"
+   (`STOP_REASON_FR`, a new paragraph of the report).
+3. The error messages of Emporium. In `tools/tests/vm/VmHost.qml`, the code
+   every scenario of `tools/tests/vm/` shares (`VmScenario.qml` holds one,
+   `group-nonfree.qml` too, which this lot does not change): connections to
+   `ResourcesModel.passiveMessage`, to each transaction of `TransactionModel`
+   (`passiveMessage`, `distroErrorMessage`), to `unableToFind` and
+   `openErrorPage` of the program, and to the `ResourcesUpdatesModel` of
+   the Updates page; and every 2 s the dialog "Update Issue" itself, found
+   once by a walk of the items and their resources (an object with
+   `showTechnicalDetails` and `addMessage`): when it is open and no message
+   was seen, its rows are read (`message`), for a message sent before the
+   script. Each message is a line "vm: ERROR: <where>: <text>" (no markup,
+   one line, 300 characters) and a failed check "Emporium showed an error:
+   <text>" of the verdict of the scenario (the `Verdict` beside the host,
+   found in the resources of its parent), so no scenario says PASS with one.
+   A picture asked for while the dialog (or the sheet of the Updates page)
+   is open is "vm: SHOT: <name> sheet"; when the dialog was not found, every
+   picture after the first message counts as taken with it open. The host:
+   `errors.txt` (20 lines), a reason "Emporium a montré N message(s)
+   d'erreur…", the list in the report, and next to a marked picture "une
+   fenêtre d'erreur d'Emporium est ouverte sur cette capture : ne pas la
+   prendre pour le README". Nothing closes or hides the dialog.
+   `tools/check-real.sh` accepts "SHOT: <name> sheet".
+4. `updates-applet`. (a) rootcerts is searched in the model of the page
+   (`page.updateModel`, `UpdateModel.ResourceRole`, `packageName`), not in
+   the items drawn. (b) The helper counts the other pending updates: `dnf5
+   repoquery --upgrades --queryformat '%{name}\n'` (sudo), minus rootcerts
+   and minus what `dnf downgrade rootcerts` made pending (the list before
+   and after it, `pending-ours`); one line "other pending updates: N" and
+   the first 20 names, in `state` (so in `state.txt` and `events.txt`:
+   "other pending updates at the start: N") and in `prepare
+   updates-applet`. When N is not 0, or the line cannot be read, the host
+   does not start Emporium: `updates-applet` is KO with "la VM a N autre(s)
+   mise(s) à jour en attente : la mettre à jour (dnf upgrade) et refaire
+   l'instantané ; « Tout mettre à jour » n'a pas été pressé, le scénario n'a
+   pas été joué". In the scenario too: "Update All" is pressed only when the
+   model holds nothing but `rootcerts` and `rootcerts-…` (what the
+   downgrade may take along); otherwise a failed check and the end.
+5. The colour scheme. `theme restore`: a name kept at the start that
+   `plasma-apply-colorscheme --list-schemes` does not list (or no name)
+   gives BreezeLight, said in one line; the failure of
+   `plasma-apply-colorscheme` gives its code and its output. The host
+   writes the output to `theme-restore.txt` and `theme-restore.txt.err`
+   (archived, in the report) and each line to `events.txt` ("colour scheme
+   after pages-dark: …").
+6. The crashes. `after` (and a new command `crashes`) lists the crashes of
+   the boot: `journalctl -b MESSAGE_ID=fc2e22bc… -o json
+   --output-fields=COREDUMP_TIMESTAMP,COREDUMP_PID,COREDUMP_SIGNAL_NAME,COREDUMP_EXE`
+   (sudo), one line "CRASH <time of the crash> <pid> <signal> <program>",
+   after waiting (2 minutes at most) for the services
+   `systemd-coredump@*` still at work; and "WINDOW <start> <now>" of the
+   scenario. The host gives each crash not seen yet to the scenario whose
+   start is the last one before the time of the crash: the current one
+   (reason "plantage pendant le scénario (heure du plantage) : …"), or an
+   earlier one, which becomes KO ("trouvé après ses vérifications"); before
+   the first scenario: `events.txt` only. A stage after the last scenario
+   reads the crashes once more.
+7. `tools/tests/vm-acceptance-mock.sh`: 25 runs of the tool (15 before),
+   182 checks. New: in the full run, the three values written and read
+   back, `configure` then `refreshStatus` on their service and object, the
+   screen before the keyboard and the fetch, LockedHint read 5 times (the
+   screen stage, 2 scenarios, 2 passwords); `busctl` fails, and a value that
+   does not read back (stopped at the screen, nothing fetched or built, the
+   reason in French); LockedHint `yes` right after the restore (stopped,
+   nothing written); LockedHint `yes` once a password window is open
+   (stopped, the fake VBoxManage never got `keyboardputfile`, the scenario
+   KO, the next one not run, French in the report); 54 other updates
+   (Emporium not started for `updates-applet`, KO with the reason in
+   French) and 0 (it runs); an error shown (KO, its text, the picture
+   marked); a crash of the first scenario that reaches the journal at the
+   checks of the second (given back to the first, KO, the second not KO);
+   the colour scheme that cannot be applied (its error in `events.txt`) and
+   the fallback to BreezeLight (said). The fake has a clock of the VM of
+   its own (1000 s a scenario), so that the windows of the scenarios are
+   apart.
+8. `CHANGELOG.md`: its line "No full run in a VM yet" was no longer true;
+   now "The first full run (18 Dec. evening) is not valid … No valid full
+   run in a VM yet."
+
+Decisions made alone (the session works without anyone to ask):
+
+- The watch of the errors is in `VmHost.qml`, not `VmScenario.qml`:
+  `group-nonfree.qml` is built on `SwitchWatch.qml` and holds a `VmHost`,
+  and the brief forbids changing it. The verdict is found beside the host
+  (an object with `check`, `end` and `tag` among the resources of its
+  parent): `Verdict.qml` of `VmScenario.qml` and of `SwitchWatch.qml`.
+- A lock state that cannot be read stops the run as a locked screen does:
+  a password typed on a guess could go into the lock screen.
+- Other pending updates: the host does not start the scenario at all
+  (nothing can press "Update All"), and the scenario checks again (a second
+  barrier, for updates PackageKit sees that dnf does not count). The
+  scenario accepts `rootcerts-…`, the host does not (it counts only what
+  the downgrade made pending as its own).
+- `theme restore` with no name kept also gives BreezeLight: after
+  `pages-dark` the session must be light again.
+- A crash found late makes its own scenario KO after its verdict, rather
+  than the scenario during which it reached the journal.
+- The programs of the new stage by their absolute path, as the others
+  (`/usr/bin/kwriteconfig6`, `/usr/bin/busctl`: `rpm -qf` on the bench,
+  `kconfig` and `systemd`).
+- Protocol 2: the helper speaks new lines (`other pending updates`,
+  `CRASH`, `WINDOW`) and a new command; a host of protocol 1 stops on it.
+
+Checked in this session (19 Dec.; session's machine, Ubuntu 24.04, GNU
+bash 5.2; and the bench below):
+
+- The bench: the image `mageia:10`, digest `sha256:384eb924d1ee…` (`docker
+  pull public.ecr.aws/docker/library/mageia:10`), `--network host`, the
+  certificate of the session's proxy, `proxy=` in `dnf.conf`, `baseurl=`
+  to `distrib-coffee.ipsl.jussieu.fr`; `tools/ci-setup.sh imagemagick`
+  (code 0), `git fetch origin tag v6.5.6`, `sudo` installed and a sudoers
+  file for `ci` (for the helper only). `rpm -q`: kconfig 6.22.0-1.mga10,
+  systemd 258.7-2.mga10, dnf5 5.4.0.0, kmines 25.12.1-1.mga10.
+- `tools/check.sh` (user `ci`, `EMPORIUM_LOCALE=en_US.UTF-8`) on the
+  unchanged `cd4abbe`: "All checks passed" (the build). Then `tools/check.sh
+  --no-build` on the tree of `84ae260` (this lot changes no file of the
+  program, so the build is the same): "All checks passed": the fake
+  VBoxManage "all cases passed"; qmllint "87 files, 1357 notes, none new"
+  (11 new notes of `VmHost.qml` and `updates-applet.qml` accepted with the
+  reason of the other VM scenarios: the types of `org.kde.discover` and
+  `app` come from the running program); 17 unit tests; 35 keyboard paths;
+  identity.
+- `shellcheck` 0.11.0 (`shellcheck-py==0.11.0.1`, in a virtualenv):
+  `shellcheck tools/*.sh tools/tests/*.sh` and `shellcheck -x
+  tools/vm-acceptance.sh tools/vm-acceptance-guest.sh
+  tools/tests/vm-acceptance-mock.sh`: code 0. `shellcheck
+  tools/vm-acceptance.sh tools/vm-acceptance-guest.sh
+  tools/tests/vm-acceptance-mock.sh` without `-x`: code 1, only SC1091
+  (info) on `source "$ROOT/tools/qml-log.sh"`, as on `94bd7bb` (second
+  run): not of this lot.
+- `tools/tests/vm-acceptance-mock.sh` on `1a7a055` (the same file in
+  `84ae260`): "all cases passed", code 0, 182 checks. The same test against
+  the script of `cd4abbe` (a worktree, the new test copied into it, the
+  fake answering protocol 1): code 1, 32 failures, all in the new checks;
+  the old cases pass. So the new cases can fail.
+- `tools/check-real.sh --vm` (root, user `ci`): on the tree of `1a7a055`,
+  9 passed, 2 failed: `vm-updates-applet` (Qt printed "depends on
+  non-bindable properties" for the binding of `VmHost.qml` on
+  `UpdateModel.backend`, a QML error for the bench; fixed in `84ae260`), and
+  `vm-lot14-buttons` ("Launch" did not start KMines; Emporium showed
+  "Cannot launch KMines", now seen: "vm: ERROR: Update Issue: Cannot launch
+  KMines"). Then `vm-lot14-buttons` alone on the files of `cd4abbe`: PASS;
+  `vm-lot14-buttons vm-updates-applet` on the tree of `84ae260`: 2 passed;
+  `--vm` again on the tree of `84ae260`: "11 passed, 0 failed", and each of
+  the 11 logs has "the window "Update Issue" of Emporium is found (search
+  1), open: false"; `vm-updates-applet`: "1 update(s) in it, 1 known", "0
+  other(s)", RESULT PASS (7 checks).
+- Trials on the bench, files changed in the container only, never
+  committed, put back with `git checkout` after:
+  - `pages-light.qml` that opens the dialog "Update Issue" by its own
+    `addMessage()` 1 s after the start (no signal that `VmHost.qml`
+    listens to), and `group-nonfree.qml` that sends
+    `ResourcesModel.passiveMessage` after 5 s: `tools/check-real.sh
+    vm-pages-light vm-group-nonfree`: "0 passed, 2 failed". `pages-light`:
+    "the window "Update Issue" of Emporium is found (search 1), open: true",
+    "vm: ERROR: Update Issue (open before the script): Trial: a message
+    shown before the script" (the text read from its row), the 5 pictures
+    "SHOT: … sheet", "RESULT: FAIL (1 of 8 checks): Emporium showed an
+    error: …". `group-nonfree`: "vm: ERROR: Update Issue: Trial: an error
+    during group-nonfree", "SHOT: group-off sheet", "RESULT: FAIL (1 of 11
+    checks): Emporium showed an error: …" (the verdict of `SwitchWatch.qml`
+    found).
+  - `tools/check-real.sh` with `includepkgs=rootcerts,timezone` in place of
+    `rootcerts` (timezone 2026e had an update): `vm-updates-applet` failed:
+    "2 update(s) in it", "MISMATCH: no update but rootcerts is listed …: 1
+    other(s) (timezone)", ""Update All" is NOT pressed"; no "update
+    started"; after it `rpm -q`: timezone-2026e-1.mga10 and
+    rootcerts-20261105.00-1.mga10 (the version put back), both still in
+    `dnf5 repoquery --upgrades`.
+  - The helper as `ci` with `sudo`, rootcerts up to date first: `prepare
+    updates-applet`: "rootcerts put back to an older version", "made
+    pending by dnf downgrade rootcerts: rootcerts", "other pending updates:
+    24" and the first 20 names; a second time: "an update of rootcerts is
+    pending", "other pending updates: 24". So `dnf5 repoquery --upgrades
+    --queryformat '%{name}\n'` gives one name a line on dnf5 5.4.0.0.
+  - `crashes` as root with a fake `/usr/bin/journalctl` (the real one put
+    back after; there is no journal in the container): two entries, one
+    with spaces around the colons, one without a time: "CRASH 1766084762
+    4242 SIGABRT /usr/libexec/packagekitd", "CRASH 1766085425 5151 SIGSEGV
+    /usr/bin/kmines", the third skipped, code 0.
+- `tools/check-copyright.sh`: "Copyright lines: OK".
+- Not verified, only the next run in the VM will show it: that the two
+  settings and the two calls keep the screen of Plasma 6.5.5 on and
+  unlocked for 50 minutes; `loginctl … LockedHint` in the session of the
+  VM; `plasma-apply-colorscheme --list-schemes` and the fallback to
+  BreezeLight; the real journal of systemd-coredump (`-o json` read in the
+  source, not run); the dialog "Update Issue" in French and the count of
+  the updates in the VM.
+
+Found, not fixed:
+
+- The defect of Emporium of fact 2 (known defect, the owner's choice of
+  where to fix it is pending). With a snapshot older than one hour, the
+  first start of Emporium in each run refreshes the lists: `pages-light`
+  (and any scenario that meets the window) will now be KO with "Emporium
+  a montré … Did not receive a reply", as it should.
+- `vm-lot14-buttons` failed once on the bench ("Cannot launch KMines"),
+  then passed twice: intermittent there, cause not searched (out of the
+  brief).
+- The pictures the host takes by itself (`password-N`, `kmines`,
+  `password-unasked-N`) are not marked when the dialog is open: only the
+  scenario knows it, and these are not asked by the scenario.
+- A crash during the build or the starting state is in `events.txt` only
+  (before the first scenario), not in a verdict.
+- When `plasma-apply-colorscheme --list-schemes` itself fails, the line
+  says the name is not in the list, and BreezeLight is applied.
+
+What the owner runs next (on NixOS, in the clone of Emporium, after `git
+pull`): with 54 updates pending in `recette-base-2`, `updates-applet` will
+be KO, not played. To play it: in the VM, `sudo dnf upgrade`, check that
+the screen is unlocked, take a new snapshot (for instance
+`recette-base-3`), power it off, then `bash tools/vm-acceptance.sh --branch
+claude/vm-acceptance --snapshot recette-base-3`. Without a new snapshot:
+`bash tools/vm-acceptance.sh --branch claude/vm-acceptance` (all the
+scenarios). Then give the archive back to a session. In `events.txt`: the
+line "screen kept on: …", "other pending updates at the start: N", and
+"colour scheme after pages-dark: …".
 
 ## Hygiene (VertOurs)
 
