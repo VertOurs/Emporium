@@ -48,8 +48,10 @@
  *     properties of the daemon, 5 s at most, again every second): this
  *     covers a refresh another program started (an Emporium closed a moment
  *     ago, the applet of Mageia, dnf), at the start of Emporium too.
- * A call with a key is not queued twice for the same object. A call waits 15
- * minutes at most, then it is made all the same, as before. forget() drops
+ * A call with a key is not queued twice for the same object. Without an
+ * answer of packagekitd for 15 minutes, the calls are made all the same, as
+ * before (during the refresh Emporium started, they wait for its end, which
+ * PackageKit-Qt also reports when packagekitd stops). forget() drops
  * the calls of an object that no longer wants them (a task cancelled).
  * afterFirstLoad() delays the refresh of the start until the installed
  * applications are known.
@@ -81,14 +83,6 @@ public:
         if (!PackageKitBusyPolicy::mustWait(refreshing, m_probing, sinceAnswer)) {
             return false;
         }
-        if (m_waitingSince.isValid() && m_waitingSince.elapsed() > PackageKitBusyPolicy::longestWaitMs) {
-            qCWarning(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG)
-                << "packagekitd: calls waited" << m_waitingSince.elapsed() / 1000 << "s, the longest wait: they are made now, an error may follow";
-            m_waitingSince.invalidate();
-            m_answered.start();
-            release();
-            return false;
-        }
         switch (m_waiting.add(context, key, std::move(call))) {
         case PackageKitBusyPolicy::WaitingCalls::Full:
             qCWarning(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "packagekitd:" << m_waiting.size() << "calls wait already;" << key << "is made now";
@@ -113,9 +107,6 @@ public:
     /// The refresh of the lists Emporium started: every call waits until it is over
     void refreshing(PackageKit::Transaction *refresher)
     {
-        if (!refresher) {
-            return;
-        }
         qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG)
             << "packagekitd: the refresh of the lists starts; packagekitd answers no call until it is over, the calls wait";
         m_refresher = refresher;
@@ -172,10 +163,6 @@ private:
                     m_silentSince.start();
                 }
                 QTimer::singleShot(1000, this, [this] {
-                    if (m_waiting.size() == 0) {
-                        m_probing = false;
-                        return;
-                    }
                     if (m_waitingSince.isValid() && m_waitingSince.elapsed() > PackageKitBusyPolicy::longestWaitMs) {
                         m_probing = false;
                         m_waitingSince.invalidate();

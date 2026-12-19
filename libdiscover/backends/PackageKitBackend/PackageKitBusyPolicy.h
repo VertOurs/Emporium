@@ -37,7 +37,7 @@ inline bool isNoReply(const QString &message)
 
 /// How long an answer of packagekitd counts: a call made later asks again first
 constexpr qint64 freshAnswerMs = 5000;
-/// How long a call waits at most for packagekitd: past it, it is made all the same
+/// How long calls wait at most for an answer of packagekitd: past it, they are made all the same
 constexpr qint64 longestWaitMs = qint64(15) * 60 * 1000;
 /// How many calls may wait at once; more are made at once, as before
 constexpr qsizetype mostWaiting = 500;

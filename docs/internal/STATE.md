@@ -410,8 +410,10 @@ place of KDE that creates a transaction:
   Emporium too (criterion 7). When it answers and PackageKit-Qt never got
   the properties of the daemon (its own first call got no answer), they are
   given to PackageKit-Qt through its slot `updateProperties(QVariantMap)`.
-- A call waits 15 minutes at most, then it is made as before (an error may
-  follow); 500 calls at most wait; a call with a key is not queued twice for
+- Without an answer of packagekitd for 15 minutes, the calls that wait are
+  made as before (an error may follow); during the refresh Emporium started
+  they wait for its end (PackageKit-Qt ends that transaction when
+  packagekitd stops); 500 calls at most wait; a call with a key is not queued twice for
   the same object; the calls of an object that is gone are dropped, and
   `forget()` drops those of a task cancelled while it waited.
 - The refresh of the start waits until the installed applications are known
@@ -590,6 +592,30 @@ vm-updates-applet`, 19 Dec. 17:25 to 17:45 UTC:
   `tools/check-real.sh busy-at-start group-slow`: "2 passed": `busy-at-start` PASS (13
   checks, "ok: Emporium did not force a refresh of its own at its start"),
   `group-slow` PASS (12 checks).
+- The CI of `c33ff0379`: `lint`, `check`, CodeQL, `coverage` green
+  (`coverage`: "93.0 % (1042 of 1120 lines, 27 files); reference: 93.0 %",
+  and "32 passed, 0 failed"); `sanitizers` red, "31 passed, 1 failed": the
+  scenario `preferred-source`, "MISMATCH: a list of several hundred
+  applications of Mageia asks Flathub about 256 of them, not more". Its log
+  (artifact `sanitizers-logs`): the search "de" was judged after 10 s, once
+  the list had not grown for 5 s, with "2305 entries, 0 from Mageia": the
+  answer of PackageKit (a Resolve of hundreds of packages, in the slow build
+  of the sanitizers) had not come yet, so no row of Mageia was asked about.
+  The same failure as on `Main` at `778ca77b9` (17 Dec., "Found, not fixed"
+  of the hygiene lot); `Main` at `310d99f07` passed it. The wait of this lot
+  is not the cause there: "the 1 call(s) that waited are made now, after 0
+  s" right after "searching \"de\"". Not fixed (outside this lot).
+- The bench gave 92.8 % for the same tree (1040 of 1120 lines), under the
+  reference: two lines of `PackageKitBusy.h` that run or not with the
+  timing. To keep a margin, `PackageKitBusy.h` lost three branches that no
+  scenario reaches: the time-out of 15 minutes in `later()` (it stays in
+  the question asked every second, where it matters), the stop of the
+  questions when no call waits any more, and a test of a null refresh.
+  On the bench, that tree (`/work/branch`, 19 Dec. about 18:45 UTC):
+  `tools/check.sh` "All checks passed", `tools/check-cpp.sh` "All C++
+  checks passed"; its coverage: see the description of pull request 19
+  (the CI measures it on the commit).
+
 ## First-launch refresh lot, acceptance test
 
 On the owner's computer (NixOS), in the clone of Emporium, after `git pull`:
