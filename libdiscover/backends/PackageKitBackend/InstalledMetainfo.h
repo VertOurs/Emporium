@@ -7,6 +7,7 @@
 #pragma once
 
 #include "InstalledMetainfoPolicy.h"
+#include "PackageKitBusy.h"
 #include "libdiscover_backend_packagekit_debug.h"
 #include <AppStreamQt/bundle.h>
 #include <AppStreamQt/component-box.h>
@@ -101,6 +102,14 @@ inline void resolve(QObject *context, const AppStream::ComponentBox &components,
             if (learnt > 0) {
                 done();
             }
+            return;
+        }
+        // While packagekitd cannot answer (the refresh of the lists), the next question waits
+        if (PackageKitBusy::later(guard.data(), "installedMetainfo", [work] {
+                if (work->next) {
+                    work->next();
+                }
+            })) {
             return;
         }
         const auto [key, file] = work->todo.takeFirst();

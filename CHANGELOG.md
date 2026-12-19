@@ -157,6 +157,20 @@ Base: KDE Discover `v6.5.6`.
 
 ### Fixed
 
+- While the package lists are refreshed (the first start after more than an
+  hour, F5, the hourly check, or a refresh another program started),
+  Emporium no longer shows the window "Update Issue" with "Did not receive a
+  reply", and the Installed page no longer says "Nothing found". PackageKit
+  1.3.5 (dnf5), the version of Mageia 10, answers no call while it downloads
+  the lists; the calls of Emporium now wait until it answers again, and
+  what they bring shows then, without a gesture. At the start, the installed
+  applications are read before the refresh begins, so the Installed page is
+  filled at once. A gesture made during a refresh (Install, Remove, a page,
+  a repository) waits for its end. The switch "Non-free software and codecs" no
+  longer stops half way. A refresh that really fails (a repository that
+  cannot be reached) is still shown. Seen in the owner's VM on 18 and 19
+  Dec.; scenarios `first-launch`, `refresh-error`, `busy-at-start` and
+  `group-slow` of `tools/check-real.sh`, with a repository served slowly.
 - Firefox (an RPM of Mageia without AppStream metadata) is one entry, from
   Mageia and installed, right after Flathub is added: Emporium no longer
   has to be started again. The PackageKit backend compares the catalogs of

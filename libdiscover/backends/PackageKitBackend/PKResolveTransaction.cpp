@@ -6,6 +6,7 @@
 
 #include "PKResolveTransaction.h"
 #include "PackageKitBackend.h"
+#include "PackageKitBusy.h"
 #include <PackageKit/Daemon>
 
 #include <QDebug>
@@ -20,6 +21,7 @@ PKResolveTransaction::PKResolveTransaction(PackageKitBackend *backend)
 
 void PKResolveTransaction::start()
 {
+    if (PackageKitBusy::later(this, "resolve", [this] { start(); })) return; // Emporium: see PackageKitBusy.h
     Q_EMIT started();
 
     PackageKit::Transaction *tArch = PackageKit::Daemon::resolve(m_packageNames, PackageKit::Transaction::FilterArch);

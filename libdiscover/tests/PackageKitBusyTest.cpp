@@ -1,0 +1,202 @@
+/*
+ *   SPDX-FileCopyrightText: 2026 VertOurs
+ *
+ *   SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
+ */
+
+#include <QTest>
+
+#include <limits>
+#include <memory>
+
+#include "../backends/PackageKitBackend/PackageKitBusyPolicy.h"
+
+using namespace Qt::StringLiterals;
+
+/**
+ * PackageKitBusyPolicy.h: when a call to packagekitd waits, and the calls
+ * that wait (first-launch refresh lot: "Did not receive a reply" while
+ * packagekitd 1.3.5 downloads the package lists in its main loop).
+ */
+class PackageKitBusyTest : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void testIsNoReply_data()
+    {
+        QTest::addColumn<QString>("message");
+        QTest::addColumn<bool>("noReply");
+        // The text of the log of the owner's VM, 18 Dec. 2026 (libdbus, DBUS_ERROR_NO_REPLY)
+        QTest::newRow("libdbus")
+            << u"Did not receive a reply. Possible causes include: the remote application did not send a reply, the message bus security policy blocked the reply, the reply timeout expired, or the network connection was broken."_s
+            << true;
+        QTest::newRow("short") << u"Did not receive a reply"_s << true;
+        // Real errors of PackageKit stay errors
+        QTest::newRow("download") << u"Failed to download metadata for repo 'emporium-bench-slow'"_s << false;
+        QTest::newRow("access denied") << u"Rejected send message, 1 matched rules"_s << false;
+        QTest::newRow("service unknown") << u"The name org.freedesktop.PackageKit was not provided by any .service files"_s << false;
+        // Bad input
+        QTest::newRow("empty") << QString() << false;
+        QTest::newRow("inside") << u"Error: Did not receive a reply"_s << false;
+        QTest::newRow("lower case") << u"did not receive a reply"_s << false;
+        QTest::newRow("long") << (u"Did not receive a reply"_s + QString(100000, u'x')) << true;
+        QTest::newRow("binary") << QString::fromUtf8(QByteArray("\0\xff\xfe", 3)) << false;
+    }
+
+    void testIsNoReply()
+    {
+        QFETCH(QString, message);
+        QFETCH(bool, noReply);
+        QCOMPARE(PackageKitBusyPolicy::isNoReply(message), noReply);
+    }
+
+    void testMustWait()
+    {
+        using PackageKitBusyPolicy::mustWait;
+        // packagekitd answered a moment ago and nothing runs: at once, as before
+        QVERIFY(!mustWait(false, false, 0));
+        QVERIFY(!mustWait(false, false, PackageKitBusyPolicy::freshAnswerMs));
+        // The refresh of Emporium runs, or packagekitd was asked and has not answered
+        QVERIFY(mustWait(true, false, 0));
+        QVERIFY(mustWait(false, true, 0));
+        // Never asked (the start of the program), or the answer is old
+        QVERIFY(mustWait(false, false, -1));
+        QVERIFY(mustWait(false, false, PackageKitBusyPolicy::freshAnswerMs + 1));
+        QVERIFY(mustWait(false, false, std::numeric_limits<qint64>::max()));
+        QVERIFY(mustWait(false, false, std::numeric_limits<qint64>::min()));
+    }
+
+    void testWaitingCalls()
+    {
+        PackageKitBusyPolicy::WaitingCalls calls;
+        QObject page;
+        QObject list;
+        QStringList made;
+        using Added = PackageKitBusyPolicy::WaitingCalls::Added;
+
+        QCOMPARE(calls.add(&page,
+                           "resolve",
+                           [&made] {
+                               made << u"resolve"_s;
+                           }),
+                 Added::Waits);
+        // The same call again while it waits: it is the same one
+        QCOMPARE(calls.add(&page,
+                           "resolve",
+                           [&made] {
+                               made << u"resolve again"_s;
+                           }),
+                 Added::AlreadyWaiting);
+        QVERIFY(calls.contains(&page, "resolve"));
+        // Another object, or another key: another call
+        QCOMPARE(calls.add(&list,
+                           "resolve",
+                           [&made] {
+                               made << u"list"_s;
+                           }),
+                 Added::Waits);
+        QCOMPARE(calls.add(&page,
+                           "details",
+                           [&made] {
+                               made << u"details"_s;
+                           }),
+                 Added::Waits);
+        // Without a key: every call waits, even the same one twice
+        QCOMPARE(calls.add(&page,
+                           nullptr,
+                           [&made] {
+                               made << u"no key 1"_s;
+                           }),
+                 Added::Waits);
+        QCOMPARE(calls.add(&page,
+                           nullptr,
+                           [&made] {
+                               made << u"no key 2"_s;
+                           }),
+                 Added::Waits);
+        QCOMPARE(calls.add(&page,
+                           "",
+                           [&made] {
+                               made << u"empty key"_s;
+                           }),
+                 Added::Waits);
+        QCOMPARE(calls.size(), 6);
+
+        // In the order they came
+        for (const auto &call : calls.takeAll()) {
+            call.function();
+        }
+        QCOMPARE(made, (QStringList{u"resolve"_s, u"list"_s, u"details"_s, u"no key 1"_s, u"no key 2"_s, u"empty key"_s}));
+        QCOMPARE(calls.size(), 0);
+        QVERIFY(!calls.contains(&page, "resolve"));
+    }
+
+    void testForgetAndGone()
+    {
+        PackageKitBusyPolicy::WaitingCalls calls;
+        QObject kept;
+        auto task = std::make_unique<QObject>();
+        auto gone = std::make_unique<QObject>();
+        QStringList made;
+        calls.add(&kept, "a", [&made] {
+            made << u"kept"_s;
+        });
+        calls.add(task.get(), "a", [&made] {
+            made << u"task"_s;
+        });
+        calls.add(task.get(), "b", [&made] {
+            made << u"task b"_s;
+        });
+        calls.add(gone.get(), "a", [&made] {
+            made << u"gone"_s;
+        });
+        // A task cancelled while its call waited
+        QCOMPARE(calls.forget(task.get()), 2);
+        QCOMPARE(calls.forget(task.get()), 0);
+        QCOMPARE(calls.forget(nullptr), 0);
+        // An object deleted while its call waited
+        gone.reset();
+        task.reset();
+        const auto left = calls.takeAll();
+        QCOMPARE(left.size(), 1);
+        left.first().function();
+        QCOMPARE(made, QStringList{u"kept"_s});
+        // A call without an object is dropped too
+        calls.add(nullptr, "x", [&made] {
+            made << u"null"_s;
+        });
+        QCOMPARE(calls.takeAll().size(), 0);
+    }
+
+    void testBound()
+    {
+        PackageKitBusyPolicy::WaitingCalls calls;
+        QObject object;
+        int made = 0;
+        for (qsizetype i = 0; i < PackageKitBusyPolicy::mostWaiting; ++i) {
+            QCOMPARE(calls.add(&object,
+                               nullptr,
+                               [&made] {
+                                   made++;
+                               }),
+                     PackageKitBusyPolicy::WaitingCalls::Waits);
+        }
+        // One more: the caller makes it now, as before
+        QCOMPARE(calls.add(&object,
+                           nullptr,
+                           [&made] {
+                               made++;
+                           }),
+                 PackageKitBusyPolicy::WaitingCalls::Full);
+        QCOMPARE(calls.size(), PackageKitBusyPolicy::mostWaiting);
+        for (const auto &call : calls.takeAll()) {
+            call.function();
+        }
+        QCOMPARE(made, PackageKitBusyPolicy::mostWaiting);
+    }
+};
+
+QTEST_GUILESS_MAIN(PackageKitBusyTest)
+
+#include "PackageKitBusyTest.moc"

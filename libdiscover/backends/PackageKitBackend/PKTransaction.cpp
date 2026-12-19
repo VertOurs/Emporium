@@ -9,6 +9,7 @@
 #include "ProgressPolicy.h"
 #include "LocalFilePKResource.h"
 #include "PackageKitBackend.h"
+#include "PackageKitBusy.h"
 #include "PackageKitMessages.h"
 #include "PackageKitResource.h"
 #include "PackageKitUpdater.h"
@@ -57,6 +58,7 @@ void PKTransaction::start()
 
 void PKTransaction::trigger(PackageKit::Transaction::TransactionFlags flags)
 {
+    if (PackageKitBusy::later(this, "trigger", [this, flags] { trigger(flags); })) return; // Emporium: see PackageKitBusy.h
     if (m_trans) {
         m_trans->deleteLater();
     }
@@ -155,6 +157,7 @@ void PKTransaction::cancellableChanged()
 void PKTransaction::cancel()
 {
     if (!m_trans) {
+        PackageKitBusy::forget(this); // Emporium: a call that waits for packagekitd, see PackageKitBusy.h
         setStatus(CancelledStatus);
     } else if (CancelOutcome::cancellable(m_trans)) { // Emporium (lot 12), see CancelPolicy.h
         m_trans->cancel();

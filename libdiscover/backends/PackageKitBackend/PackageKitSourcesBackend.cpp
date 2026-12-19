@@ -6,6 +6,7 @@
 
 #include "PackageKitSourcesBackend.h"
 #include "PackageKitBackend.h"
+#include "PackageKitBusy.h"
 #include "UrpmiMedia.h"
 #include "libdiscover_backend_packagekit_debug.h"
 #include "config-paths.h"
@@ -42,8 +43,7 @@ public:
 
         switch (role) {
         case Qt::CheckStateRole: {
-            auto transaction = PackageKit::Daemon::global()->repoEnable(item->data(AbstractSourcesBackend::IdRole).toString(), value.toInt() == Qt::Checked);
-            connect(transaction, &PackageKit::Transaction::errorCode, m_backend, &PackageKitSourcesBackend::transactionError);
+            PackageKitBusy::repoEnable(m_backend, item->data(AbstractSourcesBackend::IdRole).toString(), value.toInt() == Qt::Checked); // Emporium: see PackageKitBusy.h
             return true;
         }
         }
@@ -112,6 +112,7 @@ PackageKitSourcesBackend::PackageKitSourcesBackend(AbstractResourcesBackend *par
 
 void PackageKitSourcesBackend::checkUrpmiAlignment()
 {
+    if (PackageKitBusy::later(this, "urpmiAlignment", [this] { checkUrpmiAlignment(); })) return; // Emporium: see PackageKitBusy.h
     // Written by root, readable by everyone; see UrpmiMedia.h
     QFile file(QStringLiteral("/etc/urpmi/urpmi.cfg"));
     if (!file.exists()) {
@@ -238,6 +239,7 @@ void PackageKitSourcesBackend::enableRepositories(QStringList ids)
         refreshAfterEnabling();
         return;
     }
+    if (PackageKitBusy::later(this, "enableRepositories", [this, ids] { enableRepositories(ids); })) return; // Emporium: see PackageKitBusy.h
     showWorkingMessage(i18ndc("emporium",
                               "@info %1 and %2 are numbers",
                               "Enabling the repositories for Emporium (%1 of %2)…",
@@ -315,6 +317,7 @@ bool PackageKitSourcesBackend::addSource(const QString & /*id*/)
 
 bool PackageKitSourcesBackend::removeSource(const QString &id)
 {
+    if (PackageKitBusy::later(this, nullptr, [this, id] { removeSource(id); })) return false; // Emporium: see PackageKitBusy.h
     auto transaction = PackageKit::Daemon::global()->repoRemove(id, false);
     connect(transaction, &PackageKit::Transaction::errorCode, this, &PackageKitSourcesBackend::transactionError);
     return false;
@@ -327,6 +330,7 @@ QVariantList PackageKitSourcesBackend::actions() const
 
 void PackageKitSourcesBackend::resetSources()
 {
+    if (PackageKitBusy::later(this, "getRepoList", [this] { resetSources(); })) return; // Emporium: see PackageKitBusy.h
     disconnect(SourcesModel::global(), &SourcesModel::showingNow, this, &PackageKitSourcesBackend::resetSources);
     for (int i = 0, count = m_sources->rowCount(); i < count; ++i) {
         m_sources->item(i, 0)->setEnabled(false);

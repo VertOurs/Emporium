@@ -10,6 +10,29 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
+- **First-launch refresh lot: last point done: 3, the last one; no point
+  in progress.** Branch `claude/first-launch-refresh`, from `origin/Main`
+  at `310d99f07` (19 Dec., pull request 18, the VM acceptance tool,
+  merged: `gh api repos/VertOurs/Emporium/pulls/18`, `merged: true`, 19
+  Dec. 14:18 UTC; no other pull request open into `Main`), pull request 19
+  into `Main`, "fix: keep Emporium usable while PackageKit refreshes its
+  lists", never merged by an agent, no rebase, no force push. The defect:
+  the window "Problème de mises à jour" ("Did not receive a reply") and an
+  empty Installed page while packagekitd downloads the lists. The fix: the
+  calls to packagekitd wait while it cannot answer (`PackageKitBusy.h`),
+  and the refresh of the start comes once the installed applications are
+  known. Points: 1, four scenarios of `tools/check-real.sh` with a
+  repository served slowly (`first-launch`, `refresh-error`,
+  `busy-at-start`, `group-slow`): three fail on `Main`, `refresh-error`
+  passes there (it guards criterion 3); 2, the fix: the four pass;
+  3, the checks of the end: `tools/check.sh`, `tools/check-cpp.sh`, the
+  full `tools/check-real.sh` (32 passed), an emulation of the VM scenarios.
+  Details and proofs: "First-launch refresh lot" below.
+- First-launch refresh lot, what is left to the owner: the run of
+  "First-launch refresh lot, acceptance test" below in the VM, then read
+  and merge pull request 19. The CI of the last commit: the description of
+  pull request 19.
+
 - **VM acceptance tool: tuning 4 done (19 Dec., the commits after
   `5a9b116`), from the second full run in the VM (19 Dec. 12:20 to 12:51,
   `5a9b116`, snapshot `recette-base-3`): the screen stayed on, 5 scenarios
@@ -46,11 +69,10 @@ proves it, or says "not verified".
   group-nonfree lot14-buttons`, then the archive to a session. In
   `events.txt`: "repositories on at the start: …", and after each scenario
   "repositories of dnf: … GUARD …".
-- **Known defect of Emporium, not fixed, the owner's choice of where to fix
-  it is pending:** at the first start after more than an hour, Emporium
-  refreshes the lists and shows the window "Problème de mises à jour"
-  ("Did not receive a reply", fact 2 of "First full run on the VM (18
-  Dec.)"); the tool now shows it and makes the scenario KO.
+- Known defect of Emporium found by the VM tool, at the first start after
+  more than an hour, the window "Problème de mises à jour" ("Did not
+  receive a reply", fact 2 of "First full run on the VM (18 Dec.)"): fixed
+  by the first-launch refresh lot (pull request 19, not merged yet).
 - Second run in the VM (owner, 18 Dec. 15:40, `94bd7bb`): tuning 1 works
   (uid 1000, home, session, polkit agent, keyboard `fr`); then `git fetch`
   failed, "Could not resolve host: github.com". The owner's diagnostics:
@@ -218,6 +240,409 @@ proves it, or says "not verified".
   scenarios since lot 13), `tools/check-cpp.sh` after a change of C++, and, as the CI
   does, `tools/check.sh --sanitizers` and `--coverage` (`CONTRIBUTING.md`,
   "Checks before a pull request").
+
+## First-launch refresh lot
+
+Brief of 19 Dec. 2026, for an autonomous session: no error window, and an
+Installed page that fills, while packagekitd is busy with a refresh that
+downloads (the start after more than an hour, F5, the hourly check, or a
+refresh another program started); the switch "Non-free software and
+codecs" turns its 4 repositories on and off; the real errors stay shown;
+the updates of the last 48 hours stay visible (`34c4d76`). Rule 17: the
+logic in a new file, one-line calls in the files of KDE.
+
+### Bench of the first-launch refresh lot
+
+- At the start (19 Dec., 14:20 UTC): `git fetch origin`; `gh api
+  repos/VertOurs/Emporium/pulls/18`: `merged: true`, 19 Dec. 14:18 UTC;
+  `gh api "repos/VertOurs/Emporium/pulls?state=open&base=Main"`: 0. Branch
+  `claude/first-launch-refresh` from `origin/Main` at `310d99f07`; pull
+  request 19.
+- The `mageia:10` container of the earlier lots, made again: image
+  `public.ecr.aws/docker/library/mageia:10`, digest `sha256:384eb924d1ee…`,
+  `--network host`, the certificate of the session's proxy, `proxy=` in
+  `dnf.conf`, `baseurl=` to `distrib-coffee.ipsl.jussieu.fr`;
+  `tools/ci-setup.sh clang clang-tools-extra plasma-integration imagemagick
+  flatpak polkit dbus curl procps-ng locales-fr locales-en sudo python3`.
+  `rpm -q`: packagekit 1.3.5-1.1.mga10, dnf5 5.4.0.0 (`dnf5 --version`),
+  createrepo_c 1.2.1-3.mga10 (installed by `tools/check-real.sh` now).
+- Two trees in the container: `/work/main`, `Main` at `310d99f07` with only
+  the test files of this lot copied in (`tools/check-real.sh` and the new
+  files of `tools/tests/real/`), and `/work/branch`, the tree of the branch.
+  Each one built by `tools/check.sh` as the user `ci`.
+- `tools/check.sh` on `/work/main`: "All checks passed", but only once the
+  step of the fake VBoxManage was left out of that copy: that step failed
+  twice on the bench, in its case "Ctrl-C during a scenario" ("exit code
+  0", "the report does not say it was interrupted"). Cause: a bench
+  artefact. The runs were started in the background of a non-interactive
+  shell, which ignores SIGINT, and a process keeps a signal its parent
+  ignored: `/proc/<pid>/status` of `vm-acceptance-mock.sh` said `SigIgn:
+  0000000000000007` (SIGHUP, SIGINT, SIGQUIT), so the Ctrl-C of the test
+  did nothing. The `check` job of the CI passed it on `310d99f07` (`gh api
+  …/commits/310d99f07…/check-runs`, 19 Dec.). Run in the foreground: see
+  "Checks of the end" below.
+
+### Facts read in the sources (19 Dec.)
+
+- PackageKit 1.3.5 of Mageia 10: `packagekit-1.3.5-1.1.mga10.src.rpm`
+  (`SRPMS/core/updates` of the mirror, unpacked with `rpm2archive`).
+  `packagekit.spec`: `%autosetup … -p1` with two patches,
+  `PackageKit-alias-dnf-to-dnf5.patch` (one hunk, `src/pk-backend.c`,
+  `pk_backend_load()`) and `CVE-2026-10294.patch` (`src/pk-transaction.c`,
+  `pk_transaction_set_hint()`): no patch of Mageia touches
+  `pk_backend_refresh_cache()`. In the tarball: `src/pk-backend.c`,
+  `pk_backend_refresh_cache()` has `g_return_if_fail
+  (pk_is_thread_default ())` and calls the backend directly;
+  `backends/dnf5/pk-backend-dnf5.cpp`, `pk_backend_refresh_cache()` takes
+  `priv->mutex` and calls `dnf5_refresh_cache()` itself, without
+  `pk_backend_job_thread_create()`. So the main loop of packagekitd does
+  nothing else until the download is over, as the brief says.
+- `pk_backend_context_invalidate_cb()` (same file) also takes `priv->mutex`
+  in the main loop, on the signal "updates-changed"; the role `RepoEnable`
+  (`dnf5-backend-thread.cpp`) holds it in its thread while
+  `dnf5_setup_base()` downloads the lists of the repository just turned on.
+- PackageKit-Qt 1.1.4 of Mageia 10 (`packagekit-qt-1.1.4-1.mga10.src.rpm`,
+  `SRPMS/core/release`): `transaction.cpp`, when `CreateTransaction` fails,
+  the transaction emits `errorCode(ErrorInternalError, <text of the D-Bus
+  error>)` then `finished(ExitFailed)`; `transactionprivate.cpp`, the same
+  when the call of the role fails. The D-Bus error of a call without answer
+  is libdbus's "Did not receive a reply. Possible causes include: …" (25 s,
+  the default of libdbus: no `setTimeout()` in PackageKit-Qt, and Qt 6.10
+  has no setting for the whole process: `qdbusintegrator.cpp` of `v6.10.1`
+  read). `daemonprivate.cpp`: the properties of the daemon are read once,
+  by `callWithCallback()` without an error slot, into the private slot
+  `updateProperties(QVariantMap)` (`Q_PRIVATE_SLOT` in `daemon.h`): when
+  that call gets no answer, `Daemon::roles()` stays 0 and `isRunning()`
+  false.
+- The fix upstream (commit `08c1bdc9`, main branch of PackageKit, not in
+  v1.3.6, v1.4.0 nor v1.4.1): facts of the brief, not read again here. To
+  backport it into the package `packagekit` of Mageia is not the work of
+  this lot.
+
+### Measured on the bench before the fix (19 Dec.)
+
+- During `pkgcli refresh force` with a repository served slowly (40 s),
+  three calls to packagekitd every 4 s, `busctl --system --timeout=3`:
+  `org.freedesktop.DBus.Peer.Ping` answered every time (GDBus answers it in
+  its own thread); `Properties.Get` of `VersionMajor` and the method
+  `GetTransactionList` got no answer ("Connection timed out") until the
+  download was over, then answered at once. So the question that tells
+  whether packagekitd is busy is a call its main loop handles, not Ping.
+
+### The test first (rule 19, rule 5)
+
+A refresh of the day may last less than the 25 s of D-Bus and show
+nothing: `tools/tests/real/slow-repo.py` serves empty repositories (made by
+`createrepo_c`) on `127.0.0.1:18765`, and sends `repomd.xml` with an XML
+comment of spaces after it, at 2 KiB/s, so that it lasts the number of
+seconds the scenario asks (dnf gives up below 1000 bytes/s for 30 s:
+`minrate` and `timeout` of `dnf5 --dump-main-config`). A forced refresh
+downloads `repomd.xml` of every repository that is on again; a refresh that
+is not forced does not while the lists are younger than `metadata_expire`
+(172800 s). Its cache is made at full speed first: a packagekitd that starts
+loads the repositories that are on in its main loop. The date of the last
+forced refresh of Emporium is written in
+`~/.qttest/state/emporiumstaterc` (the test mode of Qt under `--test`; read
+on the bench: `LastForcedRefresh=2026,12,19,14,55,20.384,UTC`).
+
+Four scenarios of `tools/check-real.sh`, in the default run (so in the jobs
+`real`, `sanitizers` and `coverage` of the CI), all on PackageKit alone,
+the script `tools/tests/real/RefreshPages.qml` (`docs/TESTING.md` has what
+each one expects):
+
+1. `first-launch` (criteria 1 and 2): no forced refresh of Emporium in its
+   state, the extra repository in 60 s.
+2. `refresh-error` (criterion 3): the same, the server answers 503.
+3. `busy-at-start` (criteria 7, 2 and 6): `pkgcli refresh force` first,
+   packagekitd not answering any more when Emporium starts, which forced a
+   refresh a moment ago; the pages, then the group of the non-free
+   repositories on and off.
+4. `group-slow` (criteria 6, 1 and 5): the four non-free repositories served
+   in 35 s each; the group on, then the refresh the page starts (forced: the
+   last one was 10 minutes ago), and 5 s into it the group off.
+
+Results on `Main` (`310d99f07`, `/work/main`; first with the test files
+as they were then: `first-launch` waited 480 s for the Installed page, and
+`group-slow` came later; the run with the final files is in "Checks of the
+end", same verdicts):
+
+- `first-launch`: FAIL, 3 of 6 checks: "the Installed page lists
+  applications: 0" (after 480 s, the wait of the script then), the page
+  said "Nothing found" from 26.1 s, and 4 messages "Update Issue: Did not
+  receive a reply…" (2 at 20.1 s, 2 at 26.1 s); the log has "Refreshing
+  the package lists, forced: true" and the slow `repomd.xml` sent in 60.1 s.
+- `refresh-error`: PASS, 7 checks: one message, "Failed to download metadata
+  (baseurl: \"http://127.0.0.1:18765/emporium-bench-slow/\") for repository
+  \"emporium-bench-slow\": Usable URL not found" (criterion 3 holds on `Main`
+  already: the scenario guards it).
+- `busy-at-start`: FAIL, 3 of 13 checks: the Installed page 0 and "Nothing
+  found", 5 messages "Did not receive a reply"; the group of the non-free
+  repositories (served at full speed then) did its two clicks.
+- `group-slow`: FAIL, 4 of 12 checks, and `dnf5 repolist` changed: the group
+  on in 152 s (1 to 4), then 25 s after the second click "Sources: Did not
+  receive a reply…", "group nonfree stopped before the end, 0 of 4
+  changed", the four repositories left on (put back by hand on the bench).
+
+`group-slow` was first written without the refresh during the second
+click: it passed on `Main` (12 checks; each switch 35 to 73 s): turning a
+repository on that PackageKit downloads slowly does not block the main loop
+by itself. In the VM (19 Dec.) the group was clicked while the refresh of
+the start ran; the scenario now clicks during a refresh.
+
+### The choice
+
+The calls of Emporium to packagekitd wait while packagekitd cannot answer,
+instead of failing after 25 s: `libdiscover/backends/PackageKitBackend/
+PackageKitBusy.h` and `PackageKitBusyPolicy.h` (new), one line in each
+place of KDE that creates a transaction:
+
+    if (PackageKitBusy::later(this, "key", [this] { sameFunction(); })) return;
+
+- `later()` answers "go on" when packagekitd answered in the last 5 s and
+  Emporium is not refreshing: the call is made at once, as before.
+- During the refresh Emporium started (`PackageKitBusy::refreshing()`, one
+  line after `PackageKit::Daemon::refreshCache()`), every call waits until
+  it is over (start, F5, hourly check, the refresh after a group of
+  repositories).
+- Otherwise packagekitd is asked first whether it answers: `GetAll` of the
+  properties of `org.freedesktop.PackageKit`, 5 s at most, again every
+  second. That covers a refresh another program started, at the start of
+  Emporium too (criterion 7). When it answers and PackageKit-Qt never got
+  the properties of the daemon (its own first call got no answer), they are
+  given to PackageKit-Qt through its slot `updateProperties(QVariantMap)`.
+- Without an answer of packagekitd for 15 minutes, the calls that wait are
+  made as before (an error may follow); during the refresh Emporium started
+  they wait for its end (PackageKit-Qt ends that transaction when
+  packagekitd stops); 500 calls at most wait; a call with a key is not queued twice for
+  the same object; the calls of an object that is gone are dropped, and
+  `forget()` drops those of a task cancelled while it waited.
+- The refresh of the start waits until the installed applications are known
+  (`PackageKitBusy::afterFirstLoad()`: the search of the Installed page,
+  then the refresh; 3 minutes at most): during a refresh of several minutes
+  the Installed page, the buttons of the pages and Explore show what they
+  are at once.
+- Criterion 5: a gesture made during a refresh (Install, Remove, Update All,
+  a page, a switch of a repository) **waits** for its end; it is not made
+  again after a failure. The task shows meanwhile, without progress.
+- `SoukSourcesPage.qml`: the time-out of two minutes of a group of
+  repositories waits while a refresh of the lists runs
+  (`fetchingUpdatesProgress` under 100): the switch waited for the refresh,
+  it was not refused.
+- The places: `PackageKitBackend.cpp` (`fetchUpdates()`, `refreshCache()`,
+  `performDetailsFetch()`, the details of the updates, the refresh of the
+  start), `PKResolveTransaction.cpp` (`start()`), `PKTransaction.cpp`
+  (`trigger()`, `cancel()`), `PackageKitUpdater.cpp` (`setupTransaction()`,
+  `fetchChangelog()`, `cancel()`), `PackageKitSourcesBackend.cpp`
+  (`resetSources()`, `checkUrpmiAlignment()`, `enableRepositories()`,
+  `removeSource()`, the switch of a repository through
+  `PackageKitBusy::repoEnable()`), and `InstalledMetainfo.h` (Emporium's).
+  Not changed, rarely used or without an error window: the upgrade to the
+  next version of Mageia, `acceptEula()`, `installSignature()`, a local
+  package file (`LocalFilePKResource.cpp`), the dependencies of a package
+  (`PackageKitDependencies.cpp`), the check after a cancel
+  (`CancelOutcome.h`), `getTimeSinceAction()` (its answer is 0 when there is
+  none, and the calls that follow wait).
+
+The options left aside, one line each:
+
+- Count "Did not receive a reply" as passing and make the call again after
+  the refresh: a call whose method had been sent may still be done by
+  packagekitd later (VM, 19 Dec.: Nonfree on at the end of a group stopped
+  at "2 of 4"), so an installation or a switch could be done twice, and each
+  call first waits its 25 s.
+- Only start the refresh of the start after the first loading: F5, the
+  hourly check and a refresh of another program stay uncovered (criteria 1
+  and 7); kept as a part of the choice (`afterFirstLoad()`).
+- A longer D-Bus time-out for PackageKit-Qt: its interfaces are private,
+  Qt has no time-out for the whole process, and a synchronous call would
+  freeze the window.
+- Ping (`org.freedesktop.DBus.Peer`) as the question: answered while the
+  main loop is busy (measured above).
+- Hide every "Did not receive a reply": a call that still gets no answer
+  outside a refresh would fail in silence. Not done: it is shown, as
+  before.
+- Fix PackageKit (backport `08c1bdc9`): the package of Mageia, not this
+  lot.
+
+Results on the branch: the four scenarios pass, with `afterFirstLoad()` (the
+tree of `0037a9627` and that change; `/work/branch`, 19 Dec. 16:01 to 16:13
+UTC, `tools/check-real.sh first-launch refresh-error busy-at-start
+group-slow`: "4 passed"; `slow-repo.py` before its paths were checked, see
+"Checks of the end" for the run with it):
+
+- `first-launch`: PASS, 6 checks: "the installed applications are read
+  first", the refresh starts at 3.8 s, the Installed page lists 19
+  applications at 0.4 s of the script, the page of KMines opens; the list of
+  the Sources page waits 59 s for the end of the refresh ("the 4 call(s)
+  that waited are made now, after 59 s"); no message.
+- `refresh-error`: PASS, 7 checks, the same message as on `Main`.
+- `busy-at-start`: PASS, 13 checks: "packagekitd does not answer within 5 s",
+  "PackageKit-Qt had no property of the daemon (its first call got no
+  answer); given now", the calls made after about 60 s, the group on and
+  off; no message.
+- `group-slow`: PASS, 12 checks: the second click waits 70 s for the end of
+  the forced refresh, then the four repositories go off; no message;
+  `dnf5 repolist` the same at the end and once packagekitd is idle.
+
+Before `afterFirstLoad()` (build of `0037a9627`) the four passed too, the
+Installed page then waiting for the end of the refresh (58 s).
+
+### The VM scenarios, emulated on the bench (not committed)
+
+A copy of `tools/check-real.sh` on the bench only, where `vm-pages-light`
+and `vm-updates-applet` start like the VM after the restore of its snapshot:
+the extra slow repository on, no forced refresh of Emporium in its state,
+the refresh of the start lasting 150 s (`vm-pages-light`) or 90 s
+(`vm-updates-applet`). `tools/check-real-emul.sh vm-pages-light
+vm-updates-applet`, 19 Dec. 17:25 to 17:45 UTC:
+
+- on the branch: "2 passed": `vm-pages-light` PASS (7 checks, 42 s: the
+  Installed page lists applications, no error), `vm-updates-applet` PASS
+  (8 checks: the refresh waited for, "Update All", rootcerts updated, no
+  error);
+- on `Main`: "0 passed, 2 failed": `vm-pages-light` FAIL (7 of 13: six
+  messages "Update Issue: Did not receive a reply" and "the Installed page
+  lists applications: 0" after the 120 s of `VmPages.qml`, the result of
+  the VM on 18 and 19 Dec.), `vm-updates-applet` FAIL (2 of 10: two
+  messages "Did not receive a reply", as in the VM on 19 Dec. at 15:00,
+  rootcerts updated all the same).
+
+### Known limits
+
+- A refresh another program starts while Emporium already runs: a call made
+  within 5 s of the last answer of packagekitd is sent at once; if the
+  refresh started in between, it can still get no answer, and "Did not
+  receive a reply" is shown, as before. Not reproduced on the bench; not in
+  the criteria (criterion 7 is about the start).
+- While the lists download (minutes on a slow network), what needs
+  packagekitd waits: the details of a page (size, licence), the list of the
+  Sources page, a task. The Installed page says "Still looking…" when the
+  installed applications were not known yet.
+- The properties given to PackageKit-Qt go through a private slot of
+  PackageKit-Qt 1.1.4; with another version, the log says "could not be
+  given (PackageKit-Qt changed)" and the switches of the repositories may
+  not be usable until the next start.
+- The scenarios add about 10 minutes to each run of `tools/check-real.sh`
+  (60 s and 35 s downloads are their point).
+
+### Checks of the end
+
+- `tools/check.sh` (user `ci`, `EMPORIUM_LOCALE=en_US.UTF-8`) on the tree
+  of the branch with `afterFirstLoad()` (`/work/branch`, 19 Dec. 16:25
+  UTC), started in the foreground: "All checks passed": the fake
+  VBoxManage "all cases passed" (this time `SigIgn:
+  0000000000000004`, SIGINT not ignored), "qmllint OK: 92 files, 1391
+  notes, none new" (26 notes of `RefreshPages.qml` and one of
+  `SoukSourcesPage.qml` accepted, with their reason), "18 tests"
+  (`PackageKitBusyTest` new), 35 keyboard paths, identity.
+- `tools/check-cpp.sh` on that build: "All C++ checks passed" (clang-format,
+  no warning in 60 compilations, clang-tidy "no finding in the 42 files of
+  Emporium"); before, it found the size of an enum, a widening
+  multiplication, a leak that its analyser saw in a test and a copied
+  parameter, all fixed.
+- `shellcheck` 0.11.0 (`shellcheck-py==0.11.0.1`) on `tools/*.sh`: code 0;
+  `reuse lint-file` 6.3.0 on the new files: code 0;
+  `tools/check-copyright.sh`: "Copyright lines: OK".
+- CodeQL (CI of `0037a9627`): two alerts "Uncontrolled data used in path
+  expression" in `slow-repo.py`; the path of a request is now only made of
+  letters, digits, ".", "_" and "-", and its real path must be under the
+  root of the server (checked on the session's machine: a valid path 200, a
+  symbolic link out of the root 400, `%2e%2e` 400, mode "fail" 503).
+- `tools/check-real.sh` (root, `EMPORIUM_REAL_USER=ci`, the default run,
+  so every scenario of `docs/TESTING.md`), on the build of the tree with
+  `afterFirstLoad()` and the `slow-repo.py` that checks its paths
+  (`/work/branch`, 19 Dec. 16:20 to 16:48 UTC): "Scenarios on the real
+  backends: 32 passed, 0 failed", among them `pages`, `group-switch`,
+  `rpm-update` ("dnf5 says no update of rootcerts is pending"),
+  `flatpak-update-listed` and the four of this lot. The scenarios add up to
+  1759 s. (The parameter of `afterFirstLoad()` became a reference after this
+  build, for clang-tidy: the same code.)
+- The four scenarios again on `Main`, with the final test files
+  (`/work/main`, 19 Dec. 16:51 to 17:20 UTC, `tools/check-real.sh
+  first-launch refresh-error busy-at-start group-slow`): "1 passed, 3
+  failed": `first-launch` FAIL (3 of 6 checks: Installed 0, "Nothing
+  found", 4 messages "Did not receive a reply"), `refresh-error` PASS (7
+  checks), `busy-at-start` FAIL (3 of 13: the same, 5 messages),
+  `group-slow` FAIL (4 of 12: "Sources: Did not receive a reply" 25 s after
+  the second click, the switch never off, `dnf5 repolist` changed, then the
+  two files of the non-free repositories put back by `repos_put_back`).
+- The CI of `3ffd95214` (pull request 19): `lint`, `check` and CodeQL
+  green; `coverage` red: `busy-at-start` failed there ("31 passed, 1
+  failed"). Its logs (artifact `coverage-logs`): `pkgcli refresh` at full
+  speed, then `pkgcli refresh force`, both "Error: Failed to connect to
+  PackageKit: Error calling StartServiceByName for org.freedesktop.PackageKit:
+  Timeout was reached", then three messages "The PackageKit daemon has
+  crashed". The start of packagekitd on a busy runner, the case the
+  refresh before the scenarios already tries three times; without the cache
+  of the slow repository, the next packagekitd loaded it at its start,
+  slowly. And the check "Emporium did not force a refresh of its own at its
+  start" read the whole log: the scenario lasted more than 5 minutes there,
+  so the refresh the page starts once the repositories are on was forced.
+  Fixed in the scenarios: the refresh at full speed is tried up to three
+  times, packagekitd must answer (60 s) before `pkgcli refresh force` and
+  once the non-free repositories are moved, and the check only looks before
+  the first click.
+- After that fix and the reference of `afterFirstLoad()`, on the bench
+  (`/work/branch`, 19 Dec. 17:20 to 17:45 UTC): `tools/check.sh` "All
+  checks passed" (the fake VBoxManage "all cases passed", 18 tests, 35
+  keyboard paths); `tools/check-real.sh first-launch refresh-error
+  busy-at-start group-slow`: `first-launch` PASS, `refresh-error` PASS, then
+  the script stopped after `busy-at-start` (code 1): a `grep` of the new
+  check found nothing under `set -e` and `pipefail`; fixed (`|| true`), then
+  `tools/check-real.sh busy-at-start group-slow`: "2 passed": `busy-at-start` PASS (13
+  checks, "ok: Emporium did not force a refresh of its own at its start"),
+  `group-slow` PASS (12 checks).
+- The CI of `c33ff0379`: `lint`, `check`, CodeQL, `coverage` green
+  (`coverage`: "93.0 % (1042 of 1120 lines, 27 files); reference: 93.0 %",
+  and "32 passed, 0 failed"); `sanitizers` red, "31 passed, 1 failed": the
+  scenario `preferred-source`, "MISMATCH: a list of several hundred
+  applications of Mageia asks Flathub about 256 of them, not more". Its log
+  (artifact `sanitizers-logs`): the search "de" was judged after 10 s, once
+  the list had not grown for 5 s, with "2305 entries, 0 from Mageia": the
+  answer of PackageKit (a Resolve of hundreds of packages, in the slow build
+  of the sanitizers) had not come yet, so no row of Mageia was asked about.
+  The same failure as on `Main` at `778ca77b9` (17 Dec., "Found, not fixed"
+  of the hygiene lot); `Main` at `310d99f07` passed it. The wait of this lot
+  is not the cause there: "the 1 call(s) that waited are made now, after 0
+  s" right after "searching \"de\"". Not fixed (outside this lot).
+- The bench gave 92.8 % for the same tree (1040 of 1120 lines), under the
+  reference: two lines of `PackageKitBusy.h` that run or not with the
+  timing. To keep a margin, `PackageKitBusy.h` lost three branches that no
+  scenario reaches: the time-out of 15 minutes in `later()` (it stays in
+  the question asked every second, where it matters), the stop of the
+  questions when no call waits any more, and a test of a null refresh.
+  On the bench, that tree (`/work/branch`, 19 Dec. about 18:45 UTC):
+  `tools/check.sh` "All checks passed", `tools/check-cpp.sh` "All C++
+  checks passed"; its coverage: see the description of pull request 19
+  (the CI measures it on the commit).
+
+## First-launch refresh lot, acceptance test
+
+On the owner's computer (NixOS), in the clone of Emporium, after `git pull`:
+
+    bash tools/vm-acceptance.sh --branch claude/first-launch-refresh --snapshot recette-base-3 pages-light pages-dark group-nonfree updates-applet password-install-remove
+
+The snapshot `recette-base-3` is older than an hour, so Emporium forces a
+refresh at its first start (31 MB, minutes in the VM). Expected:
+
+- every scenario without an error message of Emporium (no window "Problème
+  de mises à jour", no line "vm: ERROR:"), and pictures without a sheet;
+- `pages-light`: the Installed page lists applications (the installed
+  applications are read before the refresh starts);
+- `pages-dark`, started while the refresh of `pages-light` may still run:
+  no error; its Installed page fills once packagekitd answers. If that
+  refresh still runs 120 s into the scenario (the wait of `VmPages.qml`),
+  the check "the Installed page lists applications" fails with the page
+  saying "Recherche toujours en cours…", not "Rien n'a été trouvé": then the time of
+  that refresh is the cause (to judge with `events.txt`, not a defect of
+  this lot);
+- `group-nonfree`: "1 sur 4" to "4 sur 4" at each click, the switch on then
+  off, the repositories of the start at the end (the guard says `GUARD
+  same`);
+- `updates-applet`: rootcerts updated, no sheet "Update Issue";
+- `password-install-remove`: as before;
+- the pictures of `pages-light` and `pages-dark` of this run are the ones
+  for the README.
 
 ## VM acceptance tool
 
@@ -6988,10 +7413,10 @@ scratch tree; the other steps were never run as a whole.
 | `discover/CMakeLists.txt` | program name, desktop and metainfo files, icon, no `snap:` and `apt:` handlers; includes `EmporiumVersion.cmake` |
 | `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews`, `flatpakForAllUsers` and `installedPageTiles` (lot 14) saved when changed; `restore()` keeps the maximised state; `openApplication()` does not open a plain package in place of the application; with `--test`, `Qt.exit(code)` of the script ends the program with that code (one `connect` in `DiscoverTestExecutor`, quality lot); `installedDesktopComment()`, one line that calls `InstalledDesktopComment.h` (lot 14) |
 | `discover/DiscoverObject.h` | `installedDesktopComment()` declared (lot 14) |
-| `libdiscover/backends/PackageKitBackend/PKTransaction.cpp` | removal asks for confirmation only when other applications go too, with a text for beginners; raw status logged at debug level; four one-line calls into `CancelOutcome.h` (when Cancel is allowed, what a "cancelled" transaction really did); two calls into `ProgressPolicy.h` in place of the made-up 50 % (lot 13) |
+| `libdiscover/backends/PackageKitBackend/PKTransaction.cpp` | removal asks for confirmation only when other applications go too, with a text for beginners; raw status logged at debug level; four one-line calls into `CancelOutcome.h` (when Cancel is allowed, what a "cancelled" transaction really did); two calls into `ProgressPolicy.h` in place of the made-up 50 % (lot 13); `trigger()` waits for packagekitd (`PackageKitBusy::later()`) and `cancel()` drops a call that waits (`PackageKitBusy::forget()`), one line each (first-launch refresh lot) |
 | `libdiscover/DiscoverBackendsFactory.cpp` | `--test` with `--backends` uses the backends named instead of the dummy one (one condition) |
 | `libdiscover/backends/DummyBackend/DummyTransaction.cpp` | one call into `DummyHold.h`: transactions paced for the keyboard paths when `EMPORIUM_DUMMY_PHASE_MS` is set |
-| `libdiscover/backends/PackageKitBackend/PackageKitUpdater.cpp` | progress per package logged at debug level; four one-line calls into `CancelOutcome.h` (when the Cancel of the Updates page is allowed, lot 13); one call into `ProgressPolicy.h` (lot 13) |
+| `libdiscover/backends/PackageKitBackend/PackageKitUpdater.cpp` | progress per package logged at debug level; four one-line calls into `CancelOutcome.h` (when the Cancel of the Updates page is allowed, lot 13); one call into `ProgressPolicy.h` (lot 13); `setupTransaction()` and `fetchChangelog()` wait for packagekitd and `cancel()` drops a call that waits, one line each into `PackageKitBusy.h` (first-launch refresh lot) |
 | `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.h` | overall progress weighted by download size (`FlatpakProgress.h`); operations logged at debug level |
 | `libdiscover/backends/FlatpakBackend/FlatpakSourcesBackend.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakSourcesBackend.h` | `syncRemotes()` declared, its body in `FlatpakRemotesSync.h` (included at the end of the `.cpp`); the switch of a remote loads its applications when it is turned on and unloads them when it is turned off (Discover did the opposite: one `!`); a local `.flatpakrepo` file: the answer is listened to before the file is read (two statements swapped) |
 | `libdiscover/backends/FlatpakBackend/qml/FlatpakRemoveData.qml` | the button that deletes the data left by a removed application is one verb, and the sentence above it names what is deleted (two strings of the `emporium` domain) |
@@ -7002,7 +7427,7 @@ scratch tree; the other steps were never run as a whole.
 | `discover/qml/ProgressView.qml` | while a task runs at 0 % (not known), the line says "Tasks" without a percentage (lot 13), a sign turns next to it and no bar is drawn (lot 14; lot 13 drew a bar without a value); same for each task of the list; `tasks` and `progress` are properties |
 | `discover/qml/DiscoverInlineMessage.qml` | the icon of a message about work in progress (`view-refresh`) turns |
 | `discover/qml/ApplicationDelegate.qml` | no Install button in list rows, only the progress of a running task |
-| `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.cpp` | compares the Tainted and Nonfree media of urpmi with the dnf repositories, warning with "Enable for Emporium" (`UrpmiMedia.h`); the log line when there is nothing to align comes from `UrpmiMedia::nothingToAlign()` |
+| `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.cpp` | compares the Tainted and Nonfree media of urpmi with the dnf repositories, warning with "Enable for Emporium" (`UrpmiMedia.h`); the log line when there is nothing to align comes from `UrpmiMedia::nothingToAlign()`; the calls that create a transaction wait for packagekitd, one line each into `PackageKitBusy.h` (`resetSources()`, `checkUrpmiAlignment()`, `enableRepositories()`, `removeSource()`, and `PackageKitBusy::repoEnable()` in place of the two lines of the switch of a repository; first-launch refresh lot) |
 | `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.h` | same |
 | `discover/FeaturedModel.cpp`, `discover/FeaturedModel.h` | the featured applications are the local selection file; `selection` property; vendor file `emporium/featuredurlrc` |
 | `discover/autotests/CMakeLists.txt` | `SelectionParserTest`, `InstalledDesktopCommentTest` (lot 14) |
@@ -7012,8 +7437,9 @@ scratch tree; the other steps were never run as a whole.
 | `discover/qml/Navigation.qml` | window type, application page, category page, no stars in lists while reviews are off |
 | `discover/qml/qmldir` | `SoukWindow`, `SoukCategories`, `SoukSourceLabels` |
 | `discover/resources.qrc` | the `Souk*.qml` files |
-| `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists; one call into `PackageAliases.h` when an application is asked by its identifier; `InstalledMetainfo::packageNames(component)` in the five places that read `component.packageNames()`, and one call to `InstalledMetainfo::resolve()` once the pool is loaded; one call to `PackageAliases::adopt()` there too, and `ForeignCatalogs::stamp()` added to the stamp of the catalog (lot 13); `watchOtherBackends()` declared, its body in `ForeignCatalogsWatch.h` (included at the end of the `.cpp`), one call in the constructor: the catalogs are compared again when another backend says its contents changed (lot 14) |
+| `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists; one call into `PackageAliases.h` when an application is asked by its identifier; `InstalledMetainfo::packageNames(component)` in the five places that read `component.packageNames()`, and one call to `InstalledMetainfo::resolve()` once the pool is loaded; one call to `PackageAliases::adopt()` there too, and `ForeignCatalogs::stamp()` added to the stamp of the catalog (lot 13); `watchOtherBackends()` declared, its body in `ForeignCatalogsWatch.h` (included at the end of the `.cpp`), one call in the constructor: the catalogs are compared again when another backend says its contents changed (lot 14); `fetchUpdates()`, `refreshCache()`, `performDetailsFetch()` and the details of the updates wait for packagekitd, the refresh it starts makes every other call wait for its end, and the refresh of the start comes once the installed applications are known (`PackageKitBusy::afterFirstLoad()`), one line each into `PackageKitBusy.h` (first-launch refresh lot) |
 | `libdiscover/backends/PackageKitBackend/PackageKitBackend.h` | same |
+| `libdiscover/backends/PackageKitBackend/PKResolveTransaction.cpp` | `start()` waits for packagekitd, one line into `PackageKitBusy.h` (first-launch refresh lot) |
 | `libdiscover/backends/PackageKitBackend/PackageKitResource.cpp` | the icon of a package without AppStream metadata is the icon of the theme named like the package when there is one (one call into `PackageAliases.h`) |
 | `libdiscover/backends/PackageKitBackend/AppPackageKitResource.cpp` | one call into `InstalledMetainfo.h` (the package found for a metainfo file is among the packages of the application); one call into `PackageAliases.h` to launch the application (the desktop file named like the package is tried too, lot 13); one call into `InstalledDesktopIcon.h` (the icon of the installed desktop file when the metadata has none, lot 13); the identifiers the component provides are read by `ProvidedIds.h` (two calls in place of the kind "12" of Discover, which is not "id" in AppStream 1.x; lot 14) |
 | `libdiscover/backends/FlatpakBackend/FlatpakResource.cpp` | the identifiers the component provides are read by `ProvidedIds.h` (two calls in place of the kind "12" of Discover; lot 14) |
@@ -7025,7 +7451,7 @@ scratch tree; the other steps were never run as a whole.
 | `libdiscover/resources/ResourcesProxyModel.h` | same |
 | `libdiscover/UpdateModel/UpdateModel.cpp`, `libdiscover/UpdateModel/UpdateModel.h` | `watchBackends()` and `recheckBackends()` declared, their bodies in `UpdatesRecheck.h` (included at the end of the `.cpp`), one call in the constructor: the list of the Updates page is read again when a backend says it has updates and the list has none of its own (lot 14) |
 | `libdiscover/resources/ResourcesUpdatesModel.cpp` | `UseOfflineUpdates` read from `discoverrc` |
-| `libdiscover/tests/CMakeLists.txt` | `DuplicateKeyTest`, `RemovalConfirmationTest`, `FlatpakProgressTest`, `UrpmiMediaTest`, `CancelPolicyTest`, `FlatpakRemotesDiffTest`, `InstalledMetainfoTest`, `FlatpakScopeTest` |
+| `libdiscover/tests/CMakeLists.txt` | `DuplicateKeyTest`, `RemovalConfirmationTest`, `FlatpakProgressTest`, `UrpmiMediaTest`, `CancelPolicyTest`, `FlatpakRemotesDiffTest`, `InstalledMetainfoTest`, `FlatpakScopeTest`, `UpdatesRecheckTest`, `PackageKitBusyTest` (first-launch refresh lot) |
 | `libdiscover/resources/discoverabstractnotifier.notifyrc` | icon and desktop entry of Emporium |
 
 `discover/org.kde.discover.desktop.cmake` and

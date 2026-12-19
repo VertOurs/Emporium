@@ -162,13 +162,14 @@ continuous integration runs it on every pull request.
 
 ```sh
 tools/check.sh                   # as an unprivileged user: the build
-tools/check-real.sh              # as root: every scenario, about 20 minutes
+tools/check-real.sh              # as root: every scenario, about 30 minutes
 tools/check-real.sh --list       # the names of the scenarios
 tools/check-real.sh rpm-install  # one scenario; it prepares its own state
 ```
 
 What it does (run on 15 Dec. 2026 in the bench of
-`docs/internal/STATE.md`, "Bench of the quality lot": 17 scenarios passed):
+`docs/internal/STATE.md`, "Bench of the quality lot": 17 scenarios passed;
+on 19 Dec., "First-launch refresh lot": 32 scenarios passed in 29 minutes):
 
 - The bench: the system bus, `polkitd` with a rule that logs every request
   and answers yes to the test user (a container has no session, so no
@@ -219,6 +220,10 @@ The scenarios, in order, and what each one expects:
 | `source-menu-flathub-beta` | `add-flathub-beta-simple.qml`, then the program started again with `source-menu.qml`; PackageKit and Flatpak, firefox installed as an RPM, gimp not installed, no Flathub and no Flathub Beta at the start (the remotes are put back as they were found) | first run: the switch of Flathub of the simple Sources page, answered "For me only", then "Add Source…" with the address of Flathub Beta: both remotes are in `flatpak remotes --user`, none in `--system`; no request to polkit that needs a password. Second run: the menu of the sources of the pages of Firefox, GIMP and KMines has one entry per source that has the application, by what `flatpak remote-ls` and `dnf5 repoquery` say on the day (17 Dec.: Mageia, Flathub and Flathub Beta for Firefox and GIMP; Mageia and Flathub for KMines, and no entry of Flathub Beta) |
 | `flathub-for-all` | `flathub-switch-system.qml`, Flatpak, no Flathub | the answer "For the whole computer" puts Flathub in `flatpak remotes --system`; polkit is asked for `org.freedesktop.Flatpak.configure-remote`, which is a password on a real session; the second click removes it |
 | `flathub-from-terminal` | `flatpak-remotes-watch.qml`, Flatpak, Flathub added for the whole computer | `flatpak remote-delete`, `remote-add`, `remote-modify --disable` and `--enable`, typed by `tools/check-real.sh` while Emporium runs: each time the row and the applications of Flathub follow (within 3 minutes at most), without a restart |
+| `first-launch` | `first-launch.qml` (`RefreshPages.qml`), PackageKit; an extra repository on, served by `slow-repo.py` with a `repomd.xml` that lasts 60 s; no forced refresh of Emporium in its state file | Emporium forces a refresh at its start ("Refreshing the package lists, forced: true"), which downloads the slow `repomd.xml`; the Installed page lists applications and never says "Nothing found" (1 s of it fails); the page of KMines opens with its buttons; the Sources page shows "Non-free software and codecs"; the refresh ends; no error message at all |
+| `refresh-error` | `refresh-error.qml`, PackageKit; the same, the server answers 503 | the forced refresh fails and Emporium shows its error, which is not "Did not receive a reply"; the pages fill as above |
+| `busy-at-start` | `busy-at-start.qml`, PackageKit; kmines installed; the extra repository served in 60 s; Emporium's last forced refresh just now; `pkgcli refresh force` started first, packagekitd no longer answering when Emporium starts | the pages as in `first-launch`, then "Non-free software and codecs" on and off (the count from "1 of 4" to "4 of 4" each time, the switch moving once, the sources of the start at the end); no error message; Emporium does not force a refresh of its own; `pkgcli` succeeds; the files of `/etc/yum.repos.d` put back when they differ |
+| `group-slow` | `group-slow.qml`, PackageKit; the four non-free repositories served by `slow-repo.py` (`/etc/dnf/repos.override.d`) in 35 s each, the extra repository on; Emporium's last forced refresh 10 minutes ago | the Sources page at once; "Non-free software and codecs" on (the count from 1 to 4), then the page refreshes the lists, forced, and 5 s into that refresh the switch off (the count from 1 to 4 again); the sources of the start at the end; no error message; `dnf5 repolist` the same before, after, and once packagekitd is idle |
 
 ## Acceptance test: what is automatic
 
