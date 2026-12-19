@@ -10,12 +10,12 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **README lot: point in progress: 2.** Branch `claude/readme-v1`, from
-  `origin/Main` at `796a34f0a` (19 Dec., pull request 19, the first-launch
-  refresh lot, merged: "fix: keep Emporium usable while PackageKit
-  refreshes its lists (#19)"), pull request into `Main`, "docs: show real
-  screenshots from a Mageia 10 VM in the README", never merged by an
-  agent, no rebase, no force push. The owner's decision of 15 Dec.: before
+- **README lot: last point done: 2; point in progress: 3.** Branch
+  `claude/readme-v1`, from `origin/Main` at `796a34f0a` (19 Dec., pull
+  request 19, the first-launch refresh lot, merged: "fix: keep Emporium
+  usable while PackageKit refreshes its lists (#19)"), pull request 20
+  into `Main`, "docs: show real screenshots from a Mageia 10 VM in the
+  README", never merged by an agent, no rebase, no force push. The owner's decision of 15 Dec.: before
   V1, a finished README with real screenshots of the owner's Mageia 10 VM
   instead of the pictures of the bench. Points: 1, the start; 2, the
   screenshots (read from the branch `readme-captures`, cropped, made
@@ -285,7 +285,104 @@ the logo, a translation of the README.
 ### Point 1 of the README lot: the start
 
 Branch `claude/readme-v1` from `origin/Main` at `796a34f0a`; this section
-and the "Reprise" block; pull request into `Main`.
+and the "Reprise" block; pull request 20 into `Main`
+(`gh api repos/VertOurs/Emporium/pulls/20`: created 19 Dec. 21:07 UTC).
+
+Bench of the lot: the image `public.ecr.aws/docker/library/mageia:10`,
+digest `sha256:384eb924d1ee…` (`docker pull`, `docker images
+--digests`), `docker run --network host`, the certificate of the
+session's proxy in `/etc/pki/ca-trust/source/anchors`, `proxy=` in
+`/etc/dnf/dnf.conf`, the `baseurl=` of `/etc/yum.repos.d/*.repo` on
+`https://distrib-coffee.ipsl.jussieu.fr/pub/linux/Mageia/`, the tree
+copied with `tar`, then `tools/ci-setup.sh imagemagick optipng` (exit
+code 0; `rpm -q`: imagemagick-7.1.2.32-1.mga10, optipng-7.9.1-1.mga10).
+`runuser -u ci -- env HOME=/home/ci EMPORIUM_LOCALE=en_US.UTF-8
+tools/check.sh` on the tree of the first commit: "All checks passed"
+(copyright lines, VM tool against the fake VBoxManage, build, qmllint 92
+files and no new note, 18 unit tests, the headless starts, 35 keyboard
+paths, the modified upstream files listed, the identity).
+
+### Point 2 of the README lot: the screenshots
+
+What the branch `readme-captures` holds (`004baca56`, owner, 19 Dec. 2026
+21:46 +0100): 11 pictures of the whole screen of the VM, taken by
+`tools/vm-acceptance.sh`, scenarios `pages-light`, `pages-dark` (names
+written by `tools/tests/vm/VmPages.qml`) and `updates-applet`
+(`updates-listed`). Read with `git show
+origin/readme-captures:<name> > file`; the branch is neither merged nor
+changed.
+
+- Size: 1720 x 1283 pixels each (`identify`), not 1920 x 1080 as the brief
+  of the lot said. The clock of the panel says 21:29 to 21:33,
+  19/12/2026.
+- Looked at, one by one (the 11 pictures, 19 Dec.): each shows the desktop
+  of the VM (wallpaper of Mageia, the icons "Corbeille" and "Rejoignez la
+  communauté", the panel with "Défaut", the launchers, Emporium and the
+  tray) and the window of Emporium, in French; no other window, no
+  notification, no account name, no address. Person names inside
+  Emporium: "VertOurs" on the About page, and, on the same page, under
+  "Remerciements", the two authors of KDE Discover that Emporium credits
+  (Aleix Pol Gonzalez, Nate Graham).
+- Kept: `explore`, `application` (KMines), `installed` and `sources`, in
+  light and dark, and `updates-listed` (light only: the scenario has no
+  dark run). Left aside: `05-about-light.png` and `05-about-dark.png`. The
+  README does not need the About page, and these two pictures show the
+  names of two persons other than VertOurs (the credits of KDE Discover);
+  the brief allows no other person name in the pictures.
+- The window: the same place on the 11 pictures. Measured on the pixels
+  (`convert FILE -format "%[pixel:p{x,y}]" info:`): the outline of the
+  window is at x = 391 and x = 1328 (row 600), y = 255 and y = 986 (column
+  700), the desktop just outside (x = 390, 1329; y = 254, 987); the same
+  values on every picture. Crop: `938x732+391+255`, the title bar and the
+  outline included. The window is not maximised; its corners are the
+  rounded ones of Breeze, so each corner keeps 2 or 3 pixels of the
+  desktop (looked at, enlarged 8 times). No scaling; 938 pixels wide, the
+  two pictures of a page the same size.
+- Made lighter in the container: `convert RAW -crop 938x732+391+255
+  +repage -strip OUT`, then `optipng -quiet -o7 -strip all OUT`
+  (optipng from `dnf install optipng`; oxipng is not in Mageia 10:
+  `core/release` and `core/updates` of the mirror list no such package).
+  Without loss: `magick compare -metric AE` between the plain crop of the
+  original and the result: 0 pixels differ, on the 9 pictures. The PNG
+  files keep only `IHDR`, `IDAT` and `IEND` (read with a few lines of
+  Python).
+- Result, in `docs/screenshots/readme/`: `explore-light.png` 84 246 bytes,
+  `explore-dark.png` 84 614, `application-light.png` 49 556,
+  `application-dark.png` 46 580, `installed-light.png` 61 594,
+  `installed-dark.png` 61 342, `sources-light.png` 57 267,
+  `sources-dark.png` 56 511, `updates-light.png` (from
+  `03-updates-listed.png`) 24 291; 526 001 bytes in all, the largest
+  84 614 (aim: under 400 KB each).
+- `tools/check.sh --screenshots` writes `docs/screenshots/<page>-<light|
+  dark>.png` only (`tools/screenshots.qml`, `directory`), removes
+  `docs/screenshots/.part-*.png` and lists `docs/screenshots/*-light.png`:
+  nothing reaches a sub-folder. `tools/screenshot-report.sh` did:
+  `git ls-tree -r` and `find` are recursive, so the pictures of the README
+  would have been listed as "new" in the report of this pull request.
+  Fixed, the simplest way: `git ls-tree` without `-r` on
+  `docs/screenshots/`, and `find -maxdepth 1`. Proof, in the container,
+  with the 9 pictures in place and the pictures of the bench as committed:
+  the script of `origin/Main` (`git show
+  origin/Main:tools/screenshot-report.sh`) says "0 changed, 9 new, 0
+  removed, 55 unchanged" and lists `readme/*.png` as new; the fixed one
+  says "0 changed, 0 new, 0 removed, 55 unchanged".
+- `runuser -u ci -- env HOME=/home/ci EMPORIUM_LOCALE=en_US.UTF-8
+  tools/check.sh --screenshots` in the container, with the 9 pictures in
+  place: "All checks passed" (35 keyboard paths, the screenshots in light
+  and dark). After it, `sha256sum docs/screenshots/readme/*.png` is the
+  same as before and their time is still the one of the copy: the run did
+  not touch them. The pictures of the bench rendered by that run all
+  differ from `Main` (the fixed report: 54 changed, 1 unchanged): this
+  container has no `plasma-integration` (`rpm -q`), so the font is not the
+  one of Plasma (`docs/screenshots/README.md`); they were put back with
+  `git checkout` and none is committed. The report of the job `check` of
+  the CI, which installs `plasma-integration`, is the reference for them.
+- REUSE: `docs/screenshots/**.png` of `REUSE.toml` already covered them;
+  a block of their own now says where they come from (same licence and
+  copyright line). `reuse lint-file` (reuse 6.3.0, the version of
+  `.github/requirements-ci.txt`) on the files added since `v6.5.6`: exit
+  code 0.
+- `docs/screenshots/README.md`: one paragraph on `readme/`.
 
 ## First-launch refresh lot
 

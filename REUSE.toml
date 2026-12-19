@@ -17,6 +17,15 @@ path = "docs/screenshots/**.png"
 SPDX-FileCopyrightText = "2026 VertOurs"
 SPDX-License-Identifier = "GPL-2.0-only OR GPL-3.0-only"
 
+# Screenshots of the README, taken in the owner's Mageia 10 VM by
+# tools/vm-acceptance.sh and cropped on the window of Emporium: same licence
+# as the program. They show the icons of applications, of Flathub and of
+# Mageia as Emporium displays them.
+[[annotations]]
+path = "docs/screenshots/readme/*.png"
+SPDX-FileCopyrightText = "2026 VertOurs"
+SPDX-License-Identifier = "GPL-2.0-only OR GPL-3.0-only"
+
 # The logo of Emporium. Same licence as the program until its author chooses
 # another one.
 [[annotations]]

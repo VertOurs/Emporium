@@ -36,3 +36,12 @@ kept as an artifact of the job `check` and linked in its summary. Since
 that two runs give the same pictures; the few that still vary by nature
 (the turning sign of work, the random order of the dummy backend) are
 listed, with the reason, in `tools/screenshot-variation.txt`.
+
+The pictures of `readme/` are not rendered by `tools/check.sh`: they are
+the screenshots of `README.md`, taken on 19 Dec. 2026 in the owner's
+Mageia 10 VM (Plasma 6.5.5 on Wayland) by `tools/vm-acceptance.sh`
+(scenarios `pages-light`, `pages-dark` and `updates-applet`), then cropped
+on the window of Emporium and compressed without loss
+(`docs/internal/STATE.md`, "README lot"). `tools/check.sh` never writes
+there, and `tools/screenshot-report.sh` only compares the pictures at the
+top of this folder.
