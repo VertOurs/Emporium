@@ -10,6 +10,18 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
+- **README lot: point in progress: 2.** Branch `claude/readme-v1`, from
+  `origin/Main` at `796a34f0a` (19 Dec., pull request 19, the first-launch
+  refresh lot, merged: "fix: keep Emporium usable while PackageKit
+  refreshes its lists (#19)"), pull request into `Main`, "docs: show real
+  screenshots from a Mageia 10 VM in the README", never merged by an
+  agent, no rebase, no force push. The owner's decision of 15 Dec.: before
+  V1, a finished README with real screenshots of the owner's Mageia 10 VM
+  instead of the pictures of the bench. Points: 1, the start; 2, the
+  screenshots (read from the branch `readme-captures`, cropped, made
+  lighter, under `docs/screenshots/readme/`); 3, the text of the README.
+  Details and proofs: "README lot" below.
+
 - **First-launch refresh lot: last point done: 3, the last one; no point
   in progress.** Branch `claude/first-launch-refresh`, from `origin/Main`
   at `310d99f07` (19 Dec., pull request 18, the VM acceptance tool,
@@ -240,6 +252,40 @@ proves it, or says "not verified".
   scenarios since lot 13), `tools/check-cpp.sh` after a change of C++, and, as the CI
   does, `tools/check.sh --sanitizers` and `--coverage` (`CONTRIBUTING.md`,
   "Checks before a pull request").
+
+## README lot
+
+The owner's decision of 15 Dec.: before V1, a finished README, with real
+screenshots taken in the owner's Mageia 10 VM instead of the pictures of
+the bench (test backend of Discover, fake "Dummy" applications). The
+owner's rule: a lot starts only once the previous one is merged. Scope:
+the README, its pictures, and the lines of STATE, `ROADMAP.md` and
+`CHANGELOG.md` that say so. Out of scope: the code, the pictures of the
+bench (`docs/screenshots/*.png`), the 8 pictures `tasks-*`, the version,
+the logo, a translation of the README.
+
+### Guards at the start (19 Dec., 20:49 UTC)
+
+- `git fetch origin`, then `gh api
+  "repos/VertOurs/Emporium/pulls?state=open&base=Main&per_page=100"`: an
+  empty list, no pull request open into `Main`.
+- `git ls-tree -r --name-only origin/readme-captures`: the branch is
+  `origin/Main` at `796a34f0a` plus one commit, `004baca56`
+  ("readme-captures", VertOurs, 19 Dec. 2026 21:46 +0100), which adds 11
+  PNG files at the root: `01-explore-{light,dark}.png`,
+  `02-application-{light,dark}.png`, `03-installed-{light,dark}.png`,
+  `03-updates-listed.png`, `04-sources-{light,dark}.png`,
+  `05-about-{light,dark}.png` (`git show --stat origin/readme-captures`).
+  The other PNG files of that tree are the ones of `Main`.
+- `gh api repos/VertOurs/Emporium/commits/796a34f0a…/check-runs`: `lint`
+  and the three `Analyze` success; `check`, `coverage` and `sanitizers`
+  in progress; no `test` yet (the push of the merge was at 20:40 UTC).
+  Read again at the end of the lot: "End of the README lot" below.
+
+### Point 1 of the README lot: the start
+
+Branch `claude/readme-v1` from `origin/Main` at `796a34f0a`; this section
+and the "Reprise" block; pull request into `Main`.
 
 ## First-launch refresh lot
 
