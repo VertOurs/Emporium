@@ -209,6 +209,15 @@ Reste au propriétaire : la seconde passe de recette (« Lot 14 acceptance
 test, second pass » dans STATE : les boutons de la fiche à droite, le menu
 de source de GIMP et de Firefox avec Flathub Beta) ; puis la fusion.
 
+### Recette automatique en VM
+
+Recette automatique en VM : outil fait, demande de fusion 18, à mettre au
+point avec le propriétaire (2 ou 3 passages). Une commande sur le PC du
+propriétaire (`tools/vm-acceptance.sh`) joue dans la VM Mageia 10 les
+gestes de la recette manuelle de version (point 6 du lot qualité) et la
+seconde passe du lot 14, avec la vraie fenêtre de mot de passe, et rend un
+rapport HTML. Détail : `docs/internal/STATE.md`, « VM acceptance tool ».
+
 ### Dépôt et publication
 
 - Hygiène du dépôt : faite, demande de fusion 17, à relire et à fusionner

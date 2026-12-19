@@ -101,6 +101,31 @@ Base: KDE Discover `v6.5.6`.
   `tools/tests/real/` checks itself and ends with a non-zero code on a
   mismatch (`docs/TESTING.md`, "Scripts on the real backends"; run in the
   bench on 15 Dec.: 17 passed).
+- `tools/vm-acceptance.sh`: the acceptance test of a version in the owner's
+  Mageia 10 VM (VirtualBox), run on the computer that hosts the VM. It
+  restores a snapshot, builds the commit in the VM, plays the scenarios of
+  `tools/tests/vm/` in the real Plasma session with the real password window
+  (VBoxManage types the password, or presses Escape), checks the system after
+  each scenario and writes one HTML report in French with the pictures. It
+  never takes, deletes or edits a snapshot, and powers the VM off at the
+  end. `tools/tests/vm-acceptance-mock.sh`, run by `tools/check.sh`, plays it
+  against a fake VBoxManage; `tools/check-real.sh --vm` plays the same
+  scenarios on the bench, the password window replaced by a polkit rule
+  that waits. A first run in the owner's VM (18 Dec.) stopped before the
+  build: the uid of the user was misread; every value read in the VM now
+  comes from one line in the expected form. The first full run (18 Dec.
+  evening) is not valid: Plasma locked the screen 5 minutes after the
+  start, and most pictures show the lock screen. The tool now keeps the
+  screen on and unlocked, never types the password while the screen is
+  locked, and makes a scenario KO when Emporium shows an error message. The
+  second full run (19 Dec.) went to its end with the screen on; it found
+  three defects of the tool: the scenario of the Updates page read the
+  list of before the refresh and pressed "Refresh" for "Update All", a
+  scenario left a repository of dnf on for the next ones, and a long line
+  RESULT was not read. The tool now waits for the end of the refresh,
+  finds "Update All" by what it is, puts the repositories of dnf of the
+  start back after every scenario (and stops when it cannot), and keeps
+  the line RESULT short. No valid full run in a VM yet.
 - `tools/check.sh --sanitizers` and a `sanitizers` job in the CI: a build
   with the address and undefined behaviour sanitizers
   (`ECM_ENABLE_SANITIZERS`), on which the unit tests, the headless starts,

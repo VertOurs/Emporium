@@ -10,6 +10,73 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
+- **VM acceptance tool: tuning 4 done (19 Dec., the commits after
+  `5a9b116`), from the second full run in the VM (19 Dec. 12:20 to 12:51,
+  `5a9b116`, snapshot `recette-base-3`): the screen stayed on, 5 scenarios
+  OK, 2 to judge, 3 KO because of Emporium and PackageKit ("Did not receive
+  a reply"), `updates-applet` KO because of the scenario; details under
+  "VM acceptance tool", "Second full run on the VM (19 Dec.)" below.**
+  Branch `claude/vm-acceptance`, from `origin/Main` at `c805c3c85` (17 Dec.,
+  pull request 17, hygiene, merged), pull request 18 into `Main`, never
+  merged by an agent, no rebase, no force push. One command on the owner's
+  computer (NixOS, VirtualBox) runs the acceptance test of a version in the
+  owner's Mageia 10 VM, in the real Plasma session with the real password
+  window, and writes one HTML report. On the bench, its 11 scenarios pass
+  (`tools/check-real.sh --vm`, 19 Dec., tree of `0e421e1`: 10 passed, and
+  `vm-lot14-buttons`, failed once with "Cannot launch KMines" as at tuning
+  3, passed alone), and
+  the script itself passes against a fake VBoxManage
+  (`tools/tests/vm-acceptance-mock.sh`, a step of `tools/check.sh`: 29 runs
+  of the tool, 217 checks, since tuning 4).
+- Tuning 4 (19 Dec.), from the second full run, three defects of the tool:
+  `updates-applet` read rootcerts in the list of before the refresh that F5
+  starts, then pressed "Refresh" as "Update All" (now: it waits for the end
+  of the refresh, 5 s of the same state, and finds "Update All" by what it
+  is; a page that says "Up to date" while rootcerts is pending is a point
+  to judge with a picture); `group-nonfree` left `mageia-x86_64-tainted`
+  on for the next scenarios (now: the helper keeps the files of
+  `/etc/yum.repos.d` and the repositories on at the starting state, and
+  after every scenario puts them back when they differ: the scenario KO,
+  the run stopped when they cannot be put back; protocol 3); a line RESULT
+  of 2 601 characters was not read (now: `Verdict.qml` keeps it under 300
+  characters, and the host reads one of any length).
+- What the owner runs next (on NixOS, in the clone of Emporium, after `git
+  pull`), the short check of tuning 4: `bash tools/vm-acceptance.sh --branch
+  claude/vm-acceptance --snapshot recette-base-3 updates-applet
+  group-nonfree lot14-buttons`, then the archive to a session. In
+  `events.txt`: "repositories on at the start: …", and after each scenario
+  "repositories of dnf: … GUARD …".
+- **Known defect of Emporium, not fixed, the owner's choice of where to fix
+  it is pending:** at the first start after more than an hour, Emporium
+  refreshes the lists and shows the window "Problème de mises à jour"
+  ("Did not receive a reply", fact 2 of "First full run on the VM (18
+  Dec.)"); the tool now shows it and makes the scenario KO.
+- Second run in the VM (owner, 18 Dec. 15:40, `94bd7bb`): tuning 1 works
+  (uid 1000, home, session, polkit agent, keyboard `fr`); then `git fetch`
+  failed, "Could not resolve host: github.com". The owner's diagnostics:
+  each restore of the snapshot makes the link of the VM go down and come
+  back, and IPv4 comes about 17 s after `startvm`; the tool fetched before.
+  Tuning 2: a stage "Waiting for the network of the VM" before the
+  checkout (`git ls-remote` of origin every 3 s, up to
+  `EMPORIUM_VM_NETWORK_TIMEOUT`, 180 s; on a timeout, a stop with the
+  network of the VM), and `git fetch` up to 3 tries, 10 s apart.
+- First run in the VM (owner, 18 Dec. 14:10, `91de8b9`): the uid of the
+  user was read as 100010001000, so the tool waited 300 s for the polkit
+  agent; Ctrl-C, the trap powered the VM off and wrote the report. Tuning
+  1: every value read in the VM is taken from one line in the expected
+  form only (the uid also checked against `getent passwd`), the raw output
+  of the first calls goes to `events.txt`; a password under 8 characters
+  is searched as a whole word; the sudoers file is `zz-recette`. Cause of
+  100010001000: not known, the next run shows the raw output.
+- VM acceptance tool, what is left to the owner: the short check of tuning
+  4 above, then the full run again (`bash tools/vm-acceptance.sh --branch
+  claude/vm-acceptance --snapshot recette-base-3`), the archive to a
+  session, then read and merge pull request 18. After the merge, a small
+  lot of Emporium for "Did not receive a reply" (not in this pull request).
+  The CI of the last commit: the description of pull request 18. The
+  checks of `Main` at `c805c3c85` are green (`gh api
+  …/commits/c805c3c85…/check-runs`, 17 Dec. 20:17 UTC: `test`, `real`,
+  `sanitizers`, `coverage` success).
 - **Hygiene: last point done: 4, the last one; no point in progress.**
   Pull request 17. The civil name is in no tracked file any more (128
   files before, 0 after); `tools/check-copyright.sh`, the first step of
@@ -151,6 +218,1470 @@ proves it, or says "not verified".
   scenarios since lot 13), `tools/check-cpp.sh` after a change of C++, and, as the CI
   does, `tools/check.sh --sanitizers` and `--coverage` (`CONTRIBUTING.md`,
   "Checks before a pull request").
+
+## VM acceptance tool
+
+Brief of the owner (17 Dec.), for an autonomous session: a command on the
+owner's computer (NixOS, VirtualBox 7.2.22) that runs the acceptance test of
+a version in the owner's Mageia 10 VM (`Mageia-kde`, Plasma 6.5.5 on
+Wayland, French AZERTY keyboard), in the real session, with the real
+password window of Plasma, and writes one HTML report read in ten minutes.
+It covers what no CI sees (end of `docs/TESTING.md`): gestures 1 to 7 of
+"Point 8 of the quality lot" below, the second pass of lot 14 (the buttons
+of the application page, the menu of the sources of GIMP and Firefox with
+Flathub Beta), and the pages in the light and the dark theme. The session
+cannot start VirtualBox: the owner runs it two or three times to tune it and
+gives the archive back.
+
+Facts given by the owner in the brief (the owner's probe of 17 Dec. in the
+VM; not checked again by this session, which cannot reach the VM):
+`guestcontrol run` and its exit codes, `screenshotpng`, `keyboardputfile`,
+`keyboardputscancode 01 81` for Escape; `pkexec true` started by
+guestcontrol then `systemd-run --user` opens the real password window of
+Plasma, which has the keyboard focus; Escape closes it and pkexec then
+leaves with 127; `systemctl --user show-environment` has
+`WAYLAND_DISPLAY=wayland-0` and `DISPLAY=:1`; the snapshot was taken with
+the VM on, the session is open 5 s after `startvm`; the snapshot
+`recette-base-2` has a sudoers file with NOPASSWD for `vertours`, named
+`/etc/sudoers.d/zz-recette` (the brief said `90-recette`; corrected by the
+owner on 18 Dec.: "First run on the VM (18 Dec.)" below).
+Not verified by the owner: Emporium started by `systemd-run --user`; the
+real password typed by `keyboardputfile`.
+
+### Bench of the VM acceptance tool
+
+- `git fetch origin`, 17 Dec. 19:30 UTC: `origin/Main` at `c805c3c85`.
+- The checks of `c805c3c85` (`gh api
+  repos/VertOurs/Emporium/commits/c805c3c85…/check-runs`, 17 Dec. 19:31
+  UTC): `check`, `lint` and CodeQL green; `real`, `sanitizers` and
+  `coverage` still running, so `test` did not exist yet. Read again at the
+  end of the lot.
+- The `mageia:10` container of the earlier lots, made again: image
+  `public.ecr.aws/docker/library/mageia:10`, digest `sha256:384eb924d1ee…`
+  (`docker pull`), `--network host`, the certificate of the session's proxy,
+  `proxy=` in `dnf.conf`, `baseurl=` to the HTTPS mirror
+  `distrib-coffee.ipsl.jussieu.fr`; `tools/build-mageia.sh deps` and the
+  bench packages of lot 14 (exit code 0); `rpm -q`: packagekit
+  1.3.5-1.1.mga10, flatpak 1.16.6-1.3.mga10, polkit 127-3.1.mga10, kirigami
+  6.22.0-1.mga10, appstream 1.1.1-1.mga10, qtdeclarative6 6.10.0-2.mga10,
+  systemd 258.7-2.mga10. User `tester`, the tree copied with `rsync`.
+
+### Sources read for the tool (17 Dec.)
+
+- VirtualBox, branch `main` (github.com/VirtualBox/virtualbox,
+  `src/VBox/Frontends/VBoxManage/`): `VBoxManageGuestCtrl.cpp`: `run` waits
+  for the standard output and error by default (`fWaitForStdOut =
+  fRunCmd`), copies them without any change unless `--dos2unix` or
+  `--unix2dos` is given, has no standard input ("@todo stdin handling"),
+  and maps a guest exit code of 1 to 93 to 33 to 125 (`EXITCODEEXEC_MAPPED_*`),
+  a timeout to 20. `VBoxManageControlVM.cpp`: `keyboardputfile` types the
+  bytes of the file with the scancodes of a US keyboard: a line feed is
+  Enter (`0x1c`), a carriage return and every byte above 127 are skipped,
+  64 KiB at most. `VBoxManageInfo.cpp`: `showvminfo --machinereadable`
+  prints `VMState="poweroff"` (also `saved`, `aborted`, `running`,
+  `paused`…, `machineStateToName()`); the snapshot list prints
+  `SnapshotName…="…"` and `CurrentSnapshotName="…"`. There is no key
+  that says whether the current state differs from the snapshot.
+- polkit 127 (github.com/polkit-org/polkit, tag `127`):
+  `data/polkit.service.in` starts `polkitd --no-debug --log-level=notice`;
+  `polkitbackendauthority.c`: `polkit_backend_authority_log()` drops a
+  message above the level of the daemon (default `notice`) and sends the
+  others to syslog (no `openlog()` in `polkitd.c`: the identifier is the
+  name of the program, `polkitd`); the level can be changed by root only,
+  through the property `LogLevel` of `org.freedesktop.LogControl1` at
+  `/org/freedesktop/LogControl1`. `polkitbackendinteractiveauthority.c`:
+  after a password window, "Operator of %s successfully authenticated as %s
+  to gain TEMPORARY authorization for action %s for %s [%s] (owned by %s)"
+  (or "ONE-SHOT") at level `info`, or "Operator of %s FAILED to
+  authenticate to gain authorization for action %s for %s [%s] (owned by
+  %s)" at level `notice` (a window closed with Escape included); nothing
+  is logged when the window opens. So, at the default level, the journal
+  of the VM has the failures and not the successes. The three patches of
+  `polkit-127-3.1.mga10.src.rpm` (core of the mirror, unpacked with
+  `rpm2archive`: the uid of polkitd for meson, two fixes of CVEs) change
+  neither these lines nor the level.
+- polkit 127, the same file, `check_authorization_sync()`: when the rules
+  and the defaults do not authorise an action, polkit asks the rules about
+  every action whose annotation `org.freedesktop.policykit.imply` names it,
+  without a window ("then see if implied by another action"). On Mageia 10,
+  `package-install-untrusted`, `package-downgrade` and `package-remove`
+  imply `package-install` (`/usr/share/polkit-1/actions/org.freedesktop.packagekit.policy`
+  in the container, read with `awk`). Found when the window of the bench
+  answered "no" (below).
+- PackageKit 1.3.5 (`packagekit-1.3.5-1.1.mga10.src.rpm`,
+  `src/pk-transaction.c`, `pk_transaction_role_to_actions()`): an
+  installation with the flag "only trusted" asks polkit about
+  `package-install` only; `package-downgrade` only with the flag "allow
+  downgrade", which Emporium never sends (`busctl monitor` of the calls
+  `InstallPackages` of the bench: flags 4, simulate, then 2, only trusted).
+- plasma-workspace 6.5.5 (github.com/KDE/plasma-workspace, tag `v6.5.5`,
+  `kcms/colors/plasma-apply-colorscheme.cpp`): a scheme that is already the
+  one of the session is "not an error condition": code 0. The program makes
+  a `QGuiApplication`, and guestcontrol gives no display: the helper starts
+  it with `QT_QPA_PLATFORM=offscreen` (`libqoffscreen.so` is in
+  `qtbase6-common`, `rpm -qf` in the container); it writes `kdeglobals` and
+  tells the session over D-Bus. Not verified in the VM.
+- Qt 6.10 (github.com/qt/qtdeclarative, branch `6.10`,
+  `src/qml/qml/qqmlxmlhttprequest.cpp`): a QML `XMLHttpRequest` may read a
+  local file with `GET` only when the variable `QML_XHR_ALLOW_FILE_READ` is
+  1; otherwise it prints a warning and does nothing.
+
+### Checked on the bench (17 Dec.)
+
+"Checked" here means: in the `mageia:10` container above, or on the
+session's machine for the scripts that need neither.
+
+- `tools/check.sh` on the unchanged `c805c3c85` (user `tester`,
+  `EMPORIUM_LOCALE=en_US.UTF-8`): "All checks passed" (qmllint 73 files and
+  1296 notes, none new; 17 unit tests).
+- The recorder of the password windows: with a system bus, `polkitd
+  --replace`, a rule that answers `AUTH_SELF` to `tester` for
+  `org.freedesktop.policykit.exec`, `pkttyagent -p` in a terminal made by
+  `script`, then `pkexec true`: `stdbuf -oL busctl monitor --system
+  --match="type='method_call',interface='org.freedesktop.PolicyKit1.AuthenticationAgent',member='BeginAuthentication'"`
+  wrote the call to its file while it still ran, with the action as the
+  first `STRING` of the message (`org.freedesktop.policykit.exec`); polkitd
+  printed "Operator of unix-process:unknown FAILED to authenticate to gain
+  authorization for action org.freedesktop.policykit.exec for
+  unix-process:unknown [<unknown>] (owned by unix-user:tester)", the format
+  read in the source. `busctl get-property org.freedesktop.PolicyKit1
+  /org/freedesktop/LogControl1 org.freedesktop.LogControl1 LogLevel`: `s
+  "notice"`; `busctl set-property … LogLevel s info` as root: then `s
+  "info"`; the same as `tester`: "Only root can change the log level". Not
+  checked: the line "successfully authenticated" (the password typed into
+  `pkttyagent` was refused in the container).
+- The answer file: a scenario of `tools/tests/vm/` that asks for a picture
+  waited for `build-vm-acceptance/ack/1`, written 14 s after the start, and
+  read it ("the host answered "ok"", then "RESULT: PASS"), with
+  `QML_XHR_ALLOW_FILE_READ=1`; while the file did not exist, nothing was
+  printed in the log.
+- The programs the host runs by their path in the VM exist at that path in
+  Mageia 10 (`rpm -qf` in the container): `/usr/bin/id`, `getent`, `sudo`,
+  `loginctl`, `pgrep`, `kreadconfig6`, `localectl`, `git`, `stdbuf`,
+  `busctl`, `systemd-run`, `coredumpctl`, `/bin/bash`;
+  `/usr/bin/plasma-apply-colorscheme` is in `plasma-workspace` (`dnf
+  provides`), not installed in the container.
+- `tools/tests/vm-acceptance-mock.sh` (session's machine, then in the
+  container as `tester`): "all cases passed"; with the search for the
+  password and the power off taken out of the script for a trial, it
+  reported 7 failures, so it can fail.
+- `tools/check.sh --no-build` on the tree of the second commit of the lot
+  (user `tester`): "All checks passed" (the fake VBoxManage step, qmllint 87
+  files and 1347 notes, none new: the 51 notes of `tools/tests/vm/` have
+  their reason; 17 unit tests; keyboard paths; identity).
+- `shellcheck tools/*.sh tools/tests/*.sh` (shellcheck 0.11.0, the version of
+  `.github/requirements-ci.txt`): code 0.
+
+### The scenarios of tools/tests/vm/ on the bench (17 Dec.)
+
+`tools/check-real.sh --vm` (root, bench above, the build of `tools/check.sh`
+of `c805c3c85`, unchanged since: this lot changes no file of the program;
+user `tester`, in English), on the tree of the third commit of the lot:
+"Scenarios on the real backends: 11 passed, 0 failed", 6 min 18 s of
+scenarios. On the bench a picture is only answered "ok", and a password
+window is the polkit rule of `tools/check-real.sh` ("The host of the VM
+scenarios"); the count of windows is the one of that rule.
+
+| Scenario | Checks of the script | Windows on the bench | What only the VM shows |
+|---|---|---|---|
+| `vm-pages-light` | 7 | 0 | the pictures; the colours come from a `kdeglobals` written by `tools/check-real.sh`, not from `plasma-apply-colorscheme` |
+| `vm-pages-dark` | 7 (the background of the page is dark) | 0 | the same, in Breeze Dark |
+| `vm-updates-applet` | 6 | 0 (`system-update` is "yes") | the panel and the applet of Mageia: there is no panel |
+| `vm-password-install-remove` | 7 | 2 (`package-install`, `package-remove`) | the real window, the password typed |
+| `vm-password-cancel` | 11 | 1 (`package-install`, answered "no") | the real window closed with Escape; the mouse event on the grey Cancel goes to the window without a compositor |
+| `vm-group-nonfree` | 10 | 1 (`system-sources-configure`, then kept for the three others and the four of the second click) | the window, and the sign of work behind it |
+| `vm-maximized-remove` | 8 | 1 (`package-remove`) | KWin: on the bench the platform `offscreen` maximises the window itself |
+| `vm-lot14-buttons` | 24 (and KMines started by "Launch") | 0 | the look; the narrow window set by KWin |
+| `vm-flathub-scope` | 9 | 1 (`org.freedesktop.Flatpak.configure-remote`) | the window, and whether Emporium answers meanwhile |
+| `vm-lot14-add-beta` | 8 | 0 | the pictures |
+| `vm-lot14-source-menu` | 15 | 0 | the open menu on a picture |
+
+No scenario runs in the VM only: each one runs on the bench with the
+substitutions of the last column. Then `tools/check-real.sh group-switch
+flathub-for-me flathub-for-all` (the scenarios of the bench that use
+`SwitchWatch.qml`, changed by this lot): see "End of the VM acceptance
+tool".
+
+Defects of the lot found on the bench, each fixed and the run made again:
+
+- The texts of two scenarios said "KMines is not installed at the start":
+  the pattern of a QML error of `tools/qml-log.sh` takes "is not installed"
+  for the message of a missing module, and both runs failed ("QML errors in
+  the log"). Now "KMines is absent at the start".
+- `vm-password-cancel` failed: KMines was installed although the window was
+  answered "no". The rule of the bench made a window of every request,
+  and polkit, once `package-install` was denied, asked the rules about
+  `package-downgrade`, which implies it (polkit 127, above): the rule took
+  that for a second window, answered "yes" after 8 s, and the installation
+  went on, through the implied action. Calls of the bench recorded with
+  `busctl monitor` (one `InstallPackages`, flags "only trusted") and
+  `/var/lib/PackageKit/transactions.db` (one installation, by
+  `emporium`). A real session asks no window for an implied action. The
+  rule now answers "no" without a window to the same program for 3 seconds
+  after a "no".
+- `vm-lot14-buttons` failed twice: the three buttons were measured as soon
+  as the third one showed, before the layout placed it ("button 3 is as
+  wide as the block: 148 of 252"), and "Launch" did not start KMines
+  because a `clicked()` sent from QML does not trigger the action a button
+  carries. The scenario now waits until the buttons have not moved for 2
+  seconds, and triggers the action.
+
+### Plan and choices
+
+Files:
+
+- `tools/vm-acceptance.sh`: the script of the owner's computer. Usage
+  `tools/vm-acceptance.sh [--vm NAME] [--snapshot NAME] [--commit
+  SHA|--branch NAME] [--keep-running] [SCENARIO...]`.
+- `tools/vm-acceptance-guest.sh`: what the script runs in the VM, one
+  command at a time, through `guestcontrol run` (start, poll, checks).
+  It is the copy of the tested commit: the host first fetches and checks
+  out the commit with plain `git` commands, then asks the helper for its
+  protocol version and stops if it is not the one it speaks ("use the
+  `tools/vm-acceptance.sh` of the same commit").
+- `tools/tests/vm/*.qml`: one scenario per gesture, written from the
+  scenarios of `tools/tests/real/` (`import "../real"` reuses `Verdict.qml`
+  and `SwitchWatch.qml`); `VmScenario.qml` (the steps, `waitFor()`) and
+  `VmHost.qml` (the requests to the host, which `group-nonfree.qml`, built
+  on `SwitchWatch.qml`, uses too).
+- `tools/tests/vm-acceptance-mock.sh`: a fake `VBoxManage` in a temporary
+  directory put first in `PATH`; the script runs to its report, and no file
+  it writes holds the password. `tools/check.sh` runs it.
+- `tools/check-real.sh`: scenarios `vm-…` (`--vm` for all of them) that
+  play the VM scenarios on the bench, the password window replaced by a
+  polkit rule that waits for the answer of the script. Not in the default
+  run of `tools/check-real.sh`, so not in the CI: about 6 more minutes for
+  the job `real`, and the tool is not run on a VM yet; to decide once the
+  owner's passes have tuned it.
+
+How the script and a scenario talk:
+
+- The scenario prints lines (with `console.log`, so the log has `qml: vm:
+  …`): `SHOT: <name>` (the host takes a picture of the whole screen),
+  `PASSWORD: wait|type|cancel` (the host waits for the password window,
+  takes a picture, then leaves it open, types the password, or presses
+  Escape), `HOST: <check>` (a check only the host can make, from a fixed
+  list, for instance "KMines runs"), `WINDOWS: <min>-<max>` (how many
+  password windows the gesture expects), `JUDGE: <text>` (a point a person
+  judges on the picture), `RESULT: PASS|FAIL` (end). Since tuning 3 (19
+  Dec.): `ERROR: <text>` (an error message Emporium showed) and `SHOT:
+  <name> sheet` (a picture asked for while such a window is open).
+- After each request the host writes an answer file, numbered,
+  `<tree>/build-vm-acceptance/ack/<n>`, that the scenario reads with an
+  `XMLHttpRequest` (Emporium is started with `QML_XHR_ALLOW_FILE_READ=1`).
+  Only the user of the tree can write there; the scenario reads one word.
+- The host polls the log every second (`guestcontrol run` of the helper,
+  which prints the new bytes) instead of reading a `tail -f` as it goes:
+  whether VBoxManage passes the output of a running guest process at once
+  to a pipe was not verified; polling needs no such assumption.
+- The logs come back the same way, as the output of `guestcontrol run`
+  (the log of the scenario by the polls, the checks after it, the log of
+  the build by `show build.log`), not by `guestcontrol copyfrom`, whose
+  options were not read: the script uses no command of VBoxManage outside
+  `showvminfo`, `snapshot list` and `restore`, `startvm`, `guestcontrol
+  run` and `controlvm` (`screenshotpng`, `keyboardputfile`,
+  `keyboardputscancode`, `poweroff`).
+- A password window is seen when polkitd calls `BeginAuthentication` on
+  the agent: the helper records these calls with `busctl monitor` on the
+  system bus (root, through `sudo -n`, as a transient system unit). The
+  host types only after such a call (the window exists), never on a guess:
+  keys typed into another window could put the password on the screen.
+  The windows validated and failed are counted in the journal of polkitd,
+  once its level is set to `info` through `LogControl1` (the default
+  `notice` leaves out the successes, above).
+- Emporium is started by `systemd-run --user` (a named unit, its output in
+  a file), as `pkexec` in the owner's probe; `--test` puts the settings of
+  Qt in `~/.qttest`, so the helper copies `~/.config/kdeglobals` there
+  first: the run follows the colours of the session (the two places
+  `tools/check.sh` writes).
+- A password window that the scenario did not ask for, open for 20
+  seconds, or still open when Emporium ends, gets a picture and Escape, and
+  makes the scenario KO: it must not take the keys of the next one.
+- Every verdict waits for a state (a line of the log, `rpm -q`, `flatpak`,
+  `loginctl`, a D-Bus call), never only for a pause; short pauses are only
+  used before a picture. Two checks are about nothing happening ("a click
+  on the grey Cancel does nothing", "the window stays maximised"): they
+  look 2 and 3 seconds after the click or the end of the removal.
+- The verdict of a scenario in the report: KO if Emporium did not end with
+  code 0, the scenario did not say "PASS", the log has a QML error that
+  `tools/qml-log.sh` does not know, the number of password windows is out
+  of the range the scenario gave, packagekitd stopped on its assertion
+  "emitted_finished", `coredumpctl` lists a crash (since tuning 3: a crash
+  whose time is in the scenario, "First full run on the VM"), Emporium
+  showed an error message (tuning 3), or a check of the host
+  failed; otherwise "à juger sur la capture" when the scenario gave points
+  to judge, else OK. A point of the report takes the worst verdict of its
+  scenarios.
+
+Scenarios (the order of a full run; each says what it stands for):
+
+| Scenario | Stands for | Starting state (helper, `sudo -n`) | Windows |
+|---|---|---|---|
+| `pages-light` | gesture 5, Breeze | as found | 0 |
+| `pages-dark` | gesture 5, Breeze Dark (`plasma-apply-colorscheme`, then the scheme of the start again) | as found | 0 |
+| `updates-applet` | gesture 7 (the picture of the panel is judged by the owner), and "Update All" asks no password (`docs/POLKIT.md`) | one RPM update pending (`dnf downgrade rootcerts`), no Flathub | 0 |
+| `password-install-remove` | gesture 1 | no KMines, no Flathub | 2 (1 with the option of `docs/POLKIT.md`) |
+| `password-cancel` | gesture 2 | no KMines, no Flathub | 1 |
+| `group-nonfree` | gesture 3 | the non-free repositories off | 1 |
+| `maximized-remove` | gesture 6 (the scenario maximises the window itself) | KMines installed as an RPM, no Flathub | 1 |
+| `lot14-buttons` | lot 14, second pass, 1 and 2, and "Launch" (KMines, never Firefox) | KMines installed as an RPM, no Flathub | 0 |
+| `flathub-scope` | gesture 4 | no Flathub | 1 |
+| `lot14-add-beta`, then `lot14-source-menu` | lot 14, second pass, 3 and 4 | no Flathub, no Flathub Beta | 0 |
+
+Choices made alone (the session works without anyone to ask):
+
+- Gesture 8 of "Point 8" (Discover next to Emporium) is not in the brief
+  (gestures 1 to 7): not covered.
+- "Never Firefox in a scenario": Firefox is never started. Its page is
+  opened by `lot14-source-menu` only, because the second pass of lot 14
+  names it; the buttons and "Launch" use KMines, installed as an RPM.
+- `PASSWORD: wait` is added to the two verbs of the brief: gesture 2 needs
+  the window open while the scenario looks at the Cancel button.
+- A VM in the state `saved` is accepted, as `poweroff` and `aborted`:
+  restoring a snapshot drops the current state whatever it is, and a run
+  stopped between the restore and the start leaves the VM saved. Any other
+  state stops the script.
+- On a keyboard that is not `us`, the password may only hold the letters
+  that are at the same place on AZERTY and QWERTY (b c d e f g h i j k l n
+  o p r s t u v x y, either case): punctuation moves too, not only a q z w
+  m and the digits.
+- The pictures are in the report as JPEG, 1600 pixels wide at most, when
+  ImageMagick is on the owner's computer (`magick` or `convert`), else as
+  PNG; the PNG files stay in the directory of the run. The archive, what the
+  owner hands over to a session, holds the report and the logs, not the
+  PNG files, so that it stays small. The VM is powered off before the
+  report is written: a second Ctrl-C during the report must not leave it
+  running.
+
+### End of the VM acceptance tool
+
+- On the bench, after the full run of the scenarios of `tools/tests/vm/`
+  above: `tools/check-real.sh group-switch flathub-for-me flathub-for-all`
+  (the scenarios of the bench that use `SwitchWatch.qml`): "3 passed, 0
+  failed"; group-switch counted 8 requests to polkit, as before.
+- `tools/check.sh --no-build` on the tree of the third commit of the lot
+  (user `tester`, English): "All checks passed" (the fake VBoxManage: "all
+  cases passed", 8 cases; qmllint 87 files and 1347 notes, none new; 17
+  unit tests; 35 keyboard paths; identity). The same on the trees of the
+  fourth and the fifth commit (pictures as JPEG with ImageMagick, which the container
+  has: the report of a run against the fake VBoxManage holds 3 pictures
+  `data:image/jpeg`; the archive holds the report and the logs, no PNG).
+  The CI of the pull request: its description.
+- Nothing was taken from outside (rule 18): the tool, the helper, the
+  scenarios and the test were written here; the scenarios follow those of
+  `tools/tests/real/` of this repository. The sources read (VirtualBox,
+  polkit, PackageKit, PackageKit-Qt, Qt, plasma-workspace) were read to
+  know how they behave; nothing of them is copied.
+- No string of the program was added (rule 11), no host is contacted by the
+  program that was not already (rule 13: the scenarios use
+  `dl.flathub.org`, listed), no C++ and no file of the program changed
+  (rule 14), no name or identifier changed (rule 6).
+- `docs/TESTING.md` is unchanged (rule 3): the tool enters it after its
+  first run on a VM.
+
+Found, not fixed (also in the description of pull request 18):
+
+- The three buttons of the banner of an installed application with two
+  sources ("Remove", "Launch", "From Mageia") are checked by no path of the
+  CI: the keyboard path of `tools/tests/interactions.qml` uses the test
+  backend, one source, two buttons. `vm-lot14-buttons` checks them on the
+  bench (passes), outside the CI.
+- Gesture 8 of "Point 8 of the quality lot" (Discover next to Emporium) is
+  not covered: out of the brief.
+- The grey Cancel of gesture 5 ("can be told from the active one") is only
+  on the pictures of gesture 2, in the colours of the session at that
+  moment (the light scheme, after `pages-dark` puts the scheme of the start
+  back): not in Breeze Dark.
+- The checks of the host after each scenario read the journal of the whole
+  boot for "emitted_finished" and compare it with the count before the
+  first scenario: a crash of packagekitd caused by something else than
+  Emporium during the run would be counted too.
+
+### First run on the VM (18 Dec.)
+
+Facts given by the owner (18 Dec.; not checked again by this session, which
+cannot reach the VM):
+
+- Host NixOS, VBoxManage 7.2.22r175245, VM `Mageia-kde`, snapshot
+  `recette-base-2`, the tool of `91de8b9`. Command, 18 Dec. 2026 14:10
+  (Paris time): `bash tools/vm-acceptance.sh --branch claude/vm-acceptance
+  pages-light password-install-remove`. Its `events.txt`, whole:
+
+  ```
+  14:10:04 Report and logs: /home/vertours/emporium-vm-acceptance/20261218-141004-claude-vm-acceptance
+  14:10:04 ==> Restoring the snapshot "recette-base-2" and starting the VM
+  14:10:18 ==> Waiting for the guest additions (guestcontrol)
+  14:10:18 guestcontrol answers after 0 s (uid 100010001000, tree /home/vertours/Emporium)
+  14:10:18 ==> Waiting for the Plasma session and its polkit agent
+  14:10:19 session c2: Type=wayland Active=yes
+  14:14:45 Powering the VM off
+  ```
+
+- The owner pressed Ctrl-C at 14:14. The trap worked: the VM powered off,
+  the report and the archive written, every verdict "non joué". The
+  terminal also said "Note: the password is short (3 characters)".
+- The wrong uid made `XDG_RUNTIME_DIR` and `DBUS_SESSION_BUS_ADDRESS` of
+  `GUEST_ENV` wrong, and `pgrep -u 100010001000 -f
+  polkit-kde-authentication-agent-1` failed: the tool waited 300 s
+  (`EMPORIUM_VM_BOOT_TIMEOUT`) for an agent that runs.
+- `sudo -n true` passed in that run: the stage after it ("Waiting for the
+  Plasma session") started. The sudoers file of the snapshot is
+  `/etc/sudoers.d/zz-recette`, not `90-recette` as the header of the tool
+  and the brief said: the VM also has a file `vertours` (a rule with the
+  password), which sorts after `90-recette`.
+- Diagnosis of the owner right after (14:16, same VM, same snapshot), a
+  script of its own: restore, `startvm`, a loop of `guestcontrol run --
+  /bin/true` until it answers, then 6 calls `VBoxManage guestcontrol
+  Mageia-kde run --username vertours --passwordfile F --timeout 30000 --
+  …`, the output in a file, the standard input the terminal (not
+  `/dev/null`). Exact outputs (`od -c`):
+  1. `/usr/bin/id -u`: "1000\n", code 0;
+  2. the same, a second time: "1000\n";
+  3. `/bin/bash -c 'id -u'`: "1000\n";
+  4. `/bin/echo avant -u apres`: "avant -u apres\n" (the argument `-u`
+     passes intact);
+  5. `/usr/bin/getent passwd vertours`:
+     "vertours:x:1000:1000:VertOurs:/home/vertours:/bin/bash\n";
+  6. `/bin/bash -c 'pgrep -a -u "$(id -u)" -f
+     polkit-kde-authentication-agent-1'`: "1982
+     /usr/libexec/polkit-kde-authentication-agent-1\n", code 0.
+
+  So VBoxManage, the guest additions, the uid (1000) and the agent of
+  Plasma are fine.
+- What differed in the tool: its very first guestcontrol call was
+  `/usr/bin/id -u`, right after `startvm` (the snapshot was taken with the
+  VM on: the VM resumes in 14 s), with `< /dev/null`, and `GUEST_UID=$(tr
+  -dc '0-9' < "$TMP/id")` (line 881 of `91de8b9`) gave 100010001000. Two
+  explanations, neither proved: the output of that first call repeated
+  three times ("1000" three times), or `id` run without `-u`
+  (`uid=1000(…) gid=1000(…) groupes=1000(…)`: the same digits). The owner
+  read VBoxManage at tag v7.2.22 (`VBoxManageGuestCtrl.cpp`, `run`;
+  `src/VBox/Runtime/common/misc/getopt.cpp`): it honours `--`, nothing
+  there explains a lost argument. The owner's brief: do not search the
+  cause further; make the tool safe in both cases, and make it show the
+  raw output, so that the next run gives it.
+
+What changed (tuning 1, commit `d5134ee`, `tools/vm-acceptance.sh` and
+`tools/tests/vm-acceptance-mock.sh` only; the helper of the guest and its
+protocol, 1, are unchanged):
+
+- A value read in the VM is taken only from an output of exactly one line
+  (its line feed or not, 1 KiB at most, no NUL byte) in the expected form
+  (`one_line`), never by keeping some characters of the whole output:
+  - guestcontrol is first waited for with `/bin/true`; `events.txt` gets
+    its first answer, escaped;
+  - then `id -u`, up to 5 times, 2 s apart: accepted only as one line
+    `^[0-9]{1,10}$` that is also the third field of the one line of
+    `getent passwd vertours` that starts with `vertours:`; the home is the
+    sixth field of that line. Every try of `id -u` goes to `events.txt`,
+    escaped ("id -u, try N: code C, output "…" (N bytes)"), and the reason
+    of a refusal; after 5 refusals the run stops, with the raw outputs of
+    `id -u` and `getent` in the reason of the stop (`events.txt`, the
+    terminal and the report: "Arrêté pendant « The uid and the home of
+    vertours in the VM »"), the VM powered off by the trap. A stage of its
+    own: "The uid and the home of vertours in the VM";
+  - the session: `loginctl show-user vertours --property=Display --value`
+    (one line `^[A-Za-z0-9]{1,32}$`), then `Type` and `Active`, one
+    property a call with `--value`, each one line; the stop after 300 s
+    gives the last answers, escaped;
+  - the keyboard: one line of layouts from `kreadconfig6`, or the one line
+    "X11 Layout:" of `localectl status`; otherwise "unknown" (with a
+    password that is not neutral, the run stops, as before);
+  - the commit checked out (`git log -1`), the version of the helper, the
+    line `STATE …` of each `poll` (a poll whose first line is not one is a
+    failed read: 5 in a row make the scenario KO, the log of that answer
+    is not taken), the answers of the checks of the host (one line `yes`,
+    `yes (after N s)` or `no`; anything else is a MISMATCH with the raw
+    answer), and the counts of `emitted_finished` (one line, a number;
+    otherwise not counted, and said).
+  - The raw output is written as in C, on one line: `\n` a line feed,
+    `\xHH` a byte that is not printable ASCII, the first 160 bytes, and
+    the size (`escaped`). The brief suggested `od -c | head -n 4`: one
+    line said the same and fits a line of `events.txt`.
+- The search for the password (`LEAK_GREP`): from 8 characters, as before
+  (`grep -F`, even inside a word); under 8, as a whole word (`grep -w -F`,
+  `LC_ALL=C`: not preceded or followed by a letter, a digit or `_`), in
+  the files written and in the report. For the report, a short password is
+  searched in its text without the pictures (as before), without its head
+  (the style: "top", "font", "border") and without its tags ("pre", "src",
+  "code"), the escaped characters read back (`report_text`): every value
+  inside a tag is also in the text. The report says which search was made
+  ("Mot de passe cherché dans les fichiers écrits et dans ce rapport :
+  comme mot entier …" or "partout, même au milieu d'un mot"); the length is
+  only printed in the terminal, as before. The proposal of the brief, kept
+  as it was; nothing simpler and as safe was found.
+- The sudoers file: `/etc/sudoers.d/zz-recette` in the header of the tool
+  and in its message when `sudo -n true` fails, with the reason: sudoers(5)
+  (www.sudo.ws/docs/man/sudoers.man/, read on 18 Dec.): "Files are parsed
+  in sorted lexical order", "Where there are multiple matches, the last
+  match is used", and `@includedir` skips "file names that end in '~' or
+  contain a '.' character".
+- `tools/tests/vm-acceptance-mock.sh`: 3 cases more (11): `id -u` that
+  prints "1000\n1000\n1000\n" the first time and "1000\n" after (the tool
+  reads 1000 on the second try, gives `/run/user/1000` to the VM, goes to
+  the report with code 0, and `events.txt` has the first output escaped);
+  `id -u` that always prints the whole line of `id` (stopped after 5
+  tries, the raw output in `events.txt` and in the report, nothing checked
+  out or built, the VM powered off); a password of 3 letters (`kfj`) inside
+  a word of a log (`unkfjed`: the log is kept, the report says "comme mot
+  entier") and alone in a log (deleted, and said). The fake `loginctl`
+  answers both forms (several `--property`, with or without `--value`), as
+  the real one.
+
+Decisions made alone (the session works without anyone to ask):
+
+- `getent passwd` is read again at each try of `id -u`: a getent that
+  answers badly once does not stop the run either.
+- `Type` and `Active` of the session: one call each with `--value`
+  (loginctl(1), freedesktop.org, systemd 263, read on 18 Dec.: "When
+  showing session/user/seat properties, only print the value, and skip the
+  property name and "="", added in version 230; `--value` with
+  `show-user` worked in the owner's run). Two values in one call would be
+  two lines in an order the page does not give.
+- A short password that is a common word ("les", "run", "yes") may still
+  be found in a log or in the French text of the report by chance: the
+  file, or the report, is deleted, and the terminal says so; no attempt to
+  tell the report's own words from a leak.
+- The checks of the host and the counts are not retried when their output
+  is not one line: they are reported (MISMATCH, "not counted") with the
+  raw output; only the uid is retried, as the brief asked.
+
+Checked in this session (session's machine, Ubuntu 24.04, GNU bash, GNU
+grep 3.11, coreutils):
+
+- `shellcheck tools/*.sh tools/tests/*.sh` and `shellcheck -x
+  tools/vm-acceptance.sh tools/tests/vm-acceptance-mock.sh` (shellcheck
+  0.11.0, from `shellcheck-py==0.11.0.1` of `.github/requirements-ci.txt`,
+  in a virtualenv): code 0.
+- `tools/tests/vm-acceptance-mock.sh` on `d5134ee`: "all cases passed",
+  11 cases, 90 checks, code 0.
+- The same test against the script of `91de8b9` (a worktree of `91de8b9`,
+  the test of `d5134ee` copied into it): code 1, 11 failures, all in the
+  new checks: the report does not say how the password was searched; the
+  log with `unkfjed` deleted, and the report says a file was deleted, and
+  not "comme mot entier"; no raw output of the first try, the uid not 1000,
+  not `/run/user/1000`; with the whole line of `id`, not stopped (code 0),
+  no 5 tries in `events.txt`, no raw output in the report, the build
+  started. The 8 old cases pass there. So the new cases can fail.
+- By hand against the fake VBoxManage (the two `id` cases), `events.txt`
+  has: `id -u, try 1: code 0, output "1000\n1000\n1000\n" (15 bytes)`,
+  `not accepted: not one line of digits`, `id -u, try 2: code 0, output
+  "1000\n" (5 bytes)`, `uid 1000 (the same in getent passwd), home
+  /home/vertours, tree /home/vertours/Emporium`; and with the whole line,
+  5 tries, then "STOPPED during … the uid of vertours could not be read in
+  the VM (5 tries): id -u printed "uid=1000(vertours) gid=1000(vertours)
+  groupes=1000(vertours),10(wheel)\n" (71 bytes), getent passwd …".
+- `grep -w -F` (GNU grep 3.11, `LC_ALL=C`) with the pattern `kfj`: found
+  in "says: kfj", "a-kfj-b", and "xkfj kfj" (grep tries the next
+  occurrence on the line); not in "unkfjed", "kfj_x", "kfjkfj", "Kfj".
+- `tools/check-copyright.sh` (after `git fetch origin tag v6.5.6`):
+  "Copyright lines: OK".
+- Not run in this session: `tools/check.sh` in full (it needs the
+  `mageia:10` container and a build); the job `check` of the CI runs it,
+  with the fake VBoxManage as its first step: the description of pull
+  request 18. Not run: anything in the VM; the cause of 100010001000 is
+  still not known.
+
+Found, not fixed:
+
+- A short password typed right after other text of a field (one word with
+  it) is not found by the search as a whole word: the limit of the choice,
+  said in the report.
+- From 8 characters, the report is searched as written: a password that
+  holds `&`, `<`, `>` or `"` and reaches the report only through a message
+  of the tool (the reason of a stop) is escaped there and not found. The
+  files are searched as they are, before the report.
+- A log of a scenario whose answer to `poll` came back several times would
+  be appended several times: the logs are journals, read line by line, not
+  values; not protected.
+
+What the owner runs next (second short run, on NixOS, in the clone of
+Emporium, after `git pull`): `bash tools/vm-acceptance.sh --branch
+claude/vm-acceptance pages-light password-install-remove`, then give the
+archive back to a session. In `events.txt`: "its first answer
+(/bin/true)" and "id -u, try 1" give the raw outputs.
+
+### Second run on the VM (18 Dec.)
+
+Facts given by the owner (18 Dec.; not checked again by this session, which
+cannot reach the VM):
+
+- The tool of `94bd7bb`, the same command as the first run (`bash
+  tools/vm-acceptance.sh --branch claude/vm-acceptance pages-light
+  password-install-remove`), 18 Dec. 2026 15:40 (Paris time), VBoxManage
+  7.2.22r175245. Tuning 1 works: "id -u, try 1: code 0, output "1000\n" (5
+  bytes)", "uid 1000 (the same in getent passwd), home /home/vertours",
+  session c2 wayland active, the polkit agent of Plasma found, keyboard
+  `fr`. So 100010001000 did not come back; its cause stays unknown. Then:
+
+  ```
+  ==> Checking out claude/vm-acceptance in the VM
+  STOPPED during "Checking out claude/vm-acceptance in the VM": git fetch origin claude/vm-acceptance failed in the VM: fatal : impossible d'accéder à 'https://github.com/VertOurs/Emporium.git/' : Could not resolve host: github.com
+  ```
+
+- Diagnostics of the owner (15:44 and 15:46, same VM, same snapshot), a
+  script of its own: restore of `recette-base-2`, `startvm`, then probes by
+  guestcontrol every 3 s. The VM is on NAT (`nic1="nat"`, one adapter,
+  cable connected). The network of Mageia 10 in the VM: the service
+  `network` (`ifcfg-enp0s3`) with dhcpcd and ifplugd; NetworkManager and
+  systemd-networkd inactive.
+  - Right after the restore (the snapshot was taken with the VM on), the
+    link `enp0s3` is DOWN (NO-CARRIER): no IPv4 address, no IPv4 route,
+    `/etc/resolv.conf` empty.
+  - At about 7 s: the DNS answers through the IPv6 of the NAT of
+    VirtualBox (`nameserver fd17:625c:f037:2::3`) and `getent hosts
+    github.com` answers, but still no IPv4; `git ls-remote`: "Failed to
+    connect to github.com:443 after 20 ms" (github.com has IPv4 addresses
+    only).
+  - 17 s after `startvm`, with nothing done: IPv4 `10.0.2.15/24`, default
+    route via `10.0.2.2`, a TCP connection to github.com:443 works.
+  - The journal of the VM (dhcpcd, ifplugd, the kernel): "carrier lost",
+    "NIC Link is Down", addresses and routes removed; 4 s later "carrier
+    acquired", "Router Advertisement from fe80::2" (IPv6 at once),
+    "rebinding lease of 10.0.2.15", "probing address", then 7 s later
+    "leased 10.0.2.15 for 86400 seconds", "adding default route via
+    10.0.2.2".
+  - So: at each restore of the snapshot the link goes down and comes back,
+    and IPv4 comes about 10 to 20 s after the start. The tool was faster:
+    it ran `git fetch` before.
+- Noted only, nothing done about it (the owner's brief): once the network
+  is back, `/etc/resolv.conf` of the VM holds "nameserver 192.168.1.1",
+  "nameserver 2.168.1.1", "nameserver 0.168.1.1", then the IPv6 server of
+  the NAT. Lines 2 and 3 are strange; no visible effect.
+
+What changed (tuning 2, commit `c3c965e`, `tools/vm-acceptance.sh` and
+`tools/tests/vm-acceptance-mock.sh` only; the helper of the guest and its
+protocol, 1, are unchanged):
+
+- A stage of its own right before "Checking out", "Waiting for the network
+  of the VM": every `EMPORIUM_VM_NETWORK_POLL` seconds (3), until
+  `EMPORIUM_VM_NETWORK_TIMEOUT` (180 s; both in the header of the tool with
+  the other variables), one `git ls-remote` of origin in the clone of the
+  VM, through `grun` with a timeout of 20 s: `--heads origin BRANCH` with
+  `--branch`, `origin HEAD` otherwise. Its code 0 proves that the clone
+  reaches origin; only the code is used. The tree is still at the commit of
+  the snapshot (`c805c3c`), which has no `tools/vm-acceptance-guest.sh`:
+  system programs only (`/usr/bin/env`, `/usr/bin/git`, `/usr/sbin/ip`,
+  `/bin/cat`). git runs with `LC_ALL=C` (its error in English, shorter: it
+  fits the 160 bytes kept) and `GIT_TERMINAL_PROMPT=0` (never a prompt for
+  a password).
+- `events.txt`: one line for a failed try at most every 15 s ("network:
+  origin not reachable yet after N s (try K): code C, output "…", error
+  output "…""), then "network: GitHub reachable after N s (try K); git
+  ls-remote: output "…"" (the line of the branch on origin, so its
+  commit).
+- After the timeout: a stop, with the last error of git and the network of
+  the VM (`/usr/sbin/ip -4 -br addr`, `/usr/sbin/ip -4 route`, `/bin/cat
+  /etc/resolv.conf`, each escaped, its first 160 bytes) in the reason (the
+  terminal, `events.txt`, the report), and an advice in English: an IPv4
+  address and a default route are needed; the adapter of the VM in
+  VirtualBox (NAT, cable connected), then `ip -4 addr` and the network
+  service in the VM; `EMPORIUM_VM_NETWORK_TIMEOUT=600` to wait longer. The
+  trap powers the VM off and writes the report, as for every stop.
+- `git fetch` (its three places: the branch, origin, the commit): up to 3
+  tries, `EMPORIUM_VM_FETCH_PAUSE` (10) seconds apart, each failed try in
+  `events.txt` (code and raw output, escaped); the stop says "3 tries".
+- `tools/tests/vm-acceptance-mock.sh`: 2 cases more (13):
+  - with `--branch claude/vm-acceptance` (the owner's command), origin
+    answers at the fourth try and the first `git fetch` fails: the tool
+    waits, fetches again and goes to the report with code 0. Checks: 4
+    tries of origin with the branch, `GIT_TERMINAL_PROMPT=0`, one line for
+    the 3 failed tries (less than 15 s apart), the error of git escaped,
+    "GitHub reachable after N s (try 4)", the failed fetch in `events.txt`,
+    2 fetches, no fetch before origin answered;
+  - origin never answers (`EMPORIUM_VM_NETWORK_TIMEOUT=2`): stopped at
+    "Waiting for the network of the VM" with the advice, nothing fetched or
+    built, one line for the failed tries, the VM powered off, the report
+    says where it stopped and holds the network of the VM, escaped.
+  - The waits of the test are short for every case
+    (`EMPORIUM_VM_NETWORK_POLL=0.05`, `EMPORIUM_VM_FETCH_PAUSE=0`). The
+    fake VBoxManage now maps a guest code of 94 and above to 126, as
+    VBoxManage does ("Sources read for the tool" above): the code 128 of
+    git comes back as 94.
+
+Decisions made alone (the session works without anyone to ask):
+
+- The probe is `git ls-remote`, the example of the brief, rather than a
+  DNS or TCP check: it proves all that the fetch needs (the name, IPv4,
+  TLS, the repository).
+- `--heads` only with a branch: `git ls-remote --heads origin HEAD` prints
+  nothing (below), so with a commit the probe is `origin HEAD`. A branch
+  that is not on origin also gives code 0 and no line: the network is
+  fine, and the fetch then fails 3 times with its own message (not checked
+  against a real VM).
+- The two pauses (`EMPORIUM_VM_NETWORK_POLL`, `EMPORIUM_VM_FETCH_PAUSE`) are
+  variables of the header, like the other waits, so that the test stays
+  short; the 15 s between two lines of failed tries is fixed.
+- The stop "the commit is not on origin" now also gives the last error of
+  git.
+- `CHANGELOG.md` is unchanged: its line on the tool stays true ("A first
+  run in the owner's VM (18 Dec.) stopped before the build … No full run in
+  a VM yet"), and the brief of this tuning lists STATE and the description
+  of the pull request only.
+
+Checked in this session (session's machine, Ubuntu 24.04.5, GNU bash
+5.2.21, GNU grep 3.11; and the image `mageia:10`, digest
+`sha256:384eb924d1ee…`, the one of the bench of the tool):
+
+- git 2.43.0, a new repository whose origin is
+  `https://github.com/VertOurs/Emporium.git`, 18 Dec. about 14:55 UTC:
+  `git ls-remote --heads origin claude/vm-acceptance` printed `94bd7bb…`
+  and `refs/heads/claude/vm-acceptance`, code 0; a branch that does not
+  exist: nothing, code 0; `ls-remote origin HEAD`: `c805c3c…` and `HEAD`,
+  code 0; `ls-remote --heads origin HEAD`: nothing, code 0; a host that
+  does not answer: "fatal: unable to access …", code 128. `LC_ALL=C
+  GIT_TERMINAL_PROMPT=0 git ls-remote` of a repository of GitHub that does
+  not exist, standard input `/dev/null`: "fatal: could not read Username
+  for 'https://github.com': terminal prompts disabled", code 128.
+- In the image `mageia:10`: `/bin` is a link to `usr/bin` and `/sbin` to
+  `usr/sbin`; `/usr/sbin/ip` (iproute2 6.18.0-2.mga10), `/usr/bin/env` and
+  `/bin/cat` (coreutils 9.8-3.mga10) exist; `/usr/sbin/ip -4 -br addr` and
+  `/usr/sbin/ip -4 route` print one line per address and per route, code
+  0. git is not in the image: not run there.
+- `shellcheck` 0.11.0 (`shellcheck-py==0.11.0.1`, in a virtualenv):
+  `shellcheck tools/*.sh tools/tests/*.sh` (the form of the job `lint`) and
+  `shellcheck -x tools/vm-acceptance.sh tools/tests/vm-acceptance-mock.sh`:
+  code 0. `shellcheck tools/vm-acceptance.sh
+  tools/tests/vm-acceptance-mock.sh` without `-x`: code 1, one note,
+  SC1091 (info), "Not following: tools/qml-log.sh was not specified as
+  input", on the line `source "$ROOT/tools/qml-log.sh"`; the same note and
+  code on `94bd7bb` (a worktree): not of this tuning.
+- `tools/tests/vm-acceptance-mock.sh` on `c3c965e`: "all cases passed", 13
+  cases, 114 checks, code 0. The same in the image `mageia:10` (bash
+  5.3-2.mga10, coreutils 9.8-3, grep 3.12-3, tar 1.35-4.1), as a user
+  `tester`: code 0, 114 checks.
+- The same test against the script of `94bd7bb` (a worktree, the new test
+  copied into it): code 1, 16 failures, all in the two new cases (the 11
+  others pass). With the late network it stops at "Checking out" with "git
+  fetch origin claude/vm-acceptance failed in the VM: fatal: unable to
+  access …", as the second run did; with no network it goes on to the
+  report. So the new cases can fail. The first try of that check found a
+  defect of the test itself (under `set -e`, a `grep` that found nothing in
+  an assignment stopped the whole test): fixed before the commit.
+- `tools/check-copyright.sh` (after `git fetch origin tag v6.5.6`):
+  "Copyright lines: OK".
+- Not run in this session: `tools/check.sh` in full (it needs a build of
+  Emporium and all its dependencies in the `mageia:10` container; this
+  tuning changes no file of the program); the job `check` of the CI runs
+  it, with the fake VBoxManage as its first step: the description of pull
+  request 18. Not run: anything in the VM.
+
+Found, not fixed:
+
+- A branch that is not on origin costs the 3 tries of `git fetch` (20 s)
+  before the stop: the probe cannot tell it from a fine network without
+  reading the lines of `ls-remote`, and that check was not asked.
+
+What the owner runs next (third short run, on NixOS, in the clone of
+Emporium, after `git pull`): `bash tools/vm-acceptance.sh --branch
+claude/vm-acceptance pages-light password-install-remove`, then give the
+archive back to a session. In `events.txt`, the lines "network: …" give how
+long the VM took to reach GitHub.
+
+### First full run on the VM (18 Dec.)
+
+Facts given by the owner (18 Dec.; not checked again by this session, which
+cannot reach the VM):
+
+- Third short run (18 Dec. 19:33, `cd4abbe`, `pages-light
+  password-install-remove`): the whole chain in 6 minutes. The password
+  typed by `keyboardputfile` reached the real window of Plasma (2 lines
+  "successfully authenticated"), no crash.
+- First full run (18 Dec. 19:45 to 20:31, `cd4abbe`, the 11 scenarios):
+  restore, guestcontrol after 0 s, uid 1000, session c2 wayland, polkit
+  agent, keyboard `fr`, the network after 11 s, build 106 s, starting state
+  ready. Verdicts: `pages-light` KO, `pages-dark` JUGER, `updates-applet`
+  KO, `password-install-remove` KO, `password-cancel` KO, `group-nonfree`
+  KO, `maximized-remove` KO (assertion of packagekitd), `lot14-buttons` KO,
+  `flathub-scope` KO, `lot14-add-beta` OK, `lot14-source-menu` JUGER.
+- Fact 1, the screen of the VM locked after 5 minutes. Plasma locks the
+  screen after 5 minutes without a key or the mouse, and turns it off 60 s
+  later; the scenarios type nothing (only `keyboardputfile` and Escape reset
+  the idle time). The pictures of the whole screen: only the 5 of
+  `pages-light` (19:47 to 19:50:11) show Emporium; `pages-dark` 01
+  (19:50:26, about 5 minutes after the restore) shows the lock screen
+  already: 34 pictures of 39 cannot be used. `pages-dark` 02 to 05 and
+  `updates-applet` 01: 5 pictures identical byte for byte, the dimmed lock
+  screen (clock 19:50). 17 pictures all black (0 everywhere), identical byte
+  for byte, from 19:56 to 20:31: the screen off. `password-install-remove`
+  05 (20:06:36): the lock screen with "Échec du déverrouillage" and dots in
+  the field: the password typed by the tool went into the lock screen, not
+  into the window of polkit. polkitd: "FAILED to authenticate" at 20:05:54,
+  20:06:00, 20:17:05 (`package-remove`), 20:28:06
+  (`org.freedesktop.Flatpak.configure-remote`), at the end of the delay of
+  the agent; then packagekitd SIGABRT on the assertion `emitted_finished`
+  at 20:06:02 and 20:17:07, the assertion of "Point 1 of lot 13". So the
+  verdicts from `updates-applet` to `lot14-source-menu` say nothing about
+  Emporium: to be played again with the screen kept on. The owner's brief:
+  change none of `lot14-buttons`, `password-*`, `group-nonfree`,
+  `flathub-scope`, `maximized-remove` on the strength of this run.
+- Fact 2, a defect of Emporium at the first start (out of the scope of the
+  tool: seen only). `pages-light`, pictures 03 to 05 (before the lock): the
+  window "Problème de mises à jour" of Emporium over the page, and the
+  Installed page says "Rien n'a été trouvé" (the check: "the Installed page
+  lists applications: 0"). `emporium.log`: 10 times "Did not receive a
+  reply" (12 in the third short run, where the scenario said PASS with the
+  same window). Cause read in the code by the owner: at the start, a forced
+  refresh of the lists when the last one is more than 1 hour old
+  (`libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` l. 252 to
+  255), and the transactions of PackageKit started meanwhile pass the delay
+  of D-Bus (l. 598 to 601: `transactionError` to `passiveMessage`). **Known
+  defect, not fixed: where it is fixed is the owner's choice, pending.**
+- Fact 3, 54 real updates pending in the VM. `updates-applet`: "page state
+  "has-updates", 54 update(s) known", rootcerts not found in 300 s. The
+  snapshot `recette-base-2` is of 17 Dec. and the repositories of Mageia
+  moved on. `rootcertsListed()` looked for a visible item whose text holds
+  rootcerts: with 54 rows the row of rootcerts may never be made
+  (hypothesis, not verified). Had it been found, the scenario would have
+  pressed "Update All": 54 real updates installed in the middle of the run.
+- Fact 4, the colour scheme did not come back after `pages-dark`. events:
+  "the colour scheme of the start could not be applied again";
+  `01-pages-light/prepare.txt`: "colour scheme at the start: Breeze". Breeze
+  v6.5.5 has BreezeClassic, BreezeDark and BreezeLight only (`colors/` of
+  plasma/breeze, tag v6.5.5, read by the owner on 18 Dec.). The rest of the
+  run stayed in BreezeDark. The text of the error was not in the archive.
+- Fact 5, a crash counted in the wrong scenario. `password-cancel` (start
+  20:06:39) listed the crash of packagekitd of 20:06:02, which belongs to
+  `password-install-remove`; `cmd_after` used `coredumpctl list --since
+  "@$start"`.
+
+Sources read by this session (19 Dec.), to know how they behave; nothing is
+copied:
+
+- kscreenlocker, tag `v6.5.5` (`744652b71`, github.com/KDE/kscreenlocker):
+  `settings/kscreenlockersettings.kcfg`: file `kscreenlockerrc`, group
+  `Daemon`, `Autolock` (default true), `Timeout` (default 5, minutes).
+  `interface.cpp` l. 87 to 94 and 237 to 239: the service
+  `org.freedesktop.ScreenSaver`, the object `/ScreenSaver`, the method
+  `configure` of `dbus/org.kde.screensaver.xml` calls
+  `KSldApp::configure()`; `ksldapp.cpp` l. 395 to 405 and 811 to 826:
+  `configure()` calls `KScreenSaverSettings::self()->load()`, drops the
+  idle timeout, then `updateIdleTimeout()` adds one only when `autolock()`
+  is true. `logind.cpp` l. 188 to 196: the lock calls `SetLockedHint` on the
+  session of logind.
+- KConfig, tag `v6.22.0` (`0bb25d131`; the VM and the bench have
+  `kconfig-6.22.0-1.mga10`, `rpm -qf /usr/bin/kwriteconfig6` on the bench):
+  `src/kreadconfig/kwriteconfig.cpp`: each `--group` opens a group inside
+  the one before ("use repeatedly for nested groups"); `--type bool`
+  writes `true` or `false`; code 2 when the file cannot be written or the
+  key is immutable; the result of `sync()` is not checked, so the tool reads
+  the value back. `kreadconfig.cpp`: without `--type`, the value is printed
+  on one line. `src/core/kcoreconfigskeleton.cpp` l. 1320 to 1324: `load()`
+  calls `reparseConfiguration()` then `read()`.
+- PowerDevil, tag `v6.5.5` (`d2643f03a`, github.com/KDE/powerdevil):
+  `PowerDevilProfileSettings.kcfg`: file `powerdevilrc`, group of the
+  profile, then `Display`: `DimDisplayWhenIdle`, `TurnOffDisplayWhenIdle`,
+  `TurnOffDisplayIdleTimeoutWhenLockedSec` (60).
+  `daemon/powerdevilsettingsdefaults.cpp`: dim and turn off true by
+  default; on AC 300 s and 600 s; no automatic suspend in a virtual machine
+  (`defaultAutoSuspendWhenIdle()`, "Don't auto suspend by default when
+  running in a virtual machine"). `daemon/powerdevilcore.cpp`
+  `Core::loadProfile()`: no battery, the profile `AC`; `Core::refreshStatus()`
+  calls `reparseConfiguration()` (`m_globalSettings->load()`: the same
+  `KSharedConfig` of `powerdevilrc` as the profile, `ksharedconfig.cpp`
+  `openConfig()` gives back the one already open) then `loadProfile(true)`.
+  `kcm/PowerKCM.cpp` l. 240 to 252: the settings module calls
+  `refreshStatus` after a save; `daemon/dbus/org.kde.Solid.PowerManagement.xml`
+  declares it on the interface `org.kde.Solid.PowerManagement`.
+- systemd, tag `v258` (`781d9d078`, github.com/systemd/systemd; the VM and
+  the bench have systemd 258.7-2.mga10): `src/coredump/coredumpctl.c`: `list
+  --since` seeks with `sd_journal_seek_realtime_usec()` and the column TIME
+  is `sd_journal_get_realtime_usec()`, both the time of the journal entry,
+  not of the crash. `src/coredump/coredump.c`: `COREDUMP_TIMESTAMP` is `%t`
+  of the kernel ("time of dump", seconds, padded with six zeros to
+  microseconds); `submit_coredump()` writes the entry only after the core
+  is saved and read. So the cause of fact 5 is this one (read in the
+  source; the delay of 37 s itself was not measured). `src/systemd/sd-messages.h`:
+  `SD_MESSAGE_COREDUMP` is `fc2e22bc6ee647b6b90729ab34a250b1`.
+  `src/shared/logs-show.c`: `-o json` writes one object a line, keeps only
+  the `--output-fields` given (and the fields `__CURSOR`, `__REALTIME_TIMESTAMP`
+  and the like); `-o cat` with several fields prints them in the order of a
+  hash set, one a line, and skips a missing one (not used for that reason).
+- plasma-workspace, tag `v6.5.5` (`cd778dd9e`):
+  `kcms/colors/plasma-apply-colorscheme.cpp`: a name that is not a scheme
+  prints "Could not find theme "…". The theme should be one of the
+  following options: …" and leaves with code -1 (255); `--list-schemes`
+  prints " * NAME", or " * NAME (current color scheme)" (translated). The
+  scheme "Breeze" of fact 4 is not a scheme of Breeze 6.5.5: this is the
+  likely cause, now printed (not verified in the VM).
+- Emporium: the main window is `discover/qml/SoukWindow.qml`
+  (`DiscoverObject.cpp` l. 156), not `DiscoverWindow.qml`: its dialog
+  `messagesSheet` ("Update Issue") gets `ResourcesModel.passiveMessage`,
+  `Transaction.passiveMessage`, `unableToFind` of the program; a
+  transaction also has `distroErrorMessage` (a dialog "Error"), the program
+  `openErrorPage` (a page), and `SoukUpdatesPage.qml` has its own sheet for
+  `ResourcesUpdatesModel.passiveMessage`. `UpdateModel.backend` has no
+  signal of change (`libdiscover/UpdateModel/UpdateModel.h`).
+
+What changed (tuning 3, commits `1a7a055`, `84ae260` and the one after
+`7441845`, which ends the window of a scenario with its checks; files of `tools/`
+and `tools/tests/vm/` only, nothing of the program; protocol 2 between the
+host and the helper):
+
+1. The screen kept on and unlocked. A stage of its own right after the
+   session and the polkit agent, before the keyboard, the network and the
+   build, at every run (the snapshot is restored each time and does not
+   change): "Keeping the screen of the VM on and unlocked". Through `grun`
+   and `GUEST_ENV`, system programs only (the tree is still at `c805c3c`):
+   LockedHint of the session first (`yes`: a stop, "the snapshot was taken
+   with the screen locked", French in the report); then
+   `/usr/bin/kwriteconfig6` writes `false` to `kscreenlockerrc [Daemon]
+   Autolock` and to `powerdevilrc [AC][Display] DimDisplayWhenIdle` and
+   `TurnOffDisplayWhenIdle` (`--group AC --group Display`), each value read
+   back with `/usr/bin/kreadconfig6` (one line `false`); then
+   `/usr/bin/busctl --user call org.freedesktop.ScreenSaver /ScreenSaver
+   org.kde.screensaver configure` and `… org.kde.Solid.PowerManagement
+   /org/kde/Solid/PowerManagement org.kde.Solid.PowerManagement
+   refreshStatus`. Any failure stops the run (`die_screen`: the error,
+   escaped, and in the report "L'écran de la VM n'a pas pu être tenu
+   allumé…"). `events.txt`: "screen kept on: lock off, dimming off, screen
+   off off (…); LockedHint: no".
+2. The guard. Before every scenario and right before every
+   `keyboardputfile`, `loginctl show-session <session>
+   --property=LockedHint --value` (one line `yes` or `no`, 3 tries 2 s
+   apart, `EMPORIUM_VM_LOCK_PAUSE`). `yes`, or not readable: the password is
+   never typed, the run stops (the trap powers the VM off and writes the
+   report), the scenario under way is KO, the terminal says in English "the
+   screen of the VM is locked (LockedHint=yes, session c2): the run stops
+   before the password of window 1 of pages-light; no password is typed
+   while the screen is locked", the report in French "L'écran de la VM est
+   verrouillé : le passage est arrêté avant de taper le mot de passe (…)"
+   (`STOP_REASON_FR`, a new paragraph of the report).
+3. The error messages of Emporium. In `tools/tests/vm/VmHost.qml`, the code
+   every scenario of `tools/tests/vm/` shares (`VmScenario.qml` holds one,
+   `group-nonfree.qml` too, which this lot does not change): connections to
+   `ResourcesModel.passiveMessage`, to each transaction of `TransactionModel`
+   (`passiveMessage`, `distroErrorMessage`), to `unableToFind` and
+   `openErrorPage` of the program, and to the `ResourcesUpdatesModel` of
+   the Updates page; and every 2 s the dialog "Update Issue" itself, found
+   once by a walk of the items and their resources (an object with
+   `showTechnicalDetails` and `addMessage`): when it is open and no message
+   was seen, its rows are read (`message`), for a message sent before the
+   script. Each message is a line "vm: ERROR: <where>: <text>" (no markup,
+   one line, 300 characters) and a failed check "Emporium showed an error:
+   <text>" of the verdict of the scenario (the `Verdict` beside the host,
+   found in the resources of its parent), so no scenario says PASS with one.
+   A picture asked for while the dialog (or the sheet of the Updates page)
+   is open is "vm: SHOT: <name> sheet"; when the dialog was not found, every
+   picture after the first message counts as taken with it open. The host:
+   `errors.txt` (20 lines), a reason "Emporium a montré N message(s)
+   d'erreur…", the list in the report, and next to a marked picture "une
+   fenêtre d'erreur d'Emporium est ouverte sur cette capture : ne pas la
+   prendre pour le README". Nothing closes or hides the dialog.
+   `tools/check-real.sh` accepts "SHOT: <name> sheet".
+4. `updates-applet`. (a) rootcerts is searched in the model of the page
+   (`page.updateModel`, `UpdateModel.ResourceRole`, `packageName`), not in
+   the items drawn. (b) The helper counts the other pending updates: `dnf5
+   repoquery --upgrades --queryformat '%{name}\n'` (sudo), minus rootcerts
+   and minus what `dnf downgrade rootcerts` made pending (the list before
+   and after it, `pending-ours`); one line "other pending updates: N" and
+   the first 20 names, in `state` (so in `state.txt` and `events.txt`:
+   "other pending updates at the start: N") and in `prepare
+   updates-applet`. When N is not 0, or the line cannot be read, the host
+   does not start Emporium: `updates-applet` is KO with "la VM a N autre(s)
+   mise(s) à jour en attente : la mettre à jour (dnf upgrade) et refaire
+   l'instantané ; « Tout mettre à jour » n'a pas été pressé, le scénario n'a
+   pas été joué". In the scenario too: "Update All" is pressed only when the
+   model holds nothing but `rootcerts` and `rootcerts-…` (what the
+   downgrade may take along); otherwise a failed check and the end.
+5. The colour scheme. `theme restore`: a name kept at the start that
+   `plasma-apply-colorscheme --list-schemes` does not list (or no name)
+   gives BreezeLight, said in one line; the failure of
+   `plasma-apply-colorscheme` gives its code and its output. The host
+   writes the output to `theme-restore.txt` and `theme-restore.txt.err`
+   (archived, in the report) and each line to `events.txt` ("colour scheme
+   after pages-dark: …").
+6. The crashes. `after` (and a new command `crashes`) lists the crashes of
+   the boot: `journalctl -b MESSAGE_ID=fc2e22bc… -o json
+   --output-fields=COREDUMP_TIMESTAMP,COREDUMP_PID,COREDUMP_SIGNAL_NAME,COREDUMP_EXE`
+   (sudo), one line "CRASH <time of the crash> <pid> <signal> <program>",
+   after waiting (2 minutes at most) for the services
+   `systemd-coredump@*` still at work; and "WINDOW <start> <now>" of the
+   scenario (the start of Emporium, the end of its checks). The host gives
+   each crash not seen yet to the scenario whose window holds the time of
+   the crash: the current one (reason "plantage pendant le scénario (heure
+   du plantage) : …"), or an earlier one, which becomes KO ("trouvé après
+   ses vérifications"); before the first scenario or between two (a
+   starting state, a colour scheme): `events.txt` only ("crash outside the
+   scenarios … not counted"). A stage after the last scenario reads the
+   crashes once more.
+7. `tools/tests/vm-acceptance-mock.sh`: 25 runs of the tool (15 before),
+   183 checks. New: in the full run, the three values written and read
+   back, `configure` then `refreshStatus` on their service and object, the
+   screen before the keyboard and the fetch, LockedHint read 5 times (the
+   screen stage, 2 scenarios, 2 passwords); `busctl` fails, and a value that
+   does not read back (stopped at the screen, nothing fetched or built, the
+   reason in French); LockedHint `yes` right after the restore (stopped,
+   nothing written); LockedHint `yes` once a password window is open
+   (stopped, the fake VBoxManage never got `keyboardputfile`, the scenario
+   KO, the next one not run, French in the report); 54 other updates
+   (Emporium not started for `updates-applet`, KO with the reason in
+   French) and 0 (it runs); an error shown (KO, its text, the picture
+   marked); a crash of the first scenario that reaches the journal at the
+   checks of the second (given back to the first, KO, the second not KO),
+   and one between the two (said, counted for none);
+   the colour scheme that cannot be applied (its error in `events.txt`) and
+   the fallback to BreezeLight (said). The fake has a clock of the VM of
+   its own (1000 s a scenario), so that the windows of the scenarios are
+   apart.
+8. `CHANGELOG.md`: its line "No full run in a VM yet" was no longer true;
+   now "The first full run (18 Dec. evening) is not valid … No valid full
+   run in a VM yet."
+
+Decisions made alone (the session works without anyone to ask):
+
+- The watch of the errors is in `VmHost.qml`, not `VmScenario.qml`:
+  `group-nonfree.qml` is built on `SwitchWatch.qml` and holds a `VmHost`,
+  and the brief forbids changing it. The verdict is found beside the host
+  (an object with `check`, `end` and `tag` among the resources of its
+  parent): `Verdict.qml` of `VmScenario.qml` and of `SwitchWatch.qml`.
+- A lock state that cannot be read stops the run as a locked screen does:
+  a password typed on a guess could go into the lock screen.
+- Other pending updates: the host does not start the scenario at all
+  (nothing can press "Update All"), and the scenario checks again (a second
+  barrier, for updates PackageKit sees that dnf does not count). The
+  scenario accepts `rootcerts-…`, the host does not (it counts only what
+  the downgrade made pending as its own).
+- `theme restore` with no name kept also gives BreezeLight: after
+  `pages-dark` the session must be light again.
+- A crash found late makes its own scenario KO after its verdict, rather
+  than the scenario during which it reached the journal.
+- The programs of the new stage by their absolute path, as the others
+  (`/usr/bin/kwriteconfig6`, `/usr/bin/busctl`: `rpm -qf` on the bench,
+  `kconfig` and `systemd`).
+- Protocol 2: the helper speaks new lines (`other pending updates`,
+  `CRASH`, `WINDOW`) and a new command; a host of protocol 1 stops on it.
+
+Checked in this session (19 Dec.; session's machine, Ubuntu 24.04, GNU
+bash 5.2; and the bench below):
+
+- The bench: the image `mageia:10`, digest `sha256:384eb924d1ee…` (`docker
+  pull public.ecr.aws/docker/library/mageia:10`), `--network host`, the
+  certificate of the session's proxy, `proxy=` in `dnf.conf`, `baseurl=`
+  to `distrib-coffee.ipsl.jussieu.fr`; `tools/ci-setup.sh imagemagick`
+  (code 0), `git fetch origin tag v6.5.6`, `sudo` installed and a sudoers
+  file for `ci` (for the helper only). `rpm -q`: kconfig 6.22.0-1.mga10,
+  systemd 258.7-2.mga10, dnf5 5.4.0.0, kmines 25.12.1-1.mga10.
+- `tools/check.sh` (user `ci`, `EMPORIUM_LOCALE=en_US.UTF-8`) on the
+  unchanged `cd4abbe`: "All checks passed" (the build). Then `tools/check.sh
+  --no-build` on the tree of `84ae260` (this lot changes no file of the
+  program, so the build is the same): "All checks passed": the fake
+  VBoxManage "all cases passed"; qmllint "87 files, 1357 notes, none new"
+  (11 new notes of `VmHost.qml` and `updates-applet.qml` accepted with the
+  reason of the other VM scenarios: the types of `org.kde.discover` and
+  `app` come from the running program); 17 unit tests; 35 keyboard paths;
+  identity.
+- `shellcheck` 0.11.0 (`shellcheck-py==0.11.0.1`, in a virtualenv):
+  `shellcheck tools/*.sh tools/tests/*.sh` and `shellcheck -x
+  tools/vm-acceptance.sh tools/vm-acceptance-guest.sh
+  tools/tests/vm-acceptance-mock.sh`: code 0. `shellcheck
+  tools/vm-acceptance.sh tools/vm-acceptance-guest.sh
+  tools/tests/vm-acceptance-mock.sh` without `-x`: code 1, only SC1091
+  (info) on `source "$ROOT/tools/qml-log.sh"`, as on `94bd7bb` (second
+  run): not of this lot.
+- `tools/tests/vm-acceptance-mock.sh` on `1a7a055` (the same file in
+  `84ae260`): "all cases passed", code 0, 182 checks. The same test against
+  the script of `cd4abbe` (a worktree, the new test copied into it, the
+  fake answering protocol 1): code 1, 32 failures, all in the new checks;
+  the old cases pass. So the new cases can fail.
+- Then a crash between two scenarios (in a starting state) was still given
+  to the scenario before it: the window of a scenario now ends with its
+  checks (the commit after `7441845`). The test, with a second crash of the
+  fake between the two scenarios: 183 checks, code 0; the same test against
+  the script of `7441845` (a worktree): code 1, one failure, "a crash
+  between two scenarios is not handled as such". `tools/check.sh
+  --no-build` on the bench with it: "All checks passed"; `shellcheck`, both
+  forms: code 0.
+- `tools/check-real.sh --vm` (root, user `ci`): on the tree of `1a7a055`,
+  9 passed, 2 failed: `vm-updates-applet` (Qt printed "depends on
+  non-bindable properties" for the binding of `VmHost.qml` on
+  `UpdateModel.backend`, a QML error for the bench; fixed in `84ae260`), and
+  `vm-lot14-buttons` ("Launch" did not start KMines; Emporium showed
+  "Cannot launch KMines", now seen: "vm: ERROR: Update Issue: Cannot launch
+  KMines"). Then `vm-lot14-buttons` alone on the files of `cd4abbe`: PASS;
+  `vm-lot14-buttons vm-updates-applet` on the tree of `84ae260`: 2 passed;
+  `--vm` again on the tree of `84ae260`: "11 passed, 0 failed", and each of
+  the 11 logs has "the window "Update Issue" of Emporium is found (search
+  1), open: false"; `vm-updates-applet`: "1 update(s) in it, 1 known", "0
+  other(s)", RESULT PASS (7 checks).
+- Trials on the bench, files changed in the container only, never
+  committed, put back with `git checkout` after:
+  - `pages-light.qml` that opens the dialog "Update Issue" by its own
+    `addMessage()` 1 s after the start (no signal that `VmHost.qml`
+    listens to), and `group-nonfree.qml` that sends
+    `ResourcesModel.passiveMessage` after 5 s: `tools/check-real.sh
+    vm-pages-light vm-group-nonfree`: "0 passed, 2 failed". `pages-light`:
+    "the window "Update Issue" of Emporium is found (search 1), open: true",
+    "vm: ERROR: Update Issue (open before the script): Trial: a message
+    shown before the script" (the text read from its row), the 5 pictures
+    "SHOT: … sheet", "RESULT: FAIL (1 of 8 checks): Emporium showed an
+    error: …". `group-nonfree`: "vm: ERROR: Update Issue: Trial: an error
+    during group-nonfree", "SHOT: group-off sheet", "RESULT: FAIL (1 of 11
+    checks): Emporium showed an error: …" (the verdict of `SwitchWatch.qml`
+    found).
+  - `tools/check-real.sh` with `includepkgs=rootcerts,timezone` in place of
+    `rootcerts` (timezone 2026e had an update): `vm-updates-applet` failed:
+    "2 update(s) in it", "MISMATCH: no update but rootcerts is listed …: 1
+    other(s) (timezone)", ""Update All" is NOT pressed"; no "update
+    started"; after it `rpm -q`: timezone-2026e-1.mga10 and
+    rootcerts-20261105.00-1.mga10 (the version put back), both still in
+    `dnf5 repoquery --upgrades`.
+  - The helper as `ci` with `sudo`, rootcerts up to date first: `prepare
+    updates-applet`: "rootcerts put back to an older version", "made
+    pending by dnf downgrade rootcerts: rootcerts", "other pending updates:
+    24" and the first 20 names; a second time: "an update of rootcerts is
+    pending", "other pending updates: 24". So `dnf5 repoquery --upgrades
+    --queryformat '%{name}\n'` gives one name a line on dnf5 5.4.0.0.
+  - `crashes` as root with a fake `/usr/bin/journalctl` (the real one put
+    back after; there is no journal in the container): two entries, one
+    with spaces around the colons, one without a time: "CRASH 1766084762
+    4242 SIGABRT /usr/libexec/packagekitd", "CRASH 1766085425 5151 SIGSEGV
+    /usr/bin/kmines", the third skipped, code 0.
+- `tools/check-copyright.sh`: "Copyright lines: OK".
+- Not verified, only the next run in the VM will show it: that the two
+  settings and the two calls keep the screen of Plasma 6.5.5 on and
+  unlocked for 50 minutes; `loginctl … LockedHint` in the session of the
+  VM; `plasma-apply-colorscheme --list-schemes` and the fallback to
+  BreezeLight; the real journal of systemd-coredump (`-o json` read in the
+  source, not run); the dialog "Update Issue" in French and the count of
+  the updates in the VM.
+
+Found, not fixed:
+
+- The defect of Emporium of fact 2 (known defect, the owner's choice of
+  where to fix it is pending). With a snapshot older than one hour, the
+  first start of Emporium in each run refreshes the lists: `pages-light`
+  (and any scenario that meets the window) will now be KO with "Emporium
+  a montré … Did not receive a reply", as it should.
+- `vm-lot14-buttons` failed once on the bench ("Cannot launch KMines"),
+  then passed twice: intermittent there, cause not searched (out of the
+  brief).
+- The pictures the host takes by itself (`password-N`, `kmines`,
+  `password-unasked-N`) are not marked when the dialog is open: only the
+  scenario knows it, and these are not asked by the scenario.
+- A crash during the build or the starting state is in `events.txt` only
+  (before the first scenario), not in a verdict.
+- When `plasma-apply-colorscheme --list-schemes` itself fails, the line
+  says the name is not in the list, and BreezeLight is applied.
+
+What the owner runs next (on NixOS, in the clone of Emporium, after `git
+pull`): with 54 updates pending in `recette-base-2`, `updates-applet` will
+be KO, not played. To play it: in the VM, `sudo dnf upgrade`, check that
+the screen is unlocked, take a new snapshot (for instance
+`recette-base-3`), power it off, then `bash tools/vm-acceptance.sh --branch
+claude/vm-acceptance --snapshot recette-base-3`. Without a new snapshot:
+`bash tools/vm-acceptance.sh --branch claude/vm-acceptance` (all the
+scenarios). Then give the archive back to a session. In `events.txt`: the
+line "screen kept on: …", "other pending updates at the start: N", and
+"colour scheme after pages-dark: …".
+
+### Second full run on the VM (19 Dec.)
+
+Facts given by the owner (19 Dec.; not checked again by this session, which
+cannot reach the VM):
+
+- Run of 19 Dec. 2026, 12:20 to 12:51 (Paris time), the tool of `5a9b116`,
+  `--branch claude/vm-acceptance --snapshot recette-base-3`.
+  `recette-base-3` is `recette-base-2` plus `sudo dnf upgrade --refresh`, a
+  restart and Emporium built again, taken with the screen unlocked. Tuning 3
+  works: "screen kept on … LockedHint: no", "other pending updates at the
+  start: 0", the error windows of Emporium are seen and counted, the colour
+  scheme comes back to BreezeLight, no crash.
+- Verdicts: `password-install-remove`, `password-cancel`,
+  `maximized-remove`, `flathub-scope`, `lot14-add-beta` OK;
+  `lot14-buttons` and `lot14-source-menu` JUGER (good pictures, judged by
+  the coordinator); `pages-light`, `pages-dark`, `group-nonfree` KO because
+  of Emporium and PackageKit ("Did not receive a reply": packagekitd stops
+  answering while it downloads lists; to be fixed in a small lot of
+  Emporium after this pull request is merged, not here); `updates-applet`
+  KO because of the scenario (fact 1).
+- Fact 1, a race in `updates-applet`. Its log: "2.5 F5: sent", "Refreshing
+  the package lists, forced: false", "2.7 the update of rootcerts is listed
+  (after 0.3 s)", "ok: after F5 the model of the Updates page holds
+  rootcerts: page state "has-updates", 1 update(s) in it, 1 known", "4.9
+  pressing "Rafraîchir"", "Refreshing the package lists, forced: false",
+  "64.9 NOT the update started (after 60.0 s)". The picture
+  `02-updates-listed` (between 2.7 and 4.9 s) shows the page "À jour" with
+  only "Rafraîchir"; `03`, 60 s later, rootcerts and "Tout mettre à jour".
+  The scenario read rootcerts in the list of before the refresh started by
+  F5, which then emptied it, and pressed `page.actions[0]`, by then
+  "Rafraîchir" (`SoukUpdatesPage.qml`: only the states "fetching" and
+  "has-updates" put `updateAction` first).
+- Fact 2, `group-nonfree` left the repositories changed: only
+  `mageia-x86_64-tainted` was turned on ("group nonfree stopped before the
+  end, 1 of 4 changed"), the scenario could not put it back, and the
+  scenarios after it ran with it on: the pictures of `lot14-buttons`
+  (12:47) show "Mises à jour (35)" while dnf counted 0 other update at the
+  start (likely cause, not verified: the versions of Tainted).
+- Fact 3, `pages-light`: the report said "le scénario ne dit pas PASS :
+  aucune ligne RESULT" while the log ends with "qml: vm: RESULT: FAIL (11
+  of 17 checks): …", a line of 2 601 characters (11 error messages copied
+  whole).
+
+Sources read by this session (19 Dec.), to know how they behave; nothing is
+copied:
+
+- Fact 3: `PROTOCOL_LINE` of `tools/vm-acceptance.sh` (`5a9b116`) took at
+  most 2 000 characters after the verb (`(.{1,2000})$`): the line of 2 601
+  did not match, so `RESULT_LINE` stayed empty. `tools/qml-log.sh` and the
+  poll of the helper were not the cause (the poll passes up to 1 MiB, whole
+  lines).
+- PackageKit 1.3.5, the source package of Mageia 10
+  (`packagekit-1.3.5-1.1.mga10.src.rpm`, `SRPMS/core/updates` of the
+  mirror, unpacked with `rpm2archive`; its two patches,
+  `PackageKit-alias-dnf-to-dnf5.patch` and `CVE-2026-10294.patch`, touch
+  `src/pk-backend.c` and `src/pk-transaction.c` only):
+  `backends/dnf5/dnf5-backend-thread.cpp`, role `REPO_ENABLE`: for the
+  repository asked, `repo->enable()` or `disable()`, then
+  `libdnf5::ConfigParser` reads `repo->get_repo_file_path()`, sets
+  `enabled` to `1` or `0` in the section of the repository and writes the
+  whole file back; "Repo already in state" when nothing is to change.
+  `src/pk-scheduler.c`, `pk_scheduler_get_array()` (the method
+  `GetTransactionList` of `pk-engine.c`): the transactions in the state
+  "ready" or "running".
+- dnf5 5.4.0.0 on the bench: `dnf --dump-main-config`: `reposdir =
+  /etc/yum.repos.d,/etc/distro.repos.d,/usr/share/dnf5/repos.d`; the files
+  of Mageia 10 are in `/etc/yum.repos.d` (`rpm -qf`: `mageia-repos-10-2`),
+  `/etc/distro.repos.d` does not exist and `/usr/share/dnf5/repos.d` is
+  empty; `dnf -q repolist --enabled --json` writes one object per
+  repository with its `"id"`. systemd 258: `busctl --auto-start=BOOL`.
+- Emporium (the same in KDE `v6.5.6`, `git show v6.5.6:…`):
+  `PackageKitBackend::refreshCache()` emits `fetchingChanged` of the
+  updater before `m_refresher` exists, and `PackageKitUpdater::isFetchingUpdates()`
+  is `refresher() != nullptr`: `ResourcesUpdatesModel.isFetching` does not
+  turn true for that refresh, so the Updates page does not say "fetching"
+  then (read in the source; seen on the bench below: "has-updates" with
+  the list of before, then "now-uptodate", then "has-updates").
+  `Discover.ResourcesModel` has no property `isFetching` (the example of
+  the brief): it has `fetchingUpdatesProgress`, 100 when no backend
+  fetches (`PackageKitBackend::fetchingUpdatesProgress()`: 100 without a
+  refresher, else its percentage).
+
+What changed (tuning 4; files of `tools/` and `tools/tests/` only, nothing
+of the program; protocol 3 between the host and the helper):
+
+1. `updates-applet` (`tools/tests/vm/updates-applet.qml`). After F5: a sign
+   of the refresh first (`fetchingUpdatesProgress` under 100, or the page
+   "fetching" or "progressing"), 20 s at most (none: said, and the end is
+   waited for all the same); then the end: nothing fetching
+   (`fetchingUpdatesProgress` 100), no task (`TransactionModel.count` 0),
+   the page "has-updates", `readyToUpdate`, rootcerts in the model, all of
+   it for 5 s without a change, 300 s at most. Each change of what the page
+   shows is a line "now: page state …, N update(s) in the model, fetching
+   (P %) or nothing fetching, N task(s)". "Update All" is found by what it
+   is, the action of the page whose icon is `update-none` and that has
+   `hasErrors` (`SoukUpdatesPage.qml`), not by its place; everything is
+   read again after the picture, right before the press; missing, disabled
+   or the page in another state: a failed check that names the state and
+   the actions, and the end. When the page says that nothing is to update
+   while rootcerts is pending (states `now-uptodate`, `uptodate`,
+   `medium`, `low`, `unknown`): a picture `updates-said-uptodate` and a
+   line JUDGE with the states and the times, no failure; nothing of
+   Emporium is changed.
+2. The repositories of dnf, a guard for every scenario. The helper:
+   `state` keeps a copy of `/etc/yum.repos.d/*.repo`, their sums and the
+   list of the repositories on (`build-vm-acceptance/repos-start`), and
+   says "repositories on at the start: N (…)"; a new command `repos check`,
+   run by the host after `after` of every scenario (and after a scenario
+   stopped before Emporium started): waits until PackageKit runs no
+   transaction (`busctl --system --auto-start=no call … GetTransactionList`,
+   60 s at most; a daemon that does not run is not started), compares the
+   repositories on and the sums of the files with those of the start, and
+   when they differ stops packagekit (`sudo -n systemctl stop`), puts the
+   files of the start back (`sudo -n cp --preserve=mode,timestamps`; a
+   `.repo` file added since is removed), and compares again. Its last line:
+   `GUARD same`, `files-restored` (files rewritten, the same repositories
+   on), `restored`, `not-restored` or `unknown`. The host: a line of
+   `host-checks.txt` ("ok: the repositories of dnf on at the end are those
+   of the start", or after the files were put back), each line of the
+   helper in `events.txt`; `restored`: the scenario KO, "les dépôts de dnf
+   actifs à la fin du scénario ne sont pas ceux du départ (actifs à la fin
+   et pas au départ : …) : l'outil a remis les fichiers .repo du départ, les
+   dépôts actifs sont de nouveau ceux du départ (vérifié)", and the next
+   scenario runs; `not-restored`: KO, and the run stops after this
+   scenario (French in the report, the next ones "non joué"); `unknown`
+   (nothing kept, dnf failed, or no line GUARD): KO with its reason, the
+   run goes on. The report shows what the VM said ("Les dépôts de dnf après
+   le scénario") when it was not `same`.
+3. The line RESULT. `tools/tests/real/Verdict.qml` (shared by the scenarios
+   of `tools/tests/real/` and `tools/tests/vm/`): "RESULT: FAIL (n of m
+   checks): " then the first failures, each cut to 80 characters, up to
+   200 characters, then "and N more (lines MISMATCH)"; each failure stays
+   whole on its line "MISMATCH:". The host reads a line that starts with
+   "qml: vm: RESULT: " whatever its length (its first 300 characters,
+   without the control characters); `PROTOCOL_LINE` no longer has RESULT.
+4. `tools/tests/vm-acceptance-mock.sh`: 29 runs of the tool (25 before),
+   217 checks. New: in the full run, `repos check` after each of the two
+   scenarios, the repositories of the start in `events.txt`, the check of
+   the host, nothing in the report; `updates-applet` not started (other
+   updates) still checked; `group-nonfree` that leaves
+   `mageia-x86_64-tainted` on, put back (KO with the repository named, what
+   the VM said in the report and in `events.txt`, the check of the host
+   after, `lot14-buttons` run after it and not KO); still on once put back
+   (stopped after `group-nonfree`, `lot14-buttons` never started, French in
+   the report); an answer of the guard with no line GUARD that the host
+   knows (KO, the run goes on); a line RESULT of 2 876 characters (read,
+   "le scénario ne dit pas PASS : FAIL (11 of 17 checks): …" in the report,
+   never "aucune ligne RESULT"). The fake speaks protocol 3.
+5. `CHANGELOG.md`: the second full run, what it found and what the tool
+   does now; still "No valid full run in a VM yet".
+
+Decisions made alone (the session works without anyone to ask):
+
+- The reference of the guard is the start of the run (the stage of the
+  starting state), not the start of each scenario: no scenario may leave
+  the repositories changed, and a change is found right after the scenario
+  that made it.
+- Files rewritten with the same repositories on (`files-restored`) are put
+  back and said, not KO: the scenarios that follow run with the same
+  repositories (on the bench, PackageKit changed only the line `enabled`
+  of the file, below). Other repositories on: KO even when put back, the
+  verdict of the brief. Still not as at the start: the run stops, as a
+  locked screen does: the next verdicts would say nothing. Not comparable
+  (`unknown`): KO, but the run goes on: nothing shows that the
+  repositories changed.
+- The guard waits for PackageKit to be idle before it compares: a
+  `RepoEnable` still at work when Emporium was stopped would write after the
+  check. packagekit is stopped only when files are put back, so the other
+  scenarios keep their timing.
+- `Verdict.qml` is shortened for every scenario, not only those of the VM:
+  the line RESULT is a summary, every failure is on its line MISMATCH, and
+  `tools/check-real.sh` prints both. A RESULT line under 300 characters
+  passes the host of every version.
+- `updates-applet` waits for `fetchingUpdatesProgress`, not for
+  `isFetching` (not a property of `ResourcesModel`), and for 5 s of the
+  same state: the page itself does not say "fetching" during that refresh.
+  The page that says "Up to date" while rootcerts is pending is a point to
+  judge with a picture, as the brief asks, and the picture is taken at once
+  (it may show the next state: the times are in the line JUDGE).
+
+Checked in this session (19 Dec.; session's machine, then the bench):
+
+- The bench: the image `mageia:10`, digest `sha256:384eb924d1ee…` (`docker
+  pull public.ecr.aws/docker/library/mageia:10`), `--network host`, the
+  certificate of the session's proxy, `proxy=` in `dnf.conf`, `baseurl=`
+  to `distrib-coffee.ipsl.jussieu.fr`; `tools/ci-setup.sh imagemagick sudo
+  kmines` (code 0), `git fetch origin tag v6.5.6`, a sudoers file for `ci`
+  (for the helper only). `rpm -q`: dnf5 5.4.0.0, systemd 258.7-2.mga10,
+  sudo 1.9.17p1-2.1.mga10, kmines 25.12.1-1.mga10.
+- `tools/check.sh` (user `ci`, `EMPORIUM_LOCALE=en_US.UTF-8`) on the
+  unchanged `5a9b116`: "All checks passed" (the build).
+- `tools/tests/vm-acceptance-mock.sh` on the tree of this lot: "all cases
+  passed", 217 checks. The same test against the script of `5a9b116` (a
+  worktree, the new test copied into it, the fake answering protocol 2):
+  code 1, 14 failures, all in the new checks; the old cases pass.
+- `shellcheck` 0.11.0 (`shellcheck-py==0.11.0.1`, in a virtualenv):
+  `shellcheck -x tools/vm-acceptance.sh tools/vm-acceptance-guest.sh
+  tools/tests/vm-acceptance-mock.sh` and `shellcheck tools/*.sh
+  tools/tests/*.sh`: code 0; without `-x`: code 1, only SC1091 (info) on
+  `source "$ROOT/tools/qml-log.sh"`, as before.
+- `tools/check.sh --no-build --update-qmllint-baseline`, then `tools/check.sh
+  --no-build` (user `ci`) on the tree of `0e421e1` (no file of the program
+  changes, so the build of `5a9b116` is the same): "All checks passed": the
+  fake VBoxManage "all cases passed"; "qmllint OK: 87 files, 1364 notes,
+  none new" (8 new notes of `updates-applet.qml` and one gone, accepted
+  with the reason of the other VM scenarios: the types of
+  `org.kde.discover` and the page come from the running program); 17 unit
+  tests; 35 keyboard paths; identity. `tools/check-copyright.sh`:
+  "Copyright lines: OK". The same, "All checks passed", on the tree of the
+  commit after `0e421e1` (this text, and the comments of the test that say
+  the length of its line RESULT, 2 876 characters).
+- `tools/check-real.sh vm-updates-applet` (root, user `ci`, the build of
+  `5a9b116`), on the tree of this lot: "1 passed", RESULT PASS (8 checks),
+  47 s. Its log shows the race of the VM, shorter: "1.2 F5: sent", "1.5 now:
+  page state "has-updates", 1 update(s) in the model, fetching (1 %)" (the
+  list of before), "3.0 now: page state "now-uptodate", 0 update(s) in the
+  model, nothing fetching" (the picture `updates-said-uptodate` and the
+  line JUDGE, 379 characters), "3.2 now: page state "has-updates", 1
+  update(s)", "8.5 the refresh is over and the update of rootcerts is
+  listed, 5 s without a change (after 7.0 s)", then "the action "Update
+  All" is among the actions of the page (icon "update-none"): page state
+  "has-updates", actions: "Update All" (update-none), "Refresh"
+  (view-refresh)", "pressing "Update All"", the update, "dnf has no update
+  of rootcerts pending any more: yes".
+- The scenario of `5a9b116` on the same bench, twice (put back after): PASS
+  both times, but "1.5 the update of rootcerts is listed (after 0.3 s)",
+  then "2.4 pressing "Update All"": it pressed during the refresh started
+  by F5 (which ends at about 3 s, above), while the page still showed the
+  list of before. The race is there on the bench, but there the list is
+  empty for about 0.2 s only, at 3.0 s, after the press; in the VM it was
+  still empty at 4.9 s, when the press came. So no test of the bench fails
+  on it before the fix; only the next run in the VM shows the fix at work.
+- `Verdict.qml` alone, with the program `qml` of Qt 6.10 (offscreen, as
+  `ci`, a script of the bench that is not committed): 6 checks that pass
+  and 11 failures of 250 characters each, as `pages-light` in the VM: code
+  1, 11 lines MISMATCH whole, and "qml: vm: RESULT: FAIL (11 of 17 checks):
+  Emporium showed an error: Update Issue: Did not receive a reply. Possible
+  cause…; Emporium showed an error: …; and 9 more (lines MISMATCH)", 236
+  characters.
+- The guard with the real helper and the real PackageKit (as `ci`, `sudo`,
+  the system bus and polkitd of `tools/check-real.sh`; a script of the bench
+  that is not committed):
+  1. `state`: "repositories on at the start: 2 (mageia-x86_64 updates-x86_64
+     )", "repository files kept: 9 of /etc/yum.repos.d".
+  2. `repos check`, nothing changed: "PackageKit: no transaction (after 0
+     s)", "GUARD same".
+  3. `pkgcli repo-enable mageia-x86_64-tainted` as root (the role
+     RepoEnable, as Emporium asks it): "Repository 'mageia-x86_64-tainted'
+     enabled"; `diff` of `mageia-tainted-x86_64.repo`: only line 9,
+     `enabled=0` to `enabled=1` (the file of the repository, as read in the
+     source); dnf then has 3 repositories on.
+  4. `repos check`: "on now, off at the start: mageia-x86_64-tainted",
+     "files not as at the start: mageia-tainted-x86_64.repo", "put back:
+     /etc/yum.repos.d/mageia-tainted-x86_64.repo, as at the start", then
+     "repositories on: 2 (at the start: 2)", "GUARD restored"; `cmp`: the
+     file is the one of the start byte for byte; dnf has 2 repositories on.
+  5. A comment added to `mageia-x86_64.repo`: "GUARD files-restored".
+  6. `[mageia-x86_64-tainted] enabled=1` in
+     `/etc/dnf/repos.override.d/99-trial.repo` (the files unchanged): "GUARD
+     not-restored"; once removed: "GUARD same".
+  7. `build-vm-acceptance/repos-start` moved away: "GUARD unknown".
+  In the container there is no systemd: `systemctl stop packagekit` fails
+  there, silently (the VM has it).
+- `tools/check-real.sh --vm` (root, user `ci`, the build of `5a9b116`) on
+  the tree of `0e421e1`: "Scenarios on the real backends: 10 passed, 1 failed". The failure:
+  `vm-lot14-buttons`, "Emporium showed an error: Update Issue: Cannot launch
+  KMines" and ""Launch" starts KMines: no" (the log has
+  ""applications.menu" not found in QList()" right before), the
+  intermittent failure of the bench already found at tuning 3; its line
+  RESULT, in the new form: "RESULT: FAIL (2 of 25 checks): Emporium showed
+  an error: Update Issue: Cannot launch KMines; "Launch" starts KMines: no".
+  Then `tools/check-real.sh vm-lot14-buttons` alone: "1 passed", RESULT
+  PASS (24 checks). `vm-group-nonfree` (45 s) and `vm-updates-applet` (46 s)
+  passed in the full run.
+- Not verified, only the next run in the VM will show it: the refresh of
+  the VM seen by `updates-applet` (its "now:" lines, the wait of 5 s, the
+  picture `updates-said-uptodate` and its line JUDGE); the guard in the VM
+  (`sudo -n systemctl stop packagekit`, `sudo -n cp`, `dnf repolist
+  --json` of the dnf5 of the VM after its upgrade, which version was not
+  read); the files of the start put back after a real `group-nonfree`
+  stopped half way; a RESULT line of the VM read by the host.
+
+Found, not fixed:
+
+- The Updates page says "Up to date" during the refresh that F5 starts
+  while an update is pending (bench: state "now-uptodate", 0 update, about
+  0.2 s; VM: the picture `02-updates-listed`, taken between 2.7 and 4.9 s,
+  for how long is not known): the order of
+  `fetchingChanged` and `m_refresher` in
+  `PackageKitBackend::refreshCache()`, the same in KDE v6.5.6 (read, not
+  seen at run time). A point to judge in the report; nothing of Emporium
+  changed (brief).
+- "Did not receive a reply" (`pages-light`, `pages-dark`, `group-nonfree`
+  of the second full run): a small lot of Emporium after the merge of pull
+  request 18 (brief); not touched, its windows are not hidden.
+- Why `group-nonfree` stopped after one repository of four in the VM was
+  not searched (likely the same "Did not receive a reply": not verified).
+- The guard puts back whatever changed `/etc/yum.repos.d` during a
+  scenario, a change made by hand in the VM included.
+
+What the owner runs next (on NixOS, in the clone of Emporium, after `git
+pull`), the short check: `bash tools/vm-acceptance.sh --branch
+claude/vm-acceptance --snapshot recette-base-3 updates-applet group-nonfree
+lot14-buttons`, then the archive to a session. In `events.txt`:
+"repositories on at the start: N (…)"; after each scenario
+"repositories of dnf: …" and its line GUARD; in the log of `updates-applet`
+the lines "now: page state …". Then the full run with the same snapshot.
 
 ## Hygiene (VertOurs)
 
@@ -848,7 +2379,9 @@ prints the lines of the upstream pages).
 For the owner, in the Mageia 10 VM with a Plasma session, on
 `claude/lot14-finitions` (`tools/build-mageia.sh`, then `tools/build-mageia.sh
 run`). Only what the CI cannot see. One line per point: the gesture, then
-what is expected. Not run yet.
+what is expected. Not run yet. Played by `tools/vm-acceptance.sh`
+(scenarios `lot14-buttons`, on KMines, and `lot14-add-beta` then
+`lot14-source-menu`) since pull request 18; not run on a VM yet.
 
 - [ ] 1. The page of an application installed from Mageia (Firefox),
       window maximised: "Supprimer", "Lancer" and "De Mageia" are one
@@ -3154,7 +4687,8 @@ of 587 lines, 16 files)"; the table is in the summary of the job.
 ### Point 8 of the quality lot: manual acceptance test of a version (proposal)
 
 For the owner. **Not run yet**: it enters `docs/TESTING.md` once the owner
-has done it (rule 3). It is what no CI can see; everything else is in the
+has done it (rule 3). Gestures 1 to 7 are played by `tools/vm-acceptance.sh`
+since pull request 18 ("VM acceptance tool" above; not run on a VM yet). It is what no CI can see; everything else is in the
 table "Acceptance test: what is automatic" of `docs/TESTING.md`. Once per
 version, in the Mageia 10 VM with a Plasma session, on the commit to be
 released (`tools/build-mageia.sh`, then `tools/build-mageia.sh run`). Ten

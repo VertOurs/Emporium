@@ -11,14 +11,20 @@
 #      a script of tools/tests/real/ as that user, and compares what the
 #      script and the system say with what docs/TESTING.md expects ("Scripts
 #      on the real backends"),
-#   3. counts what polkit was asked where docs/TESTING.md expects a number.
+#   3. counts what polkit was asked where docs/TESTING.md expects a number,
+#   4. with --vm or the names "vm-…", plays the scenarios of tools/tests/vm/
+#      (written for tools/vm-acceptance.sh, in the owner's VM) as the host of
+#      that script does, a password window replaced by a polkit rule that
+#      waits for the answer of this script (see "The host of the VM
+#      scenarios" below). Not in the default run, nor in the CI.
 #
 # It installs and removes packages, turns repositories on and off, and adds
 # and removes Flatpak remotes: it only runs as root inside a throw-away
 # container (mageia:10), and refuses anything else.
 #
-# Usage: tools/check-real.sh [--list] [SCENARIO...]
-#   no argument: every scenario, in order. Needs a build made by
+# Usage: tools/check-real.sh [--list] [--vm] [SCENARIO...]
+#   no argument: every scenario of tools/tests/real/, in order; --vm: every
+#   scenario of tools/tests/vm/, in order. Needs a build made by
 #   tools/check.sh (or any build with an install prefix, see below).
 #
 # Environment:
@@ -72,9 +78,23 @@ SCENARIOS=(
     flathub-for-all
     flathub-from-terminal
 )
+# The scenarios of tools/tests/vm/, in the order of tools/vm-acceptance.sh
+VM_SCENARIOS=(
+    vm-pages-light
+    vm-pages-dark
+    vm-updates-applet
+    vm-password-install-remove
+    vm-password-cancel
+    vm-group-nonfree
+    vm-maximized-remove
+    vm-lot14-buttons
+    vm-flathub-scope
+    vm-lot14-add-beta
+    vm-lot14-source-menu
+)
 
 if [ "${1:-}" = "--list" ]; then
-    printf '%s\n' "${SCENARIOS[@]}"
+    printf '%s\n' "${SCENARIOS[@]}" "${VM_SCENARIOS[@]}"
     exit 0
 fi
 if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
@@ -97,9 +117,12 @@ command -v dnf > /dev/null || refuse "no dnf here"
 [ -x "$PREFIX/bin/emporium" ] || { echo "$PREFIX/bin/emporium not found: run tools/check.sh first" >&2; exit 2; }
 
 WANTED=("$@")
+if [ "${1:-}" = "--vm" ]; then
+    WANTED=("${VM_SCENARIOS[@]}")
+fi
 [ "${#WANTED[@]}" -gt 0 ] || WANTED=("${SCENARIOS[@]}")
 for name in "${WANTED[@]}"; do
-    printf '%s\n' "${SCENARIOS[@]}" | grep -q -x -F -- "$name" || { echo "Unknown scenario: $name (see --list)" >&2; exit 2; }
+    printf '%s\n' "${SCENARIOS[@]}" "${VM_SCENARIOS[@]}" | grep -q -x -F -- "$name" || { echo "Unknown scenario: $name (see --list)" >&2; exit 2; }
 done
 
 # shellcheck source=tools/qml-log.sh
@@ -228,12 +251,15 @@ polkit_holds() {
 # repository of updates is narrowed to one package (dnf5 reads
 # /etc/dnf/repos.override.d after the files of /etc/yum.repos.d).
 DNF_OVERRIDE=/etc/dnf/repos.override.d/99-emporium-bench.repo
+# The password windows of the scenarios of tools/tests/vm/ (vm_bench_setup)
+WINDOW_RULES=/etc/polkit-1/rules.d/00-emporium-bench-window.rules
+WINDOW_HELPER=/usr/local/libexec/emporium-bench-window
 
 URPMI_CFG=/etc/urpmi/urpmi.cfg
 URPMI_BACKUP=$RUN_HOME/urpmi.cfg.before
 cleanup() {
     kill "$POLKITD_PID" 2> /dev/null || true
-    rm -f /etc/polkit-1/rules.d/00-emporium-bench.rules "$POLKIT_HOLD_RULES" "$DNF_OVERRIDE"
+    rm -f /etc/polkit-1/rules.d/00-emporium-bench.rules "$POLKIT_HOLD_RULES" "$DNF_OVERRIDE" "$WINDOW_RULES" "$WINDOW_HELPER"
     if [ -e "$URPMI_BACKUP" ]; then
         cp "$URPMI_BACKUP" "$URPMI_CFG"
         rm -f "$URPMI_BACKUP"
@@ -902,6 +928,332 @@ scenario_flathub-from-terminal() {
     wait "$pid" || rc=$?
     judge_script flatpak-remotes-watch.qml "$rc"
     [ "$typed" = 4 ] || bad "$typed of the 4 commands were asked for"
+    flathub_state none
+}
+
+# --- The host of the VM scenarios ---------------------------------------------------
+# The scenarios of tools/tests/vm/ ask their host for pictures, for the
+# password window and for a few checks (tools/tests/vm/VmHost.qml), as
+# tools/vm-acceptance.sh answers them in the owner's VM. Here:
+#   - a picture is not taken (no screen): the request is answered "ok";
+#   - a password window is a polkit rule that calls WINDOW_HELPER for every
+#     request of the test user: an action whose answer for an active session
+#     is "yes" passes at once, as one already granted to the same program in
+#     the last 5 minutes (auth_admin_keep); for the others the helper writes
+#     one line in windows.log (a window opens) and waits until this script
+#     writes the answer, "yes" (password typed) or "no" (Escape), 8 seconds
+#     at most (polkit.spawn() gives a command 10 seconds, polkit 127,
+#     polkitbackendduktapeauthority.c), then says "yes"; after a "no", the
+#     checks polkit makes of the actions that imply the one denied get "no"
+#     without a window, as on a real session;
+#   - the checks of the host are made here (kmines-running, flathub-system,
+#     rootcerts-up-to-date).
+# The log is written by the program under test: only the lines of the
+# protocol are read, with fixed verbs and checked names; nothing in them is run.
+
+VM_ACK=$ROOT/build-vm-acceptance/ack
+WINDOW_DIR=/run/emporium-bench
+VM_READY=0
+VM_PROTOCOL='^qml: vm: (SHOT|PASSWORD|HOST|WINDOWS|RESULT): (.{1,2000})$'
+
+vm_bench_setup() {
+    [ "$VM_READY" = 0 ] || return 0
+    mkdir -p "$WINDOW_DIR"
+    # polkitd runs the helper as its own user, which writes there
+    chmod 0777 "$WINDOW_DIR"
+    # The answer of each action for an active session, read here: the helper
+    # cannot ask polkitd (pkaction) while polkitd waits for it
+    pkaction --verbose 2> /dev/null | awk '/^[^ ].*:$/ { id = substr($0, 1, length($0) - 1) } /^ *implicit active:/ { print id, $3 }' > "$WINDOW_DIR/implicit"
+    mkdir -p "$(dirname "$WINDOW_HELPER")"
+    cat > "$WINDOW_HELPER" << 'HELPER'
+#!/bin/bash
+# Written by tools/check-real.sh of Emporium, for a throw-away test container:
+# a password window of a real session, for polkit. ACTION PID
+dir=/run/emporium-bench
+action=$1
+pid=$2
+implicit=$(awk -v a="$action" '$1 == a { print $2 }' "$dir/implicit")
+case $implicit in
+    yes | "") echo yes; exit 0 ;;
+esac
+now=$(date +%s)
+# Once a window was answered "no", polkit asks the rules about the actions that
+# imply the one denied (polkit 127, check_authorization_sync(): "then see if
+# implied by another action"), without a window: package-downgrade after
+# package-install. The same program gets "no" for 3 seconds, without a window.
+if awk -v p="$pid" -v n="$now" '$1 == p && n - $2 <= 3 { found = 1 } END { exit !found }' "$dir/denied" 2> /dev/null; then
+    echo no
+    exit 0
+fi
+if [[ $implicit == *_keep ]] && awk -v p="$pid" -v a="$action" -v n="$now" '$1 == p && $2 == a && n - $3 < 300 { found = 1 } END { exit !found }' "$dir/kept" 2> /dev/null; then
+    echo yes
+    exit 0
+fi
+number=$(flock "$dir/windows.log" bash -c 'echo "$1 $2" >> "$0"; wc -l < "$0"' "$dir/windows.log" "$action" "$pid")
+answer=
+for _ in $(seq 1 80); do
+    if [ -s "$dir/answer-$number" ]; then
+        answer=$(head -c 3 "$dir/answer-$number")
+        break
+    fi
+    sleep 0.1
+done
+[ "$answer" = no ] || answer=yes
+if [ "$answer" = no ]; then
+    echo "$pid $(date +%s)" >> "$dir/denied"
+fi
+if [ "$answer" = yes ] && [[ $implicit == *_keep ]]; then
+    echo "$pid $action $now" >> "$dir/kept"
+fi
+echo "$answer"
+HELPER
+    chmod 0755 "$WINDOW_HELPER"
+    cat > "$WINDOW_RULES" << RULES
+// Written by tools/check-real.sh of Emporium, for a throw-away test container.
+polkit.addRule(function(action, subject) {
+    if (subject.user == "$BENCH_USER") {
+        var answer = polkit.spawn(["$WINDOW_HELPER", action.id, String(subject.pid)]).trim();
+        polkit.log("emporium-bench window action=" + action.id + " answer=" + answer);
+        if (answer == "no") {
+            return polkit.Result.NO;
+        }
+    }
+});
+RULES
+    chmod 644 "$WINDOW_RULES"
+    # polkitd watches the directory and reads the rules again
+    sleep 2
+    VM_READY=1
+}
+
+# The answer to request NUMBER: one word in the file the scenario reads
+vm_ack() {
+    printf '%s\n' "$2" > "$VM_ACK/.$1"
+    chmod 644 "$VM_ACK/.$1"
+    mv "$VM_ACK/.$1" "$VM_ACK/$1"
+    echo "    answered $1: $2"
+}
+vm_windows() { wc -l < "$WINDOW_DIR/windows.log"; }
+# Waits (30 s at most) for a window not seen yet
+vm_wait_window() {
+    for _ in $(seq 1 60); do
+        if [ "$(vm_windows)" -gt "$VM_SEEN" ]; then
+            VM_SEEN=$((VM_SEEN + 1))
+            return 0
+        fi
+        sleep 0.5
+    done
+    return 1
+}
+vm_line() {
+    local line=$1 verb argument
+    [[ $line =~ $VM_PROTOCOL ]] || return 0
+    verb=${BASH_REMATCH[1]}
+    argument=${BASH_REMATCH[2]}
+    case $verb in
+        SHOT | PASSWORD | HOST)
+            VM_REQUESTS=$((VM_REQUESTS + 1))
+            [ "$VM_REQUESTS" -le 100 ] || return 0
+            ;;
+    esac
+    case $verb in
+        SHOT)
+            # "<name> sheet": an error window of Emporium is open (VmHost.qml)
+            if [[ $argument =~ ^[a-z0-9-]{1,40}( sheet)?$ ]]; then
+                echo "    picture asked: $argument (no screen on the bench)"
+                vm_ack "$VM_REQUESTS" ok
+            else
+                bad "a picture with a name that is not allowed was asked for"
+                vm_ack "$VM_REQUESTS" none
+            fi
+            ;;
+        PASSWORD)
+            case $argument in
+                wait)
+                    if vm_wait_window; then vm_ack "$VM_REQUESTS" open; else vm_ack "$VM_REQUESTS" none; fi
+                    ;;
+                type | cancel)
+                    if [ "$VM_SEEN" -le "$VM_HANDLED" ] && ! vm_wait_window; then
+                        vm_ack "$VM_REQUESTS" none
+                        return 0
+                    fi
+                    VM_HANDLED=$((VM_HANDLED + 1))
+                    if [ "$argument" = type ]; then
+                        echo yes > "$WINDOW_DIR/answer-$VM_SEEN"
+                        vm_ack "$VM_REQUESTS" typed
+                    else
+                        echo no > "$WINDOW_DIR/answer-$VM_SEEN"
+                        vm_ack "$VM_REQUESTS" cancelled
+                    fi
+                    ;;
+                *) bad "PASSWORD with an unknown word"; vm_ack "$VM_REQUESTS" none ;;
+            esac
+            ;;
+        HOST)
+            case $argument in
+                kmines-running)
+                    local found=no
+                    for _ in $(seq 1 30); do
+                        if pgrep -u "$BENCH_USER" -x kmines > /dev/null; then found=yes; break; fi
+                        sleep 1
+                    done
+                    pkill -u "$BENCH_USER" -x kmines 2> /dev/null || true
+                    vm_ack "$VM_REQUESTS" "$found"
+                    ;;
+                flathub-system)
+                    if flathub_for_system && ! flathub_for_user; then vm_ack "$VM_REQUESTS" yes; else vm_ack "$VM_REQUESTS" no; fi
+                    ;;
+                rootcerts-up-to-date)
+                    if dnf5 check-upgrade rootcerts > /dev/null 2>&1; then vm_ack "$VM_REQUESTS" yes; else vm_ack "$VM_REQUESTS" no; fi
+                    ;;
+                *) bad "unknown host check: $argument"; vm_ack "$VM_REQUESTS" none ;;
+            esac
+            ;;
+        WINDOWS)
+            if [[ $argument =~ ^([0-9]{1,2})-([0-9]{1,2})$ ]]; then
+                VM_MIN=${BASH_REMATCH[1]}
+                VM_MAX=${BASH_REMATCH[2]}
+            fi
+            ;;
+    esac
+}
+
+# The colours of the next runs, as tools/check.sh writes them
+vm_color_scheme() {
+    local scheme=/usr/share/color-schemes/$1.colors file
+    [ -f "$scheme" ] || { bad "colour scheme $1 not found"; return; }
+    for file in "$RUN_HOME/config/kdeglobals" "$RUN_HOME/home/.qttest/config/kdeglobals"; do
+        cp "$scheme" "$file"
+        printf '\n[KDE]\nCursorBlinkRate=0\n' >> "$file"
+        chown "$BENCH_USER": "$file"
+    done
+}
+
+# run_vm_script NAME: runs tools/tests/vm/NAME.qml as the host of the VM would,
+# then judges it as run_script does, and compares the password windows with
+# the number the scenario expects
+run_vm_script() {
+    local name=$1 rc=0 processed=0 total pid line windows
+    vm_bench_setup
+    LAST_LOG=$LOG_DIR/vm-$name.log
+    rm -rf "$VM_ACK"
+    as_user mkdir -p "$VM_ACK"
+    : > "$WINDOW_DIR/windows.log"
+    rm -f "$WINDOW_DIR"/answer-* "$WINDOW_DIR/kept" "$WINDOW_DIR/denied"
+    chmod 666 "$WINDOW_DIR/windows.log"
+    VM_REQUESTS=0 VM_SEEN=0 VM_HANDLED=0 VM_MIN='' VM_MAX=''
+    as_user touch "$LAST_LOG"
+    as_user env QML_XHR_ALLOW_FILE_READ=1 timeout "${SCRIPT_TIMEOUT:-1800}" dbus-run-session -- bash -c "$SESSION_SHELL" "$LAST_LOG" \
+        "$PREFIX/bin/emporium" --test "$ROOT/tools/tests/vm/$name.qml" --backends packagekit-backend,flatpak-backend > "$LAST_LOG.session" 2>&1 &
+    pid=$!
+    while :; do
+        total=$(wc -l < "$LAST_LOG")
+        if [ "$total" -gt "$processed" ]; then
+            mapfile -t lines < <(sed -n "$((processed + 1)),${total}p" "$LAST_LOG")
+            processed=$total
+            for line in "${lines[@]}"; do
+                vm_line "$line"
+            done
+        fi
+        kill -0 "$pid" 2> /dev/null || break
+        sleep 0.5
+    done
+    wait "$pid" || rc=$?
+    judge_script "vm/$name.qml" "$rc"
+    windows=$(vm_windows)
+    if [ -z "$VM_MIN" ]; then
+        bad "the scenario did not say how many password windows it expects"
+    elif [ "$windows" -ge "$VM_MIN" ] && [ "$windows" -le "$VM_MAX" ]; then
+        good "password windows: $windows, expected $VM_MIN to $VM_MAX ($(cut -d' ' -f1 "$WINDOW_DIR/windows.log" | tr '\n' ' '))"
+    else
+        bad "password windows: $windows, expected $VM_MIN to $VM_MAX ($(cut -d' ' -f1 "$WINDOW_DIR/windows.log" | tr '\n' ' '))"
+    fi
+}
+
+# The starting states, as tools/vm-acceptance-guest.sh prepares them in the VM
+scenario_vm-pages-light() {
+    rpm_installed kcolorchooser
+    flathub_state none
+    vm_color_scheme BreezeLight
+    run_vm_script pages-light
+}
+scenario_vm-pages-dark() {
+    rpm_installed kcolorchooser
+    flathub_state none
+    vm_color_scheme BreezeDark
+    run_vm_script pages-dark
+    vm_color_scheme BreezeLight
+}
+scenario_vm-updates-applet() {
+    local pending=0
+    flathub_state none
+    # One update, always the same, as the scenario rpm-update
+    mkdir -p "$(dirname "$DNF_OVERRIDE")"
+    printf '[updates-x86_64]\nincludepkgs=rootcerts\n' > "$DNF_OVERRIDE"
+    dnf5 check-upgrade rootcerts > /dev/null 2>&1 || pending=$?
+    if [ "$pending" != 100 ]; then
+        dnf5 downgrade -y rootcerts >> "$LOG_DIR/dnf.log" 2>&1 || true
+        pending=0
+        dnf5 check-upgrade rootcerts > /dev/null 2>&1 || pending=$?
+    fi
+    restart_packagekit
+    if [ "$pending" != 100 ]; then
+        bad "could not prepare the scenario: no update of rootcerts is pending (see $LOG_DIR/dnf.log)"
+    else
+        run_vm_script updates-applet
+    fi
+    rm -f "$DNF_OVERRIDE"
+    restart_packagekit
+}
+scenario_vm-password-install-remove() {
+    rpm_absent kmines
+    flathub_state none
+    run_vm_script password-install-remove
+    expect_not "rpm says kmines is not installed" rpm -q kmines
+}
+scenario_vm-password-cancel() {
+    rpm_absent kmines
+    flathub_state none
+    run_vm_script password-cancel
+    expect_not "rpm says kmines is not installed" rpm -q kmines
+}
+scenario_vm-group-nonfree() {
+    run_vm_script group-nonfree
+}
+scenario_vm-maximized-remove() {
+    rpm_installed kmines
+    flathub_state none
+    run_vm_script maximized-remove
+    expect_not "rpm says kmines is not installed" rpm -q kmines
+}
+scenario_vm-lot14-buttons() {
+    rpm_installed kmines
+    if flathub_beta_for_user; then user_flatpak remote-delete --force flathub-beta; fi
+    flathub_state user
+    user_flatpak update --appstream flathub >> "$LOG_DIR/flatpak.log" 2>&1 || bad "could not download the catalog of Flathub (see $LOG_DIR/flatpak.log)"
+    run_vm_script lot14-buttons
+}
+scenario_vm-flathub-scope() {
+    flathub_state none
+    run_vm_script flathub-scope
+    flathub_state none
+}
+scenario_vm-lot14-add-beta() {
+    rpm_installed firefox
+    rpm_absent gimp
+    flathub_state none
+    if flathub_beta_for_user; then user_flatpak remote-delete --force flathub-beta; fi
+    run_vm_script lot14-add-beta
+    expect '"flatpak remotes --user" lists flathub' flathub_for_user
+    expect '"flatpak remotes --user" lists flathub-beta' flathub_beta_for_user
+}
+scenario_vm-lot14-source-menu() {
+    # The state lot14-add-beta leaves, made by hand when it was not run just before
+    rpm_installed firefox
+    flathub_state user
+    flathub_beta_for_user || user_flatpak remote-add flathub-beta "$FLATHUB_BETA"
+    run_vm_script lot14-source-menu
+    user_flatpak remote-delete --force flathub-beta || true
     flathub_state none
 }
 
