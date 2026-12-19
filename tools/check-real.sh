@@ -77,6 +77,10 @@ SCENARIOS=(
     source-menu-flathub-beta
     flathub-for-all
     flathub-from-terminal
+    first-launch
+    refresh-error
+    busy-at-start
+    group-slow
 )
 # The scenarios of tools/tests/vm/, in the order of tools/vm-acceptance.sh
 VM_SCENARIOS=(
@@ -161,7 +165,8 @@ id "$BENCH_USER" > /dev/null 2>&1 || useradd --create-home "$BENCH_USER"
 # What the scenarios need on top of the build dependencies. plasma-integration
 # is the KDE platform theme: without it no icon of the theme is found
 # (docs/internal/STATE.md, lot 12, point 6).
-BENCH_PACKAGES=(flatpak plasma-integration polkit dbus curl procps-ng locales-fr locales-en)
+# createrepo_c and python3: the repositories served slowly (slow-repo.py).
+BENCH_PACKAGES=(flatpak plasma-integration polkit dbus curl procps-ng locales-fr locales-en createrepo_c python3)
 rpm -q "${BENCH_PACKAGES[@]}" > /dev/null 2>&1 || dnf install -y "${BENCH_PACKAGES[@]}" > "$BUILD_DIR/real-dnf.log" 2>&1 \
     || { tail -n 20 "$BUILD_DIR/real-dnf.log"; echo "could not install the packages of the bench" >&2; exit 1; }
 # The image ships the locales packages without their files
@@ -251,6 +256,11 @@ polkit_holds() {
 # repository of updates is narrowed to one package (dnf5 reads
 # /etc/dnf/repos.override.d after the files of /etc/yum.repos.d).
 DNF_OVERRIDE=/etc/dnf/repos.override.d/99-emporium-bench.repo
+# The repositories served slowly (slow_repo_start): an extra repository that
+# is on, for the scenarios about the refresh, and the four non-free
+# repositories moved to the same server, for group-slow
+SLOW_REPO_FILE=/etc/yum.repos.d/emporium-bench-slow.repo
+SLOW_OVERRIDE=/etc/dnf/repos.override.d/98-emporium-bench-slow.repo
 # The password windows of the scenarios of tools/tests/vm/ (vm_bench_setup)
 WINDOW_RULES=/etc/polkit-1/rules.d/00-emporium-bench-window.rules
 WINDOW_HELPER=/usr/local/libexec/emporium-bench-window
@@ -259,7 +269,8 @@ URPMI_CFG=/etc/urpmi/urpmi.cfg
 URPMI_BACKUP=$RUN_HOME/urpmi.cfg.before
 cleanup() {
     kill "$POLKITD_PID" 2> /dev/null || true
-    rm -f /etc/polkit-1/rules.d/00-emporium-bench.rules "$POLKIT_HOLD_RULES" "$DNF_OVERRIDE" "$WINDOW_RULES" "$WINDOW_HELPER"
+    [ -z "${SLOW_PID:-}" ] || kill "$SLOW_PID" 2> /dev/null || true
+    rm -f /etc/polkit-1/rules.d/00-emporium-bench.rules "$POLKIT_HOLD_RULES" "$DNF_OVERRIDE" "$WINDOW_RULES" "$WINDOW_HELPER" "$SLOW_REPO_FILE" "$SLOW_OVERRIDE"
     if [ -e "$URPMI_BACKUP" ]; then
         cp "$URPMI_BACKUP" "$URPMI_CFG"
         rm -f "$URPMI_BACKUP"
@@ -929,6 +940,222 @@ scenario_flathub-from-terminal() {
     judge_script flatpak-remotes-watch.qml "$rc"
     [ "$typed" = 4 ] || bad "$typed of the 4 commands were asked for"
     flathub_state none
+}
+
+# --- A repository served slowly (first-launch refresh lot) ---------------------
+# On PackageKit 1.3.5 (dnf5) a refresh of the lists runs in the main loop of
+# packagekitd, which answers no D-Bus call until it is over; a call that
+# waits more than 25 s fails with "Did not receive a reply". On the network of
+# the day a refresh may last less than that and show nothing: slow-repo.py
+# makes repomd.xml of its repositories last as long as a scenario asks.
+
+SLOW_PORT=18765
+SLOW_ROOT=/run/emporium-bench-slow
+SLOW_CONTROL=$SLOW_ROOT/control
+SLOW_PID=
+SLOW_NONFREE=(mageia-x86_64-nonfree updates-x86_64-nonfree mageia-x86_64-tainted updates-x86_64-tainted)
+
+slow_repo_start() {
+    local id
+    [ -z "$SLOW_PID" ] || return 0
+    rm -rf "$SLOW_ROOT"
+    mkdir -p "$SLOW_ROOT"
+    # Empty repositories: the time is in repomd.xml, not in the packages
+    for id in emporium-bench-slow "${SLOW_NONFREE[@]}"; do
+        mkdir -p "$SLOW_ROOT/$id"
+        createrepo_c --quiet "$SLOW_ROOT/$id" || { echo "createrepo_c failed" >&2; exit 1; }
+    done
+    echo fast > "$SLOW_CONTROL"
+    python3 "$REAL/slow-repo.py" "$SLOW_ROOT" "$SLOW_PORT" "$SLOW_CONTROL" >> "$LOG_DIR/slow-repo.log" 2>&1 &
+    SLOW_PID=$!
+    for _ in $(seq 1 50); do
+        curl --silent --fail --noproxy '*' -o /dev/null "http://127.0.0.1:$SLOW_PORT/emporium-bench-slow/repodata/repomd.xml" && return 0
+        sleep 0.2
+    done
+    echo "slow-repo.py did not answer (see $LOG_DIR/slow-repo.log)" >&2
+    exit 1
+}
+# slow_repo_mode fast | slow SECONDS | fail
+slow_repo_mode() {
+    echo "$*" > "$SLOW_CONTROL"
+    echo "  the slow repository: $*"
+}
+# The cache of dnf for the repositories of the server, made at full speed: a
+# packagekitd that starts loads every repository that is on, in its main
+# loop, and an empty cache would make its own start slow
+slow_repo_cache() {
+    slow_repo_mode fast
+    restart_packagekit
+    env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY pkgcli refresh >> "$LOG_DIR/pkgcli-refresh.log" 2>&1 \
+        || bad "pkgcli refresh with the slow repository at full speed failed (see $LOG_DIR/pkgcli-refresh.log)"
+}
+# The extra repository, on; its cache made
+slow_repo_on() {
+    slow_repo_start
+    cat > "$SLOW_REPO_FILE" << EOF
+# Written by tools/check-real.sh of Emporium, for a throw-away test container.
+[emporium-bench-slow]
+name=Emporium bench: a repository served slowly
+baseurl=http://127.0.0.1:$SLOW_PORT/emporium-bench-slow/
+enabled=1
+gpgcheck=0
+repo_gpgcheck=0
+skip_if_unavailable=0
+proxy=
+EOF
+    slow_repo_cache
+}
+# The four non-free repositories (off), served by the same server
+slow_nonfree_on() {
+    local id
+    slow_repo_start
+    mkdir -p "$(dirname "$SLOW_OVERRIDE")"
+    {
+        echo "# Written by tools/check-real.sh of Emporium, for a throw-away test container."
+        for id in "${SLOW_NONFREE[@]}"; do
+            printf '[%s]\nbaseurl=http://127.0.0.1:%s/%s/\nmirrorlist=\nmetalink=\nproxy=\nskip_if_unavailable=0\n' "$id" "$SLOW_PORT" "$id"
+        done
+    } > "$SLOW_OVERRIDE"
+    restart_packagekit
+}
+slow_repo_off() {
+    slow_repo_mode fast
+    rm -f "$SLOW_REPO_FILE" "$SLOW_OVERRIDE"
+    restart_packagekit
+}
+# The files of the repositories, kept before a scenario that switches them and
+# put back after it when they differ: a switch PackageKit did not answer in
+# time may still be done later by packagekitd (seen in the owner's VM, 19 Dec.:
+# Nonfree on at the end of a group stopped at "2 of 4")
+REPOS_KEPT=$RUN_HOME/repos-kept
+repos_keep() {
+    rm -rf "$REPOS_KEPT"
+    mkdir -p "$REPOS_KEPT"
+    cp -p /etc/yum.repos.d/*.repo "$REPOS_KEPT/"
+}
+repos_put_back() {
+    local file changed=0
+    for file in "$REPOS_KEPT"/*.repo; do
+        if ! cmp -s "$file" "/etc/yum.repos.d/$(basename "$file")"; then
+            cp -p "$file" /etc/yum.repos.d/
+            echo "  put back as it was: /etc/yum.repos.d/$(basename "$file")"
+            changed=1
+        fi
+    done
+    [ "$changed" = 0 ] || restart_packagekit
+}
+# How many times the server sent repomd.xml slowly since the mark
+SLOW_MARK=0
+slow_mark() { SLOW_MARK=$(wc -l < "$LOG_DIR/slow-repo.log"); }
+slow_sent() { tail -n +"$((SLOW_MARK + 1))" "$LOG_DIR/slow-repo.log" | grep -c 'repomd.xml: [0-9]* bytes in .* (slow)$' || true; }
+# Whether packagekitd answers a call that its main loop handles, within 2 s
+packagekitd_answers() {
+    busctl --system --timeout=2 call org.freedesktop.PackageKit /org/freedesktop/PackageKit org.freedesktop.PackageKit GetTransactionList > /dev/null 2>&1
+}
+
+# The date of the last forced refresh Emporium asked for (PackageKitBackend.cpp,
+# LastForcedRefresh in the group PackageKit of its state file): "none" forgets
+# it, so that the next start forces a refresh; "now" keeps the next start from
+# forcing one; "ago SECONDS" sets it that long ago. "emporium --test" runs in
+# the test mode of Qt, whose state
+# directory is ~/.qttest/state; KConfig writes a date as
+# "2026,12,19,14,55,20.384,UTC" (read in that file on the bench, 19 Dec.).
+STATE_FILE=$RUN_HOME/home/.qttest/state/emporiumstaterc
+forced_refresh() {
+    as_user mkdir -p "$(dirname "$STATE_FILE")"
+    as_user touch "$STATE_FILE"
+    sed -i '/^LastForcedRefresh=/d' "$STATE_FILE"
+    if [ "$1" != none ]; then
+        local when=now
+        [ "$1" != ago ] || when="$2 seconds ago"
+        grep -q '^\[PackageKit\]$' "$STATE_FILE" || printf '\n[PackageKit]\n' >> "$STATE_FILE"
+        sed -i "/^\[PackageKit\]\$/a LastForcedRefresh=$(date -u -d "$when" +%Y,%-m,%-d,%-H,%-M,%-S.000,UTC)" "$STATE_FILE"
+    fi
+}
+
+# Criteria 1 and 2: the first start after more than an hour. Emporium forces a
+# refresh, which the slow repository makes last 60 s.
+scenario_first-launch() {
+    slow_repo_on
+    forced_refresh none
+    slow_repo_mode slow 60
+    slow_mark
+    SCRIPT_TIMEOUT=1200 run_script first-launch first-launch.qml packagekit-backend
+    expect_log "Emporium forced a refresh at its start" 'Refreshing the package lists, forced: true'
+    if [ "$(slow_sent)" -ge 1 ]; then good "the refresh downloaded the slow repomd.xml ($(slow_sent) time(s))"; else bad "the slow repository was not refreshed during the run (see $LOG_DIR/slow-repo.log)"; fi
+    slow_repo_off
+}
+
+# Criterion 3: the same start, the repository cannot be reached: the refresh
+# fails, and that error is shown
+scenario_refresh-error() {
+    slow_repo_on
+    forced_refresh none
+    slow_repo_mode fail
+    SCRIPT_TIMEOUT=1200 run_script refresh-error refresh-error.qml packagekit-backend
+    expect_log "Emporium forced a refresh at its start" 'Refreshing the package lists, forced: true'
+    slow_repo_off
+}
+
+# Criteria 7 and 6: another program (pkgcli) forces a refresh, which lasts
+# 60 s; Emporium starts while packagekitd is busy with it, without a refresh of
+# its own; then the switch of the non-free repositories
+scenario_busy-at-start() {
+    local pkgcli_pid busy=0 rc=0
+    rpm_installed kmines
+    repos_keep
+    slow_repo_on
+    forced_refresh now
+    slow_repo_mode slow 60
+    slow_mark
+    env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY pkgcli refresh force > "$LOG_DIR/pkgcli-refresh-force.log" 2>&1 &
+    pkgcli_pid=$!
+    for _ in $(seq 1 20); do
+        if ! packagekitd_answers; then
+            busy=1
+            break
+        fi
+        sleep 1
+    done
+    if [ "$busy" = 1 ]; then good "packagekitd does not answer: busy with the refresh of pkgcli when Emporium starts"; else bad "packagekitd still answered 20 s after \"pkgcli refresh force\""; fi
+    SCRIPT_TIMEOUT=1200 run_script busy-at-start busy-at-start.qml packagekit-backend
+    wait "$pkgcli_pid" || rc=$?
+    if [ "$rc" = 0 ]; then good "pkgcli refresh force succeeded"; else bad "pkgcli refresh force failed, code $rc (see $LOG_DIR/pkgcli-refresh-force.log)"; fi
+    expect_no_log "Emporium did not force a refresh of its own at its start" 'Refreshing the package lists, forced: true'
+    if [ "$(slow_sent)" -ge 1 ]; then good "the refresh of pkgcli downloaded the slow repomd.xml"; else bad "the slow repository was not refreshed during the run (see $LOG_DIR/slow-repo.log)"; fi
+    slow_repo_off
+    repos_put_back
+}
+
+# Criteria 6, 1 and 5: the switch of the non-free repositories, each
+# repository served in 35 s: turning one on makes PackageKit download its
+# lists. Once the four are on, the page refreshes the lists as F5 does, forced
+# (the last forced refresh was 10 minutes ago, more than the 5 minutes of F5),
+# and with the extra slow repository it lasts a minute: the second click
+# (off) comes during that refresh.
+scenario_group-slow() {
+    local before after
+    repos_keep
+    slow_repo_on
+    slow_nonfree_on
+    forced_refresh ago 600
+    slow_repo_mode slow 35
+    slow_mark
+    before=$(dnf5 repolist 2> /dev/null | sort)
+    SCRIPT_TIMEOUT=1500 run_script group-slow group-slow.qml packagekit-backend
+    after=$(dnf5 repolist 2> /dev/null | sort)
+    if [ "$before" = "$after" ]; then good "dnf5 repolist is the same before and after"; else bad "dnf5 repolist changed: $(echo "$after" | tr '\n' ' ')"; fi
+    expect_log "the page refreshed the lists, forced, once the four were on" 'Refreshing the package lists, forced: true'
+    if [ "$(slow_sent)" -ge 5 ]; then good "the repositories were downloaded slowly $(slow_sent) times"; else bad "the slow repositories were downloaded $(slow_sent) time(s), expected 5 at least: the four, then the refresh (see $LOG_DIR/slow-repo.log)"; fi
+    # Once packagekitd is idle: a switch that got no answer may still be done
+    for _ in $(seq 1 60); do
+        packagekitd_answers && break
+        sleep 2
+    done
+    after=$(dnf5 repolist 2> /dev/null | sort)
+    if [ "$before" = "$after" ]; then good "dnf5 repolist is still the same once packagekitd is idle"; else bad "dnf5 repolist changed once packagekitd was idle: $(echo "$after" | tr '\n' ' ')"; fi
+    slow_repo_off
+    repos_put_back
 }
 
 # --- The host of the VM scenarios ---------------------------------------------------
