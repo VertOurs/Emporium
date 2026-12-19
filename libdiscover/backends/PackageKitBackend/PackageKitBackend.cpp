@@ -11,6 +11,7 @@
 #include "InstalledMetainfo.h"
 #include "ForeignCatalogs.h"
 #include "PackageAliases.h"
+#include "PackageKitBusy.h"
 #include "AppPackageKitResource.h"
 #include "LocalFilePKResource.h"
 #include "PKResolveTransaction.h"
@@ -176,6 +177,7 @@ PackageKitBackend::PackageKitBackend(QObject *parent)
 
     connect(&m_details, &Delay::perform, this, &PackageKitBackend::performDetailsFetch);
     connect(&m_updateDetails, &Delay::perform, this, [this](const QSet<QString> &pkgids) {
+        if (PackageKitBusy::later(this, nullptr, [this, pkgids] { m_updateDetails.add(pkgids); })) return; // Emporium: see PackageKitBusy.h
         PackageKit::Transaction *t = PackageKit::Daemon::getUpdatesDetails(kSetToList(pkgids));
         connect(t,
                 &PackageKit::Transaction::updateDetail,
@@ -522,6 +524,7 @@ void PackageKitBackend::fetchUpdates()
     if (m_updater->isProgressing()) {
         return;
     }
+    if (PackageKitBusy::later(this, "getUpdates", [this] { fetchUpdates(); })) return; // Emporium: see PackageKitBusy.h
 
     PackageKit::Transaction *tUpdates = PackageKit::Daemon::getUpdates();
     connect(tUpdates, &PackageKit::Transaction::finished, this, &PackageKitBackend::getUpdatesFinished);
@@ -682,6 +685,7 @@ void PackageKitBackend::refreshCache(bool force)
     }
 
     if (!m_refresher) {
+        if (PackageKitBusy::later(this, "refresh", [this, force] { refreshCache(force); })) return; // Emporium: see PackageKitBusy.h
         acquireFetching(true);
         Q_EMIT m_updater->fetchingChanged();
         m_updater->clearDistroUpgrade();
@@ -691,6 +695,7 @@ void PackageKitBackend::refreshCache(bool force)
             refreshState().sync();
         }
         m_refresher = PackageKit::Daemon::refreshCache(force);
+        PackageKitBusy::refreshing(m_refresher); // Emporium: the other calls wait for its end, see PackageKitBusy.h
         // Limit the cache-age so that we actually download new caches if necessary
         m_refresher->setHints(globalHints() << QStringLiteral("cache-age=300" /* 5 minutes */));
 
@@ -1234,6 +1239,7 @@ void PackageKitBackend::fetchDetails(const QSet<QString> &pkgid)
 void PackageKitBackend::performDetailsFetch(const QSet<QString> &pkgids)
 {
     Q_ASSERT(!pkgids.isEmpty());
+    if (PackageKitBusy::later(this, nullptr, [this, pkgids] { performDetailsFetch(pkgids); })) return; // Emporium: see PackageKitBusy.h
     const auto ids = pkgids.values();
 
     PackageKit::Transaction *transaction = PackageKit::Daemon::getDetails(ids);

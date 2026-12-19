@@ -261,11 +261,21 @@ FormCard.FormCardPage {
 
     // A change that is refused (wrong password, dialog closed) leaves the
     // model as it was: nothing tells the page, except the message some
-    // backends send. Two minutes leave the time to type a password.
+    // backends send. Two minutes leave the time to type a password. While
+    // the lists are refreshed, packagekitd answers nothing and the change
+    // waits for the end of the refresh (PackageKitBusy.h, first-launch
+    // refresh lot): that time does not count.
     Timer {
         id: chainTimeout
         interval: 120000
-        onTriggered: page.endChain(false)
+        onTriggered: {
+            if (Discover.ResourcesModel.fetchingUpdatesProgress < 100) {
+                console.info("SoukSourcesPage: group", page.chainGroup, "waits for the end of the refresh of the lists");
+                chainTimeout.restart();
+                return;
+            }
+            page.endChain(false);
+        }
     }
 
     // --- Flathub: one switch (owner, 2026-12-12) --------------------------------

@@ -779,6 +779,7 @@ discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | ? i18ndcp(
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | Component.onCompleted: Qt.callLater(Discover.SourcesModel.showingNow)
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | Discover.ResourcesModel.currentApplicationBackend = modelData;
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | Discover.ResourcesModel.updateAction.trigger();
+discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | if (Discover.ResourcesModel.fetchingUpdatesProgress < 100) { #reason: the time-out of a group of repositories waits during a refresh of the lists (first-launch refresh lot): the same note as the other lines of the page, qmllint cannot resolve the singletons of org.kde.discover
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | Discover.SourcesModel.setData(Discover.SourcesModel.index(flathubSource.index, 0), Qt.Checked, Qt.CheckStateRole);
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | Discover.SourcesModel.setData(Discover.SourcesModel.index(flathubSource.index, 0), Qt.Checked, Qt.CheckStateRole);
 discover/qml/SoukSourcesPage.qml | Unqualified access [unqualified] | Discover.SourcesModel.setData(Discover.SourcesModel.index(source.index, 0), chainWanted ? Qt.Checked : Qt.Unchecked, Qt.CheckStateRole);

@@ -5,6 +5,7 @@
  */
 #include "PackageKitUpdater.h"
 #include "CancelOutcome.h"
+#include "PackageKitBusy.h"
 #include "ProgressPolicy.h"
 #include "PackageKitMessages.h"
 #include <AppStreamQt/release.h>
@@ -387,6 +388,7 @@ void PackageKitUpdater::checkFreeSpace()
 
 void PackageKitUpdater::setupTransaction(PackageKit::Transaction::TransactionFlags flags)
 {
+    if (PackageKitBusy::later(this, "setupTransaction", [this, flags] { setupTransaction(flags); })) return; // Emporium: see PackageKitBusy.h
     m_packagesModified.clear();
     if (m_toUpgrade.contains(m_upgrade) && m_upgrade->isDistroUpgrade()) {
         const QString &upgradeVersion = m_upgrade->getDistroUpgrade().version();
@@ -727,6 +729,7 @@ void PackageKitUpdater::cancel()
     if (m_transaction && CancelOutcome::cancellable(m_transaction)) { // Emporium (lot 13): never while polkit is asked, see CancelPolicy.h
         m_transaction->cancel();
     } else if (!m_transaction) { // Emporium (lot 13): a transaction that cannot be cancelled goes on
+        PackageKitBusy::forget(this); // Emporium: a call that waits for packagekitd, see PackageKitBusy.h
         setProgressing(false);
     }
 }
@@ -858,6 +861,7 @@ void PackageKitUpdater::fetchChangelog() const
         }
     }
     Q_ASSERT(!pkgids.isEmpty());
+    if (PackageKitBusy::later(const_cast<PackageKitUpdater *>(this), "changelog", [this] { fetchChangelog(); })) return; // Emporium: see PackageKitBusy.h
 
     PackageKit::Transaction *transaction = PackageKit::Daemon::getUpdatesDetails(pkgids);
     connect(transaction, &PackageKit::Transaction::updateDetail, this, &PackageKitUpdater::updateDetail);
