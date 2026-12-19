@@ -10,30 +10,42 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **VM acceptance tool: tuning 3 done (19 Dec., code in `1a7a055`,
-  `84ae260` and the commit after `7441845`); the first full run in the VM (18 Dec. evening) is not valid:
-  Plasma locked the screen 5 minutes after the start; details under "VM
-  acceptance tool", "First full run on the VM (18 Dec.)" below.** Branch
-  `claude/vm-acceptance`, from `origin/Main` at `c805c3c85` (17 Dec., pull
-  request 17, hygiene, merged), pull request 18 into `Main`, never merged
-  by an agent, no rebase, no force push. One command on the owner's
+- **VM acceptance tool: tuning 4 done (19 Dec., the commits after
+  `5a9b116`), from the second full run in the VM (19 Dec. 12:20 to 12:51,
+  `5a9b116`, snapshot `recette-base-3`): the screen stayed on, 5 scenarios
+  OK, 2 to judge, 3 KO because of Emporium and PackageKit ("Did not receive
+  a reply"), `updates-applet` KO because of the scenario; details under
+  "VM acceptance tool", "Second full run on the VM (19 Dec.)" below.**
+  Branch `claude/vm-acceptance`, from `origin/Main` at `c805c3c85` (17 Dec.,
+  pull request 17, hygiene, merged), pull request 18 into `Main`, never
+  merged by an agent, no rebase, no force push. One command on the owner's
   computer (NixOS, VirtualBox) runs the acceptance test of a version in the
   owner's Mageia 10 VM, in the real Plasma session with the real password
   window, and writes one HTML report. On the bench, its 11 scenarios pass
-  (`tools/check-real.sh --vm`, 19 Dec., tree of `84ae260`: 11 passed), and
+  (`tools/check-real.sh --vm`, 19 Dec., tree of `0e421e1`: 10 passed, and
+  `vm-lot14-buttons`, failed once with "Cannot launch KMines" as at tuning
+  3, passed alone), and
   the script itself passes against a fake VBoxManage
-  (`tools/tests/vm-acceptance-mock.sh`, a step of `tools/check.sh`: 25 runs
-  of the tool, 183 checks, since tuning 3).
-- Tuning 3 (19 Dec.), from the first full run: the screen of the VM kept on
-  and unlocked at every run (kwriteconfig6, read back, then `configure` and
-  `refreshStatus`; a failure stops the run); LockedHint read before every
-  scenario and every password (locked or unreadable: a stop, the password
-  never typed); every error message of Emporium makes the scenario KO and
-  marks the pictures taken with it open (`VmHost.qml`); `updates-applet`
-  searches rootcerts in the model and is not played while other updates
-  are pending (54 in `recette-base-2`); the colour scheme falls back to
-  BreezeLight with its error in `events.txt`; each crash goes to the
-  scenario of its time (`COREDUMP_TIMESTAMP`).
+  (`tools/tests/vm-acceptance-mock.sh`, a step of `tools/check.sh`: 29 runs
+  of the tool, 217 checks, since tuning 4).
+- Tuning 4 (19 Dec.), from the second full run, three defects of the tool:
+  `updates-applet` read rootcerts in the list of before the refresh that F5
+  starts, then pressed "Refresh" as "Update All" (now: it waits for the end
+  of the refresh, 5 s of the same state, and finds "Update All" by what it
+  is; a page that says "Up to date" while rootcerts is pending is a point
+  to judge with a picture); `group-nonfree` left `mageia-x86_64-tainted`
+  on for the next scenarios (now: the helper keeps the files of
+  `/etc/yum.repos.d` and the repositories on at the starting state, and
+  after every scenario puts them back when they differ: the scenario KO,
+  the run stopped when they cannot be put back; protocol 3); a line RESULT
+  of 2 601 characters was not read (now: `Verdict.qml` keeps it under 300
+  characters, and the host reads one of any length).
+- What the owner runs next (on NixOS, in the clone of Emporium, after `git
+  pull`), the short check of tuning 4: `bash tools/vm-acceptance.sh --branch
+  claude/vm-acceptance --snapshot recette-base-3 updates-applet
+  group-nonfree lot14-buttons`, then the archive to a session. In
+  `events.txt`: "repositories on at the start: …", and after each scenario
+  "repositories of dnf: … GUARD …".
 - **Known defect of Emporium, not fixed, the owner's choice of where to fix
   it is pending:** at the first start after more than an hour, Emporium
   refreshes the lists and shows the window "Problème de mises à jour"
@@ -56,16 +68,15 @@ proves it, or says "not verified".
   of the first calls goes to `events.txt`; a password under 8 characters
   is searched as a whole word; the sudoers file is `zz-recette`. Cause of
   100010001000: not known, the next run shows the raw output.
-- VM acceptance tool, what is left to the owner: the full run again,
-  after `git pull`: `bash tools/vm-acceptance.sh --branch
-  claude/vm-acceptance` (all the scenarios); `updates-applet` is played only
-  once the VM has no other update pending: `sudo dnf upgrade` in the VM, a
-  new snapshot taken with the screen unlocked, and `--snapshot <name>`
-  ("First full run on the VM (18 Dec.)", end). Then give the archive back
-  to a session, then read and merge pull request 18. The CI of the last
-  commit: the description of pull request 18. The checks of `Main` at
-  `c805c3c85` are green (`gh api …/commits/c805c3c85…/check-runs`, 17 Dec.
-  20:17 UTC: `test`, `real`, `sanitizers`, `coverage` success).
+- VM acceptance tool, what is left to the owner: the short check of tuning
+  4 above, then the full run again (`bash tools/vm-acceptance.sh --branch
+  claude/vm-acceptance --snapshot recette-base-3`), the archive to a
+  session, then read and merge pull request 18. After the merge, a small
+  lot of Emporium for "Did not receive a reply" (not in this pull request).
+  The CI of the last commit: the description of pull request 18. The
+  checks of `Main` at `c805c3c85` are green (`gh api
+  …/commits/c805c3c85…/check-runs`, 17 Dec. 20:17 UTC: `test`, `real`,
+  `sanitizers`, `coverage` success).
 - **Hygiene: last point done: 4, the last one; no point in progress.**
   Pull request 17. The civil name is in no tracked file any more (128
   files before, 0 after); `tools/check-copyright.sh`, the first step of
@@ -1363,6 +1374,314 @@ claude/vm-acceptance --snapshot recette-base-3`. Without a new snapshot:
 scenarios). Then give the archive back to a session. In `events.txt`: the
 line "screen kept on: …", "other pending updates at the start: N", and
 "colour scheme after pages-dark: …".
+
+### Second full run on the VM (19 Dec.)
+
+Facts given by the owner (19 Dec.; not checked again by this session, which
+cannot reach the VM):
+
+- Run of 19 Dec. 2026, 12:20 to 12:51 (Paris time), the tool of `5a9b116`,
+  `--branch claude/vm-acceptance --snapshot recette-base-3`.
+  `recette-base-3` is `recette-base-2` plus `sudo dnf upgrade --refresh`, a
+  restart and Emporium built again, taken with the screen unlocked. Tuning 3
+  works: "screen kept on … LockedHint: no", "other pending updates at the
+  start: 0", the error windows of Emporium are seen and counted, the colour
+  scheme comes back to BreezeLight, no crash.
+- Verdicts: `password-install-remove`, `password-cancel`,
+  `maximized-remove`, `flathub-scope`, `lot14-add-beta` OK;
+  `lot14-buttons` and `lot14-source-menu` JUGER (good pictures, judged by
+  the coordinator); `pages-light`, `pages-dark`, `group-nonfree` KO because
+  of Emporium and PackageKit ("Did not receive a reply": packagekitd stops
+  answering while it downloads lists; to be fixed in a small lot of
+  Emporium after this pull request is merged, not here); `updates-applet`
+  KO because of the scenario (fact 1).
+- Fact 1, a race in `updates-applet`. Its log: "2.5 F5: sent", "Refreshing
+  the package lists, forced: false", "2.7 the update of rootcerts is listed
+  (after 0.3 s)", "ok: after F5 the model of the Updates page holds
+  rootcerts: page state "has-updates", 1 update(s) in it, 1 known", "4.9
+  pressing "Rafraîchir"", "Refreshing the package lists, forced: false",
+  "64.9 NOT the update started (after 60.0 s)". The picture
+  `02-updates-listed` (between 2.7 and 4.9 s) shows the page "À jour" with
+  only "Rafraîchir"; `03`, 60 s later, rootcerts and "Tout mettre à jour".
+  The scenario read rootcerts in the list of before the refresh started by
+  F5, which then emptied it, and pressed `page.actions[0]`, by then
+  "Rafraîchir" (`SoukUpdatesPage.qml`: only the states "fetching" and
+  "has-updates" put `updateAction` first).
+- Fact 2, `group-nonfree` left the repositories changed: only
+  `mageia-x86_64-tainted` was turned on ("group nonfree stopped before the
+  end, 1 of 4 changed"), the scenario could not put it back, and the
+  scenarios after it ran with it on: the pictures of `lot14-buttons`
+  (12:47) show "Mises à jour (35)" while dnf counted 0 other update at the
+  start (likely cause, not verified: the versions of Tainted).
+- Fact 3, `pages-light`: the report said "le scénario ne dit pas PASS :
+  aucune ligne RESULT" while the log ends with "qml: vm: RESULT: FAIL (11
+  of 17 checks): …", a line of 2 601 characters (11 error messages copied
+  whole).
+
+Sources read by this session (19 Dec.), to know how they behave; nothing is
+copied:
+
+- Fact 3: `PROTOCOL_LINE` of `tools/vm-acceptance.sh` (`5a9b116`) took at
+  most 2 000 characters after the verb (`(.{1,2000})$`): the line of 2 601
+  did not match, so `RESULT_LINE` stayed empty. `tools/qml-log.sh` and the
+  poll of the helper were not the cause (the poll passes up to 1 MiB, whole
+  lines).
+- PackageKit 1.3.5, the source package of Mageia 10
+  (`packagekit-1.3.5-1.1.mga10.src.rpm`, `SRPMS/core/updates` of the
+  mirror, unpacked with `rpm2archive`; its two patches,
+  `PackageKit-alias-dnf-to-dnf5.patch` and `CVE-2026-10294.patch`, touch
+  `src/pk-backend.c` and `src/pk-transaction.c` only):
+  `backends/dnf5/dnf5-backend-thread.cpp`, role `REPO_ENABLE`: for the
+  repository asked, `repo->enable()` or `disable()`, then
+  `libdnf5::ConfigParser` reads `repo->get_repo_file_path()`, sets
+  `enabled` to `1` or `0` in the section of the repository and writes the
+  whole file back; "Repo already in state" when nothing is to change.
+  `src/pk-scheduler.c`, `pk_scheduler_get_array()` (the method
+  `GetTransactionList` of `pk-engine.c`): the transactions in the state
+  "ready" or "running".
+- dnf5 5.4.0.0 on the bench: `dnf --dump-main-config`: `reposdir =
+  /etc/yum.repos.d,/etc/distro.repos.d,/usr/share/dnf5/repos.d`; the files
+  of Mageia 10 are in `/etc/yum.repos.d` (`rpm -qf`: `mageia-repos-10-2`),
+  `/etc/distro.repos.d` does not exist and `/usr/share/dnf5/repos.d` is
+  empty; `dnf -q repolist --enabled --json` writes one object per
+  repository with its `"id"`. systemd 258: `busctl --auto-start=BOOL`.
+- Emporium (the same in KDE `v6.5.6`, `git show v6.5.6:…`):
+  `PackageKitBackend::refreshCache()` emits `fetchingChanged` of the
+  updater before `m_refresher` exists, and `PackageKitUpdater::isFetchingUpdates()`
+  is `refresher() != nullptr`: `ResourcesUpdatesModel.isFetching` does not
+  turn true for that refresh, so the Updates page does not say "fetching"
+  then (read in the source; seen on the bench below: "has-updates" with
+  the list of before, then "now-uptodate", then "has-updates").
+  `Discover.ResourcesModel` has no property `isFetching` (the example of
+  the brief): it has `fetchingUpdatesProgress`, 100 when no backend
+  fetches (`PackageKitBackend::fetchingUpdatesProgress()`: 100 without a
+  refresher, else its percentage).
+
+What changed (tuning 4; files of `tools/` and `tools/tests/` only, nothing
+of the program; protocol 3 between the host and the helper):
+
+1. `updates-applet` (`tools/tests/vm/updates-applet.qml`). After F5: a sign
+   of the refresh first (`fetchingUpdatesProgress` under 100, or the page
+   "fetching" or "progressing"), 20 s at most (none: said, and the end is
+   waited for all the same); then the end: nothing fetching
+   (`fetchingUpdatesProgress` 100), no task (`TransactionModel.count` 0),
+   the page "has-updates", `readyToUpdate`, rootcerts in the model, all of
+   it for 5 s without a change, 300 s at most. Each change of what the page
+   shows is a line "now: page state …, N update(s) in the model, fetching
+   (P %) or nothing fetching, N task(s)". "Update All" is found by what it
+   is, the action of the page whose icon is `update-none` and that has
+   `hasErrors` (`SoukUpdatesPage.qml`), not by its place; everything is
+   read again after the picture, right before the press; missing, disabled
+   or the page in another state: a failed check that names the state and
+   the actions, and the end. When the page says that nothing is to update
+   while rootcerts is pending (states `now-uptodate`, `uptodate`,
+   `medium`, `low`, `unknown`): a picture `updates-said-uptodate` and a
+   line JUDGE with the states and the times, no failure; nothing of
+   Emporium is changed.
+2. The repositories of dnf, a guard for every scenario. The helper:
+   `state` keeps a copy of `/etc/yum.repos.d/*.repo`, their sums and the
+   list of the repositories on (`build-vm-acceptance/repos-start`), and
+   says "repositories on at the start: N (…)"; a new command `repos check`,
+   run by the host after `after` of every scenario (and after a scenario
+   stopped before Emporium started): waits until PackageKit runs no
+   transaction (`busctl --system --auto-start=no call … GetTransactionList`,
+   60 s at most; a daemon that does not run is not started), compares the
+   repositories on and the sums of the files with those of the start, and
+   when they differ stops packagekit (`sudo -n systemctl stop`), puts the
+   files of the start back (`sudo -n cp --preserve=mode,timestamps`; a
+   `.repo` file added since is removed), and compares again. Its last line:
+   `GUARD same`, `files-restored` (files rewritten, the same repositories
+   on), `restored`, `not-restored` or `unknown`. The host: a line of
+   `host-checks.txt` ("ok: the repositories of dnf on at the end are those
+   of the start", or after the files were put back), each line of the
+   helper in `events.txt`; `restored`: the scenario KO, "les dépôts de dnf
+   actifs à la fin du scénario ne sont pas ceux du départ (actifs à la fin
+   et pas au départ : …) : l'outil a remis les fichiers .repo du départ, les
+   dépôts actifs sont de nouveau ceux du départ (vérifié)", and the next
+   scenario runs; `not-restored`: KO, and the run stops after this
+   scenario (French in the report, the next ones "non joué"); `unknown`
+   (nothing kept, dnf failed, or no line GUARD): KO with its reason, the
+   run goes on. The report shows what the VM said ("Les dépôts de dnf après
+   le scénario") when it was not `same`.
+3. The line RESULT. `tools/tests/real/Verdict.qml` (shared by the scenarios
+   of `tools/tests/real/` and `tools/tests/vm/`): "RESULT: FAIL (n of m
+   checks): " then the first failures, each cut to 80 characters, up to
+   200 characters, then "and N more (lines MISMATCH)"; each failure stays
+   whole on its line "MISMATCH:". The host reads a line that starts with
+   "qml: vm: RESULT: " whatever its length (its first 300 characters,
+   without the control characters); `PROTOCOL_LINE` no longer has RESULT.
+4. `tools/tests/vm-acceptance-mock.sh`: 29 runs of the tool (25 before),
+   217 checks. New: in the full run, `repos check` after each of the two
+   scenarios, the repositories of the start in `events.txt`, the check of
+   the host, nothing in the report; `updates-applet` not started (other
+   updates) still checked; `group-nonfree` that leaves
+   `mageia-x86_64-tainted` on, put back (KO with the repository named, what
+   the VM said in the report and in `events.txt`, the check of the host
+   after, `lot14-buttons` run after it and not KO); still on once put back
+   (stopped after `group-nonfree`, `lot14-buttons` never started, French in
+   the report); an answer of the guard with no line GUARD that the host
+   knows (KO, the run goes on); a line RESULT of 2 876 characters (read,
+   "le scénario ne dit pas PASS : FAIL (11 of 17 checks): …" in the report,
+   never "aucune ligne RESULT"). The fake speaks protocol 3.
+5. `CHANGELOG.md`: the second full run, what it found and what the tool
+   does now; still "No valid full run in a VM yet".
+
+Decisions made alone (the session works without anyone to ask):
+
+- The reference of the guard is the start of the run (the stage of the
+  starting state), not the start of each scenario: no scenario may leave
+  the repositories changed, and a change is found right after the scenario
+  that made it.
+- Files rewritten with the same repositories on (`files-restored`) are put
+  back and said, not KO: the scenarios that follow run with the same
+  repositories (on the bench, PackageKit changed only the line `enabled`
+  of the file, below). Other repositories on: KO even when put back, the
+  verdict of the brief. Still not as at the start: the run stops, as a
+  locked screen does: the next verdicts would say nothing. Not comparable
+  (`unknown`): KO, but the run goes on: nothing shows that the
+  repositories changed.
+- The guard waits for PackageKit to be idle before it compares: a
+  `RepoEnable` still at work when Emporium was stopped would write after the
+  check. packagekit is stopped only when files are put back, so the other
+  scenarios keep their timing.
+- `Verdict.qml` is shortened for every scenario, not only those of the VM:
+  the line RESULT is a summary, every failure is on its line MISMATCH, and
+  `tools/check-real.sh` prints both. A RESULT line under 300 characters
+  passes the host of every version.
+- `updates-applet` waits for `fetchingUpdatesProgress`, not for
+  `isFetching` (not a property of `ResourcesModel`), and for 5 s of the
+  same state: the page itself does not say "fetching" during that refresh.
+  The page that says "Up to date" while rootcerts is pending is a point to
+  judge with a picture, as the brief asks, and the picture is taken at once
+  (it may show the next state: the times are in the line JUDGE).
+
+Checked in this session (19 Dec.; session's machine, then the bench):
+
+- The bench: the image `mageia:10`, digest `sha256:384eb924d1ee…` (`docker
+  pull public.ecr.aws/docker/library/mageia:10`), `--network host`, the
+  certificate of the session's proxy, `proxy=` in `dnf.conf`, `baseurl=`
+  to `distrib-coffee.ipsl.jussieu.fr`; `tools/ci-setup.sh imagemagick sudo
+  kmines` (code 0), `git fetch origin tag v6.5.6`, a sudoers file for `ci`
+  (for the helper only). `rpm -q`: dnf5 5.4.0.0, systemd 258.7-2.mga10,
+  sudo 1.9.17p1-2.1.mga10, kmines 25.12.1-1.mga10.
+- `tools/check.sh` (user `ci`, `EMPORIUM_LOCALE=en_US.UTF-8`) on the
+  unchanged `5a9b116`: "All checks passed" (the build).
+- `tools/tests/vm-acceptance-mock.sh` on the tree of this lot: "all cases
+  passed", 217 checks. The same test against the script of `5a9b116` (a
+  worktree, the new test copied into it, the fake answering protocol 2):
+  code 1, 14 failures, all in the new checks; the old cases pass.
+- `shellcheck` 0.11.0 (`shellcheck-py==0.11.0.1`, in a virtualenv):
+  `shellcheck -x tools/vm-acceptance.sh tools/vm-acceptance-guest.sh
+  tools/tests/vm-acceptance-mock.sh` and `shellcheck tools/*.sh
+  tools/tests/*.sh`: code 0; without `-x`: code 1, only SC1091 (info) on
+  `source "$ROOT/tools/qml-log.sh"`, as before.
+- `tools/check.sh --no-build --update-qmllint-baseline`, then `tools/check.sh
+  --no-build` (user `ci`) on the tree of `0e421e1` (no file of the program
+  changes, so the build of `5a9b116` is the same): "All checks passed": the
+  fake VBoxManage "all cases passed"; "qmllint OK: 87 files, 1364 notes,
+  none new" (8 new notes of `updates-applet.qml` and one gone, accepted
+  with the reason of the other VM scenarios: the types of
+  `org.kde.discover` and the page come from the running program); 17 unit
+  tests; 35 keyboard paths; identity. `tools/check-copyright.sh`:
+  "Copyright lines: OK". The same, "All checks passed", on the tree of the
+  commit after `0e421e1` (this text, and the comments of the test that say
+  the length of its line RESULT, 2 876 characters).
+- `tools/check-real.sh vm-updates-applet` (root, user `ci`, the build of
+  `5a9b116`), on the tree of this lot: "1 passed", RESULT PASS (8 checks),
+  47 s. Its log shows the race of the VM, shorter: "1.2 F5: sent", "1.5 now:
+  page state "has-updates", 1 update(s) in the model, fetching (1 %)" (the
+  list of before), "3.0 now: page state "now-uptodate", 0 update(s) in the
+  model, nothing fetching" (the picture `updates-said-uptodate` and the
+  line JUDGE, 379 characters), "3.2 now: page state "has-updates", 1
+  update(s)", "8.5 the refresh is over and the update of rootcerts is
+  listed, 5 s without a change (after 7.0 s)", then "the action "Update
+  All" is among the actions of the page (icon "update-none"): page state
+  "has-updates", actions: "Update All" (update-none), "Refresh"
+  (view-refresh)", "pressing "Update All"", the update, "dnf has no update
+  of rootcerts pending any more: yes".
+- The scenario of `5a9b116` on the same bench, twice (put back after): PASS
+  both times, but "1.5 the update of rootcerts is listed (after 0.3 s)",
+  then "2.4 pressing "Update All"": it pressed during the refresh started
+  by F5 (which ends at about 3 s, above), while the page still showed the
+  list of before. The race is there on the bench, but there the list is
+  empty for about 0.2 s only, at 3.0 s, after the press; in the VM it was
+  still empty at 4.9 s, when the press came. So no test of the bench fails
+  on it before the fix; only the next run in the VM shows the fix at work.
+- `Verdict.qml` alone, with the program `qml` of Qt 6.10 (offscreen, as
+  `ci`, a script of the bench that is not committed): 6 checks that pass
+  and 11 failures of 250 characters each, as `pages-light` in the VM: code
+  1, 11 lines MISMATCH whole, and "qml: vm: RESULT: FAIL (11 of 17 checks):
+  Emporium showed an error: Update Issue: Did not receive a reply. Possible
+  cause…; Emporium showed an error: …; and 9 more (lines MISMATCH)", 236
+  characters.
+- The guard with the real helper and the real PackageKit (as `ci`, `sudo`,
+  the system bus and polkitd of `tools/check-real.sh`; a script of the bench
+  that is not committed):
+  1. `state`: "repositories on at the start: 2 (mageia-x86_64 updates-x86_64
+     )", "repository files kept: 9 of /etc/yum.repos.d".
+  2. `repos check`, nothing changed: "PackageKit: no transaction (after 0
+     s)", "GUARD same".
+  3. `pkgcli repo-enable mageia-x86_64-tainted` as root (the role
+     RepoEnable, as Emporium asks it): "Repository 'mageia-x86_64-tainted'
+     enabled"; `diff` of `mageia-tainted-x86_64.repo`: only line 9,
+     `enabled=0` to `enabled=1` (the file of the repository, as read in the
+     source); dnf then has 3 repositories on.
+  4. `repos check`: "on now, off at the start: mageia-x86_64-tainted",
+     "files not as at the start: mageia-tainted-x86_64.repo", "put back:
+     /etc/yum.repos.d/mageia-tainted-x86_64.repo, as at the start", then
+     "repositories on: 2 (at the start: 2)", "GUARD restored"; `cmp`: the
+     file is the one of the start byte for byte; dnf has 2 repositories on.
+  5. A comment added to `mageia-x86_64.repo`: "GUARD files-restored".
+  6. `[mageia-x86_64-tainted] enabled=1` in
+     `/etc/dnf/repos.override.d/99-trial.repo` (the files unchanged): "GUARD
+     not-restored"; once removed: "GUARD same".
+  7. `build-vm-acceptance/repos-start` moved away: "GUARD unknown".
+  In the container there is no systemd: `systemctl stop packagekit` fails
+  there, silently (the VM has it).
+- `tools/check-real.sh --vm` (root, user `ci`, the build of `5a9b116`) on
+  the tree of `0e421e1`: "Scenarios on the real backends: 10 passed, 1 failed". The failure:
+  `vm-lot14-buttons`, "Emporium showed an error: Update Issue: Cannot launch
+  KMines" and ""Launch" starts KMines: no" (the log has
+  ""applications.menu" not found in QList()" right before), the
+  intermittent failure of the bench already found at tuning 3; its line
+  RESULT, in the new form: "RESULT: FAIL (2 of 25 checks): Emporium showed
+  an error: Update Issue: Cannot launch KMines; "Launch" starts KMines: no".
+  Then `tools/check-real.sh vm-lot14-buttons` alone: "1 passed", RESULT
+  PASS (24 checks). `vm-group-nonfree` (45 s) and `vm-updates-applet` (46 s)
+  passed in the full run.
+- Not verified, only the next run in the VM will show it: the refresh of
+  the VM seen by `updates-applet` (its "now:" lines, the wait of 5 s, the
+  picture `updates-said-uptodate` and its line JUDGE); the guard in the VM
+  (`sudo -n systemctl stop packagekit`, `sudo -n cp`, `dnf repolist
+  --json` of the dnf5 of the VM after its upgrade, which version was not
+  read); the files of the start put back after a real `group-nonfree`
+  stopped half way; a RESULT line of the VM read by the host.
+
+Found, not fixed:
+
+- The Updates page says "Up to date" during the refresh that F5 starts
+  while an update is pending (bench: state "now-uptodate", 0 update, about
+  0.2 s; VM: the picture `02-updates-listed`, taken between 2.7 and 4.9 s,
+  for how long is not known): the order of
+  `fetchingChanged` and `m_refresher` in
+  `PackageKitBackend::refreshCache()`, the same in KDE v6.5.6 (read, not
+  seen at run time). A point to judge in the report; nothing of Emporium
+  changed (brief).
+- "Did not receive a reply" (`pages-light`, `pages-dark`, `group-nonfree`
+  of the second full run): a small lot of Emporium after the merge of pull
+  request 18 (brief); not touched, its windows are not hidden.
+- Why `group-nonfree` stopped after one repository of four in the VM was
+  not searched (likely the same "Did not receive a reply": not verified).
+- The guard puts back whatever changed `/etc/yum.repos.d` during a
+  scenario, a change made by hand in the VM included.
+
+What the owner runs next (on NixOS, in the clone of Emporium, after `git
+pull`), the short check: `bash tools/vm-acceptance.sh --branch
+claude/vm-acceptance --snapshot recette-base-3 updates-applet group-nonfree
+lot14-buttons`, then the archive to a session. In `events.txt`:
+"repositories on at the start: N (…)"; after each scenario
+"repositories of dnf: …" and its line GUARD; in the log of `updates-applet`
+the lines "now: page state …". Then the full run with the same snapshot.
 
 ## Hygiene (VertOurs)
 

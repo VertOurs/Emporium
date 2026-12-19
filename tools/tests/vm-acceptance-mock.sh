@@ -27,7 +27,7 @@
 # error in events.txt); the repositories of dnf left changed by a scenario
 # and put back (KO, the next scenario runs), still changed once put back (KO,
 # the run stops), or an answer of the guard that is not one line GUARD (KO);
-# a line RESULT of 2601 characters (read, its start in the report); the
+# a line RESULT of 2876 characters (read, its start in the report); the
 # refusals (VM running,
 # password file readable by others, AZERTY keyboard with a password that
 # moves on it, a failed build); Ctrl-C during a scenario. Each case checks
@@ -228,7 +228,7 @@ case $1 in
             if [ "${MOCK_LEAK:-0}" = word ]; then printf '%s\n' "3|qml: vm: a longer word of the log: un${MOCK_PASSWORD}ed"; fi
             if [ "${MOCK_HANG:-0}" = 1 ]; then printf '%s\n' "99|never"; fi
             if [ "${MOCK_RESULT:-}" = long ]; then
-                # The second full run (19 Dec.): 11 error messages copied whole, 2601 characters
+                # Longer than the 2000 characters PROTOCOL_LINE took (2876; on the second full run, 19 Dec., 2601)
                 printf '3|qml: vm: RESULT: FAIL (11 of 17 checks): Emporium showed an error: Update Issue: Did not receive a reply'
                 printf '; Emporium showed an error: Update Issue: Did not receive a reply. Possible causes include: the remote application did not send a reply, the message bus security policy blocked the reply, the reply timeout expired, or the network connection was broken.%.0s' $(seq 1 11)
                 printf '\n'
@@ -709,7 +709,7 @@ else
     fail "not KO for an unreadable guard (code $RC)"
 fi
 
-echo "==> A line RESULT of 2601 characters"
+echo "==> A line RESULT of 2876 characters"
 run result-long MOCK_RESULT=long -- pages-light
 common
 report=$(report_of)
