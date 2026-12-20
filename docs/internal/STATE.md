@@ -325,7 +325,7 @@ VM acceptance tool, the README.
   20: the result depends on the speed of the runner. It also passed on
   `Main` at `e979e44d4` (the push of the merge of pull request 20, `gh api
   repos/VertOurs/Emporium/commits/e979e44d4…/check-runs`, read on 20 Dec.
-  11:35 UTC: `sanitizers`, `real`, `coverage` and `test` success, 09:16
+  11:22 UTC: `sanitizers`, `real`, `coverage` and `test` success, 09:16
   UTC).
 - Cause read in the code, then seen on the bench (point 1): `discover/qml/SoukSourcesPage.qml`,
   `Timer` `chainTimeout` (`interval: 120000`), restarted when the change
