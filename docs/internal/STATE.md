@@ -10,6 +10,27 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
+- **README lot: last point done: 3, the last one; no point in
+  progress.** Branch `claude/readme-v1`, from `origin/Main` at
+  `796a34f0a` (19 Dec., pull request 19, the first-launch refresh lot,
+  merged: "fix: keep Emporium usable while PackageKit refreshes its lists
+  (#19)"), pull request 20 into `Main`, "docs: show real screenshots from
+  a Mageia 10 VM in the README", never merged by an agent, no rebase, no
+  force push. The owner's decision of 15 Dec.: before V1, a finished
+  README with real screenshots of the owner's Mageia 10 VM instead of the
+  pictures of the bench. Points: 1, the start; 2, the screenshots (read
+  from the branch `readme-captures`, cropped, made lighter, under
+  `docs/screenshots/readme/`); 3, the text of the README. Details and
+  proofs: "README lot" below.
+- README lot, what is left to the owner: "README acceptance test" below
+  (look at the README of the branch on github.com; no VM), then read and
+  merge pull request 20. After the merge, the branch `readme-captures`
+  can be deleted (this lot only read it). Kept aside: the two pictures of
+  the About page (person names other than VertOurs). "Found, not fixed":
+  "End of the README lot" below, among them the red `test` of `Main`
+  (job `sanitizers`, scenarios `preferred-source` and `group-slow`). The
+  CI of the last commit: the description of pull request 20.
+
 - **First-launch refresh lot: last point done: 3, the last one; no point
   in progress.** Branch `claude/first-launch-refresh`, from `origin/Main`
   at `310d99f07` (19 Dec., pull request 18, the VM acceptance tool,
@@ -240,6 +261,285 @@ proves it, or says "not verified".
   scenarios since lot 13), `tools/check-cpp.sh` after a change of C++, and, as the CI
   does, `tools/check.sh --sanitizers` and `--coverage` (`CONTRIBUTING.md`,
   "Checks before a pull request").
+
+## README lot
+
+The owner's decision of 15 Dec.: before V1, a finished README, with real
+screenshots taken in the owner's Mageia 10 VM instead of the pictures of
+the bench (test backend of Discover, fake "Dummy" applications). The
+owner's rule: a lot starts only once the previous one is merged. Scope:
+the README, its pictures, and the lines of STATE, `ROADMAP.md` and
+`CHANGELOG.md` that say so. Out of scope: the code, the pictures of the
+bench (`docs/screenshots/*.png`), the 8 pictures `tasks-*`, the version,
+the logo, a translation of the README.
+
+### Guards at the start (19 Dec., 20:49 UTC)
+
+- `git fetch origin`, then `gh api
+  "repos/VertOurs/Emporium/pulls?state=open&base=Main&per_page=100"`: an
+  empty list, no pull request open into `Main`.
+- `git ls-tree -r --name-only origin/readme-captures`: the branch is
+  `origin/Main` at `796a34f0a` plus one commit, `004baca56`
+  ("readme-captures", VertOurs, 19 Dec. 2026 21:46 +0100), which adds 11
+  PNG files at the root: `01-explore-{light,dark}.png`,
+  `02-application-{light,dark}.png`, `03-installed-{light,dark}.png`,
+  `03-updates-listed.png`, `04-sources-{light,dark}.png`,
+  `05-about-{light,dark}.png` (`git show --stat origin/readme-captures`).
+  The other PNG files of that tree are the ones of `Main`.
+- `gh api repos/VertOurs/Emporium/commits/796a34f0a…/check-runs`: `lint`
+  and the three `Analyze` success; `check`, `coverage` and `sanitizers`
+  in progress; no `test` yet (the push of the merge was at 20:40 UTC).
+  Read again at the end of the lot: "End of the README lot" below.
+
+### Point 1 of the README lot: the start
+
+Branch `claude/readme-v1` from `origin/Main` at `796a34f0a`; this section
+and the "Reprise" block; pull request 20 into `Main`
+(`gh api repos/VertOurs/Emporium/pulls/20`: created 19 Dec. 21:07 UTC).
+
+Bench of the lot: the image `public.ecr.aws/docker/library/mageia:10`,
+digest `sha256:384eb924d1ee…` (`docker pull`, `docker images
+--digests`), `docker run --network host`, the certificate of the
+session's proxy in `/etc/pki/ca-trust/source/anchors`, `proxy=` in
+`/etc/dnf/dnf.conf`, the `baseurl=` of `/etc/yum.repos.d/*.repo` on
+`https://distrib-coffee.ipsl.jussieu.fr/pub/linux/Mageia/`, the tree
+copied with `tar`, then `tools/ci-setup.sh imagemagick optipng` (exit
+code 0; `rpm -q`: imagemagick-7.1.2.32-1.mga10, optipng-7.9.1-1.mga10).
+`runuser -u ci -- env HOME=/home/ci EMPORIUM_LOCALE=en_US.UTF-8
+tools/check.sh` on the tree of the first commit: "All checks passed"
+(copyright lines, VM tool against the fake VBoxManage, build, qmllint 92
+files and no new note, 18 unit tests, the headless starts, 35 keyboard
+paths, the modified upstream files listed, the identity).
+
+### Point 2 of the README lot: the screenshots
+
+What the branch `readme-captures` holds (`004baca56`, owner, 19 Dec. 2026
+21:46 +0100): 11 pictures of the whole screen of the VM, taken by
+`tools/vm-acceptance.sh`, scenarios `pages-light`, `pages-dark` (names
+written by `tools/tests/vm/VmPages.qml`) and `updates-applet`
+(`updates-listed`). Read with `git show
+origin/readme-captures:<name> > file`; the branch is neither merged nor
+changed.
+
+- Size: 1720 x 1283 pixels each (`identify`), not 1920 x 1080 as the brief
+  of the lot said. The clock of the panel says 21:29 to 21:33,
+  19/12/2026.
+- Looked at, one by one (the 11 pictures, 19 Dec.): each shows the desktop
+  of the VM (wallpaper of Mageia, the icons "Corbeille" and "Rejoignez la
+  communauté", the panel with "Défaut", the launchers, Emporium and the
+  tray) and the window of Emporium, in French; no other window, no
+  notification, no account name, no address. Person names inside
+  Emporium: "VertOurs" on the About page, and, on the same page, under
+  "Remerciements", the two authors of KDE Discover that Emporium credits
+  (Aleix Pol Gonzalez, Nate Graham).
+- Kept: `explore`, `application` (KMines), `installed` and `sources`, in
+  light and dark, and `updates-listed` (light only: the scenario has no
+  dark run). Left aside: `05-about-light.png` and `05-about-dark.png`. The
+  README does not need the About page, and these two pictures show the
+  names of two persons other than VertOurs (the credits of KDE Discover);
+  the brief allows no other person name in the pictures.
+- The window: the same place on the 11 pictures. Measured on the pixels
+  (`convert FILE -format "%[pixel:p{x,y}]" info:`): the outline of the
+  window is at x = 391 and x = 1328 (row 600), y = 255 and y = 986 (column
+  700), the desktop just outside (x = 390, 1329; y = 254, 987); the same
+  values on every picture. Crop: `938x732+391+255`, the title bar and the
+  outline included. The window is not maximised; its corners are the
+  rounded ones of Breeze, so each corner keeps 2 or 3 pixels of the
+  desktop (looked at, enlarged 8 times). No scaling; 938 pixels wide, the
+  two pictures of a page the same size.
+- Made lighter in the container: `convert RAW -crop 938x732+391+255
+  +repage -strip OUT`, then `optipng -quiet -o7 -strip all OUT`
+  (optipng from `dnf install optipng`; oxipng is not in Mageia 10:
+  `core/release` and `core/updates` of the mirror list no such package).
+  Without loss: `magick compare -metric AE` between the plain crop of the
+  original and the result: 0 pixels differ, on the 9 pictures. The PNG
+  files keep only `IHDR`, `IDAT` and `IEND` (read with a few lines of
+  Python).
+- Result, in `docs/screenshots/readme/`: `explore-light.png` 84 246 bytes,
+  `explore-dark.png` 84 614, `application-light.png` 49 556,
+  `application-dark.png` 46 580, `installed-light.png` 61 594,
+  `installed-dark.png` 61 342, `sources-light.png` 57 267,
+  `sources-dark.png` 56 511, `updates-light.png` (from
+  `03-updates-listed.png`) 24 291; 526 001 bytes in all, the largest
+  84 614 (aim: under 400 KB each).
+- `tools/check.sh --screenshots` writes `docs/screenshots/<page>-<light|
+  dark>.png` only (`tools/screenshots.qml`, `directory`), removes
+  `docs/screenshots/.part-*.png` and lists `docs/screenshots/*-light.png`:
+  nothing reaches a sub-folder. `tools/screenshot-report.sh` did:
+  `git ls-tree -r` and `find` are recursive, so the pictures of the README
+  would have been listed as "new" in the report of this pull request.
+  Fixed, the simplest way: `git ls-tree` without `-r` on
+  `docs/screenshots/`, and `find -maxdepth 1`. Proof, in the container,
+  with the 9 pictures in place and the pictures of the bench as committed:
+  the script of `origin/Main` (`git show
+  origin/Main:tools/screenshot-report.sh`) says "0 changed, 9 new, 0
+  removed, 55 unchanged" and lists `readme/*.png` as new; the fixed one
+  says "0 changed, 0 new, 0 removed, 55 unchanged".
+- `runuser -u ci -- env HOME=/home/ci EMPORIUM_LOCALE=en_US.UTF-8
+  tools/check.sh --screenshots` in the container, with the 9 pictures in
+  place: "All checks passed" (35 keyboard paths, the screenshots in light
+  and dark). After it, `sha256sum docs/screenshots/readme/*.png` is the
+  same as before and their time is still the one of the copy: the run did
+  not touch them. The pictures of the bench rendered by that run all
+  differ from `Main` (the fixed report: 54 changed, 1 unchanged): this
+  container has no `plasma-integration` (`rpm -q`), so the font is not the
+  one of Plasma (`docs/screenshots/README.md`); they were put back with
+  `git checkout` and none is committed. The report of the job `check` of
+  the CI, which installs `plasma-integration`, is the reference for them.
+- REUSE: `docs/screenshots/**.png` of `REUSE.toml` already covered them;
+  a block of their own now says where they come from (same licence and
+  copyright line). `reuse lint-file` (reuse 6.3.0, the version of
+  `.github/requirements-ci.txt`) on the files added since `v6.5.6`: exit
+  code 0.
+- `docs/screenshots/README.md`: one paragraph on `readme/`.
+
+### Point 3 of the README lot: the text of the README
+
+In English (rule 20). What changed, and what each line rests on:
+
+- The pictures: `docs/screenshots/readme/explore-light.png` at the top;
+  "More screenshots": the page of KMines, Installed, Sources and Updates,
+  then the four pages in Breeze Dark (every picture of `readme/` is
+  used). Each has an alternative text that says what it shows, read from
+  the picture itself.
+- The sentence on the pictures of the bench becomes: taken in December
+  2026 (the date of `004baca56` and the clock of the panel) in a Mageia 10
+  VM (Plasma 6.5.5: "VM acceptance tool" below; no Flathub: the Sources
+  pictures, Flathub off), by `tools/vm-acceptance.sh`, cropped on the
+  window.
+- Status: unofficial, not released, no RPM package; announced and open to
+  testers at the end of V2 (`ROADMAP.md`, "Visibilité du projet", owner's
+  choice of 15 Dec.); built and checked in a `mageia:10` container (the
+  CI, `.github/workflows/ci.yml`); tested by the owner in a Mageia 10 VM
+  with `tools/vm-acceptance.sh` (the pictures of this lot come from it).
+- "Features", each line read in `CHANGELOG.md` `[Unreleased]` and in the
+  code of `origin/Main`:
+  - one page per application, source button with a menu, Flatpak
+    preferred by default, Preferences change it: CHANGELOG "Fixed" (one
+    entry per application; the button of the source and its menu),
+    `PreferredDuplicate.h` ("Flatpak by default in Emporium"),
+    `SoukPreferencesPage.qml` (the section "general" of
+    `SoukSourcesPage.qml`, with "Preferred Source");
+  - the page of an application (tinted banner, buttons at its right,
+    tiles, formatted description): CHANGELOG "Changed", lot 14;
+  - Installed as a list or tiles, sections by type, badges: CHANGELOG
+    "Added" and "Changed"; "Tiles" in `SoukInstalledPage.qml`;
+  - Updates: the badge and the version in a column of its own
+    (`SoukUpdatesPage.qml`, `updateVersions`); the refresh at start and
+    with F5; waiting while PackageKit refreshes (CHANGELOG "Fixed", pull
+    request 19, scenarios of `tools/check-real.sh`). Not written: "old →
+    new". The column shows `upgradeText` of `AbstractResource.cpp`, whose
+    short form is the new version alone, and the picture of the VM shows
+    the new version of rootcerts alone ("Found, not fixed" below);
+  - Sources in plain words, Flathub one switch, "Add Source…", the groups
+    by their names in `SoukSourceLabels.qml`, "Advanced Settings…"
+    (`SoukSourcesPage.qml`): CHANGELOG "Changed" and "Added";
+  - "For me only" or "for the whole computer": CHANGELOG "Added";
+    `flatpakForAllUsers`, default `false`, in `discoversettings.kcfg`;
+  - the password kept one hour, as an option: `docs/POLKIT.md`, "Choix
+    retenu" (nothing installed by default), and point 10 of "Lot 13
+    acceptance test" below (OK in the VM: `pkcheck --list-temp`, 59 min);
+  - the page of the keyboard shortcuts and Ctrl+Alt+,: CHANGELOG
+    "Changed", `SoukWindow.qml`; the keyboard paths: 35 passed in this lot.
+  Kept from the old list: the tabs, Explore, privacy, next to Discover,
+  the French translation. Dropped: "one card per application" on
+  Installed (now a list or tiles) and "Settings: the preferred source,
+  then the sources" (now two entries of the menu).
+- "Install / Build": `origin/Main` has no RPM package (`git ls-tree -r
+  --name-only origin/Main | grep -i -E '\.spec$|packaging/'`: the two
+  files of `packaging/polkit/` only), so the build from source stays, with
+  no date for an RPM. The commands are the ones of `tools/build-mageia.sh`
+  (its usage lines: `deps`, `build`, `run`, and no argument for "build,
+  then run").
+- Links: a short script, kept out of the repository (it extracts the
+  targets of `](…)` and `src="…"` outside code blocks, leaves out the
+  addresses with a scheme, and checks each path with `git cat-file -e
+  REF:path`, or `git ls-files` for the index, and each anchor against the
+  headings of its file). On the staged README: 22 relative links and
+  pictures, 0 missing; the README has no anchor. Against a test file with
+  a missing file, a missing picture and a missing anchor: the three are
+  reported, exit code 1. The pictures of the bench are all kept:
+  `tools/check.sh` renders them.
+
+### End of the README lot
+
+- Commits of the branch: `5f276b7f4` (point 1), `b36be2755` (point 2),
+  `4bc8bc476` (point 3), then this end. Before each one,
+  `tools/check.sh` in the container ("All checks passed";
+  `--screenshots` before point 2). The CI of the last commit: the
+  description of pull request 20.
+- The checks of `Main` at `796a34f0a`, read again at the end (`gh api
+  repos/VertOurs/Emporium/commits/796a34f0a…/check-runs`, 22:05 UTC):
+  **`test` failure** (21:53 UTC), because `sanitizers` failed; `lint`,
+  `check`, `real`, `coverage` and the three `Analyze` success. The log
+  of the job (`gh api …/actions/jobs/155936540318/logs`): "Scenarios on
+  the real backends: 30 passed, 2 failed": `preferred-source` ("MISMATCH:
+  a list of several hundred applications of Mageia asks Flathub about
+  256 of them, not more"; the scenario itself says PASS, the check of
+  `tools/check-real.sh` on its log fails) and `group-slow` ("click 2: the
+  count went from 1 to 4: saw "1 of 4"", then "the sources that are on
+  are those of the start"; the log says "group nonfree stopped before the
+  end, 0 of 4 changed"). Not this lot, which changes no code; not fixed
+  here (guard 3 of the brief). `preferred-source` under the sanitizers
+  was already red on `Main` at the hygiene lot ("End of the hygiene
+  lot"); `group-slow` is a scenario of pull request 19.
+- The first CI run of `8a892644a` (run 50544179187): the job
+  `sanitizers` failed before any step of the repository: the runner
+  could not pull `docker.io/library/mageia:10@sha256:384eb924…` (three
+  tries, "dial tcp …:443: i/o timeout"). Not this lot either.
+- Found, not fixed (not in the scope of this lot):
+  1. Explore in the VM, which has no Flathub (known from the owner's
+     acceptance test of 19 Dec., brief of this lot): in the "Mageia
+     Selection", Firefox and Thunderbird show under the names of their RPM
+     packages ("firefox", "thunderbird"), which have no AppStream
+     metadata, and Thunderbird with the generic icon (`PackageAliases.h`;
+     the brief names "lot 13, point 6", which is not the numbering of the
+     sections of lot 13 below). Kept as it is in `explore-light.png` and
+     `explore-dark.png`: it is the state of `Main`.
+  2. Sources in the VM: under Flathub, off, a line "-" shows a switch and
+     a "View Applications" button, both greyed (`sources-light.png`,
+     `sources-dark.png`). Kept as it is: the state of `Main`.
+  3. Installed in Breeze Dark: the icon of Cantarell ("Aa") is black on
+     the dark background and can hardly be seen (`installed-dark.png`).
+  4. Updates: the picture of the VM shows the new version of rootcerts
+     alone, not "old → new" as CHANGELOG "Changed" (Updates page, lot 14)
+     says. Probable cause, not verified: the column is 14 grid units wide
+     (`SoukUpdatesPage.qml`) and `AbstractResource::upgradeText()` gives
+     its short form, the new version alone, when "old → new" does not fit
+     the long versions of Mageia.
+  5. The About page says "Licence GPL v2" (`05-about-*.png`):
+     `KAboutLicense::GPL` in `discover/main.cpp`, as in `v6.5.6`; the
+     files of Emporium say GPL-2.0-only OR GPL-3.0-only.
+  6. Stale sentences seen in passing:
+     - `CHANGELOG.md`, `### Unchanged`: "The Installed, Settings (sources)
+       and About pages, and the search results list": the Installed,
+       Sources and About pages have changed since (see "Changed").
+     - `CHANGELOG.md`, "Changed": "Keyboard Shortcuts (Ctrl+Alt+,, a
+       dialog listing them)": a page since lot 14, point 10.
+     - `CHANGELOG.md`, "Removed": the lines from "Flatpak is the preferred
+       source of a new installation" to "The search field shows the search
+       of the current page" are not removals.
+     - `ROADMAP.md`, "Où on en est" (17 Dec.): lot 14 "dans la demande de
+       fusion 16 … à relire et à fusionner": merged since (`3f1aae1d3`,
+       then `778ca77b9`); "Dépôt et publication": "Hygiène du dépôt :
+       faite, demande de fusion 17, à relire et à fusionner": merged
+       (`c805c3c85`).
+     - This "Reprise" block: the first-launch refresh lot and the VM
+       acceptance tool still say "read and merge pull request 19" and
+       "18", and "pull request 19, not merged yet": both are merged
+       (`796a34f0a`, `310d99f07`).
+  7. The 8 pictures `tasks-*` of the bench, known since the hygiene lot,
+     are not touched.
+  8. The red `test` of `Main` (`sanitizers`: `preferred-source` and
+     `group-slow`), above. The same job runs on this pull request: its
+     result is in the description of pull request 20.
+
+### README acceptance test
+
+Open the branch `claude/readme-v1` on github.com (or pull request 20,
+"Files changed", `README.md`, "View file") and look at the README: the
+picture at the top, the block "More screenshots" opened, every picture
+shown and sharp, the text true to what you know of `Main`. No VM.
 
 ## First-launch refresh lot
 

@@ -364,6 +364,12 @@ Base: KDE Discover `v6.5.6`.
 
 ### Changed
 
+- README: real screenshots, taken in the owner's Mageia 10 VM by
+  `tools/vm-acceptance.sh` and cropped on the window of Emporium
+  (`docs/screenshots/readme/`), instead of the pictures of the test
+  backend; the status and the features describe `Main` as it is.
+  `tools/screenshot-report.sh` compares only the pictures at the top of
+  `docs/screenshots/`, the ones `tools/check.sh` renders.
 - The author shown is VertOurs, and only that name: the About page (author
   and copyright), the metainfo (`<developer>`), `COPYING`, `README.md`,
   `REUSE.toml`, the `Last-Translator` of `po/fr/emporium.po` and the

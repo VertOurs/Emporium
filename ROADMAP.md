@@ -222,8 +222,8 @@ rapport HTML. Détail : `docs/internal/STATE.md`, « VM acceptance tool ».
 
 - Hygiène du dépôt : faite, demande de fusion 17, à relire et à fusionner
   par le propriétaire.
-- README fini, avec de vraies captures prises dans la VM, avant la
-  publication de la V1.
+- README avec de vraies captures : fait, demande de fusion 20, à relire et
+  à fusionner par le propriétaire.
 - Préfixe privé `/usr/lib64/emporium` et paquet RPM installable à côté de
   plasma-discover.
 

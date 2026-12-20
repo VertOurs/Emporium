@@ -16,26 +16,47 @@ SPDX-License-Identifier: CC0-1.0
 
 </div>
 
-> **Status: work in progress, unofficial.** Emporium is not a KDE project and
-> is not supported by KDE or by Mageia. It is built and checked in a
-> `mageia:10` container, and its owner tests it by hand in a Mageia 10
-> virtual machine before a merge. There is no RPM package of Emporium yet.
+> **Status: work in progress, unofficial, not released.** Emporium is not a
+> KDE project and is not supported by KDE or by Mageia. There is no release
+> and no RPM package yet: the project will be announced, and open to
+> testers, at the end of its second version (see [`ROADMAP.md`](ROADMAP.md),
+> in French). Every change is built and checked in a `mageia:10` container,
+> and its owner tests it in a Mageia 10 virtual machine with the automatic
+> acceptance tool of the repository (`tools/vm-acceptance.sh`).
 
-![The Explore page](docs/screenshots/explore-light.png)
+![Emporium on Mageia 10, in French: the Explore page, with the tabs Explore, Installed, Updates and Plasma in the header, twelve tiles of categories, then the Mageia Selection with the cards of firefox, thunderbird, Okular, Kate, KeePassXC and GIMP](docs/screenshots/readme/explore-light.png)
 
 <details>
-<summary>More screenshots: application, Installed, Updates, settings, dark theme</summary>
+<summary>More screenshots: an application, Installed, Sources, Updates, dark theme</summary>
 
-![The page of an application](docs/screenshots/application-light.png)
-![The Installed page](docs/screenshots/installed-light.png)
-![The Updates page](docs/screenshots/updates-light.png)
-![The settings: sources](docs/screenshots/sources-light.png)
-![The Explore page in Breeze Dark](docs/screenshots/explore-dark.png)
+The page of an application:
+
+![The page of KMines, a game of KDE packaged by Mageia: a tinted banner with its icon, its name and its author, the button to install it from Mageia at the right, then four tiles (version, size with its dependencies, licence, age rating) and the top of its screenshot](docs/screenshots/readme/application-light.png)
+
+The Installed page, as a list:
+
+![The Installed page: 81 items, sorted by name, the choice between List and Tiles, and the first applications, each with its RPM badge, its version, its size and a Remove button](docs/screenshots/readme/installed-light.png)
+
+The Sources page:
+
+![The Sources page: in the Flatpak card, Flathub with one switch, off, and the line to add another source; in the Mageia 10 card, Mageia, always on, and one switch for the non-free software and codecs; then two switches for the 32-bit software](docs/screenshots/readme/sources-light.png)
+
+The Updates page:
+
+![The Updates page: one update of the system software, rootcerts, ticked, with its RPM badge, its version and its size; the buttons to update all and to refresh at the top, and the total size at the bottom](docs/screenshots/readme/updates-light.png)
+
+The same pages in Breeze Dark:
+
+![The Explore page in Breeze Dark: the same tiles of categories and the same Mageia Selection](docs/screenshots/readme/explore-dark.png)
+![The page of KMines in Breeze Dark, with its banner in a dark tint](docs/screenshots/readme/application-dark.png)
+![The Installed page in Breeze Dark, as a list, with the same first applications](docs/screenshots/readme/installed-dark.png)
+![The Sources page in Breeze Dark, with the same cards and switches](docs/screenshots/readme/sources-dark.png)
 
 </details>
 
-The screenshots are rendered by `tools/check.sh --screenshots` with the test
-backend of Discover: the applications they show are fake.
+The screenshots were taken in December 2026 in a Mageia 10 virtual machine
+(Plasma 6.5.5, without Flathub) by `tools/vm-acceptance.sh`, and cropped on
+the window of Emporium.
 
 ## What it is
 
@@ -53,25 +74,45 @@ the authors of KDE Discover, whose work this is for the most part.
 ## Features
 
 - **Three tabs** (Explore, Installed, Updates) at the top of the window, a
-  Plasma tab for add-ons, and the search field in the header.
+  Plasma tab for add-ons, and the search in the header.
 - **Explore**: the categories as tiles, then a "Mageia Selection" of
   applications, read from a text file a distribution can edit.
-- **One entry per application**: an application available as a Mageia
-  package and on Flathub is listed once, and its page offers both sources.
-  Flatpak is preferred by default; "Preferred Source" in the settings changes
-  it.
-- **Installed**: one card per application, with an "RPM" or "Flatpak" badge.
-- **Updates**: the package lists are refreshed at start (at most once an
-  hour) and with F5.
-- **Settings**: the preferred source, then the sources, with the main
-  repositories of Mageia described in plain words.
+- **One page per application**: an application available as a Mageia
+  package and on Flathub is listed once, and the source button of its page
+  has a menu to choose between them. Flatpak is the preferred source by
+  default; Preferences change it.
+- **The page of an application**: a banner tinted with the colour of its
+  icon, with the Install or Remove, Launch and source buttons at its right,
+  then tiles for the version, the size, the licence and the age rating, and
+  a formatted description.
+- **Installed**: a list or tiles, in sections by type, with an "RPM" or
+  "Flatpak" badge on each application.
+- **Updates**: each row has the badge of its source ("RPM" or "Flatpak")
+  and the version of the update in a column of its own. The package lists
+  are refreshed at start (at most once an hour) and with F5; while
+  PackageKit refreshes them, Emporium waits for it instead of showing an
+  error.
+- **Sources in plain words**: Flathub is one switch, other Flatpak
+  repositories are added with "Add Source…", and the repositories of
+  Mageia are in groups described in plain words, one switch per group
+  ("Non-free software and codecs", "32-bit", "32-bit non-free software and
+  codecs"). "Advanced Settings…" has one switch per repository.
+- **Flatpak for me only or for the whole computer**: when Flathub is added,
+  Emporium asks where its applications go; "For me only", the default,
+  needs no password.
+- **The password for one hour, as an option**: polkit can keep the
+  authorisation for an hour, so that the password is asked once to install
+  and once to remove. Nothing is installed for that by default;
+  [`docs/POLKIT.md`](docs/POLKIT.md) (in French) says how an administrator
+  sets it and undoes it.
+- **Keyboard**: a page lists the keyboard shortcuts (Ctrl+Alt+,), and the
+  keyboard paths of the pages are checked by `tools/check.sh`
+  (`tools/tests/interactions.qml`).
 - **Privacy**: no usage statistics, reviews off by default, no request to
   `autoconfig.kde.org`. Every server it contacts is listed in
   [`docs/PRIVACY.md`](docs/PRIVACY.md).
 - **Next to Discover**: its own program name, D-Bus name, configuration and
   cache, so it runs beside the Discover of Mageia without touching it.
-- **Keyboard**: the keyboard paths of its pages are checked by
-  `tools/check.sh` (`tools/tests/interactions.qml`).
 - **French translation** of its own strings.
 
 The full list of differences with KDE Discover is in
