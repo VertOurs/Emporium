@@ -322,8 +322,12 @@ VM acceptance tool, the README.
   nonfree stopped before the end, 0 of 4 changed", then "click 2: the
   count went from 1 to 4: saw "1 of 4"", and 3 of the 4 repositories stay
   on. No error sheet. The same scenario passed on pull requests 19 and
-  20: the result depends on the speed of the runner.
-- Cause read in the code (not traced yet): `discover/qml/SoukSourcesPage.qml`,
+  20: the result depends on the speed of the runner. It also passed on
+  `Main` at `e979e44d4` (the push of the merge of pull request 20, `gh api
+  repos/VertOurs/Emporium/commits/e979e44d4…/check-runs`, read on 20 Dec.
+  11:35 UTC: `sanitizers`, `real`, `coverage` and `test` success, 09:16
+  UTC).
+- Cause read in the code, then seen on the bench (point 1): `discover/qml/SoukSourcesPage.qml`,
   `Timer` `chainTimeout` (`interval: 120000`), restarted when the change
   of a repository is asked: without a change of the model in two minutes
   and without a refresh of the lists running, `endChain(false)` drops the
