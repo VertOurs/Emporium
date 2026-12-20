@@ -81,6 +81,8 @@ SCENARIOS=(
     refresh-error
     busy-at-start
     group-slow
+    group-long-change
+    group-refused
 )
 # The scenarios of tools/tests/vm/, in the order of tools/vm-acceptance.sh
 VM_SCENARIOS=(
@@ -247,6 +249,46 @@ polkit_release() {
     rm -f "$POLKIT_HOLD_RULES"
     sleep 2
 }
+
+# polkit_refuse ACTION NUMBER...: from now on polkit says no to the test user
+# about ACTION at the requests of those numbers (1: the first one after this
+# call), as when the password window is closed or a wrong password is typed;
+# the other requests go on to the rule of the bench, which says yes. Each
+# request writes a line "emporium-bench request action=… number=N" (and
+# "refused" at its end). polkitd runs the counter as its own user, in a
+# directory every user can write. The file sorts before the rule of the bench.
+POLKIT_REFUSE_RULES=/etc/polkit-1/rules.d/00-emporium-bench-refuse.rules
+POLKIT_REFUSE_DIR=/run/emporium-bench-refuse
+polkit_refuse() {
+    local action=$1
+    shift
+    rm -rf "$POLKIT_REFUSE_DIR"
+    mkdir -p "$POLKIT_REFUSE_DIR"
+    chmod 0777 "$POLKIT_REFUSE_DIR"
+    cat > "$POLKIT_REFUSE_RULES" << EOF
+// Written by tools/check-real.sh of Emporium, for a throw-away test container.
+polkit.addRule(function(action, subject) {
+    if (subject.user == "$BENCH_USER" && action.id == "$action") {
+        var number = polkit.spawn(["/bin/sh", "-c", "n=\$((\$(cat $POLKIT_REFUSE_DIR/count 2> /dev/null || echo 0) + 1)); echo \$n > $POLKIT_REFUSE_DIR/count; echo \$n"]).trim();
+        var refused = " $* ".indexOf(" " + number + " ") >= 0;
+        polkit.log("emporium-bench request action=" + action.id + " number=" + number + (refused ? " refused" : ""));
+        if (refused) {
+            return polkit.Result.NO;
+        }
+    }
+});
+EOF
+    chmod 644 "$POLKIT_REFUSE_RULES"
+    # polkitd watches the directory and reads the rules again
+    sleep 2
+}
+polkit_refuse_off() {
+    rm -f "$POLKIT_REFUSE_RULES"
+    sleep 2
+}
+# The requests counted by polkit_refuse since the mark, and those it refused
+polkit_requests() { tail -n +"$((POLKIT_MARK + 1))" "$POLKIT_LOG" | grep -c '^emporium-bench request action=' || true; }
+polkit_refusals() { tail -n +"$((POLKIT_MARK + 1))" "$POLKIT_LOG" | grep -c '^emporium-bench request action=.* refused$' || true; }
 # How many times polkit held its answer since the mark
 polkit_holds() {
     tail -n +"$((POLKIT_MARK + 1))" "$POLKIT_LOG" | grep -c '^emporium-bench hold action=' || true
@@ -270,7 +312,7 @@ URPMI_BACKUP=$RUN_HOME/urpmi.cfg.before
 cleanup() {
     kill "$POLKITD_PID" 2> /dev/null || true
     [ -z "${SLOW_PID:-}" ] || kill "$SLOW_PID" 2> /dev/null || true
-    rm -f /etc/polkit-1/rules.d/00-emporium-bench.rules "$POLKIT_HOLD_RULES" "$DNF_OVERRIDE" "$WINDOW_RULES" "$WINDOW_HELPER" "$SLOW_REPO_FILE" "$SLOW_OVERRIDE"
+    rm -f /etc/polkit-1/rules.d/00-emporium-bench.rules "$POLKIT_HOLD_RULES" "$POLKIT_REFUSE_RULES" "$DNF_OVERRIDE" "$WINDOW_RULES" "$WINDOW_HELPER" "$SLOW_REPO_FILE" "$SLOW_OVERRIDE"
     if [ -e "$URPMI_BACKUP" ]; then
         cp "$URPMI_BACKUP" "$URPMI_CFG"
         rm -f "$URPMI_BACKUP"
@@ -1185,6 +1227,63 @@ scenario_group-slow() {
     done
     after=$(dnf5 repolist 2> /dev/null | sort)
     if [ "$before" = "$after" ]; then good "dnf5 repolist is still the same once packagekitd is idle"; else bad "dnf5 repolist changed once packagekitd was idle: $(echo "$after" | tr '\n' ' ')"; fi
+    slow_repo_off
+    repos_put_back
+}
+
+# Group switch lot, criteria 1 and 2: one change of the group lasts longer
+# than the two minutes after which SoukSourcesPage.qml gave up (Main at
+# e979e44d4): the four non-free repositories on the local server, at full
+# speed, except the first repomd.xml of updates-x86_64-nonfree, sent in 150 s.
+# Turning a repository on makes PackageKit download its lists in the
+# transaction, so that change lasts 150 s at least, whatever the order of the
+# four and the speed of the runner. No refresh is forced (the last one was a
+# moment ago): the other downloads are at once.
+scenario_group-long-change() {
+    local before after
+    repos_keep
+    slow_nonfree_on
+    forced_refresh now
+    slow_repo_mode once 150 updates-x86_64-nonfree
+    slow_mark
+    before=$(dnf5 repolist 2> /dev/null | sort)
+    SCRIPT_TIMEOUT=1200 run_script group-long-change group-long-change.qml packagekit-backend
+    after=$(dnf5 repolist 2> /dev/null | sort)
+    if [ "$before" = "$after" ]; then good "dnf5 repolist is the same before and after"; else bad "dnf5 repolist changed: $(echo "$after" | tr '\n' ' ')"; fi
+    if tail -n +"$((SLOW_MARK + 1))" "$LOG_DIR/slow-repo.log" | grep -q -E '/updates-x86_64-nonfree/repodata/repomd\.xml: [0-9]+ bytes in 1[5-9][0-9]\.[0-9] s \(slow\)$'; then
+        good "the change of updates-x86_64-nonfree downloaded its repomd.xml in 150 s at least"
+    else
+        bad "repomd.xml of updates-x86_64-nonfree was not sent in 150 s (see $LOG_DIR/slow-repo.log)"
+    fi
+    slow_repo_off
+    repos_put_back
+}
+
+# Group switch lot, criterion 3: a change of the group refused (the password
+# window closed, a wrong password). polkit says no to the second change of
+# the first click (on) and to the second change of the third click (off);
+# each time the group stops there, its line says how far it went, and the
+# next click goes on with the rest, in the same direction. The four
+# repositories on the local server, at full speed.
+scenario_group-refused() {
+    local before after requests refusals
+    repos_keep
+    slow_nonfree_on
+    slow_repo_mode fast
+    before=$(dnf5 repolist 2> /dev/null | sort)
+    polkit_mark
+    polkit_refuse org.freedesktop.packagekit.system-sources-configure 2 7
+    run_script group-refused group-refused.qml packagekit-backend
+    requests=$(polkit_requests)
+    refusals=$(polkit_refusals)
+    polkit_refuse_off
+    if [ "$requests" = 10 ] && [ "$refusals" = 2 ]; then
+        good "polkit was asked 10 times to configure the repositories and refused 2 (1 + 1 refused + 3, then 1 + 1 refused + 3)"
+    else
+        bad "polkit was asked $requests time(s) to configure the repositories and refused $refusals; expected 10 and 2"
+    fi
+    after=$(dnf5 repolist 2> /dev/null | sort)
+    if [ "$before" = "$after" ]; then good "dnf5 repolist is the same before and after"; else bad "dnf5 repolist changed: $(echo "$after" | tr '\n' ' ')"; fi
     slow_repo_off
     repos_put_back
 }

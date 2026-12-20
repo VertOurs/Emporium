@@ -8,8 +8,9 @@ import QtQuick
 import org.kde.discover as Discover
 
 /*
- * The work of first-launch.qml, refresh-error.qml and busy-at-start.qml
- * (first-launch refresh lot, docs/internal/STATE.md): the pages a person
+ * The work of first-launch.qml, refresh-error.qml, busy-at-start.qml and
+ * group-slow.qml (first-launch refresh lot, docs/internal/STATE.md), and of
+ * group-long-change.qml (group switch lot): the pages a person
  * opens while packagekitd downloads the package lists, started by Emporium
  * or by another program. On PackageKit 1.3.5 (dnf5) the refresh runs in the
  * main loop of packagekitd, which answers no D-Bus call until it is over;
