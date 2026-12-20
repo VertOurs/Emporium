@@ -10,7 +10,8 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Group switch lot: last point done: 2; point in progress: 3.** Branch
+- **Group switch lot: last point done: 3, the last one; no point in
+  progress.** Branch
   `claude/group-switch-slow`, from `origin/Main` at `e979e44d4` (20 Dec.,
   pull request 20, the README lot, merged), pull request into `Main`,
   "fix: let the switch of a group of repositories wait for PackageKit,
@@ -23,8 +24,15 @@ proves it, or says "not verified".
   `group-refused` (polkit says no to a change), both fail on `Main`; 2, the
   fix: PackageKit says when each change ends (`sourceChangeReported`), the
   page waits for that, a stop says how far it went and a click goes on
-  with the rest; both scenarios pass; 3, the checks of the end. Pull
-  request 21. Details and proofs: "Group switch lot" below.
+  with the rest; both scenarios pass; 3, the checks of the end: on the
+  bench `tools/check.sh`, `--sanitizers`, `tools/check-cpp.sh`, the full
+  `tools/check-real.sh` ("34 passed, 0 failed"), `group-slow` three times
+  on the build with the sanitizers. Pull request 21. Details and proofs:
+  "Group switch lot" below.
+- Group switch lot, what is left to the owner: the run of "Group switch
+  lot, acceptance test" below in the VM, then read and merge pull request
+  21. The CI of the last commit: the description of pull request 21.
+  "Found, not fixed": "Found, not fixed (group switch lot)" below.
 
 - **README lot: last point done: 3, the last one; no point in
   progress.** Branch `claude/readme-v1`, from `origin/Main` at
@@ -38,7 +46,9 @@ proves it, or says "not verified".
   from the branch `readme-captures`, cropped, made lighter, under
   `docs/screenshots/readme/`); 3, the text of the README. Details and
   proofs: "README lot" below.
-- README lot, what is left to the owner: "README acceptance test" below
+- README lot: pull request 20 merged (`gh api
+  repos/VertOurs/Emporium/pulls/20`, 20 Dec.: `merged: true`, `Main` at
+  `e979e44d4`). What was left to the owner: "README acceptance test" below
   (look at the README of the branch on github.com; no VM), then read and
   merge pull request 20. After the merge, the branch `readme-captures`
   can be deleted (this lot only read it). Kept aside: the two pictures of
@@ -425,7 +435,7 @@ another mode, slow again; the control lines `once 3`, `once x r1`, `once 3
 as "fast"; `once 99999 r2` is bounded to 600 s and only `r2` is slow.
 
 Results on `Main` (`/work/main`: the build of `e979e44d4`, the test files
-of this point copied in; 20 Dec. 08:44 to 08:57 UTC, `tools/check-real.sh
+of this point copied in; 20 Dec. 08:44 to 08:56 UTC, `tools/check-real.sh
 group-long-change group-refused`): "0 passed, 2 failed".
 
 - `group-long-change`: FAIL, 6 of 10 checks. The log: "group nonfree on: 4
@@ -499,7 +509,8 @@ delay.
     later. The switch shows the real state ("mixed" is not on). A new click
     goes on in the same direction (a group stopped while turning off is
     turned off, where `Main` turned it on), and the count goes on from
-    there ("2 of 4"). The info "Mageia" ("Turn It Back On") says the same.
+    there ("2 of 4"). The info "Mageia" ("Turn It Back On") says the same
+    (read in the code, not tried: no test stops that group).
   - `endChain()` clears the group first: the line never shows the count of
     a queue being emptied.
 - Keyboard path (rule 10), `tools/tests/interactions.qml`, "Sources: a
@@ -519,7 +530,7 @@ delay.
 Results on the branch (`/work/branch`, the tree of the fix):
 
 - `tools/check.sh` (user `ci`, `EMPORIUM_LOCALE=en_US.UTF-8`, 20 Dec.
-  08:59 to 09:12 UTC): "All checks passed": 18 unit tests
+  09:01 to 09:10 UTC): "All checks passed": 18 unit tests
   (`PackageKitBusyTest`: 17 passed, `testChangeEnd` among them), 36
   keyboard paths, the new one included ("36 passed, 0 failed"), "qmllint
   OK: 94 files, 1426 notes, none new" (35 notes more than `Main`, accepted
@@ -530,7 +541,7 @@ Results on the branch (`/work/branch`, the tree of the fix):
   domain, all in po/fr/emporium.po", with the two new plural strings).
 - `tools/check-real.sh group-long-change group-refused group-slow
   group-switch first-launch refresh-error busy-at-start` (root,
-  `EMPORIUM_REAL_USER=ci`, 20 Dec. 09:12 to 09:30 UTC): "7 passed, 0
+  `EMPORIUM_REAL_USER=ci`, 20 Dec. 09:13 to 09:29 UTC): "7 passed, 0
   failed":
   - `group-long-change`: PASS, 10 checks, 202 s: "updates-x86_64-nonfree
     is being changed: the group waits for the end of that change, however
@@ -575,6 +586,59 @@ The options left aside, one line each:
   while it reads the list again.
 - Turn the switch of a group into C++ (as "Enable for Emporium" of lot 9):
   more C++ for the same result (rule 14).
+
+### Checks of the end (group switch lot)
+
+- `tools/check.sh` on the tree of the fix (`4ae5d42d8`), in a build
+  directory of its own (`EMPORIUM_BUILD_DIR=/work/branch/build-c3`, so
+  that the full run below kept its prefix; 20 Dec. 09:41 to 09:52 UTC):
+  "All checks passed".
+- `tools/check.sh` on the tree of the tests alone (`0d4b2b660`: `Main` and
+  the files of point 1; `/work/main`, `--no-build` on the build of
+  `e979e44d4`, 20 Dec. 09:13 to 09:20 UTC): "All checks passed".
+- `tools/check.sh --sanitizers` on the tree of the fix (`/work/branch`,
+  `build-asan`, 20 Dec. 09:23 to 09:35 UTC): "All checks passed", the
+  keyboard paths "36 passed, 0 failed".
+- `tools/check-cpp.sh` (`EMPORIUM_BUILD_DIR=/work/branch/build-c3`): "All
+  C++ checks passed": clang-format on the 42 C++ files of Emporium, "none
+  in 153 compilations", clang-tidy "31 source files analysed, no finding
+  in the 42 files of Emporium".
+- `tools/check-real.sh`, the default run (root, `EMPORIUM_REAL_USER=ci`,
+  the build of the fix, 20 Dec. 09:30 to 10:04 UTC): "Scenarios on the
+  real backends: 34 passed, 0 failed", among them `pages`, `group-switch`
+  (37 s), `flathub-for-me`, `flathub-for-all`, `flathub-from-terminal`,
+  `source-menu-flathub-beta`, `preferred-source`, `first-launch`,
+  `refresh-error`, `busy-at-start`, `group-slow` (354 s),
+  `group-long-change` (207 s) and `group-refused` (69 s).
+- On the build with the sanitizers, as the job `sanitizers` builds it
+  (`tools/check.sh --sanitizers`, then
+  `EMPORIUM_BUILD_DIR=/work/branch/build-asan EMPORIUM_REAL_USER=ci
+  tools/check-real.sh group-slow group-slow group-slow group-long-change
+  group-refused`, 20 Dec. 10:06 to 10:28 UTC): "5 passed, 0 failed":
+  `group-slow` three times in a row (353 s, 350 s, 350 s, 12 checks each),
+  `group-long-change` (203 s), `group-refused` (70 s); no report of a
+  sanitizer.
+- The two scenarios on `Main` again, with the final test files
+  (`/work/main`, the build of `e979e44d4`, `tools/check-real.sh
+  group-long-change group-refused`, 20 Dec. 10:29 to 10:42 UTC): "0 passed,
+  2 failed". `group-long-change`: FAIL, 6 of 10 checks, as in point 1.
+  `group-refused`: FAIL, 9 of 23 checks: the line never says the group
+  stopped ("… / Only a part of it is on: a click turns all of it on."), the
+  count after a stop starts again at "1 of 3", the click after a stop
+  while turning off turns the group on, the sources of the start not back;
+  the count read at each change now sees "2 of 4" before the refusal, and
+  also "4 of 4" when the group stops (the count of the queue being emptied
+  by `endChain()` of `Main`, which the fix no longer shows).
+- The CI of `4ae5d42d8`, the fix (run 50610475222, `gh api
+  repos/VertOurs/Emporium/commits/4ae5d42d8…/check-runs`, 20 Dec. 11:13
+  UTC): `lint`, `check`, `real`, `sanitizers`, `coverage`, CodeQL success;
+  **`test` success** (11:11 UTC). `real`, `sanitizers` and `coverage`:
+  "Scenarios on the real backends: 34 passed, 0 failed" each (their job
+  logs), `group-slow`, `group-long-change` and `group-refused` among them;
+  `coverage`: "Line coverage of the C++ files of Emporium: 93.6 % (1049 of
+  1120 lines, 27 files); reference: 93.0 %". `preferred-source` passed
+  under the sanitizers in that run. The CI of the last commit: the
+  description of pull request 21.
 
 ### Known limits of the group switch lot
 
