@@ -10,6 +10,18 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
+- **Group switch lot: point in progress: 1.** Branch
+  `claude/group-switch-slow`, from `origin/Main` at `e979e44d4` (20 Dec.,
+  pull request 20, the README lot, merged), pull request into `Main`,
+  "fix: let the switch of a group of repositories wait for PackageKit,
+  however slow", never merged by an agent, no rebase, no force push. The
+  defect: the switch "Non-free software and codecs" stops in the middle
+  when one change of a repository lasts longer than the fixed time-out of
+  two minutes of `SoukSourcesPage.qml`; the red `test` of `Main` (job
+  `sanitizers`, scenario `group-slow`). Points: 1, the tests first (real
+  scenarios that fail on `Main`); 2, the fix; 3, the checks of the end.
+  Details and proofs: "Group switch lot" below.
+
 - **README lot: last point done: 3, the last one; no point in
   progress.** Branch `claude/readme-v1`, from `origin/Main` at
   `796a34f0a` (19 Dec., pull request 19, the first-launch refresh lot,
@@ -261,6 +273,58 @@ proves it, or says "not verified".
   scenarios since lot 13), `tools/check-cpp.sh` after a change of C++, and, as the CI
   does, `tools/check.sh --sanitizers` and `--coverage` (`CONTRIBUTING.md`,
   "Checks before a pull request").
+
+## Group switch lot
+
+Brief of 20 Dec. 2026, for an autonomous session. The switch "Non-free
+software and codecs" of the Sources page turns its 4 repositories on or
+off one after the other; each one must wait for the real end of its
+change (the end of the transaction of PackageKit: success, error,
+password refused, window closed), however long it lasts, instead of a
+fixed delay of two minutes. The group goes to the end in both directions;
+when it really stops before the end, a message says so with the number of
+repositories changed, the switch shows the real state, and a new click
+goes on with what is left. Nothing changes for the repositories one by one
+("Advanced Settings"), for Flathub, nor for the scenarios of the
+first-launch refresh lot. Out of scope: `preferred-source`, the RPM, the
+VM acceptance tool, the README.
+
+### Guards at the start (20 Dec., 08:00 UTC)
+
+- `git fetch origin`; `gh api repos/VertOurs/Emporium/pulls/20`:
+  `merged: true`, merge commit `e979e44d4`; `gh api
+  "repos/VertOurs/Emporium/pulls?state=open&base=Main&per_page=100"`: an
+  empty list.
+- Branch `claude/group-switch-slow` from `origin/Main` at `e979e44d4`.
+
+### Facts at the start (read in the brief and the code, 20 Dec.)
+
+- `Main` at `796a34f0a` (pull request 19): `test` red because the job
+  `sanitizers` failed (19 Dec., job 155936540318): "Scenarios on the real
+  backends: 30 passed, 2 failed", `group-slow` and `preferred-source`
+  ("End of the README lot" below).
+- `group-slow`, second click (off, 5 s into the forced refresh): right
+  after "fetching: false (100 %)", the log says "SoukSourcesPage: group
+  nonfree stopped before the end, 0 of 4 changed", then "click 2: the
+  count went from 1 to 4: saw "1 of 4"", and 3 of the 4 repositories stay
+  on. No error sheet. The same scenario passed on pull requests 19 and
+  20: the result depends on the speed of the runner.
+- Cause read in the code (not traced yet): `discover/qml/SoukSourcesPage.qml`,
+  `Timer` `chainTimeout` (`interval: 120000`), restarted when the change
+  of a repository is asked: without a change of the model in two minutes
+  and without a refresh of the lists running, `endChain(false)` drops the
+  group. The page never learns the end of the transaction of PackageKit:
+  `PackageKitBusy::repoEnable()` (`PackageKitBusy.h`) only connects
+  `errorCode` (a message of the backend, which also stops the group).
+  While a refresh runs the change waits in `PackageKitBusy::later()`, and
+  the time-out restarts every two minutes: when the refresh ends, the
+  time-out may fire a few seconds later, while the change it waited for
+  has only just been sent.
+- What the person sees then: the switch goes to "mixed" ("Only a part of
+  it is on: a click turns all of it on."), and nothing says that the click
+  did not go to its end.
+- `preferred-source` under the sanitizers: known since the hygiene lot,
+  out of scope.
 
 ## README lot
 
