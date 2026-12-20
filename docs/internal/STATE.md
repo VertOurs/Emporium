@@ -641,8 +641,36 @@ The options left aside, one line each:
   logs), `group-slow`, `group-long-change` and `group-refused` among them;
   `coverage`: "Line coverage of the C++ files of Emporium: 93.6 % (1049 of
   1120 lines, 27 files); reference: 93.0 %". `preferred-source` passed
-  under the sanitizers in that run. The CI of the last commit: the
-  description of pull request 21.
+  under the sanitizers in that run.
+- The CI of `b8deb157f` (two commits of STATE after `4ae5d42d8`, the same
+  code; run 50620836540, 20 Dec. 11:45 to 13:14 UTC): `test` failure.
+  `check` cancelled after its 60 minutes while it installed the build
+  dependencies: `dnf` received 50 to 100 KiB/s from the mirror, "[1236/1746]
+  … ##[error]The operation was canceled." (job 156198206270); so `real`
+  skipped. `coverage` success. `sanitizers` failure, "30 passed, 4 failed"
+  on that slow network (job 156198206049, artifact `sanitizers-logs`):
+  - `rpm-install`: "the task ended within 4 minutes (stopped at stage 1)",
+    the download of KMines; not this lot;
+  - `preferred-source`: the known failure, out of scope;
+  - `first-launch`: "NOT the Sources page shows the switch of the non-free
+    repositories (after 240.0 s)": the forced refresh of the start lasted
+    297 s ("the 4 call(s) that waited are made now, after 297 s"), and the
+    list of the Sources page waits for it (first-launch refresh lot); the
+    240 s of `RefreshPages.qml` for a page are shorter. Not this lot
+    ("Found, not fixed" below);
+  - `group-slow`: "click 2: the count went from 1 to 4: saw "1 of 4", "2 of
+    4"". The page did not stop the group: each change "is being changed:
+    the group waits for the end of that change, however long", the forced
+    refresh lasted from 223.8 s to 462.0 s, then each repository about 37 s;
+    the script gave up at 523.7 s, "NOT the switch is off and idle (after
+    300.0 s)". The 300 s a click could last in `RefreshPages.qml` are now
+    `groupClickSeconds`, 900 s (criterion 2: the group goes to the end
+    however long each repository takes; the run still stops after 25
+    minutes). On the bench, with that script (20 Dec. 13:30 UTC):
+    `tools/check-real.sh group-slow`, "1 passed" (12 checks, 354 s);
+    `tools/check.sh --no-build` (`build-c3`): "All checks passed".
+  - `group-long-change` (204 s) and `group-refused` (70 s): PASS there too.
+- The CI of the last commit: the description of pull request 21.
 
 ### Known limits of the group switch lot
 
@@ -675,6 +703,14 @@ The options left aside, one line each:
    bench and in the VM, so they pass; not changed (outside this lot).
 2. `preferred-source` under the sanitizers: out of scope (brief), known
    since the hygiene lot.
+3. `RefreshPages.qml` gives each page 240 s (`waitSeconds`): on the runner
+   of the CI of `b8deb157f`, whose mirror sent 50 to 100 KiB/s, the forced
+   refresh of `first-launch` lasted 297 s and its Sources page waited for
+   it, so the scenario failed although nothing was wrong. The same slow
+   mirror made `rpm-install` fail ("the task ended within 4 minutes") and
+   the job `check` stop after 60 minutes in `tools/ci-setup.sh`. Not
+   changed: the first-launch refresh lot, the CI and the mirror are outside
+   this lot.
 
 ## Group switch lot, acceptance test
 
