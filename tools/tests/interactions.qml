@@ -1286,6 +1286,94 @@ Item {
             ],
         },
         {
+            // Group switch lot: the dummy backend changes its sources at once and says nothing of
+            // the end of a change; here the test holds back the second (or third) change of the
+            // group and speaks for the backend, as PackageKit does (sourceChangeReported):
+            // "working" for minutes, then "done"; "failed" (a password refused); or nothing.
+            name: "Sources: a group waits for the end of each change, however long; when one is refused the group stops there, its line says how far it went, and Space goes on with the rest in the same direction",
+            steps: [
+                () => {
+                    compare(typeName(page), "SoukSourcesPage", "page of the sources");
+                    compare(page.groupState("nonfree"), "off", "the non-free group is off");
+                    // The safety net in 300 ms instead of 10 minutes: past it, a change that works still counts
+                    page.chainQuietMs = 300;
+                    Discover.SourcesModel.dataChanged.connect(root.holdChange);
+                    root.holdAt = 1;
+                    root.holdReport = "working";
+                    verify(tabTo("group-nonfree"), "Tab reaches the switch of the non-free software and codecs");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    verify(root.heldId.length > 0, "the second change was held back");
+                    compare(page.chainGroup, "nonfree", "the group works");
+                    const groupSwitch = findItem(page, item => item.objectName === "group-nonfree");
+                    verify(groupSwitch.busy, "the switch shows the work");
+                    compare(groupSwitch.busyText, "2 of 4", "at the second repository");
+                    // A message of the backend about another call does not stop a change that works
+                    Discover.SourcesModel.sources[0].passiveMessage("a message about another call");
+                },
+                () => {
+                    compare(page.chainGroup, "nonfree", `the group still waits, ${root.settle * 2} ms later, past the safety net of 300 ms`);
+                    Discover.SourcesModel.sources[0].sourceChangeReported(root.heldId, "done");
+                    setSource(root.heldId, true);
+                },
+                () => {
+                    compare(page.chainGroup, "", "the work is over");
+                    compare(page.groupState("nonfree"), "on", "the four repositories are on");
+                    const groupSwitch = findItem(page, item => item.objectName === "group-nonfree");
+                    verify(groupSwitch.checked && groupSwitch.description.indexOf("Stopped") < 0, "the switch is on, its line as usual: " + groupSwitch.description);
+                    compare(appRoot.activeFocusItem?.objectName, "group-nonfree", "the switch kept the focus");
+                    root.refreshRequests = 0;
+                    // Turning off: the second change refused
+                    root.heldId = "";
+                    root.holdAt = 1;
+                    root.holdReport = "failed";
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    verify(root.heldId.length > 0, "the second change was refused");
+                    compare(page.chainGroup, "", "the group stopped there");
+                    compare(page.groupState("nonfree"), "mixed", "one repository is off, three are on");
+                    const groupSwitch = findItem(page, item => item.objectName === "group-nonfree");
+                    verify(!groupSwitch.checked && !groupSwitch.busy, "the switch shows the group as not on, without work");
+                    verify(groupSwitch.description.indexOf("Stopped before the end: 1 of 4 repositories is off.") >= 0, "its line says how far it went: " + groupSwitch.description);
+                    compare(appRoot.activeFocusItem?.objectName, "group-nonfree", "the switch kept the focus");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    compare(page.groupState("nonfree"), "off", "Space went on with the rest: off, not on");
+                    const groupSwitch = findItem(page, item => item.objectName === "group-nonfree");
+                    verify(!groupSwitch.checked && groupSwitch.description.indexOf("Stopped") < 0, "the switch is off, its line as usual: " + groupSwitch.description);
+                    // Turning on: the third change gets no word from the backend at all
+                    root.heldId = "";
+                    root.holdAt = 2;
+                    root.holdReport = "";
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    if (page.chainGroup !== "") {
+                        return "again";
+                    }
+                    verify(root.heldId.length > 0, "the third change was held back");
+                    compare(page.groupState("nonfree"), "mixed", "after the safety net, two are on");
+                    const groupSwitch = findItem(page, item => item.objectName === "group-nonfree");
+                    verify(groupSwitch.description.indexOf("Stopped before the end: 2 of 4 repositories are on.") >= 0, "its line says how far it went: " + groupSwitch.description);
+                    compare(root.refreshRequests, 0, "no refresh of the lists after a group that stopped");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    compare(page.groupState("nonfree"), "on", "Space went on with the rest: on");
+                    compare(root.refreshRequests, 1, "the lists are refreshed once the group is on");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    compare(page.groupState("nonfree"), "off", "and off again, for the next tests");
+                    Discover.SourcesModel.dataChanged.disconnect(root.holdChange);
+                    page.chainQuietMs = 10 * 60000;
+                },
+            ],
+        },
+        {
             name: "Sources: the 32-bit section has two switches, off on a new system; each one turns on its own repositories",
             steps: [
                 () => {
@@ -1639,6 +1727,30 @@ Item {
     }
 
     property int refreshRequests: 0
+
+    // Group switch lot: the change number holdAt of the group being changed (0: the first) is
+    // held back when the dummy backend makes it: the source goes back as it was, and the test
+    // says for the backend holdReport ("working", "failed", or "": nothing), as PackageKit does
+    property int holdAt: -1
+    property string holdReport: ""
+    property string heldId: ""
+    function holdChange(topLeft: var, bottomRight: var, roles: var): void {
+        if (root.holdAt < 0 || page.chainGroup === "" || page.chainDone !== root.holdAt) {
+            return;
+        }
+        const id = Discover.SourcesModel.data(topLeft, Discover.AbstractSourcesBackend.IdRole);
+        const on = Discover.SourcesModel.data(topLeft, Qt.CheckStateRole) !== Qt.Unchecked;
+        if (id !== page.chainWaitingFor || on !== page.chainWanted) {
+            return;
+        }
+        root.holdAt = -1;
+        root.heldId = id;
+        setSource(id, !on);
+        if (root.holdReport.length > 0) {
+            Discover.SourcesModel.sources[0].sourceChangeReported(id, root.holdReport);
+        }
+    }
+
     property Item sourceSwitch: null
     property bool sourceWasChecked: false
 

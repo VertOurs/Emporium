@@ -10,7 +10,7 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Group switch lot: point in progress: 1.** Branch
+- **Group switch lot: last point done: 2; point in progress: 3.** Branch
   `claude/group-switch-slow`, from `origin/Main` at `e979e44d4` (20 Dec.,
   pull request 20, the README lot, merged), pull request into `Main`,
   "fix: let the switch of a group of repositories wait for PackageKit,
@@ -18,9 +18,13 @@ proves it, or says "not verified".
   defect: the switch "Non-free software and codecs" stops in the middle
   when one change of a repository lasts longer than the fixed time-out of
   two minutes of `SoukSourcesPage.qml`; the red `test` of `Main` (job
-  `sanitizers`, scenario `group-slow`). Points: 1, the tests first (real
-  scenarios that fail on `Main`); 2, the fix; 3, the checks of the end.
-  Details and proofs: "Group switch lot" below.
+  `sanitizers`, scenario `group-slow`). Points: 1, the tests first: two
+  real scenarios, `group-long-change` (one change lasts 150 s) and
+  `group-refused` (polkit says no to a change), both fail on `Main`; 2, the
+  fix: PackageKit says when each change ends (`sourceChangeReported`), the
+  page waits for that, a stop says how far it went and a click goes on
+  with the rest; both scenarios pass; 3, the checks of the end. Pull
+  request 21. Details and proofs: "Group switch lot" below.
 
 - **README lot: last point done: 3, the last one; no point in
   progress.** Branch `claude/readme-v1`, from `origin/Main` at
@@ -325,6 +329,312 @@ VM acceptance tool, the README.
   did not go to its end.
 - `preferred-source` under the sanitizers: known since the hygiene lot,
   out of scope.
+
+### Bench of the group switch lot
+
+- `dockerd` started in the session; image
+  `public.ecr.aws/docker/library/mageia:10`, digest `sha256:384eb924d1ee…`
+  (`docker pull`: "Digest: sha256:384eb924d1eea66f…"), `docker run
+  --network host`; the certificate of the session's proxy in
+  `/etc/pki/ca-trust/source/anchors`, `proxy=` in `/etc/dnf/dnf.conf`, the
+  `baseurl=` of `/etc/yum.repos.d/*.repo` on
+  `https://distrib-coffee.ipsl.jussieu.fr/pub/linux/Mageia/` (with a capital
+  M: the path in lower case answers 404, `curl`, 20 Dec.).
+- `tools/ci-setup.sh clang clang-tools-extra plasma-integration imagemagick
+  flatpak polkit dbus curl procps-ng locales-fr locales-en sudo python3
+  libasan-devel libubsan-devel createrepo_c git-core`: exit code 0. `rpm
+  -q`: packagekit-1.3.5-1.1.mga10, dnf5-5.4.0.0-3.mga10,
+  polkit-127-3.1.mga10, clang-20.1.8-4.mga10,
+  libasan-devel-15.2.0-1.mga10, createrepo_c-1.2.1-3.mga10.
+- Two clones of the repository, under `/work` in the container:
+  `/work/main`, `Main` at `e979e44d4` with only the test files of point 1
+  copied in, and `/work/branch`, the tree of the branch. Each one built by
+  `tools/check.sh` as the user `ci`.
+- `tools/check.sh` on the first commit of the branch (`8abe4c2d7`, the code
+  of `Main`): "All checks passed" (18 unit tests, 35 keyboard paths).
+- Sources read: `packagekit-1.3.5-1.1.mga10.src.rpm`
+  (`SRPMS/core/updates`) and `packagekit-qt-1.1.4-1.mga10.src.rpm`
+  (`SRPMS/core/release`) of the mirror, unpacked with `rpm2archive`.
+
+### Facts read in the sources (20 Dec.)
+
+- PackageKit-Qt 1.1.4 ends every transaction with the signal `finished`:
+  the signal `Finished` of packagekitd (`TransactionPrivate::finished()`,
+  `transactionprivate.cpp`); a failed `CreateTransaction` (`transaction.cpp`:
+  `errorCode`, then `finished(ExitFailed)`); a failed call of the role
+  (`transactionprivate.cpp`: the same, also "Did not receive a reply");
+  packagekitd gone (`daemonQuit()`: `errorCode(ErrorProcessKill, "The
+  PackageKit daemon has crashed")`, then `finished(ExitKilled)`); the signal
+  `Destroy` without `Finished` (`destroy()`: `finished(ExitUnknown)`). The
+  values of `Transaction::Exit` (`transaction.h`): `ExitUnknown` 0,
+  `ExitSuccess` 1, up to `ExitRepairRequired` 10.
+- PackageKit 1.3.5, `src/pk-transaction.c`: a request polkit refuses gives
+  `ErrorCode(not-authorized, "Failed to obtain authentication.")`, then
+  `Finished(failed)`; a request cancelled, "The authentication was
+  cancelled due to a timeout.", then `Finished(failed)`. At the end of a
+  transaction of the roles `RepoEnable`, `RepoRemove` and `RepoSetData`,
+  whatever its exit, `pk_backend_repo_list_changed()`: the signal
+  `RepoListChanged`, after which Emporium reads the list of the
+  repositories again (`PackageKitSourcesBackend::resetSources()`).
+- So the end of a change of a repository always comes to Emporium as
+  `finished` of its transaction, as long as packagekitd answers, fails the
+  call or stops. A call that waits for packagekitd in `PackageKitBusy.h` is
+  made after 15 minutes without an answer at the latest, then fails after
+  the 25 s of D-Bus if packagekitd still does not answer.
+
+### Point 1 of the group switch lot: the tests first (rule 19, rule 5)
+
+Two scenarios of `tools/check-real.sh`, in its default run (so in the jobs
+`real`, `sanitizers` and `coverage` of the CI), on the real PackageKit
+1.3.5 of the `mageia:10` container, the four non-free repositories moved
+to the local server of `slow-repo.py` (as `group-slow` does):
+
+1. `group-long-change` (criteria 1 and 2): `slow-repo.py` has a new mode,
+   `once SECONDS NAME`: the next `repomd.xml` of one repository lasts that
+   long, every other file comes at once. Here `once 150
+   updates-x86_64-nonfree`: turning that repository on makes PackageKit
+   download its lists inside the transaction, so that change lasts 150 s
+   at least, longer than the two minutes of the page, whatever the order of
+   the four and the speed of the runner; the other changes and the click
+   off are quick. The script is `RefreshPages.qml` (`group-long-change.qml`):
+   two clicks, each time the count from "1 of 4" to "4 of 4", the switch
+   moving once, no message, the sources of the start at the end.
+2. `group-refused` (criterion 3): a polkit rule (`polkit_refuse` of
+   `tools/check-real.sh`) numbers the requests of
+   `org.freedesktop.packagekit.system-sources-configure` and says no to the
+   2nd and the 7th, as when the password window is closed or a wrong
+   password typed; the four repositories at full speed. The script
+   `group-refused.qml` clicks four times: on (stops after 1 of 4), on again
+   (goes on with the rest: "2 of 4" to "4 of 4"), off (stops after 1 of 4),
+   off again (goes on: off, not on); after each stop the line must say
+   "Stopped before the end: 1 of 4 repositories is on" (or "is off"); at
+   the end the sources of the start and two messages, the two refusals.
+
+The choice of a repository served slowly rather than a delay of the page
+lowered by the test: the scenario needs no hook in the page and reproduces
+what the CI saw (a change longer than the delay); 150 s is longer than the
+120 s of the delay by a margin no runner can take away, since the server
+sets it. The mode `once` keeps the rest of the scenario quick (about 3
+minutes on the branch).
+
+`slow-repo.py`, mode `once`, checked on the session's machine (20 Dec.,
+`curl` against a copy of the server): `once 3 r1`: the first `repomd.xml`
+of `r1` in 2.8 s, the second at once, `r2` at once; written again after
+another mode, slow again; the control lines `once 3`, `once x r1`, `once 3
+../r1`, `once 3 r1 extra`, `once -1 r1` and one with a byte `\xff` are read
+as "fast"; `once 99999 r2` is bounded to 600 s and only `r2` is slow.
+
+Results on `Main` (`/work/main`: the build of `e979e44d4`, the test files
+of this point copied in; 20 Dec. 08:44 to 08:57 UTC, `tools/check-real.sh
+group-long-change group-refused`): "0 passed, 2 failed".
+
+- `group-long-change`: FAIL, 6 of 10 checks. The log: "group nonfree on: 4
+  source(s) to change, one after the other: updates-x86_64-nonfree,
+  mageia-x86_64-nonfree, updates-x86_64-tainted, mageia-x86_64-tainted",
+  then "group nonfree stopped before the end, 0 of 4 changed", logged
+  before the end of that change (the calls that waited for packagekitd come
+  after it; the slow `repomd.xml` was sent from 08:44:55 to 08:47:25,
+  150.2 s, `slow-repo.log`); "click 1: the count went from 1
+  to 4: saw "1 of 4""; the second click turned on the three that were left
+  instead of off ("1 of 3", "2 of 3", "3 of 3"); `dnf5 repolist` changed
+  (the four repositories left on, put back by `repos_put_back`); "the
+  change of updates-x86_64-nonfree downloaded its repomd.xml in 150 s at
+  least": ok.
+- `group-refused`: FAIL, 9 of 23 checks. Click 1: "group nonfree stopped
+  before the end, 1 of 4 changed" at the refusal, the group mixed, the line
+  "… / Only a part of it is on: a click turns all of it on." (no word of
+  the stop); click 2: "1 of 3" to "3 of 3"; click 3 stopped after 1 of 4;
+  click 4 turned the repository that was off back **on** ("group nonfree
+  on: 1 source(s)"), so the group ended on instead of off; polkit asked 8
+  times, 2 refused; `dnf5 repolist` changed. The count "2 of 4" of click 1
+  was not seen: the script read the line every 50 ms, and the refusal comes
+  a few milliseconds after that count shows. The script now reads the count
+  at each change of the line (`onBusyTextChanged`); the run on `Main` with
+  that script is in "Checks of the end".
+
+### Point 2 of the group switch lot: the fix
+
+The choice, the simplest that holds the four criteria: the backend says
+what became of each change, and the page waits for that instead of a fixed
+delay.
+
+- `libdiscover/resources/AbstractSourcesBackend.h` (KDE): one line, the
+  signal `sourceChangeReported(sourceId, state)`. Rule 17: a declaration,
+  no logic (the same kind of line as `lookForPreferredSource()` in
+  `ResourcesProxyModel.h`, lot 14); listed in "Moving to a newer Discover".
+- `PackageKitBusy::repoEnable()` (Emporium's, already the one-line call of
+  `PKSourcesModel::setData()` since the first-launch refresh lot) emits
+  "working" when the change is asked (also while it waits for packagekitd),
+  then, at the `finished` of its transaction, "done" for `ExitSuccess` and
+  "failed" for any other exit (`PackageKitBusyPolicy::changeEnd()`, unit
+  test `testChangeEnd` with values PackageKit-Qt does not define). Each
+  step is logged at info level ("repository … turned on now: its
+  transaction starts", "… the transaction of its change ended: …").
+- `SoukSourcesPage.qml`:
+  - a change reported "working" is never stopped by time: the group waits
+    for its end, however long;
+  - "failed" stops the group there; a message of a backend stops it only
+    when that backend said nothing of the change (as before: the dummy
+    backend, any other backend), since a message can be about another call
+    while the change still runs;
+  - the group goes on at the change of the model, as before (the list read
+    again after `RepoListChanged`);
+  - the safety net: 10 minutes without news, counted only while no change
+    is reported working, and not while the lists refresh (as before). It is
+    for a change nothing is said about: a backend that does not say (where
+    it stops the group, as the two minutes did), or a change reported
+    "done" that the model does not show yet (then the group counts it and
+    goes on). Why 10 minutes: it never cuts a change in progress, so its
+    length only matters when something is lost; long enough for the list of
+    the repositories to come back after a refresh of the lists, short
+    enough for a switch not to stay busy for good. A property,
+    `chainQuietMs`, so that the keyboard path can lower it.
+  - a group that stops before the end is remembered (`chainStops`) until
+    the next click on it, or until it is all in the state that click asked
+    for. Its line then says "Stopped before the end: N of M repositories is
+    on" (or "off") and "A click goes on with the rest" (two plural strings,
+    `emporium` domain, `po/fr/emporium.po`: "Arrêté avant la fin : N dépôt
+    sur M est activé…"); N is read from the system (the repositories of the
+    group in the state asked for), so it stays true if the system changes
+    later. The switch shows the real state ("mixed" is not on). A new click
+    goes on in the same direction (a group stopped while turning off is
+    turned off, where `Main` turned it on), and the count goes on from
+    there ("2 of 4"). The info "Mageia" ("Turn It Back On") says the same.
+  - `endChain()` clears the group first: the line never shows the count of
+    a queue being emptied.
+- Keyboard path (rule 10), `tools/tests/interactions.qml`, "Sources: a
+  group waits for the end of each change, however long; when one is refused
+  the group stops there, its line says how far it went, and Space goes on
+  with the rest in the same direction". The dummy backend changes its
+  sources at once and says nothing: the test holds back one change (the
+  source goes back as it was) and speaks for the backend, as PackageKit
+  does: "working" past a safety net of 300 ms, a message meanwhile, then
+  "done"; "failed" while turning off (the line, Space goes on off); nothing
+  at all while turning on (the net stops it, Space goes on on). On `Main`
+  it fails at its first step ("Cannot assign to non-existent property
+  "chainQuietMs"", `tools/check.sh --no-build` on `/work/main`, 35 passed,
+  1 failed): it needs the signal and the property of the fix, so the
+  scenarios of point 1 are the tests that show the defect on `Main`.
+
+Results on the branch (`/work/branch`, the tree of the fix):
+
+- `tools/check.sh` (user `ci`, `EMPORIUM_LOCALE=en_US.UTF-8`, 20 Dec.
+  08:59 to 09:12 UTC): "All checks passed": 18 unit tests
+  (`PackageKitBusyTest`: 17 passed, `testChangeEnd` among them), 36
+  keyboard paths, the new one included ("36 passed, 0 failed"), "qmllint
+  OK: 94 files, 1426 notes, none new" (35 notes more than `Main`, accepted
+  in `tools/qmllint-baseline.txt` with their reason: 2 for `i18ndcp()` of
+  the page, 8 of `interactions.qml` and 25 of `group-refused.qml`, the
+  types a test script cannot see), the
+  French catalogue (`tools/check-po.py`: "134 strings of the emporium
+  domain, all in po/fr/emporium.po", with the two new plural strings).
+- `tools/check-real.sh group-long-change group-refused group-slow
+  group-switch first-launch refresh-error busy-at-start` (root,
+  `EMPORIUM_REAL_USER=ci`, 20 Dec. 09:12 to 09:30 UTC): "7 passed, 0
+  failed":
+  - `group-long-change`: PASS, 10 checks, 202 s: "updates-x86_64-nonfree
+    is being changed: the group waits for the end of that change, however
+    long", its transaction ended `ExitSuccess` after about 151 s (the
+    switch said "2 of 4" at 151.5 s), then "1 of 4" to "4 of 4" each way,
+    no message, the sources of the start;
+  - `group-refused`: PASS, 23 checks, 68 s: click 1, "1 of 4", "2 of 4",
+    the refusal ("Sources: Failed to obtain authentication."), "stopped
+    before the end, 1 of 4 changed", the line "… / Stopped before the end:
+    1 of 4 repositories is on. A click goes on with the rest.", group
+    mixed; click 2, "(goes on after a stop before the end)", "2 of 4" to
+    "4 of 4", on; click 3 stopped, "… 1 of 4 repositories is off. …";
+    click 4, off: "2 of 4" to "4 of 4", the group off; polkit asked 10
+    times, 2 refused; `dnf5 repolist` the same;
+  - criterion 4, the scenarios of the first-launch refresh lot and the
+    plain switch: `group-slow` PASS (12 checks, 348 s), `group-switch` PASS
+    (10 checks), `first-launch` PASS (6), `refresh-error` PASS (7),
+    `busy-at-start` PASS (13).
+- The repositories one by one ("Advanced Settings",
+  `SoukSourcesAdvancedPage.qml`) and Flathub do not use the chain of a
+  group: their code is not changed (`git diff` of the branch), and their
+  keyboard paths and scenarios (`source-menu…`, `flathub-for-me`,
+  `flathub-for-all`, `flathub-from-terminal`) are in the full runs of
+  "Checks of the end".
+
+The options left aside, one line each:
+
+- A longer fixed delay (10 or 30 minutes) for each change: still cuts a
+  change that lasts longer (a slow network, a big repository), and makes a
+  refused change wait that long when its backend says nothing.
+- Go on with the next repository at "done" without waiting for the model:
+  the refresh of the lists the page starts at the end can then run before
+  the list of the repositories is read again, and the switch would show the
+  old state for minutes (read in the code, not tried).
+- Let the page ask packagekitd itself whether a transaction runs
+  (`GetTransactionList`): packagekitd answers nothing while it refreshes
+  the lists ("Measured on the bench before the fix (19 Dec.)" below), and
+  the list alone does not say which transaction is the change of the group.
+- A new role of the model for "being changed" (`SourcesModel::roleNames()`,
+  KDE): a change of a KDE file with logic in it, and
+  `PackageKitSourcesBackend::resetSources()` disables and removes rows
+  while it reads the list again.
+- Turn the switch of a group into C++ (as "Enable for Emporium" of lot 9):
+  more C++ for the same result (rule 14).
+
+### Known limits of the group switch lot
+
+- A change that packagekitd accepts and never ends while it keeps running
+  (a backend that hangs) keeps the switch busy: the page never cuts a
+  change reported working (criterion 1). Leaving the Sources page and
+  coming back makes a new page, without the group in progress; the
+  transaction itself is PackageKit's. Not reproduced (no way to make
+  packagekitd hang on the bench).
+- The line of a stopped group keeps its sentence until the next click on
+  it or until the group is all in the state that click asked for: a group
+  put back by hand in the advanced settings to the state of before the
+  click still says "Stopped before the end", with the number read from
+  the system (read in the code, not tried).
+- After a stop, the line counts the repositories of the group in the state
+  asked for, those that were so before the click included: after a click
+  on a group that was mixed, that is more than the click changed.
+- A change PackageKit ends with an error although it did change the
+  repository (turned on, its lists not downloaded) stops the group; the
+  model then shows it on, and the next click goes on with the others (read
+  in the code of `dnf5-backend-thread.cpp` of the previous lot, not tried).
+
+### Found, not fixed (group switch lot)
+
+1. `SwitchWatch.qml` and `RefreshPages.qml` (`group-switch`, `group-slow`,
+   `group-long-change`, the VM scenario `group-nonfree`) read the count of
+   a group every 50 ms: a count shown for less than that is not seen, as
+   `group-refused` showed on `Main` (fixed in `group-refused.qml` only, by
+   reading it at each change). Each change lasts more than a second on the
+   bench and in the VM, so they pass; not changed (outside this lot).
+2. `preferred-source` under the sanitizers: out of scope (brief), known
+   since the hygiene lot.
+
+## Group switch lot, acceptance test
+
+On the owner's computer (NixOS), in the clone of Emporium, after `git pull`:
+
+    bash tools/vm-acceptance.sh --branch claude/group-switch-slow --snapshot recette-base-3 group-nonfree password-install-remove
+
+Expected:
+
+- `group-nonfree`: "1 sur 4" to "4 sur 4" at each click, the switch on
+  then off, one password window when turning on (the host types the
+  password), none when turning off; the repositories of the start at the
+  end (the guard says `GUARD same`); no error message. In the log of
+  Emporium of the scenario (`emporium.log` of the report), for each
+  repository: "repository … turned on
+  now: its transaction starts", then "… the transaction of its change
+  ended: PackageKit::Transaction::ExitSuccess -> "done"", and the page
+  "… is being changed: the group waits for the end of that change, however
+  long". A change that lasts more than two minutes (the refresh of the
+  start of `recette-base-3`, a slow network) no longer stops the group.
+- `password-install-remove`: as before (the install and the removal of
+  KMines with their password windows; nothing of this lot changes them).
+- Not covered by these two scenarios (no VM scenario closes the password
+  window of a group): the stop of a group. To see it by hand in the VM:
+  Sources, "Logiciels non libres et codecs" on, then "Annuler" in the
+  password window: the line says "Arrêté avant la fin : 0 dépôt sur 4 est
+  activé. Un clic continue avec le reste.", the switch stays off; a new
+  click asks the password again and goes to "4 sur 4".
 
 ## README lot
 
@@ -7810,6 +8120,7 @@ scratch tree; the other steps were never run as a whole.
 | `libdiscover/CMakeLists.txt` | installs `emporium-same-applications.txt` |
 | `libdiscover/appstream/OdrsReviewsBackend.cpp` | no ratings fetched while reviews are off |
 | `libdiscover/appstream/AppStreamUtils.cpp` | `appstreamIds()` also returns the other identifiers of the same application |
+| `libdiscover/resources/AbstractSourcesBackend.h` | one signal declared, `sourceChangeReported(sourceId, state)`: what became of a change of a source; emitted by `PackageKitBusy::repoEnable()`, read by `SoukSourcesPage.qml` (group switch lot) |
 | `libdiscover/resources/ResourcesModel.cpp` | Flatpak preferred by default; the choice is written at once |
 | `libdiscover/resources/ResourcesProxyModel.cpp` | applications merged by normalised identifier and by the list of pairs; one upstream condition corrected in `removeDuplicates()`; role `type` and property `grouped` (sorted by type first, for the sections of Installed); the two conditions that choose between two sources call `PreferredDuplicate.h`; `showInstalledDuplicate()` declared, its body in `InstalledDuplicate.h` (included at the end of the `.cpp`), one call in `refreshResource()`; `lookForPreferredSource()` declared, its body in `PreferredSourceLookup.h` (included at the end of the `.cpp`), one call in `addResources()` (lot 14) |
 | `libdiscover/resources/ResourcesProxyModel.h` | same |

@@ -40,7 +40,11 @@ import org.kde.kirigamiaddons.formcard as FormCard
  * A group switch changes its repositories one after the other: sent at
  * once, each change makes polkit ask on its own (docs/POLKIT.md). Lot 9 does
  * the same in C++ for "Enable for Emporium"; here it is done from the model,
- * without touching the backends.
+ * without touching the backends. Each change waits for its real end, which
+ * PackageKit says (sourceChangeReported), however long it lasts; when one
+ * ends without going to its end, the group stops there, its line says how
+ * far it went, and a click goes on with the rest (group switch lot,
+ * docs/internal/STATE.md).
  *
  * It replaces SourcesPage.qml and uses the same models and the same calls:
  * Discover.SourcesModel, Discover.ResourcesModel.currentApplicationBackend
@@ -179,19 +183,63 @@ FormCard.FormCardPage {
     property int chainTotal: 0
     readonly property int chainDone: chainTotal - chainQueue.length
 
+    // The groups that stopped before the end (group switch lot): { groupId: { wanted, total } },
+    // until the next click on that group. Their line says so, and a click goes on with the rest.
+    property var chainStops: ({})
+
+    // The repositories of a group in the wanted state, read from the system
+    function groupCount(groupId: string, wanted: bool): int {
+        return sourcesMatching(SoukSourceLabels.group(groupId).match).filter(source => source.on === wanted).length;
+    }
+
+    // How a group stopped before the end, or null: only while the group is not yet what that
+    // click asked for
+    function chainStop(groupId: string): var {
+        const stop = chainStops[groupId] ?? null;
+        return stop && groupState(groupId) !== (stop.wanted ? "on" : "off") ? stop : null;
+    }
+
+    // What a click on the switch of a group asks: the other state ("mixed" and "off" lead to
+    // "on"); after a stop before the end, what that click asked, for the rest
+    function clickWants(groupId: string): bool {
+        const stop = chainStop(groupId);
+        const state = groupState(groupId);
+        return stop && state === "mixed" ? stop.wanted : state !== "on";
+    }
+
+    // The line under the name of a group that stopped before the end, "" otherwise
+    function stopText(groupId: string): string {
+        const stop = chainStop(groupId);
+        if (!stop || chainGroup === groupId) {
+            return "";
+        }
+        const count = groupCount(groupId, stop.wanted);
+        return stop.wanted
+            ? i18ndcp("emporium", "@info %1 and %2 are numbers: a group of repositories was being turned on", "Stopped before the end: %1 of %2 repositories is on. A click goes on with the rest.", "Stopped before the end: %1 of %2 repositories are on. A click goes on with the rest.", count, stop.total)
+            : i18ndcp("emporium", "@info %1 and %2 are numbers: a group of repositories was being turned off", "Stopped before the end: %1 of %2 repositories is off. A click goes on with the rest.", "Stopped before the end: %1 of %2 repositories are off. A click goes on with the rest.", count, stop.total);
+    }
+
     function applyGroup(groupId: string, wanted: bool): void {
         if (chainGroup !== "") {
             // one group at a time; the switch that was clicked follows the model again
             return;
         }
-        const todo = sourcesMatching(SoukSourceLabels.group(groupId).match).filter(source => source.on !== wanted).map(source => source.sourceId);
+        const members = sourcesMatching(SoukSourceLabels.group(groupId).match);
+        const todo = members.filter(source => source.on !== wanted).map(source => source.sourceId);
         if (todo.length === 0) {
             return;
         }
-        console.info("SoukSourcesPage: group", groupId, wanted ? "on:" : "off:", todo.length, "source(s) to change, one after the other:", todo.join(", "));
+        // After a stop before the end, the count goes on from where it is ("2 of 4")
+        const stop = chainStop(groupId);
+        const goesOn = stop !== null && stop.wanted === wanted;
+        const stops = Object.assign({}, chainStops);
+        delete stops[groupId];
+        chainStops = stops;
+        console.info("SoukSourcesPage: group", groupId, wanted ? "on:" : "off:", todo.length, "source(s) to change, one after the other:", todo.join(", "),
+                     goesOn ? "(goes on after a stop before the end)" : "");
         chainWanted = wanted;
         chainQueue = todo;
-        chainTotal = todo.length;
+        chainTotal = goesOn ? Math.max(members.length, todo.length) : todo.length;
         chainGroup = groupId;
         continueChain();
     }
@@ -206,7 +254,13 @@ FormCard.FormCardPage {
         return null;
     }
 
+    // The source asked to change, and what its backend said of that change since:
+    // "" (nothing: a backend that does not say, the dummy backend of the tests),
+    // "working" (asked, or waiting for the system: the end will be said), "done" (it
+    // went to its end; the model shows it a moment later). PackageKit says it
+    // (PackageKitBusy::repoEnable(), group switch lot).
     property string chainWaitingFor: ""
+    property string chainReport: ""
 
     function continueChain(): void {
         if (chainGroup === "") {
@@ -221,6 +275,7 @@ FormCard.FormCardPage {
             }
             queue = queue.slice(1);
             chainWaitingFor = "";
+            chainReport = "";
         }
         chainQueue = queue;
         if (queue.length === 0) {
@@ -232,19 +287,50 @@ FormCard.FormCardPage {
             return;
         }
         chainWaitingFor = queue[0];
+        chainReport = "";
         chainTimeout.restart();
         const source = sourceById(queue[0]);
         Discover.SourcesModel.setData(Discover.SourcesModel.index(source.index, 0), chainWanted ? Qt.Checked : Qt.Unchecked, Qt.CheckStateRole);
     }
 
+    // What the backend of a source says of its change (AbstractSourcesBackend::sourceChangeReported)
+    function changeReported(sourceId: string, state: string): void {
+        if (chainGroup === "" || sourceId !== chainWaitingFor) {
+            return;
+        }
+        if (state === "failed") {
+            console.info("SoukSourcesPage: group", chainGroup, "- the change of", sourceId, "ended without going to its end");
+            endChain(false);
+        } else if (state === "done" || state === "working") {
+            if (state !== chainReport) {
+                console.info("SoukSourcesPage: group", chainGroup, "-", sourceId, state === "done" ? "changed; the model shows it next" : "is being changed: the group waits for the end of that change, however long");
+            }
+            chainReport = state;
+            // the time without news counts from the end of the change
+            chainTimeout.restart();
+        }
+    }
+
     function endChain(complete: bool): void {
+        if (chainGroup === "") {
+            return;
+        }
         const wanted = chainWanted;
-        console.info("SoukSourcesPage: group", chainGroup, complete ? "done" : "stopped before the end,", chainDone, "of", chainTotal, "changed");
+        const group = chainGroup;
+        const total = chainTotal;
+        console.info("SoukSourcesPage: group", group, complete ? "done" : "stopped before the end,", chainDone, "of", total, "changed");
         chainTimeout.stop();
+        // the line is no longer busy first: it never shows the count of a queue being emptied
+        chainGroup = "";
         chainWaitingFor = "";
+        chainReport = "";
         chainQueue = [];
         chainTotal = 0;
-        chainGroup = "";
+        if (!complete) {
+            const stops = Object.assign({}, chainStops);
+            stops[group] = { wanted, total: Math.max(total, sourcesMatching(SoukSourceLabels.group(group).match).length) };
+            chainStops = stops;
+        }
         if (complete && wanted) {
             // The lists of the new repositories: same action as F5
             refreshWanted();
@@ -259,21 +345,39 @@ FormCard.FormCardPage {
     signal refreshWanted()
     property bool refreshesLists: true
 
-    // A change that is refused (wrong password, dialog closed) leaves the
-    // model as it was: nothing tells the page, except the message some
-    // backends send. Two minutes leave the time to type a password. While
-    // the lists are refreshed, packagekitd answers nothing and the change
-    // waits for the end of the refresh (PackageKitBusy.h, first-launch
-    // refresh lot): that time does not count.
+    // The safety net of a group: the time without news of the change asked. It never stops a
+    // change that the backend says is working: PackageKit says when each one ends, however long
+    // it lasts (turning a repository on downloads its lists: minutes on a slow network; the
+    // fixed two minutes of before stopped the group in the middle, group switch lot). It is
+    // only for a change nothing is said about: a backend that does not say (a refused change
+    // then sends a message, which stops the group), or the model that does not show a change
+    // that went to its end. Ten minutes; the time of a refresh of the lists does not count
+    // (packagekitd answers nothing meanwhile, PackageKitBusy.h). A property for the tests.
+    property int chainQuietMs: 10 * 60000
+
     Timer {
         id: chainTimeout
-        interval: 120000
+        interval: page.chainQuietMs
         onTriggered: {
+            if (page.chainReport === "working") {
+                chainTimeout.restart();
+                return;
+            }
             if (Discover.ResourcesModel.fetchingUpdatesProgress < 100) {
                 console.info("SoukSourcesPage: group", page.chainGroup, "waits for the end of the refresh of the lists");
                 chainTimeout.restart();
                 return;
             }
+            if (page.chainReport === "done") {
+                // it went to its end: counted, the model will show it
+                console.info("SoukSourcesPage: group", page.chainGroup, "- the model does not show the change of", page.chainWaitingFor, "yet; it went to its end: the group goes on");
+                page.chainQueue = page.chainQueue.slice(1);
+                page.chainWaitingFor = "";
+                page.chainReport = "";
+                page.continueChain();
+                return;
+            }
+            console.info("SoukSourcesPage: group", page.chainGroup, "- nothing was said of the change of", page.chainWaitingFor, "for", page.chainQuietMs / 1000, "s");
             page.endChain(false);
         }
     }
@@ -596,10 +700,16 @@ FormCard.FormCardPage {
             target: modelData
             function onPassiveMessage(message) {
                 applicationWindow().showPassiveNotification(message)
-                // PackageKit reports a refused change this way: stop a group there
-                if (page.chainGroup !== "") {
+                // A backend that does not say when a change ends reports a refused change this
+                // way: stop a group there. PackageKit says it (sourceChangeReported): its group
+                // stops at the end of the change, not at a message, which may be about another
+                // call while the change still runs (group switch lot).
+                if (page.chainGroup !== "" && page.chainReport === "") {
                     page.endChain(false);
                 }
+            }
+            function onSourceChangeReported(sourceId: string, state: string): void {
+                page.changeReported(sourceId, state);
             }
             function onProceedRequest(title, description) {
                 const dialog = sourceProceedDialog.createObject(applicationWindow(), {
@@ -745,6 +855,8 @@ FormCard.FormCardPage {
                         readonly property bool working: page.chainGroup === modelData
                         readonly property string workingText: i18ndc("emporium", "@info %1 and %2 are numbers", "Changing the repositories (%1 of %2)…",
                                                                     Math.min(page.chainDone + 1, page.chainTotal), page.chainTotal)
+                        // "" unless its last click stopped before the end (group switch lot)
+                        readonly property string stopText: page.stopText(modelData)
 
                         Layout.fillWidth: true
                         spacing: 0
@@ -756,6 +868,7 @@ FormCard.FormCardPage {
                             icon.name: groupItem.groupState === "on" ? "emblem-checked" : "dialog-warning"
                             text: groupItem.group.name
                             description: groupItem.working ? groupItem.workingText
+                                : groupItem.stopText.length > 0 ? groupItem.stopText
                                 : groupItem.groupState === "on" ? groupItem.group.description
                                 : i18ndc("emporium", "@info", "A part of it is off: software and updates may be missing.")
                             descriptionItem.wrapMode: Text.Wrap
@@ -777,7 +890,8 @@ FormCard.FormCardPage {
                             objectName: "group-" + groupItem.modelData
                             visible: groupItem.group.kind === "switch"
                             text: groupItem.group.name
-                            description: groupItem.groupState === "mixed" && !groupItem.working
+                            description: groupItem.stopText.length > 0 ? groupItem.group.description + "\n" + groupItem.stopText
+                                : groupItem.groupState === "mixed" && !groupItem.working
                                 ? i18ndc("emporium", "@info %1 is the description of a group of repositories", "%1\nOnly a part of it is on: a click turns all of it on.", groupItem.group.description)
                                 : groupItem.group.description
                             on: groupItem.groupState === "on"
@@ -786,8 +900,9 @@ FormCard.FormCardPage {
                                 ? i18ndc("emporium", "@info:status next to a switch: which repository of a group is being changed, e.g. 2 of 4", "%1 of %2",
                                          Math.min(page.chainDone + 1, page.chainTotal), page.chainTotal)
                                 : ""
-                            // "mixed" and "off" lead to "on"; "on" leads to "off"
-                            onToggled: page.applyGroup(groupItem.modelData, !on)
+                            // "mixed" and "off" lead to "on"; "on" leads to "off"; after a stop before the
+                            // end, a click goes on with the rest (group switch lot)
+                            onToggled: page.applyGroup(groupItem.modelData, page.clickWants(groupItem.modelData))
                         }
                     }
                 }

@@ -35,6 +35,24 @@ inline bool isNoReply(const QString &message)
     return message.startsWith(QLatin1String("Did not receive a reply"));
 }
 
+/// PackageKit::Transaction::ExitSuccess (PackageKit-Qt 1.1.4, transaction.h); checked
+/// against the header where PackageKit is known (PackageKitBusy.h)
+constexpr int exitSuccess = 1;
+
+/**
+ * What a change of a repository became, for AbstractSourcesBackend::
+ * sourceChangeReported() (group switch lot, docs/internal/STATE.md), from
+ * the exit of its transaction. The exit comes from packagekitd (a daemon of
+ * root on the system bus) through PackageKit-Qt, which also gives one when
+ * the call fails or packagekitd stops (ExitFailed, ExitKilled, ExitUnknown;
+ * transactionprivate.cpp of 1.1.4): only a success is "done", anything else,
+ * a value this program does not know included, is "failed".
+ */
+inline QString changeEnd(int exit)
+{
+    return exit == exitSuccess ? QStringLiteral("done") : QStringLiteral("failed");
+}
+
 /// How long an answer of packagekitd counts: a call made later asks again first
 constexpr qint64 freshAnswerMs = 5000;
 /// How long calls wait at most for an answer of packagekitd: past it, they are made all the same
