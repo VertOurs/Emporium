@@ -100,6 +100,12 @@ VmScenario {
                 root.check(has(/beta/i) === wanted.beta, `${wanted.id}: ${wanted.beta ? "an" : "no"} entry of Flathub Beta`);
                 root.check(found.some(entry => /flathub/i.test(entry) && !/beta/i.test(entry)), `${wanted.id}: an entry of Flathub`);
                 root.check(has(/mageia/i), `${wanted.id}: an entry of Mageia`);
+                // Lot 15 (owner's decision of 2026-12-18): Flathub Beta, added after Flathub, stays
+                // in the menu but the page never opens on it, unless the application is installed from it
+                const resource = root.page?.application ?? null;
+                const origin = resource?.displayOrigin ?? "";
+                root.say(`${wanted.id}: the page is shown from "${origin}", installed: ${resource?.isInstalled ?? false}`);
+                root.check(!/beta/i.test(origin) || (resource?.isInstalled ?? false), `${wanted.id}: the page is not shown from a beta source: "${origin}"`);
                 const button = root.sourceButton();
                 if (root.check(button !== null && button.visible, `${wanted.id}: the button of the source shows`)) {
                     button.clicked();
@@ -116,7 +122,7 @@ VmScenario {
 
     onBegin: {
         root.windows(0, 0);
-        root.judge("Menus des sources : GIMP et Firefox proposent Flathub Beta, Flathub et Mageia ; KMines propose Flathub et Mageia.");
+        root.judge("Menus des sources : GIMP et Firefox proposent Flathub Beta, Flathub et Mageia ; KMines propose Flathub et Mageia. La fiche de GIMP s'ouvre sur Flathub, pas sur Flathub Beta.");
         // The backends need a moment more: PackageKit loads its catalog, Flatpak those of the two remotes
         root.waitFor(() => false, 12, "a moment for the catalogs", () => root.next());
     }

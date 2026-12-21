@@ -6,6 +6,7 @@
  */
 
 #include "FlatpakBackend.h"
+#include "FlatpakBetaOrder.h"
 #include "FlatpakFetchDataJob.h"
 #include "FlatpakJobTransaction.h"
 #include "FlatpakRefreshAppstreamMetadataJob.h"
@@ -1428,7 +1429,8 @@ bool FlatpakBackend::flatpakResourceLessThan(AbstractResource *left, AbstractRes
         return left->isInstalled();
     }
     if (left->origin() != right->origin()) {
-        return m_sources->originIndex(left->origin()) < m_sources->originIndex(right->origin());
+        // Emporium (lot 15): the rows, but a beta remote never before the stable remote of its catalogue
+        return FlatpakBetaOrder::lessThan(left->origin(), right->origin(), [this](const QString &remote) { return m_sources->originIndex(remote); });
     }
 
     const auto leftPoints = left->rating().ratingPoints();

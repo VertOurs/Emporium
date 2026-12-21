@@ -908,6 +908,15 @@ scenario_source-menu-flathub-beta() {
         wanted="source-menu: $id: $count entries"
         expect_log "the menu of $name has one entry per source that has it: $count" "$wanted"
     done
+    # Lot 15 (owner's decision of 2026-12-18): Flathub Beta was added after
+    # Flathub; the page of an application both have, not installed, opens on
+    # Flathub, and the beta stays in the menu (the entries above)
+    if grep -q -x -F -- org.gimp.GIMP "$LOG_DIR/remote-ls-flathub.txt" && grep -q -x -F -- org.gimp.GIMP "$LOG_DIR/remote-ls-flathub-beta.txt"; then
+        expect_log "the page of GIMP, which Flathub and Flathub Beta have, opens on ${titles[flathub]:-flathub}" \
+            "source-menu: org.gimp.GIMP: page of \"GNU Image Manipulation Program\", shown from \"${titles[flathub]:-flathub} (user)\", installed: false"
+    else
+        bad "GIMP is no longer in both Flathub and Flathub Beta: the scenario says nothing of which one its page opens on"
+    fi
     # Why the scenario exists: without one of the two, it says nothing of Flathub Beta
     expect 'Flathub Beta has Firefox or GIMP today' \
         grep -q -x -e org.mozilla.firefox -e org.gimp.GIMP "$LOG_DIR/remote-ls-flathub-beta.txt"
