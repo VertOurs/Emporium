@@ -397,8 +397,15 @@ if [[ $said =~ ^discover\ [0-9]+\.[0-9]+ ]]; then good "plasma-discover --versio
 
 step "The installed program under Xvfb, on the real PackageKit, in French"
 
+# The /proc of a process is read as the user of the process: the root of a
+# container may not read the one of another user (no CAP_SYS_PTRACE in the
+# containers of the CI; seen there: the first run of the job "rpm").
+proc_read() { as_user cat "/proc/$1/$2" 2> /dev/null || true; }
+proc_exe() { as_user readlink "/proc/$1/exe" 2> /dev/null || true; }
 # maps_of PID: the files the process maps
-maps_of() { awk '$6 ~ /^\// { print $6 }' "/proc/$1/maps" 2> /dev/null | sort -u; }
+maps_of() { proc_read "$1" maps | awk '$6 ~ /^\// { print $6 }' | sort -u; }
+# environ_of PID: its environment, one variable per line
+environ_of() { proc_read "$1" environ | tr '\0' '\n' | sort; }
 
 # One session bus for both programs, as in a desktop session
 BUS_ADDRESS=$(as_user dbus-daemon --session --fork --print-address=1 --print-pid=3 3> "$LOG_DIR/bus.pid" 2> "$LOG_DIR/bus.log")
@@ -432,8 +439,8 @@ fi
 if [ "$ready" = 1 ]; then
     # The process of the program itself, not the "timeout" that started it;
     # the newest one: a container keeps the processes that ended before
-    program_pid=$(pgrep -n -u "$BENCH_USER" -x emporium)
-    expect "the program that runs is $PREFIX/bin/emporium" test "$(readlink "/proc/$program_pid/exe")" = "$PREFIX/bin/emporium"
+    program_pid=$(pgrep -n -u "$BENCH_USER" -x emporium || true)
+    expect "the program that runs is $PREFIX/bin/emporium" test "$(proc_exe "$program_pid")" = "$PREFIX/bin/emporium"
     maps_of "$program_pid" > "$LOG_DIR/maps-emporium.txt"
     echo "  /proc/$program_pid/maps: $(wc -l < "$LOG_DIR/maps-emporium.txt") files, $(grep -c "^$PREFIX/" "$LOG_DIR/maps-emporium.txt" || true) under $PREFIX"
     for part in lib64/plasma-discover/libDiscoverCommon.so lib64/plugins/discover/packagekit-backend.so \
@@ -459,7 +466,7 @@ if [ "$ready" = 1 ]; then
     expect 'Emporium started Discover from its page ("Launch")' test "$launched" = 1
     sleep 20
     discover_pid=$(pgrep -n -u "$BENCH_USER" -x plasma-discover || true)
-    if [ -n "$discover_pid" ] && [ "$(readlink "/proc/$discover_pid/exe")" = /usr/bin/plasma-discover ]; then
+    if [ -n "$discover_pid" ] && [ "$(proc_exe "$discover_pid")" = /usr/bin/plasma-discover ]; then
         good "Discover runs next to Emporium, 20 s after it was started"
         maps_of "$discover_pid" > "$LOG_DIR/maps-discover.txt"
         expect 'Discover maps its own libDiscoverCommon.so' grep -q -x -F /usr/lib64/plasma-discover/libDiscoverCommon.so "$LOG_DIR/maps-discover.txt"
@@ -468,8 +475,9 @@ if [ "$ready" = 1 ]; then
         # The environment Discover got from Emporium, against the one Emporium
         # was started with: nothing names the prefix, and no variable that
         # tells Qt or XDG where to look was added
-        tr '\0' '\n' < "/proc/$program_pid/environ" | sort > "$LOG_DIR/environ-emporium.txt"
-        tr '\0' '\n' < "/proc/$discover_pid/environ" | sort > "$LOG_DIR/environ-discover.txt"
+        environ_of "$program_pid" > "$LOG_DIR/environ-emporium.txt"
+        environ_of "$discover_pid" > "$LOG_DIR/environ-discover.txt"
+        expect 'both environments could be read' test -s "$LOG_DIR/environ-emporium.txt" -a -s "$LOG_DIR/environ-discover.txt"
         added=$(comm -13 "$LOG_DIR/environ-emporium.txt" "$LOG_DIR/environ-discover.txt" | cut -d= -f1 | tr '\n' ' ')
         echo "  variables Discover has and Emporium was not started with: ${added:-none}"
         expect_empty 'no variable of the launched Discover names the prefix of Emporium' "$(grep -i -F "$PREFIX" "$LOG_DIR/environ-discover.txt" || true)"
