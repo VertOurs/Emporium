@@ -157,6 +157,19 @@ Base: KDE Discover `v6.5.6`.
 
 ### Fixed
 
+- Sources page, the switch of a group of repositories ("Non-free software
+  and codecs", the 32-bit switches, "Turn It Back On"): each repository now
+  waits for the real end of its change, however long it lasts, instead of
+  two minutes at most. Turning a repository on makes PackageKit download
+  its lists, minutes on a slow network: the group stopped in the middle,
+  the switch was left half on, and nothing said so. When a change really
+  ends without going to its end (the password refused, the window closed,
+  an error of PackageKit), the group stops there, its line says how far it
+  went ("Stopped before the end: 1 of 4 repositories is on"), the switch
+  shows the real state, and a new click goes on with the rest, in the same
+  direction (a group stopped while turning off is turned off, no longer on).
+  Seen in the CI (job `sanitizers`, 19 Dec.); scenarios `group-long-change`
+  and `group-refused` of `tools/check-real.sh`, and a keyboard path.
 - While the package lists are refreshed (the first start after more than an
   hour, F5, the hourly check, or a refresh another program started),
   Emporium no longer shows the window "Update Issue" with "Did not receive a

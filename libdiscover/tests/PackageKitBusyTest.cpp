@@ -67,6 +67,24 @@ private Q_SLOTS:
         QVERIFY(mustWait(false, false, std::numeric_limits<qint64>::min()));
     }
 
+    // Group switch lot: what the end of the transaction of a change of a repository reports
+    void testChangeEnd()
+    {
+        using PackageKitBusyPolicy::changeEnd;
+        // ExitSuccess of PackageKit-Qt 1.1.4
+        QCOMPARE(changeEnd(1), u"done"_s);
+        // ExitUnknown (destroyed without an end), ExitFailed (an error, the password refused,
+        // the window closed, a D-Bus call without answer), ExitCancelled, ExitKilled
+        // (packagekitd stopped)
+        for (const int exit : {0, 2, 3, 6}) {
+            QCOMPARE(changeEnd(exit), u"failed"_s);
+        }
+        // Bad input: values PackageKit-Qt 1.1.4 does not define
+        for (const int exit : {-1, 12, 255, std::numeric_limits<int>::max(), std::numeric_limits<int>::min()}) {
+            QCOMPARE(changeEnd(exit), u"failed"_s);
+        }
+    }
+
     void testWaitingCalls()
     {
         PackageKitBusyPolicy::WaitingCalls calls;

@@ -369,6 +369,20 @@ msgid "%1\nOnly a part of it is on: a click turns all of it on."
 msgstr "%1\nUne partie seulement est activée : un clic active tout."
 
 #: discover/qml/SoukSourcesPage.qml
+msgctxt "@info %1 and %2 are numbers: a group of repositories was being turned on"
+msgid "Stopped before the end: %1 of %2 repositories is on. A click goes on with the rest."
+msgid_plural "Stopped before the end: %1 of %2 repositories are on. A click goes on with the rest."
+msgstr[0] "Arrêté avant la fin : %1 dépôt sur %2 est activé. Un clic continue avec le reste."
+msgstr[1] "Arrêté avant la fin : %1 dépôts sur %2 sont activés. Un clic continue avec le reste."
+
+#: discover/qml/SoukSourcesPage.qml
+msgctxt "@info %1 and %2 are numbers: a group of repositories was being turned off"
+msgid "Stopped before the end: %1 of %2 repositories is off. A click goes on with the rest."
+msgid_plural "Stopped before the end: %1 of %2 repositories are off. A click goes on with the rest."
+msgstr[0] "Arrêté avant la fin : %1 dépôt sur %2 est désactivé. Un clic continue avec le reste."
+msgstr[1] "Arrêté avant la fin : %1 dépôts sur %2 sont désactivés. Un clic continue avec le reste."
+
+#: discover/qml/SoukSourcesPage.qml
 msgctxt "@info"
 msgid "A part of it is off: software and updates may be missing."
 msgstr "Une partie est désactivée : des logiciels et des mises à jour peuvent manquer."

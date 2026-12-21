@@ -16,6 +16,13 @@
 #                  spaces after the root element, sent at 2 KiB/s (dnf gives up
 #                  below 1000 bytes/s for 30 s: "minrate" and "timeout")
 #   fail           every request answers 503
+#   once SECONDS NAME
+#                  the next repomd.xml of the repository NAME (the first
+#                  directory of the path) lasts SECONDS, as "slow" does; every
+#                  other file at once, and that one too afterwards, until
+#                  the mode changes (group switch lot: one change of a
+#                  repository that lasts longer than the time-out of the page,
+#                  whatever the order of the changes)
 # A forced refresh downloads repomd.xml of every repository again, so it lasts
 # at least SECONDS; a refresh that is not forced does not, while the
 # metadata is younger than metadata_expire.
@@ -24,7 +31,8 @@
 # as root, in a throw-away container; the requests come from dnf on the same
 # machine. Bounds: SECONDS 0 to 600, a path of 200 characters at most, of
 # letters, digits, ".", "_" and "-", whose real path is under ROOT, a file of
-# 64 MiB at most. Each request is logged on stderr.
+# 64 MiB at most; NAME as one element of such a path. A control line of
+# another form is "fast". Each request is logged on stderr.
 #
 # Usage: slow-repo.py ROOT PORT CONTROL
 
@@ -32,12 +40,14 @@ import http.server
 import os
 import re
 import sys
+import threading
 import time
 
 RATE = 2048  # bytes per second, twice the minrate of dnf
 CHUNK = 512
 # A path the server answers: names of letters, digits, ".", "_" and "-" only
 PATH = re.compile(r"^(/[A-Za-z0-9_][A-Za-z0-9._-]{0,99}){1,4}$")
+NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$")
 
 
 def log(text):
@@ -46,16 +56,33 @@ def log(text):
 
 
 def read_mode(control):
+    """(mode, seconds, name); anything not understood is ("fast", 0, "")"""
     try:
         with open(control, encoding="ascii") as file:
-            words = file.readline(64).split()
-    except OSError:
-        return ("fast", 0)
+            words = file.readline(200).split()
+    except (OSError, UnicodeDecodeError):
+        return ("fast", 0, "")
     if len(words) == 2 and words[0] == "slow" and words[1].isdigit():
-        return ("slow", min(int(words[1]), 600))
+        return ("slow", min(int(words[1]), 600), "")
+    if len(words) == 3 and words[0] == "once" and words[1].isdigit() and NAME.match(words[2]):
+        return ("once", min(int(words[1]), 600), words[2])
     if words == ["fail"]:
-        return ("fail", 0)
-    return ("fast", 0)
+        return ("fail", 0, "")
+    return ("fast", 0, "")
+
+
+# Mode "once": whether its slow repomd.xml was sent, for the mode line it came from
+ONCE_LOCK = threading.Lock()
+ONCE_SENT = {"mode": None}
+
+
+def slow_once(mode):
+    """Whether this request is the one that the mode "once" makes slow"""
+    with ONCE_LOCK:
+        if ONCE_SENT["mode"] == mode:
+            return False
+        ONCE_SENT["mode"] = mode
+        return True
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -72,7 +99,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.answer(send_body=True)
 
     def answer(self, send_body):
-        mode, seconds = read_mode(self.control)
+        mode, seconds, name = read_mode(self.control)
+        if mode != "once":
+            with ONCE_LOCK:
+                ONCE_SENT["mode"] = None
         path = self.path.split("?", 1)[0]
         # The file asked must be under ROOT, its real path checked
         root = os.path.realpath(self.root)
@@ -95,6 +125,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_error(404)
             return
         slow = mode == "slow" and seconds > 0 and path.endswith("/repomd.xml")
+        # Mode "once": the first GET of that repomd.xml only (a HEAD sends no body)
+        if mode == "once" and seconds > 0 and send_body and path == f"/{name}/repodata/repomd.xml":
+            slow = slow_once((mode, seconds, name))
         if slow:
             padding = max(0, seconds * RATE - len(body) - 8)
             body += b"<!--" + b" " * padding + b"-->\n"
@@ -117,7 +150,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except OSError as error:
             log(f"{path}: cut after {time.monotonic() - started:.1f} s ({error})")
             return
-        log(f"{path}: {len(body)} bytes in {time.monotonic() - started:.1f} s ({mode})")
+        # "(slow)" for every file sent slowly, the mode otherwise (tools/check-real.sh counts these lines)
+        log(f"{path}: {len(body)} bytes in {time.monotonic() - started:.1f} s ({'slow' if slow else mode})")
 
 
 def main():

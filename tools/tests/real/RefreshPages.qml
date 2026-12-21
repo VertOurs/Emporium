@@ -8,8 +8,9 @@ import QtQuick
 import org.kde.discover as Discover
 
 /*
- * The work of first-launch.qml, refresh-error.qml and busy-at-start.qml
- * (first-launch refresh lot, docs/internal/STATE.md): the pages a person
+ * The work of first-launch.qml, refresh-error.qml, busy-at-start.qml and
+ * group-slow.qml (first-launch refresh lot, docs/internal/STATE.md), and of
+ * group-long-change.qml (group switch lot): the pages a person
  * opens while packagekitd downloads the package lists, started by Emporium
  * or by another program. On PackageKit 1.3.5 (dnf5) the refresh runs in the
  * main loop of packagekitd, which answers no D-Bus call until it is over;
@@ -45,6 +46,11 @@ Item {
     property bool expectRefreshError: false
     property bool groupSwitch: false
     property int waitSeconds: 240
+    // With groupSwitch: how long a click may work, at most. The page waits for the end of each
+    // change however long it lasts (group switch lot); on a runner of the CI whose mirror sent
+    // 50 to 100 KiB/s (20 Dec.), the second click of group-slow needed about 390 s, the forced
+    // refresh included: 300 s were not enough. The run itself stops after 25 minutes.
+    property int groupClickSeconds: 900
     // With groupSwitch: the second click waits for a refresh of the lists that has
     // downloaded for that long (the refresh the page starts once the repositories
     // are on); 0: at once
@@ -182,7 +188,7 @@ Item {
         groupWatch.start();
         root.say(`step 4: click ${click} on "${row.text}"`);
         row.clicked();
-        root.waitFor(() => !row.busy && row.checked === wanted, 300, `the switch is ${wanted ? "ON" : "off"} and idle`, ok => {
+        root.waitFor(() => !row.busy && row.checked === wanted, root.groupClickSeconds, `the switch is ${wanted ? "ON" : "off"} and idle`, ok => {
             groupWatch.stop();
             const numbers = groupWatch.counts.map(text => parseInt(text.match(/\d+/)?.[0] ?? "0"));
             verdict.check(ok, `click ${click}: the switch moved to ${wanted ? "ON" : "off"} once the work was over`);

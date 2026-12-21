@@ -80,4 +80,5 @@ Q_SIGNALS:
     void lastSourceIdChanged();
     void passiveMessage(const QString &message);
     void proceedRequest(const QString &title, const QString &description);
+    void sourceChangeReported(const QString &sourceId, const QString &state); // Emporium (group switch lot): see PackageKitBusy::repoEnable()
 };

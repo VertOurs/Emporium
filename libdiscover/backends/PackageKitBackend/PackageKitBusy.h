@@ -279,16 +279,37 @@ inline void afterFirstLoad(Backend *backend, const std::function<void()> &refres
  * A switch of a repository (PKSourcesModel::setData() of
  * PackageKitSourcesBackend.cpp): the call of KDE, once packagekitd answers.
  * Its errors go where they went (Backend: PackageKitSourcesBackend).
+ *
+ * Group switch lot (docs/internal/STATE.md): the backend reports what became
+ * of the change, AbstractSourcesBackend::sourceChangeReported(id, state), so
+ * that the switch of a group of repositories (SoukSourcesPage.qml) waits for
+ * the real end of each change, however long it lasts, instead of a fixed
+ * delay: "working" when it is asked (it may first wait here for packagekitd),
+ * then "done" or "failed" at the end of its transaction (an error, the
+ * password refused, the window closed, packagekitd gone: PackageKit-Qt ends
+ * every transaction with "finished", changeEnd() of PackageKitBusyPolicy.h).
+ * Turning a repository on makes PackageKit 1.3.5 download its lists in the
+ * transaction (dnf5_setup_base() of the role RepoEnable): minutes on a slow
+ * network.
  */
 template<typename Backend>
 inline void repoEnable(Backend *backend, const QString &id, bool enable)
 {
+    static_assert(int(PackageKit::Transaction::ExitSuccess) == PackageKitBusyPolicy::exitSuccess);
+    Q_EMIT backend->sourceChangeReported(id, QStringLiteral("working"));
     if (later(backend, nullptr, [backend, id, enable] {
             repoEnable(backend, id, enable);
         })) {
+        qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "repository" << id << "turned" << (enable ? "on" : "off") << "once packagekitd answers";
         return;
     }
+    qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "repository" << id << "turned" << (enable ? "on" : "off") << "now: its transaction starts";
     auto transaction = PackageKit::Daemon::global()->repoEnable(id, enable);
     QObject::connect(transaction, &PackageKit::Transaction::errorCode, backend, &Backend::transactionError);
+    QObject::connect(transaction, &PackageKit::Transaction::finished, backend, [backend, id](PackageKit::Transaction::Exit exit) {
+        const QString state = PackageKitBusyPolicy::changeEnd(int(exit));
+        qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "repository" << id << "- the transaction of its change ended:" << exit << "->" << state;
+        Q_EMIT backend->sourceChangeReported(id, state);
+    });
 }
 }
