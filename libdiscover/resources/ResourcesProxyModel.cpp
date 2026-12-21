@@ -10,6 +10,7 @@
 #include "PreferredDuplicate.h"
 
 #include "libdiscover_debug.h"
+#include <EmporiumPrefix.h>
 #include <QFile>
 #include <QMetaProperty>
 #include <QStandardPaths>
@@ -237,7 +238,7 @@ QString ResourcesProxyModel::duplicateKey(const QString &appstreamId, const QHas
 static const QHash<QString, QString> &installedSameApplications()
 {
     static const QHash<QString, QString> pairs = [] {
-        const QString path = QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("libdiscover/emporium-same-applications.txt"));
+        const QString path = EmporiumPrefix::locateData(QStringLiteral("libdiscover/emporium-same-applications.txt"));
         QFile file(path);
         if (path.isEmpty() || !file.open(QIODevice::ReadOnly)) {
             qCInfo(LIBDISCOVER_LOG) << "No emporium-same-applications.txt: applications are merged by identifier only";

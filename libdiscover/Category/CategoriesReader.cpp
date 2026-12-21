@@ -12,12 +12,13 @@
 #include <QXmlStreamReader>
 
 #include <DiscoverBackendsFactory.h>
+#include <EmporiumPrefix.h>
 #include <resources/AbstractResourcesBackend.h>
 
 QList<std::shared_ptr<Category>> CategoriesReader::loadCategoriesFile(AbstractResourcesBackend *backend)
 {
-    QString path = QStandardPaths::locate(QStandardPaths::GenericDataLocation,
-                                          QStringLiteral("libdiscover/categories/") + backend->name() + QStringLiteral("-categories.xml"));
+    // Emporium (lot 15): the file of this build first, not the one of the package "discover"
+    QString path = EmporiumPrefix::locateData(QStringLiteral("libdiscover/categories/") + backend->name() + QStringLiteral("-categories.xml"));
     if (path.isEmpty()) {
         auto categories = backend->category();
         if (categories.isEmpty()) {

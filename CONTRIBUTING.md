@@ -102,6 +102,26 @@ is also checked on the real backends, in a throw-away `mageia:10` container
 only (it installs and removes packages): `tools/check-real.sh`, as root,
 after `tools/check.sh`. `docs/TESTING.md` lists its scenarios.
 
+A change to the RPM package (`packaging/rpm/`, what CMake installs and
+where, `EmporiumPrefix.cmake`, `libdiscover/EmporiumPrefix.h`) is checked on
+the package itself, in a throw-away `mageia:10` container only (it installs
+and removes packages), as root:
+
+```sh
+tools/build-rpm.sh   # the packages, from the current commit; needs rpm-build
+tools/check-rpm.sh   # builds them, then installs, starts and removes them
+```
+
+`tools/build-rpm.sh` makes the packages from `HEAD` (`git archive`): commit
+first. `tools/check-rpm.sh` installs `emporium` with dnf next to the package
+`discover` of Mageia and checks that nothing of Discover changed (`rpm -V
+discover`, its links, its plugins), that the installed program finds its own
+parts and shows Explore in French, that the optional package
+`emporium-polkit-keep` writes nothing to `/etc`, and that nothing is left
+after `dnf remove`. The files of the package that are outside
+`/usr/lib64/emporium` are a closed list in that script; a message of
+rpmlint is kept only with its reason, in the same script.
+
 The lint of the continuous integration can be run locally with the
 versions it pins:
 
@@ -134,6 +154,7 @@ request and on `Main`:
 | `real` | `tools/check-real.sh` in the same container image, on the build of `check`: the scenarios of `docs/TESTING.md` ("Scripts on the real backends") on the real PackageKit and Flatpak |
 | `sanitizers` | a second build with the address and undefined behaviour sanitizers (`tools/check.sh --sanitizers`), then `tools/check-real.sh` on it: a report fails the job. The detection of leaks is off for now |
 | `coverage` | a third build that counts the lines that run (`tools/check.sh --coverage`), `tools/check-real.sh` on it, then `tools/coverage.sh`: the line coverage of the C++ files Emporium adds must not be below `tools/coverage-baseline.txt`, a number that only goes up. The summary of the job has the table. The QML is not measured |
+| `rpm` | `tools/check-rpm.sh` in the same container image: the RPM package built from the commit (`tools/build-rpm.sh`, a fourth compilation), installed with dnf next to the package `discover`, started next to Discover, removed |
 | `test` | passes only when every job above passed: the one check for the ruleset of `Main` to require |
 
 What stays manual is listed in `docs/TESTING.md` ("Acceptance test: what is
@@ -247,7 +268,7 @@ new file carries `SPDX-FileCopyrightText` and `SPDX-License-Identifier`
 lines, with the licence of the files around it: `LGPL-2.0-or-later` for
 the QML of the interface, `GPL-2.0-only OR GPL-3.0-only OR
 LicenseRef-KDE-Accepted-GPL` for C++, `BSD-3-Clause` for the scripts of
-`tools/`, `CC0-1.0` for short documents. Code copied from KDE keeps its
+`tools/` and the `.spec` of the package, `CC0-1.0` for short documents. Code copied from KDE keeps its
 licence and copyright lines and names its source file and tag (rule 9).
 See [`COPYING`](COPYING).
 

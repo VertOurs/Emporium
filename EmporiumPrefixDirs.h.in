@@ -1,0 +1,13 @@
+/*
+ *   SPDX-FileCopyrightText: 2026 VertOurs
+ *
+ *   SPDX-License-Identifier: LGPL-2.0-or-later
+ */
+
+#pragma once
+
+// Generated from EmporiumPrefix.cmake: the directories this build of
+// Emporium is installed in. libdiscover/EmporiumPrefix.h uses them.
+#define EMPORIUM_PLUGIN_DIR "@EMPORIUM_PLUGIN_DIR@"
+#define EMPORIUM_DATA_DIR "@EMPORIUM_DATA_DIR@"
+#define EMPORIUM_LOCALE_DIR "@EMPORIUM_LOCALE_DIR@"

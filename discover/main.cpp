@@ -11,6 +11,7 @@
 #include "DiscoverVersion.h"
 #include "EmporiumVersion.h"
 #include <DiscoverBackendsFactory.h>
+#include <EmporiumPrefix.h>
 #include <KAboutData>
 #include <KCrash>
 #include <KDBusService>
@@ -122,6 +123,8 @@ int main(int argc, char **argv)
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
     }
     QApplication app(argc, argv);
+    // Emporium (lot 15): its plugins and catalogues, in the prefix it is installed in
+    EmporiumPrefix::useOwnDirectories();
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral("io.github.vertours.Emporium")));
     app.setAttribute(Qt::AA_DontCreateNativeWidgetSiblings);
     app.setQuitLockEnabled(false);

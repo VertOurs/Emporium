@@ -18,7 +18,8 @@ SPDX-License-Identifier: CC0-1.0
 
 > **Status: work in progress, unofficial, not released.** Emporium is not a
 > KDE project and is not supported by KDE or by Mageia. There is no release
-> and no RPM package yet: the project will be announced, and open to
+> and no package repository yet; the RPM package is built from the sources
+> (see [Install](#install)). The project will be announced, and open to
 > testers, at the end of its second version (see [`ROADMAP.md`](ROADMAP.md),
 > in French). Every change is built and checked in a `mageia:10` container,
 > and its owner tests it in a Mageia 10 virtual machine with the automatic
@@ -102,9 +103,10 @@ the authors of KDE Discover, whose work this is for the most part.
   needs no password.
 - **The password for one hour, as an option**: polkit can keep the
   authorisation for an hour, so that the password is asked once to install
-  and once to remove. Nothing is installed for that by default;
-  [`docs/POLKIT.md`](docs/POLKIT.md) (in French) says how an administrator
-  sets it and undoes it.
+  and once to remove. Nothing is installed for that by default: it is a
+  package of its own, `emporium-polkit-keep`, which writes nothing to
+  `/etc`. [`docs/POLKIT.md`](docs/POLKIT.md) (in French) says what it does
+  and how to undo it.
 - **Keyboard**: a page lists the keyboard shortcuts (Ctrl+Alt+,), and the
   keyboard paths of the pages are checked by `tools/check.sh`
   (`tools/tests/interactions.qml`).
@@ -112,16 +114,18 @@ the authors of KDE Discover, whose work this is for the most part.
   `autoconfig.kde.org`. Every server it contacts is listed in
   [`docs/PRIVACY.md`](docs/PRIVACY.md).
 - **Next to Discover**: its own program name, D-Bus name, configuration and
-  cache, so it runs beside the Discover of Mageia without touching it.
+  cache, and a package that puts its files in a directory of its own,
+  `/usr/lib64/emporium`: it is installed and runs beside the Discover of
+  Mageia without touching it.
 - **French translation** of its own strings.
 
 The full list of differences with KDE Discover is in
 [`CHANGELOG.md`](CHANGELOG.md).
 
-## Install / Build
+## Install
 
-There is no package yet: Emporium is built from source, into a private
-prefix.
+No package repository offers Emporium yet: its RPM package is built from
+the sources, on the machine, then installed with dnf.
 
 ### Requirements
 
@@ -131,23 +135,56 @@ are not tested.
 One package matters more than the others: `libdnf5-plugin-appstream`. It is
 what gives PackageKit the catalog of applications of Mageia's repositories.
 A Plasma installation of Mageia 10 does not have it, and without it neither
-Emporium nor Discover can list any RPM application. `tools/build-mageia.sh
-deps` installs it.
+Emporium nor Discover can list any RPM application. The package of Emporium
+requires it, and `tools/build-mageia.sh deps` installs it.
 
-### Build and run
+### Build the package and install it
 
 ```sh
 git clone https://github.com/VertOurs/Emporium.git
 cd Emporium
+tools/build-mageia.sh deps    # once, asks for the root password: the build dependencies
+su -c 'dnf install rpm-build' # once: rpmbuild
+tools/build-rpm.sh            # builds the packages; its last lines are their paths
+su -c 'dnf install ./build-rpm/RPMS/x86_64/emporium-0.11.0-1.mga10.x86_64.rpm'
+su -c 'systemctl restart packagekit'  # once, after the first installation
+```
+
+Emporium is then in the application menu, and `emporium` starts it from a
+terminal. To remove it: `su -c 'dnf remove emporium'`.
+
+The package installs next to the Discover of Mageia, which it requires and
+leaves untouched. Everything is in `/usr/lib64/emporium`, but four files:
+the launcher `/usr/bin/emporium`, its desktop file, its metainfo file and
+its icon. No file of the two packages has the same path; Discover keeps
+its own plugins and translations, and the links (`appstream:`,
+`flatpak+https:`) still open Discover. Both can run at the same time:
+Emporium has its own name on the session bus, its own configuration
+(`~/.config/emporiumrc`) and its own cache (`~/.cache/emporium`).
+
+### The password for one hour (optional)
+
+`tools/build-rpm.sh` also builds `emporium-polkit-keep`, which nothing
+installs unless you ask for it:
+
+```sh
+su -c 'dnf install ./build-rpm/RPMS/noarch/emporium-polkit-keep-0.11.0-1.mga10.noarch.rpm'
+```
+
+polkit then remembers the password for one hour instead of 5 minutes, for
+every program that uses polkit. Nothing is written to `/etc`, and `su -c
+'dnf remove emporium-polkit-keep'` undoes it.
+[`docs/POLKIT.md`](docs/POLKIT.md) (in French), "Avec le paquet RPM".
+
+### For development: build into a working prefix
+
+Without a package, into `build-mageia/prefix` (nothing goes into `/usr`):
+
+```sh
 tools/build-mageia.sh deps    # once, asks for the root password
 systemctl restart packagekit  # once, as root, after the line above
 tools/build-mageia.sh         # build, then start Emporium
 ```
-
-Everything is installed into `build-mageia/prefix`; nothing goes into `/usr`
-and the Discover of Mageia is left untouched. Both can run at the same time:
-Emporium has its own name on the session bus, its own configuration
-(`~/.config/emporiumrc`) and its own cache (`~/.cache/emporium`).
 
 To start it again later: `tools/build-mageia.sh run`.
 
@@ -155,7 +192,8 @@ To start it again later: `tools/build-mageia.sh run`.
 
 Please report problems at <https://github.com/VertOurs/Emporium/issues>, not
 to KDE: say what you did, what happened, and add the output of
-`QT_FORCE_STDERR_LOGGING=1 tools/build-mageia.sh run` if you can. Security
+`QT_FORCE_STDERR_LOGGING=1 emporium` (or `QT_FORCE_STDERR_LOGGING=1
+tools/build-mageia.sh run` for a build without the package) if you can. Security
 problems: see [`SECURITY.md`](SECURITY.md).
 
 ## Contributing

@@ -339,6 +339,555 @@ badge; a VM scenario for the package; the delays of the VM scenario
   later in the lot: "End of lot 15" below.
 - Branch `claude/lot15-rpm` from `origin/Main` at `6e1244de0`.
 
+### Bench of lot 15
+
+- `dockerd` started in the session; image
+  `public.ecr.aws/docker/library/mageia:10`, digest `sha256:384eb924d1ee…`
+  (`docker pull`: "Digest: sha256:384eb924d1eea66f…"), `docker run
+  --network host --privileged`; the certificate of the session's proxy in
+  `/etc/pki/ca-trust/source/anchors`, `proxy=` in `/etc/dnf/dnf.conf`, the
+  `baseurl=` of `/etc/yum.repos.d/*.repo` on
+  `https://distrib-coffee.ipsl.jussieu.fr/pub/linux/Mageia/`.
+- `tools/ci-setup.sh clang clang-tools-extra plasma-integration imagemagick
+  flatpak polkit dbus curl procps-ng locales-fr locales-en sudo python3
+  libasan-devel libubsan-devel createrepo_c rpm-build rpmlint rpmdevtools
+  xdg-utils x11-server-xvfb which diffutils`: exit code 0. `rpm -q`:
+  discover-6.5.5-4.1.mga10 (the one of `updates-x86_64`: `dnf repoquery
+  discover`), rpm-build-4.20.1-1.mga10, rpmlint-1.11-11.mga10,
+  qtbase6-common-6.10.0-6.mga10, kio-6.22.0-1.mga10, polkit-127-3.1.mga10,
+  systemd-258.7-2.mga10.
+- A clone of the repository in the container, `/work/branch`, owned by the
+  user `ci`; the working tree of the session is copied into it and
+  committed there (a throw-away commit: `tools/build-rpm.sh` packages
+  `HEAD`).
+- Sources read, unpacked with `rpm2archive` from the source packages of the
+  mirror (`dnf download --srpm … --enablerepo="*-source"`):
+  `discover-6.5.5-4.1.mga10`, `kio-6.22.0-1.mga10`, `ki18n-6.22.0-1.mga10`,
+  `polkit-127-3.1.mga10`.
+
+### Point 2: the inventory (21 Dec.)
+
+`cmake -S . -B /work/inv-build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+-DCMAKE_INSTALL_PREFIX=/usr/lib64/emporium -DBUILD_TESTING=OFF`, `cmake
+--build`, then `DESTDIR=/work/inv-root cmake --install` (user `ci`, the
+tree of `bfddb9a22`, no KCM and no notifier: the defaults, as
+`tools/build-mageia.sh`): **263 files** (`find /work/inv-root -type f -o
+-type l | wc -l`; 266 were counted in the review with the test backend).
+Moved to `/usr` (`sed 's|^/usr/lib64/emporium|/usr|'`, the plugins to
+`/usr/lib64/qt6/plugins`), **254 of them have the path of a file of the
+package `discover`** (`comm -12` with `rpm -ql discover`, 297 lines). The 9
+others: the program, the 3 desktop files, the icon and the metainfo file of
+Emporium, `selection.txt`, `emporium-same-applications.txt` and the French
+`emporium.mo`.
+
+Every installed file, and where the package puts it (the paths are under
+`/usr/lib64/emporium` unless they start with `/usr/`):
+
+| What CMake installs | In the package | Why |
+|---|---|---|
+| `bin/emporium` | in the prefix; `/usr/bin/emporium` is a link to it | the launcher: the program itself, it needs no wrapper (below) |
+| `lib64/plasma-discover/libDiscoverCommon.so`, `libDiscoverNotifiers.so` | in the prefix | `discover` has files of these names in `/usr/lib64/plasma-discover`; found by the RUNPATH of the program |
+| `lib64/plugins/discover/flatpak-backend.so`, `fwupd-backend.so`, `kns-backend.so`, `packagekit-backend.so` | in the prefix | `discover` has the same four names in `/usr/lib64/qt6/plugins/discover`; found by `EmporiumPrefix::useOwnDirectories()` |
+| `lib64/plugins/discover-notifier/DiscoverPackageKitNotifier.so`, `FlatpakNotifier.so` | in the prefix | same names in `discover`. Not used: Emporium builds no notifier, the one of Mageia loads only its own (`/usr/lib64/qt6/plugins/discover-notifier`). Kept as CMake installs them |
+| `share/applications/io.github.vertours.Emporium.desktop` | **outside**: `/usr/share/applications/` | the application menu must see the launcher |
+| `share/applications/io.github.vertours.Emporium.urlhandler.desktop`, `…Emporium.flatpak.desktop` | in the prefix | the handlers of the `appstream:` and `flatpak+https:` links: where the desktop does not look, so Discover keeps those links (the brief) |
+| `share/emporium/selection.txt` | in the prefix | found by `EmporiumPrefix::locateData()` |
+| `share/icons/hicolor/scalable/apps/io.github.vertours.Emporium.svg` | **outside**: `/usr/share/icons/hicolor/scalable/apps/` | the icon of the launcher and of the window |
+| `share/icons/hicolor/scalable/apps/flatpak-discover.svg` | in the prefix | same path in `discover`. The program asks the icon theme for the name `flatpak-discover` and gets the file of `discover`, which is the same file (`cmp`: identical); the copy of the prefix is not read |
+| `share/knotifications6/discoverabstractnotifier.notifyrc` | in the prefix | same path in `discover` (a different content: the icon and the desktop entry). Only the notifier plugins send these notifications (`git grep -n KNotification`: `PackageKitNotifier.cpp` alone): the program does not read it |
+| `share/kxmlgui5/plasmadiscover/plasmadiscoverui.rc` | in the prefix | same path in `discover` (identical). No code reads it (`git grep -n -E "plasmadiscoverui\|KXmlGui\|setXMLFile"`: the install line only) |
+| `share/libdiscover/categories/flatpak-backend-categories.xml`, `packagekit-backend-categories.xml` | in the prefix | same paths in `discover` (identical today). Found by `EmporiumPrefix::locateData()`, ahead of the ones of `discover` |
+| `share/libdiscover/emporium-same-applications.txt` | in the prefix | found by `EmporiumPrefix::locateData()` |
+| `share/locale/*/LC_MESSAGES/*.mo`: 239 files (64 `plasma-discover`, 64 `libdiscover`, 59 `plasma-discover-notifier`, 51 `kcm_updates`, 1 `emporium`, the French one) | in the prefix, each marked `%lang` | 238 have the path of a file of `discover` under `/usr/share/locale`. The three domains of the program are found by `EmporiumPrefix::useOwnDirectories()`; the two others (notifier, settings module) are not used |
+| `share/metainfo/io.github.vertours.Emporium.metainfo.xml` | **outside**: `/usr/share/metainfo/` | what AppStream and the software centers read |
+| `share/metainfo/org.kde.discover.flatpak.appdata.xml`, `org.kde.discover.packagekit.appdata.xml` | in the prefix | same paths in `discover`; not read there |
+| `share/qlogging-categories6/discover.categories` | in the prefix | same path in `discover`; only kdebugsettings reads such files, in the system directory |
+
+The package adds, in the prefix: `share/licenses/` (`COPYING` and the 11
+texts of `LICENSES/`, marked `%license`: `rpm -qL emporium`) and
+`share/doc/` (`README.md`, `CHANGELOG.md`, `PRIVACY.md`, `POLKIT.md`, marked
+`%doc`). **Outside the prefix: four files, the closed list** (`OUTSIDE` in
+`tools/check-rpm.sh`): `/usr/bin/emporium`,
+`/usr/share/applications/io.github.vertours.Emporium.desktop`,
+`/usr/share/icons/hicolor/scalable/apps/io.github.vertours.Emporium.svg`,
+`/usr/share/metainfo/io.github.vertours.Emporium.metainfo.xml`. None is a
+file of `discover` (`comm -12` of `rpm -ql emporium` and `rpm -ql discover`:
+empty, in `tools/check-rpm.sh`). The French catalogue `emporium.mo` stays
+in the prefix: it is found there (below). The package as built (`rpm -qlvp`):
+278 files, 1 link, 154 directories; 9 138 886 bytes installed, an RPM of
+1.9 MB.
+
+#### How the installed program finds its parts
+
+Measured before any change, the staged tree copied to
+`/usr/lib64/emporium`, the package `discover` installed, user `tester`,
+`env -i HOME=… PATH=/usr/bin:/bin QT_QPA_PLATFORM=offscreen
+/usr/lib64/emporium/bin/emporium --listbackends`:
+
+- The library: found. `readelf -d bin/emporium`: "RUNPATH
+  [/usr/lib64/emporium/lib64/plasma-discover]" (upstream sets
+  `INSTALL_RPATH`, `discover/CMakeLists.txt`). The plugins have "RUNPATH
+  [/usr/lib64/emporium/lib64]", where the library is not: they get the
+  `libDiscoverCommon.so` the program already loaded (same soname).
+- The plugins: **not found.** The list printed is the one of
+  `/usr/lib64/qt6/plugins/discover`, the plugins of Discover
+  (`DiscoverBackendsFactory::allBackendNames()` reads
+  `QCoreApplication::libraryPaths()`, where the prefix is not). Each one is
+  then refused for its identifier (a build from git has a random one), and
+  the program has no backend.
+- The data files and the catalogues are looked for in the XDG data
+  directories (`QStandardPaths::locate(GenericDataLocation)`:
+  `CategoriesReader.cpp`, `ResourcesProxyModel.cpp`, `FeaturedModel.cpp`;
+  KI18n: `KCatalog::catalogLocaleDir()`, ki18n 6.22.0, `kcatalog.cpp`: the
+  directory given with `KLocalizedString::addDomainLocaleDir()` first, then
+  `locate(GenericDataLocation, "locale/…")`). Without a variable they are
+  the ones of `discover` in `/usr/share`, or none (`selection.txt`,
+  `emporium.mo`).
+- No QML module is installed: the QML files are inside the program
+  (`resources.qrc`), so there is no import path to give.
+
+`tools/build-mageia.sh run` answers this with the variables of `prefix.sh`
+(`XDG_DATA_DIRS`, `QT_PLUGIN_PATH`, `QML2_IMPORT_PATH`…). A launcher script
+doing the same was measured and refused:
+
+- What a launched application inherits. KIO 6.22.0 gives the environment
+  of the program to what it starts, in its three modes (read:
+  `src/gui/kprocessrunner.cpp`, `src/gui/systemd/systemdprocessrunner.cpp`:
+  the fork and the scope modes start a `KProcess`, the service mode sends
+  `"Environment", prepareEnvironment(m_process->processEnvironment())`,
+  which is `QProcessEnvironment::systemEnvironment()` when nothing was
+  set). Measured on the bench (the fork mode: "Failed to determine systemd
+  version, falling back to extremely legacy forking mode"), the build of
+  `tools/check.sh` started with `prefix.sh`, Discover started from its page
+  in Emporium (`installed-package.qml`, what the "Launch" button does):
+  `/proc/<pid of Discover>/environ` has `XDG_DATA_DIRS=<prefix>/share:…`,
+  `QT_PLUGIN_PATH=<prefix>/lib64/plugins:`,
+  `QML2_IMPORT_PATH=<prefix>/lib64/qml:`, `XDG_CONFIG_DIRS`, `PATH`,
+  `QT_QUICK_CONTROLS_STYLE_PATH`, `MANPATH` and `SASL_PATH` with the
+  prefix, and **that Discover has no backend at all**: it finds the plugins
+  of Emporium first and refuses the four ("Plugin "packagekit-backend"
+  doesn't have the right IID "org.kde.discover.emporium.…" expected
+  org.kde.discover.6.5.5.AbstractResourcesBackendFactory"). Not verified in
+  the owner's VM (a Plasma session, the service mode of KIO).
+- So the choice: **no environment variable at all, hence no wrapper
+  script.** The program is told at build time where it is installed and
+  looks there first:
+  - `EmporiumPrefix.cmake` (new, one `include()` line in the top-level
+    `CMakeLists.txt`) writes `EmporiumPrefixDirs.h` from
+    `KDE_INSTALL_FULL_PLUGINDIR`, `KDE_INSTALL_FULL_DATADIR` and
+    `KDE_INSTALL_FULL_LOCALEDIR`;
+  - `libdiscover/EmporiumPrefix.h` (new): `useOwnDirectories()`, one call
+    in `main()`, puts the plugin directory first in the library paths of Qt
+    (`QCoreApplication::addLibraryPath()`) and gives KI18n the catalogue
+    directory for the domains `emporium`, `plasma-discover` and
+    `libdiscover` (`KLocalizedString::addDomainLocaleDir()`);
+    `locateData()`, called in place of `QStandardPaths::locate()` at the
+    three places above, looks in the data directory of the user, then in
+    the one of the build, then in the ones of the system (a copy of
+    `selection.txt` in `~/.local/share/emporium` still replaces the one of
+    the package, as `discover/data/selection-mageia.txt` says);
+  - `/usr/bin/emporium` is a link to the program: the RUNPATH is absolute
+    and the directories are compiled in, nothing depends on how it is
+    started.
+  The builds in a working prefix (`tools/build-mageia.sh`, `tools/check.sh`)
+  keep `prefix.sh`; they find the same files either way.
+- The plugin identifier. A build from an archive (`rpmbuild`) has no `.git`
+  directory, so upstream gives the plugins the identifier of the version of
+  Discover, `org.kde.discover.6.5.6.AbstractResourcesBackendFactory`: the
+  day Mageia ships Discover 6.5.6, Emporium would accept a plugin of
+  Discover that Emporium does not have under the same name, built for
+  another `libDiscoverCommon.so`. `EmporiumPrefix.cmake` makes the two
+  identifiers `org.kde.discover.emporium.…` (rule 6: the consumers of
+  `DISCOVER_PLUGIN_IID` and `DISCOVER_NOTIFIER_IID`, `git grep`:
+  `DiscoverConfig.h.in`, the plugins, `DiscoverBackendsFactory.cpp`,
+  `BackendNotifierModule.h`; no outward effect but this one: neither
+  program takes a plugin of the other). In the package:
+  "org.kde.discover.emporium.6.5.6.AbstractResourcesBackendFactory", against
+  "org.kde.discover.6.5.5.AbstractResourcesBackendFactory" in `discover`
+  (`tools/check-rpm.sh` reads both).
+- `EmporiumPrefixTest` (new unit test): the order of `locateData()` (the
+  user, the prefix, the system), bad input, and the plugin directory first
+  in the library paths.
+
+After the change, the package installed with dnf, no variable of a prefix
+in the environment (`tools/check-rpm.sh`, 21 Dec., "RESULT: PASS"):
+
+- Explore: "13 category tiles, 13 cards (13 from Mageia)" after 2 s, on the
+  real PackageKit; "emporium: Explorer", "plasma-discover: Installé(s)",
+  "libdiscover: Jeux" with `LANGUAGE=fr`.
+- **Proof that the parts of Emporium run, not those of Discover.**
+  `/proc/<pid>/maps` of `/usr/lib64/emporium/bin/emporium`: 582 files, 6
+  under the prefix, among them `lib64/plasma-discover/libDiscoverCommon.so`,
+  `lib64/plugins/discover/packagekit-backend.so` and the three French
+  catalogues; no file of `rpm -ql discover`, and nothing named after
+  Discover outside the prefix; no line "doesn't have the right IID" or
+  "error loading" in its log.
+- Discover at the same time, started from its page in Emporium: 20 s later
+  both run; `/proc/<pid>/maps` of `/usr/bin/plasma-discover` has
+  `/usr/lib64/plasma-discover/libDiscoverCommon.so` and
+  `/usr/lib64/qt6/plugins/discover/packagekit-backend.so`, and no file
+  named after Emporium; its environment has one variable more than the one
+  Emporium was started with, `DESKTOP_STARTUP_ID` (KIO), none that names
+  the prefix, no `XDG_DATA_DIRS`, `QT_PLUGIN_PATH`, `QML2_IMPORT_PATH` or
+  `LD_LIBRARY_PATH`.
+
+#### The `discover.spec` of Mageia, read
+
+`discover-6.5.5-4.1.mga10.src.rpm` (`dnf download --srpm discover
+--enablerepo="*-source"`, `rpm2archive`): `discover.spec` and the archive
+of KDE. Read, nothing copied (rule 18; the `.spec` of Emporium is written
+for another layout):
+
+- `%define _cmake_skip_rpath %nil`: Mageia's `%cmake` macros drop the
+  RPATH otherwise, and Discover needs the one to
+  `/usr/lib64/plasma-discover`. The `.spec` of Emporium calls `cmake`
+  itself, as `tools/build-mageia.sh` does, so the RUNPATH stays (`readelf
+  -d` above).
+- `BuildRequires`: `kf6-rpm-macros` (not needed here), the `cmake(…)` and
+  `pkgconfig(…)` names that `tools/build-mageia.sh` already lists
+  (`tools/check.sh` now fails when the `.spec` and that script differ),
+  `git-core`. `Requires`: flatpak, fwupd, kdeclarative, kirigami,
+  kuserfeedback, kitemmodels, purpose, kio, kirigami-addons,
+  qqc2-desktop-style. `License: GPLv2+`, `Group: Graphical desktop/KDE`,
+  `%find_lang %{name} --all-name`.
+- `dnf list --available emporium`: "No matching packages to list": no
+  package of Mageia 10 has that name (21 Dec., the repositories of the
+  bench: core, nonfree, tainted, with their updates).
+
+### Point 3: the package
+
+- `packaging/rpm/emporium.spec` (new, BSD-3-Clause, written for this
+  layout): `Name: emporium`, `Version: 0.11.0` (`EMPORIUM_VERSION`,
+  unchanged; `tools/check.sh` has a new step that fails when the two
+  differ, when the `BuildRequires` are not the `BUILD_REQUIRES` of
+  `tools/build-mageia.sh`, or when a package of its `RUNTIME` is not
+  required: "OK: version 0.11.0, 34 build dependencies"), `Release: %mkrel
+  1`, `License: GPL-2.0-only OR GPL-3.0-only` (the SPDX line of `COPYING`).
+  It calls `cmake` as `tools/build-mageia.sh` does, with
+  `-DCMAKE_INSTALL_PREFIX=%{_libdir}/emporium` and the build flags of
+  Mageia (`%set_build_flags`), then moves the three files of the desktop
+  out of the prefix and makes the link `/usr/bin/emporium`.
+- `Requires`: `discover`, `qt5compat6`, `libdnf5-plugin-appstream` (the
+  `RUNTIME` of `tools/build-mageia.sh`, with its reasons), and what was
+  measured: the QML modules. The "import" lines of the QML files of the
+  program (`git ls-files 'discover/qml/*.qml' 'libdiscover/backends/*/qml/*.qml'`,
+  22 modules) and `rpm -qf /usr/lib64/qt6/qml/<module>` on the bench give
+  `qtdeclarative6`, `qtwebview6`, `kirigami`, `kirigami-addons`,
+  `kitemmodels`, `kcmutils`, `kconfig`, `kcoreaddons`, `kuserfeedback`,
+  `purpose` (and `qt5compat6`); `qqc2-desktop-style` is the style `main()`
+  sets. rpm finds none of them by itself: it only lists the libraries the
+  programs are linked with (`rpm -qp --requires`). `discover` requires six
+  of them; the five others (`qtdeclarative6`, `qtwebview6`, `kcmutils`,
+  `kconfig`, `kcoreaddons`) came with nothing.
+- Found on the first build, fixed in the `.spec`:
+  - the package said it provided `libDiscoverCommon.so()(64bit)` and
+    `libDiscoverNotifiers.so()(64bit)`, as `discover` does (`rpm -qp
+    --provides`), and required them: dnf could have taken Emporium for the
+    library of Discover. `%global __provides_exclude_from` (the prefix) and
+    `__requires_exclude`; `tools/check-rpm.sh` checks both lists.
+  - 239 "file-not-in-%lang": `%find_lang --all-name`, and the directories
+    of the catalogues added to its list (otherwise they stay after a
+    removal).
+  - the launcher became the first program for the files Discover opens.
+    The desktop file of the launcher lists `application/x-rpm` and three
+    Flatpak file types (inherited from the one of Discover): once the
+    package was installed, `xdg-mime query default application/x-rpm`
+    answered `io.github.vertours.Emporium.desktop` instead of
+    `org.kde.discover.desktop` (the same for `application/vnd.flatpak`,
+    `.repo` and `.ref`; `mimeinfo.cache` lists Emporium first), and still
+    did after `dnf remove` (Mageia refreshes that cache when a desktop file
+    is installed, not when one is removed: `rpm -q --filetriggers
+    desktop-file-utils`). Decision, in the line of the brief (Discover
+    keeps its links): the launcher of the package claims no file type
+    (`desktop-file-edit --remove-key=MimeType` in `%install`);
+    `emporium FILE` still opens one. `tools/check-rpm.sh` compares the four
+    types before the installation, after it and after the removal, and
+    looks for the name Emporium in `/usr/share/applications`. Not verified:
+    which program Plasma itself would have chosen (KDE reads the desktop
+    files, not that cache).
+- No `-debuginfo` package (`%global debug_package %{nil}`) and no link
+  under `/usr/lib/.build-id` (`_build_id_links none`): both would be files
+  outside the prefix. rpm still removes the debugging information (`strip
+  -g`, `/usr/lib/rpm/brp-strip`).
+- `tools/build-rpm.sh` (new, BSD-3-Clause): `git archive` of `HEAD` into
+  `build-rpm/SOURCES/emporium-0.11.0.tar.gz`, the `.spec` of `HEAD`, then
+  `rpmbuild -bb --define "_topdir <repo>/build-rpm"`; it needs no root; it
+  says so when the tree has changes that are not committed (they are not
+  in the package), and names `tools/build-mageia.sh deps` when rpmbuild
+  lacks build dependencies. Its last lines, on the bench (user `ci`):
+  `build-rpm/RPMS/noarch/emporium-polkit-keep-0.11.0-1.mga10.noarch.rpm`
+  and `build-rpm/RPMS/x86_64/emporium-0.11.0-1.mga10.x86_64.rpm`.
+  `shellcheck tools/*.sh` (0.11.0, the version of the CI): nothing. Run in
+  the container and by the CI; in the owner's VM: not verified (the
+  acceptance test below).
+- rpmlint (`rpmlint-1.11-11.mga10`, on the `.spec` and the two packages):
+  "0 errors, 23 warnings". The warnings kept, each with its reason
+  (`RPMLINT_KNOWN` in `tools/check-rpm.sh`; any other message fails the
+  check):
+
+  | Warning | Kept because |
+  |---|---|
+  | `unstripped-binary-or-object` (the 9 programs and libraries) | rpm strips the debugging information and keeps the symbol tables; without a `-debuginfo` package they are what names the functions in the backtrace of a crash |
+  | `no-signature`, `no-packager-tag` (both packages) | built on a machine by `tools/build-rpm.sh`: nothing signs it, and no build system names a packager |
+  | `invalid-license GPL-2.0-only`, `GPL-3.0-only`, `CC0-1.0` | the tags are the SPDX identifiers of `COPYING` and of the files; the list of this rpmlint has the older names only (`GPLv2`) and none for CC0 |
+  | `no-manual-page-for-binary emporium` | there is none; Discover has none either |
+  | `explicit-lib-dependency libdnf5-plugin-appstream` | rpmlint takes the name for a library; it is the plugin of dnf5 without which no application is listed |
+  | `only-non-binary-in-usr-lib`, `no-documentation` (`emporium-polkit-keep`) | its file for tmpfiles.d is all it has under `/usr/lib`; its documentation is the comment of its `polkitd.conf`, and `docs/POLKIT.md` in the package `emporium` |
+  | `spelling-error … polkitd`, `… conf` (`emporium-polkit-keep`) | the names of a program and of a file |
+  | `dangerous-command-in-%postun rm` (`emporium-polkit-keep`) | it removes one link, after reading that the link is the one of the package |
+
+### Point 4: the automatic check of the package
+
+`tools/check-rpm.sh` (new; root, a throw-away `mageia:10` container, as
+`tools/check-real.sh`) and the job `rpm` of `.github/workflows/ci.yml`,
+which the required check `test` now waits for (`needs: [lint, check, real,
+sanitizers, coverage, rpm]`). Its six steps are in its header; its
+scenario for the installed program is `tools/tests/real/installed-package.qml`.
+
+- **It fails first (rule 19).** The same tree without the code that finds
+  the prefix (the call of `useOwnDirectories()` removed from `main()`,
+  `locateData()` answering as `QStandardPaths::locate()`; a copy of the
+  tree on the bench, `/work/norule`, 21 Dec.): `tools/check-rpm.sh` ends
+  with "RESULT: FAIL (12 mismatches": Explore has 0 category tiles and 0
+  cards; the program maps `/usr/share/locale/fr/LC_MESSAGES/libdiscover.mo`
+  and `plasma-discover.mo`, files of `discover`, and none of its own
+  catalogues nor its plugin; "installed-package: emporium: Explore" (not
+  translated); its log says "Plugin "packagekit-backend" doesn't have the
+  right IID "org.kde.discover.6.5.5.AbstractResourcesBackendFactory"
+  expected org.kde.discover.emporium.6.5.6.AbstractResourcesBackendFactory"
+  and "Didn't find any Discover backend!". The identifier of its own is
+  what kept it from loading the plugin of Discover.
+- Its other checks were also seen to fail before they passed: the
+  libraries of Discover provided by the first package (point 3); the file
+  types (point 3: "application/x-rpm -> io.github.vertours.Emporium.desktop"
+  after the installation and after the removal); a first run found
+  `/usr/lib64/emporium` still there after `dnf remove` (files left by a
+  copy made by hand on the bench, not by the package: removed, and the run
+  made again).
+- On the tree of the branch: see "End of lot 15".
+- What it does not see: the application menu and the real session (the
+  owner's acceptance test below).
+
+### Point 5: the optional package `emporium-polkit-keep`
+
+The owner's decisions (15 and 18 Dec.): one hour, never on by default,
+never in `/etc`.
+
+- Read again in `polkit-127-3.1.mga10.src.rpm`,
+  `src/polkitbackend/polkitd.c`, `parse_expiration_seconds()` (lines 110 to
+  123): `/etc/polkit-1/polkitd.conf`, then `/run/polkit-1/polkitd.conf`,
+  then `/usr/share/polkit-1/polkitd.conf`, the first file that has the key
+  `ExpirationSeconds` of `[Polkitd]`. The function is also called when
+  polkitd is told to reload (line 225).
+- The package (a `noarch` sub-package of the `.spec`, `License: CC0-1.0`,
+  `Requires: polkit >= 127`; the package `emporium` neither requires,
+  recommends nor suggests it: `rpm -qp --requires --recommends --suggests
+  --supplements --enhances`): `/usr/share/emporium-polkit-keep/polkitd.conf`
+  (`[Polkitd]`, `ExpirationSeconds=3600`, and in its comment what it does
+  and for whom) and `/usr/lib/tmpfiles.d/emporium-polkit-keep.conf`, one
+  line: `L /run/polkit-1/polkitd.conf - - - - /usr/share/emporium-polkit-keep/polkitd.conf`.
+  Sources: `packaging/rpm/polkit-keep/`.
+- tmpfiles.d "L", tried on the bench with `systemd-tmpfiles --create`
+  (systemd 258.7): the directory `/run/polkit-1` is created (755,
+  root:root) with the link; a file already at that path is left as it is
+  (exit code 0). The manual pages are not in the container: not read
+  there.
+- The macros of Mageia: `rpm --eval '%{_tmpfilesdir}'`:
+  `/usr/lib/tmpfiles.d`; `rpm --eval '%tmpfiles_create foo.conf'`:
+  "command -v systemd-tmpfiles >/dev/null && systemd-tmpfiles --create
+  foo.conf || :".
+- `%post`: `%tmpfiles_create emporium-polkit-keep.conf`, then `systemctl
+  try-restart polkit.service` (errors ignored). `%postun`, only when the
+  package is removed (`$1` = 0): the link is removed if `readlink` says it
+  points to the file of the package, then `try-restart`. No file of `/etc`
+  is created, changed or owned (`rpm -ql emporium-polkit-keep`: three
+  entries, none under `/etc`).
+- `tools/check-rpm.sh`, step 5: after `dnf install` the link exists, gives
+  `ExpirationSeconds=3600`, and the user `polkitd` can read it; no
+  `/etc/polkit-1/polkitd.conf` was created; with `/run` emptied,
+  `systemd-tmpfiles --create emporium-polkit-keep.conf` makes the link
+  again; after `dnf remove` the link and the file are gone. Then with a
+  file of the administrator in `/etc` and another at
+  `/run/polkit-1/polkitd.conf`: the installation and the removal leave
+  both as they are (type, size, date, sha256).
+- **Not verified**: that polkitd keeps the password for one hour, and the
+  restart of polkit in an open session (a container has no systemd: `systemctl
+  try-restart` does nothing there). In the owner's acceptance test
+  (`pkcheck --list-temp`).
+- `docs/POLKIT.md` (French, kept in French): a part "Avec le paquet RPM"
+  (install, check, the priority of `/etc`, undo, what was verified).
+  `packaging/polkit/polkitd.conf.example` stays, for a build without the
+  package.
+
+### Point 6: Flathub before Flathub Beta
+
+The finding of the lot 14 fixes ("Found, not fixed", the same on `Main`),
+and the owner's decision of 18 Dec.: Flathub first; the beta stays in the
+menu of the sources, chosen by hand only.
+
+- **The test first (rule 19).** The scenario `source-menu-flathub-beta` of
+  `tools/check-real.sh` now requires the page of GIMP, which Flathub and
+  Flathub Beta both have, to open on Flathub (a line of the shell, and a
+  check of `source-menu.qml`: a page is never shown from a beta source
+  unless the application is installed from it). On the build without the
+  fix (`tools/check-real.sh source-menu-flathub-beta`, bench, 21 Dec.):
+  "RESULT: FAIL (1 of 15 checks): org.gimp.GIMP: the page is not shown
+  from a beta source: "Flathub Beta (user)"", "MISMATCH: the page of GIMP,
+  which Flathub and Flathub Beta have, opens on Flathub", "0 passed, 1
+  failed". The VM scenario `tools/tests/vm/lot14-source-menu.qml` has the
+  same check, and its sentence to judge says so; no scenario expected the
+  old order (`grep -rn -i beta tools/tests`).
+- **The rule** (`libdiscover/backends/FlatpakBackend/FlatpakBetaOrder.h`,
+  new; one line of `FlatpakBackend::flatpakResourceLessThan()` calls it in
+  place of the comparison of the rows): a remote named `<name>-beta` is the
+  beta remote of the remote named `<name>`, when there is one. It is then
+  never placed before it: listed before, it takes the place right after
+  it; listed after, it stays where it is. Why the name: `flathub` and
+  `flathub-beta` are the names their `.flatpakrepo` files give, and what
+  `FlatpakResource::origin()` and the list of the sources already use; the
+  rule needs no list of known catalogues and says nothing of a remote that
+  only happens to end with "beta" without a dash or without a stable
+  remote of that name. Why "right after" and not only "after": the
+  function is the order `std::sort` uses, it must stay one order whatever
+  remote stands between the two (`FlatpakBetaOrderTest`: every permutation
+  of five lists of sources, a beta of a beta included). Every other pair
+  of remotes keeps the order of the rows, so the advanced settings still
+  order two catalogues. Not covered: a remote the user named otherwise
+  (`flatpak remote-add beta …`).
+- An application installed from the beta is still shown from it:
+  `flatpakResourceLessThan()` puts what is installed first, before it
+  compares the remotes (unchanged), and `DiscoverObject::openApplication()`
+  opens an installed answer first (unchanged). Read, not played: the
+  scenario installs nothing from the beta.
+- After the fix (same command, same bench): "RESULT: PASS (15 checks)", "1
+  passed, 0 failed". GIMP: "shown from "Flathub (user)", installed:
+  false", its menu "Flathub (user)", "Flathub Beta (user)", "Mageia" (the
+  beta was first before). Firefox, installed as an RPM: "shown from
+  "Mageia", installed: true", three entries, as before. KMines: "shown
+  from "Flathub (user)"", two entries and none of Flathub Beta, as before.
+  The log has "FlatpakBetaOrder: "flathub-beta" (row 0) is the beta remote
+  of "flathub" (row 1): its applications are shown after those of
+  "flathub"" (once per remote, info level).
+
+### Point 7: the README and the documents
+
+- `README.md`: the status no longer says "no RPM package yet" (no release
+  and no package repository; the package is built from the sources);
+  "Install": build the package with `tools/build-rpm.sh`, install it with
+  dnf next to Discover, the optional package of the password, then the
+  build into a working prefix for development. The commands of the README
+  were run on the bench as `ci` (`tools/build-rpm.sh`) and as root (`dnf
+  install` of each package by its path, `dnf remove`); not verified: `su
+  -c` in front of them, and `systemctl restart packagekit` (no systemd in
+  a container).
+- `CONTRIBUTING.md`: how to build and check the package, the job `rpm`.
+- `docs/TESTING.md`: the scenario `source-menu-flathub-beta`, and a part on
+  the package.
+- `docs/POLKIT.md`, `CHANGELOG.md` (`[Unreleased]`), `ROADMAP.md` (French:
+  the package done, pull request 22; the sentence on GIMP removed).
+- "Identity" and "Known limits" below: the files of the package outside
+  the prefix, and what the package does.
+
+### Found, not fixed (lot 15)
+
+1. `tools/build-mageia.sh run` (a build without the package) still starts
+   Emporium with the variables of `prefix.sh`, and an application started
+   from it inherits them; a Discover started from that Emporium has no
+   backend (measured, point 2). The program no longer needs those
+   variables; the script was not changed (`tools/check.sh` and
+   `tools/check-real.sh` use `prefix.sh` too).
+2. The package ships, in the prefix, files the program never reads: the
+   two notifier plugins and `libDiscoverNotifiers.so`, the catalogues
+   `plasma-discover-notifier` and `kcm_updates` (110 files), the
+   `notifyrc`, `plasmadiscoverui.rc`, `discover.categories`, the two
+   `org.kde.discover.*.appdata.xml` and `flatpak-discover.svg`. They are
+   what CMake installs; none is seen by the system.
+3. `CONTRIBUTING.md`, "Versions": "Pull request 2 (lot 11, not merged when
+   this was written)… Until it is merged, the program shows the version of
+   Discover (6.5.6)". It is merged since 15 Dec.
+4. `tools/build-mageia.sh`: the comment of `BUILD_REQUIRES` says the list
+   was "copied from discover.spec" (written before rule 18; the names are
+   the packages `find_package()` asks for).
+5. Mageia's `desktop-file-utils` refreshes `mimeinfo.cache` when a desktop
+   file is installed, not when one is removed: a removed program that
+   listed file types stays in it until the next installation of a desktop
+   file. Seen with the first package (point 3); no longer concerns
+   Emporium, whose launcher lists none.
+6. On the bench only: "QML QQuickImage: Le handshake SSL a échoué" in the
+   log of the installed program (the screenshots of the page of Discover,
+   through the proxy of the session, whose certificate the runs of
+   `tools/check-rpm.sh` do not have in their environment). Not seen as a
+   failure; not verified in the CI.
+
+### Lot 15 acceptance test
+
+What only the owner's VM shows (Mageia 10, Plasma, user `vertours`), one
+line per gesture. None of it was run by an agent.
+
+- [ ] 1. In VirtualBox, restore the snapshot `recette-base-3` and start the
+      VM. In a terminal of the VM:
+      `cd ~/Emporium && git fetch origin && git checkout -B claude/lot15-rpm origin/claude/lot15-rpm`
+- [ ] 2. `sudo dnf install -y rpm-build`, then `tools/build-rpm.sh`. Its
+      last two lines are
+      `…/build-rpm/RPMS/noarch/emporium-polkit-keep-0.11.0-1.mga10.noarch.rpm`
+      and `…/build-rpm/RPMS/x86_64/emporium-0.11.0-1.mga10.x86_64.rpm`. (If
+      it says "Build dependencies are missing": `tools/build-mageia.sh
+      deps`, then again.)
+- [ ] 3. `xdg-mime query default x-scheme-handler/appstream` (note the
+      answer), then
+      `sudo dnf install -y ./build-rpm/RPMS/x86_64/emporium-0.11.0-1.mga10.x86_64.rpm`:
+      no conflict; dnf does not ask for `emporium-polkit-keep`. The same
+      `xdg-mime` command gives the same answer.
+- [ ] 4. The application menu has Emporium and Discover, each with its
+      icon.
+- [ ] 5. Open both: the two windows stay open side by side, each lists
+      its applications.
+- [ ] 6. In Emporium, install KMines (the real password window), start it
+      with "Lancer", close it, then remove it (the password again).
+- [ ] 7. Discover still lists its applications (Installed, a search).
+- [ ] 8. `rpm -V discover`: nothing.
+- [ ] 9. In Emporium, Sources: turn Flathub on ("Pour moi seulement"),
+      then "Ajouter une source…" with
+      `https://dl.flathub.org/beta-repo/flathub-beta.flatpakrepo`. Search
+      GIMP and open its page: the button of the source says Flathub, not
+      Flathub Beta; its menu lists Flathub, Flathub Beta and Mageia.
+- [ ] 10. `sudo dnf install -y ./build-rpm/RPMS/noarch/emporium-polkit-keep-0.11.0-1.mga10.noarch.rpm`,
+      then `readlink /run/polkit-1/polkitd.conf`
+      (`/usr/share/emporium-polkit-keep/polkitd.conf`) and `ls
+      /etc/polkit-1/polkitd.conf` (no such file). In Emporium, install an
+      RPM application (the password), then `pkcheck --list-temp`: an
+      authorisation that expires in about 59 minutes. Then
+      `sudo dnf remove -y emporium-polkit-keep` and `ls -l
+      /run/polkit-1/polkitd.conf` (no such file).
+- [ ] 11. `sudo dnf remove -y emporium`: Emporium is gone from the menu;
+      `rpm -V discover` says nothing; `ls /usr/lib64/emporium` (no such
+      directory); Discover still starts and lists its applications.
+- [ ] 12. On the NixOS computer, in the clone of Emporium, the full run for
+      non-regression:
+      `bash tools/vm-acceptance.sh --branch claude/lot15-rpm --snapshot recette-base-3`
+      (a KO of `group-nonfree` because of its delays is known and is not of
+      this lot: the brief).
+
+### End of lot 15
+
+In progress: this section is completed with the last runs and the CI of
+the last commit.
+
+- On the bench (the tree of the branch, user `ci`, 21 Dec.):
+  `tools/check.sh`: "All checks passed" (20 unit tests, 36 keyboard paths,
+  "qmllint OK: 95 files, 1435 notes, none new": the 9 notes of
+  `installed-package.qml` have their reason in `tools/qmllint-baseline.txt`;
+  "OK: version 0.11.0, 34 build dependencies"). `tools/check-cpp.sh`: "All
+  C++ checks passed" ("no finding in the 46 files of Emporium"; a first
+  pass found two `performance-no-automatic-move` in `EmporiumPrefix.h` and
+  a line of `FlatpakBetaOrderTest.cpp` to format: fixed).
+- `tools/check-rpm.sh` (root): "RESULT: PASS" on the tree before the three
+  checks added last (the libraries provided, the plugin identifiers, the
+  file types); the run with them, the full `tools/check-real.sh` and the CI:
+  not verified yet.
+- `shellcheck tools/*.sh` (0.11.0) and `reuse lint-file` on the files added
+  since `v6.5.6` (6.3.0), the versions of the CI: nothing.
+
 ## Group switch lot
 
 Brief of 20 Dec. 2026, for an autonomous session. The switch "Non-free
@@ -8011,6 +8560,8 @@ Files a user or packager sees, and where they come from:
 | `share/applications/io.github.vertours.Emporium*.desktop` (3 files: launcher, `appstream:` links, `flatpak+https:` links) | `discover/io.github.vertours.Emporium.desktop.cmake`, generated by `tools/sync-upstream-l10n.py` from the file of Discover (translations kept) |
 | `share/metainfo/io.github.vertours.Emporium.metainfo.xml` | same script; summary translated as in Discover, description in English and French only |
 | `share/icons/hicolor/scalable/apps/io.github.vertours.Emporium.svg` | `branding/emporium.svg`. Redrawn in lot 11 (owner's request of 10 Dec.): the drawing fills the square, the bubbles are gone, the post sits on the left edge, the blue panel and its cube are as large as the square allows; same colours. Old and new at 16, 22, 32, 48 and 256 px, light and dark background: `docs/screenshots/icon-compare.png`, made by `tools/icon-compare.sh` (run in the Ubuntu bench, and again in `mageia:10` on 11 Dec.: same picture). Only the scalable size is installed. Not seen in a title bar or a panel |
+| The RPM package `emporium` (lot 15): everything under `/usr/lib64/emporium`, but four files: `/usr/bin/emporium` (a link to the program), `/usr/share/applications/io.github.vertours.Emporium.desktop` (the launcher, without the `MimeType` line of the source file), `/usr/share/metainfo/io.github.vertours.Emporium.metainfo.xml`, `/usr/share/icons/hicolor/scalable/apps/io.github.vertours.Emporium.svg` | `packaging/rpm/emporium.spec`, built by `tools/build-rpm.sh`; the closed list is `OUTSIDE` in `tools/check-rpm.sh`. The two other desktop files, the licences (`rpm -qL emporium`) and the documents (`README.md`, `CHANGELOG.md`, `PRIVACY.md`, `POLKIT.md`) are in the prefix |
+| The optional RPM package `emporium-polkit-keep` (lot 15): `/usr/share/emporium-polkit-keep/polkitd.conf`, `/usr/lib/tmpfiles.d/emporium-polkit-keep.conf`, and at run time the link `/run/polkit-1/polkitd.conf` | `packaging/rpm/polkit-keep/`; describes itself in the comment of its `polkitd.conf` and in `docs/POLKIT.md`, "Avec le paquet RPM" |
 | About page | `discover/qml/SoukAboutPage.qml` and the `KAboutData` of `discover/main.cpp`: "Emporium 0.11.0", author "VertOurs", "Author and maintainer"; credits to the three authors Discover names, each "Based on KDE Discover 6.5.6"; "© 2026 VertOurs" and "© 2010-2025 KDE Discover"; homepage and bugs on github.com/VertOurs/Emporium. Seen on the screenshots `about-*.png`, rendered again in the hygiene lot (point 3 of "Hygiene (VertOurs)") |
 
 Outward effects of the names, with the decision taken (rule 6 of
@@ -8068,8 +8619,14 @@ checks it.
 - `DiscoverWindow.qml`, `DiscoverDrawer.qml`, `BrowsingPage.qml` and
   `ApplicationPage.qml` are still shipped but no longer used.
 - Emporium cannot be installed into `/usr` next to Discover: the internal
-  files keep their upstream names and paths. A private prefix is required
-  (REPO-12).
+  files keep their upstream names and paths (254 of the 263 installed files
+  would have the path of a file of `discover`, REPO-12). Since lot 15 the
+  RPM package installs it in a prefix of its own, `/usr/lib64/emporium`,
+  with four files outside, none of them in `discover`; the program finds
+  its parts there without any environment variable
+  (`libdiscover/EmporiumPrefix.h`). The package requires `discover` and
+  leaves it its links (`appstream:`, `flatpak+https:`) and its file types;
+  the launcher of the package claims no file type. "Lot 15 (RPM)" above.
 - Strings of Discover that name it ("Open Discover in a said mode…") are
   kept: changing them would lose their translations.
 - The notifier of Mageia (system tray) starts Discover when its notification
@@ -8238,7 +8795,7 @@ scratch tree; the other steps were never run as a whole.
 
 | File | What changed |
 |---|---|
-| `CMakeLists.txt` (root) | `WITH_KCM` and `WITH_NOTIFIER` off by default |
+| `CMakeLists.txt` (root) | `WITH_KCM` and `WITH_NOTIFIER` off by default; one line includes `EmporiumPrefix.cmake`, which writes `EmporiumPrefixDirs.h` (the install directories) and gives the plugins an identifier of their own, `org.kde.discover.emporium.…` (lot 15) |
 | `discover/CMakeLists.txt` | program name, desktop and metainfo files, icon, no `snap:` and `apt:` handlers; includes `EmporiumVersion.cmake` |
 | `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews`, `flatpakForAllUsers` and `installedPageTiles` (lot 14) saved when changed; `restore()` keeps the maximised state; `openApplication()` does not open a plain package in place of the application; with `--test`, `Qt.exit(code)` of the script ends the program with that code (one `connect` in `DiscoverTestExecutor`, quality lot); `installedDesktopComment()`, one line that calls `InstalledDesktopComment.h` (lot 14) |
 | `discover/DiscoverObject.h` | `installedDesktopComment()` declared (lot 14) |
@@ -8249,7 +8806,7 @@ scratch tree; the other steps were never run as a whole.
 | `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.h` | overall progress weighted by download size (`FlatpakProgress.h`); operations logged at debug level |
 | `libdiscover/backends/FlatpakBackend/FlatpakSourcesBackend.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakSourcesBackend.h` | `syncRemotes()` declared, its body in `FlatpakRemotesSync.h` (included at the end of the `.cpp`); the switch of a remote loads its applications when it is turned on and unloads them when it is turned off (Discover did the opposite: one `!`); a local `.flatpakrepo` file: the answer is listened to before the file is read (two statements swapped) |
 | `libdiscover/backends/FlatpakBackend/qml/FlatpakRemoveData.qml` | the button that deletes the data left by a removed application is one verb, and the sentence above it names what is deleted (two strings of the `emporium` domain) |
-| `libdiscover/backends/FlatpakBackend/FlatpakBackend.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakBackend.h` | two one-line calls to `syncRemotes()` (constructor, `checkForUpdates()`); `FlatpakSourcesBackend` is a friend; `preferredInstallation()` calls `preferredInstallationFor()` (`FlatpakScopeGlue.cpp`, `FlatpakScope.h`); a remote added from a `.flatpakrepo` gets its title, not its comment (one argument) |
+| `libdiscover/backends/FlatpakBackend/FlatpakBackend.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakBackend.h` | two one-line calls to `syncRemotes()` (constructor, `checkForUpdates()`); `FlatpakSourcesBackend` is a friend; `preferredInstallation()` calls `preferredInstallationFor()` (`FlatpakScopeGlue.cpp`, `FlatpakScope.h`); a remote added from a `.flatpakrepo` gets its title, not its comment (one argument); in `flatpakResourceLessThan()`, the comparison of the rows of two remotes is one call into `FlatpakBetaOrder.h` (lot 15) |
 | `libdiscover/backends/FlatpakBackend/CMakeLists.txt` | `FlatpakScopeGlue.cpp` |
 | `discover/qml/TransactionProgressIndicator.qml` | `busy`: frame at 0 %, sliding segment, light over the bar |
 | `discover/qml/InstallApplicationButton.qml` | the indicator is `busy` while the task runs; Cancel follows `isCancellable` (no assignment to `enabled`), can be reached with Tab and keeps the keyboard focus of the button it replaces |
@@ -8258,11 +8815,11 @@ scratch tree; the other steps were never run as a whole.
 | `discover/qml/ApplicationDelegate.qml` | no Install button in list rows, only the progress of a running task |
 | `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.cpp` | compares the Tainted and Nonfree media of urpmi with the dnf repositories, warning with "Enable for Emporium" (`UrpmiMedia.h`); the log line when there is nothing to align comes from `UrpmiMedia::nothingToAlign()`; the calls that create a transaction wait for packagekitd, one line each into `PackageKitBusy.h` (`resetSources()`, `checkUrpmiAlignment()`, `enableRepositories()`, `removeSource()`, and `PackageKitBusy::repoEnable()` in place of the two lines of the switch of a repository; first-launch refresh lot) |
 | `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.h` | same |
-| `discover/FeaturedModel.cpp`, `discover/FeaturedModel.h` | the featured applications are the local selection file; `selection` property; vendor file `emporium/featuredurlrc` |
+| `discover/FeaturedModel.cpp`, `discover/FeaturedModel.h` | the featured applications are the local selection file; `selection` property; vendor file `emporium/featuredurlrc`; the selection file is looked for with `EmporiumPrefix::locateData()` (lot 15) |
 | `discover/autotests/CMakeLists.txt` | `SelectionParserTest`, `InstalledDesktopCommentTest` (lot 14) |
 | `discover/discoversettings.kcfg` | `showReviews`, `flatpakForAllUsers`, `installedPageTiles` (lot 14) |
 | `discover/qml/ApplicationsListPage.qml` | `listDelegate` alias; `maximumRowWidth`: the default rows keep a maximal width and are centred (lot 13) |
-| `discover/main.cpp` | `KAboutData`: identity, version of Emporium (`EmporiumVersion.h`); "Based on KDE Discover" also as `otherText` |
+| `discover/main.cpp` | `KAboutData`: identity, version of Emporium (`EmporiumVersion.h`); "Based on KDE Discover" also as `otherText`; one call, `EmporiumPrefix::useOwnDirectories()` (lot 15) |
 | `discover/qml/Navigation.qml` | window type, application page, category page, no stars in lists while reviews are off |
 | `discover/qml/qmldir` | `SoukWindow`, `SoukCategories`, `SoukSourceLabels` |
 | `discover/resources.qrc` | the `Souk*.qml` files |
@@ -8273,15 +8830,16 @@ scratch tree; the other steps were never run as a whole.
 | `libdiscover/backends/PackageKitBackend/AppPackageKitResource.cpp` | one call into `InstalledMetainfo.h` (the package found for a metainfo file is among the packages of the application); one call into `PackageAliases.h` to launch the application (the desktop file named like the package is tried too, lot 13); one call into `InstalledDesktopIcon.h` (the icon of the installed desktop file when the metadata has none, lot 13); the identifiers the component provides are read by `ProvidedIds.h` (two calls in place of the kind "12" of Discover, which is not "id" in AppStream 1.x; lot 14) |
 | `libdiscover/backends/FlatpakBackend/FlatpakResource.cpp` | the identifiers the component provides are read by `ProvidedIds.h` (two calls in place of the kind "12" of Discover; lot 14) |
 | `libdiscover/CMakeLists.txt` | installs `emporium-same-applications.txt` |
+| `libdiscover/Category/CategoriesReader.cpp` | the categories file of a backend is looked for with `EmporiumPrefix::locateData()`: the one of this build before the one of the package `discover` (one call, lot 15) |
 | `libdiscover/appstream/OdrsReviewsBackend.cpp` | no ratings fetched while reviews are off |
 | `libdiscover/appstream/AppStreamUtils.cpp` | `appstreamIds()` also returns the other identifiers of the same application |
 | `libdiscover/resources/AbstractSourcesBackend.h` | one signal declared, `sourceChangeReported(sourceId, state)`: what became of a change of a source; emitted by `PackageKitBusy::repoEnable()`, read by `SoukSourcesPage.qml` (group switch lot) |
 | `libdiscover/resources/ResourcesModel.cpp` | Flatpak preferred by default; the choice is written at once |
-| `libdiscover/resources/ResourcesProxyModel.cpp` | applications merged by normalised identifier and by the list of pairs; one upstream condition corrected in `removeDuplicates()`; role `type` and property `grouped` (sorted by type first, for the sections of Installed); the two conditions that choose between two sources call `PreferredDuplicate.h`; `showInstalledDuplicate()` declared, its body in `InstalledDuplicate.h` (included at the end of the `.cpp`), one call in `refreshResource()`; `lookForPreferredSource()` declared, its body in `PreferredSourceLookup.h` (included at the end of the `.cpp`), one call in `addResources()` (lot 14) |
+| `libdiscover/resources/ResourcesProxyModel.cpp` | applications merged by normalised identifier and by the list of pairs; one upstream condition corrected in `removeDuplicates()`; role `type` and property `grouped` (sorted by type first, for the sections of Installed); the two conditions that choose between two sources call `PreferredDuplicate.h`; `showInstalledDuplicate()` declared, its body in `InstalledDuplicate.h` (included at the end of the `.cpp`), one call in `refreshResource()`; `lookForPreferredSource()` declared, its body in `PreferredSourceLookup.h` (included at the end of the `.cpp`), one call in `addResources()` (lot 14); the file of the pairs is looked for with `EmporiumPrefix::locateData()` (lot 15) |
 | `libdiscover/resources/ResourcesProxyModel.h` | same |
 | `libdiscover/UpdateModel/UpdateModel.cpp`, `libdiscover/UpdateModel/UpdateModel.h` | `watchBackends()` and `recheckBackends()` declared, their bodies in `UpdatesRecheck.h` (included at the end of the `.cpp`), one call in the constructor: the list of the Updates page is read again when a backend says it has updates and the list has none of its own (lot 14) |
 | `libdiscover/resources/ResourcesUpdatesModel.cpp` | `UseOfflineUpdates` read from `discoverrc` |
-| `libdiscover/tests/CMakeLists.txt` | `DuplicateKeyTest`, `RemovalConfirmationTest`, `FlatpakProgressTest`, `UrpmiMediaTest`, `CancelPolicyTest`, `FlatpakRemotesDiffTest`, `InstalledMetainfoTest`, `FlatpakScopeTest`, `UpdatesRecheckTest`, `PackageKitBusyTest` (first-launch refresh lot) |
+| `libdiscover/tests/CMakeLists.txt` | `DuplicateKeyTest`, `RemovalConfirmationTest`, `FlatpakProgressTest`, `UrpmiMediaTest`, `CancelPolicyTest`, `FlatpakRemotesDiffTest`, `InstalledMetainfoTest`, `FlatpakScopeTest`, `UpdatesRecheckTest`, `PackageKitBusyTest` (first-launch refresh lot), `EmporiumPrefixTest` and `FlatpakBetaOrderTest` (lot 15) |
 | `libdiscover/resources/discoverabstractnotifier.notifyrc` | icon and desktop entry of Emporium |
 
 `discover/org.kde.discover.desktop.cmake` and

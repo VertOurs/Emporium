@@ -9,6 +9,7 @@
 
 #include "SelectionParser.h"
 #include "discover_debug.h"
+#include <EmporiumPrefix.h>
 #include <KConfigGroup>
 #include <KIO/StoredTransferJob>
 #include <KSharedConfig>
@@ -41,7 +42,9 @@ static QUrl featuredURL()
             return grp.readEntry("FeaturedListingURL", QUrl());
         }
     }
-    const QString selection = QStandardPaths::locate(QStandardPaths::AppDataLocation, QStringLiteral("selection.txt"));
+    // Emporium (lot 15): the file of this build, wherever it is installed (the data directory of
+    // the application is <data dir>/emporium)
+    const QString selection = EmporiumPrefix::locateData(QStringLiteral("emporium/selection.txt"));
     if (selection.isEmpty()) {
         qCInfo(DISCOVER_LOG) << "No selection.txt in the data directories: the Explore page has no selection";
         return {};

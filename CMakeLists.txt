@@ -84,6 +84,9 @@ string(APPEND DISCOVER_PLUGIN_IID ".AbstractResourcesBackendFactory")
 string(PREPEND DISCOVER_NOTIFIER_IID "org.kde.discover.")
 string(APPEND DISCOVER_NOTIFIER_IID ".BackendNotifierModule")
 
+# Emporium (lot 15): where it is installed, and plugin identifiers of its own
+include(${CMAKE_SOURCE_DIR}/EmporiumPrefix.cmake)
+
 configure_file(DiscoverConfig.h.in DiscoverConfig.h)
 configure_file(DiscoverVersion.h.in DiscoverVersion.h)
 include_directories(${CMAKE_CURRENT_BINARY_DIR})

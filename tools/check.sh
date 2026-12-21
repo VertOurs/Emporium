@@ -6,7 +6,8 @@
 #   1. checks, before any build, that the copyright lines written for
 #      Emporium name VertOurs (tools/check-copyright.sh), and runs the tool of
 #      the acceptance test in a VM against a fake VBoxManage
-#      (tools/tests/vm-acceptance-mock.sh),
+#      (tools/tests/vm-acceptance-mock.sh), and compares the .spec of the
+#      RPM package with EmporiumVersion.cmake and tools/build-mageia.sh,
 #   2. builds and installs into a private prefix inside the build directory,
 #   3. runs qmllint on every QML file added or changed since the upstream base,
 #   4. runs the unit tests that need no service,
@@ -100,6 +101,28 @@ step "The acceptance test in a VM, against a fake VBoxManage"
 "$ROOT/tools/tests/vm-acceptance-mock.sh" > "$LOG_DIR/vm-acceptance-mock.log" 2>&1 \
     || { grep -E 'FAIL|==>' "$LOG_DIR/vm-acceptance-mock.log" | tail -n 30; fail "tools/vm-acceptance.sh (see $LOG_DIR/vm-acceptance-mock.log)"; }
 tail -n 1 "$LOG_DIR/vm-acceptance-mock.log"
+
+# The .spec of the RPM package (tools/build-rpm.sh) says what the build
+# says: one version, the one of EmporiumVersion.cmake, and the dependencies
+# of tools/build-mageia.sh (what "deps" installs is what rpmbuild asks for).
+step "The .spec of the RPM package: version and dependencies"
+SPEC=$ROOT/packaging/rpm/emporium.spec
+EMPORIUM_VERSION=$(sed -n 's/^set(EMPORIUM_VERSION "\([0-9][0-9.]*\)")$/\1/p' "$ROOT/EmporiumVersion.cmake")
+SPEC_VERSION=$(sed -n 's/^Version:[[:space:]]*\([0-9][0-9.]*\)$/\1/p' "$SPEC")
+[ -n "$EMPORIUM_VERSION" ] || fail "no EMPORIUM_VERSION in EmporiumVersion.cmake"
+[ "$SPEC_VERSION" = "$EMPORIUM_VERSION" ] \
+    || fail "packaging/rpm/emporium.spec says version '$SPEC_VERSION', EmporiumVersion.cmake says '$EMPORIUM_VERSION'"
+grep -q -E "^\* .* $EMPORIUM_VERSION-[0-9]+(\.mga[0-9]+)?\$" "$SPEC" || fail "the %changelog of packaging/rpm/emporium.spec has no entry for $EMPORIUM_VERSION"
+wanted=$(grep -o -E "'(cmake|pkgconfig)\([A-Za-z0-9_+.-]+\)'" "$ROOT/tools/build-mageia.sh" | tr -d "'" | sort -u)
+asked=$(sed -n 's/^BuildRequires:[[:space:]]*\(\(cmake\|pkgconfig\)([^)]*)\).*$/\1/p' "$SPEC" | sort -u)
+[ -n "$wanted" ] && [ "$wanted" = "$asked" ] \
+    || { diff <(echo "$wanted") <(echo "$asked") || true; fail "the BuildRequires of packaging/rpm/emporium.spec are not the BUILD_REQUIRES of tools/build-mageia.sh"; }
+read -r -a runtime <<< "$(sed -n 's/^RUNTIME=(\(.*\))$/\1/p' "$ROOT/tools/build-mageia.sh")"
+[ "${#runtime[@]}" -gt 0 ] || fail "no RUNTIME=(…) line in tools/build-mageia.sh"
+for package in "${runtime[@]}"; do
+    grep -q -E "^Requires:[[:space:]]*$package\$" "$SPEC" || fail "packaging/rpm/emporium.spec does not require $package (RUNTIME of tools/build-mageia.sh)"
+done
+echo "OK: version $EMPORIUM_VERSION, $(echo "$asked" | wc -l) build dependencies"
 
 # --- 1. Build ----------------------------------------------------------------
 
@@ -309,7 +332,7 @@ fi
 # The upstream tests that pass without services (PackageKit, Flatpak, a
 # network connection); the other ones fail or time out on a pristine Discover
 # too in a mageia:10 container.
-EMPORIUM_TESTS='^(CancelPolicyTest|CategoriesTest|DuplicateKeyTest|FlatpakBetaOrderTest|FlatpakProgressTest|FlatpakRemotesDiffTest|FlatpakScopeTest|ForeignCatalogsTest|InstalledDesktopCommentTest|InstalledMetainfoTest|PackageKitBusyTest|ProgressPolicyTest|ProvidedIdsTest|RemovalConfirmationTest|SelectionParserTest|UpdatesRecheckTest|UrpmiMediaTest|listbackends|listmodes)$'
+EMPORIUM_TESTS='^(CancelPolicyTest|CategoriesTest|DuplicateKeyTest|EmporiumPrefixTest|FlatpakBetaOrderTest|FlatpakProgressTest|FlatpakRemotesDiffTest|FlatpakScopeTest|ForeignCatalogsTest|InstalledDesktopCommentTest|InstalledMetainfoTest|PackageKitBusyTest|ProgressPolicyTest|ProvidedIdsTest|RemovalConfirmationTest|SelectionParserTest|UpdatesRecheckTest|UrpmiMediaTest|listbackends|listmodes)$'
 
 step "Unit tests of Emporium"
 TEST_LOG=$LOG_DIR/tests.log
