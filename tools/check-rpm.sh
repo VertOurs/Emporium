@@ -187,8 +187,11 @@ chmod 700 "$RUN_HOME/runtime"
 
 # rpm-build and rpmlint: the package; x11-server-xvfb: a display;
 # plasma-integration: the KDE platform theme (icons); xdg-utils: xdg-mime;
-# polkit and dbus: PackageKit asks polkit when it refreshes its lists
-BENCH_PACKAGES=(discover rpm-build rpmlint x11-server-xvfb plasma-integration xdg-utils polkit dbus procps-ng locales-fr locales-en)
+# polkit and dbus: PackageKit asks polkit when it refreshes its lists;
+# desktop-common-data: the menu of the applications of a Mageia desktop
+# (/etc/xdg/menus), without which KDE knows no installed application and
+# "Launch" starts nothing (seen in the CI: the second run of the job "rpm")
+BENCH_PACKAGES=(discover rpm-build rpmlint x11-server-xvfb plasma-integration xdg-utils polkit dbus procps-ng locales-fr locales-en desktop-common-data)
 rpm -q "${BENCH_PACKAGES[@]}" > /dev/null 2>&1 || dnf install -y "${BENCH_PACKAGES[@]}" > "$LOG_DIR/dnf-bench.log" 2>&1 \
     || { tail -n 20 "$LOG_DIR/dnf-bench.log"; echo "could not install the packages of the bench" >&2; exit 1; }
 # The image ships the locales packages without their files
