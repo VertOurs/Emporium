@@ -125,6 +125,10 @@ Item {
             console.log(`source-menu: ${id}: entry: ${entry}`);
         }
         console.log(`source-menu: ${id}: ${found.length} entries`);
+        // Lot 15 (owner's decision of 2026-12-18): Flathub Beta, added after Flathub, stays in
+        // the menu but the page never opens on it, unless the application is installed from it
+        const origin = resource?.displayOrigin ?? "";
+        verdict.check(!/beta/i.test(origin) || (resource?.isInstalled ?? false), `${id}: the page is not shown from a beta source: "${origin}"`);
         verdict.check(found.length > 0, `${id}: the menu of the sources has at least one entry: ${found.length}`);
         // More than one source: the button that opens the menu shows
         verdict.check(found.length < 2 || (button?.visible ?? false), `${id}: with ${found.length} sources, the button of the source shows`);

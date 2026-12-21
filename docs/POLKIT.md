@@ -344,8 +344,8 @@ Lu le 15 déc. dans le code de polkit 127 tel que Mageia 10 le livre
   en a qu'un.
 - Ce qui peut s'ajouter sans y toucher, c'est `/run/polkit-1/polkitd.conf` :
   il n'est lu que si le fichier de `/etc` n'existe pas ou n'a pas la clé.
-  Un paquet pourrait le créer au démarrage (voir
-  `docs/internal/STATE.md`, lot 13, point 10). Non vérifié sur une machine.
+  Le paquet facultatif `emporium-polkit-keep` le crée à chaque démarrage
+  (« Avec le paquet RPM » ci-dessous).
 - Sur une Mageia 10 neuve, `/etc/polkit-1/polkitd.conf` n'existe pas
   (mesuré dans mageia:10 : `/etc/polkit-1/` ne contient que `rules.d`), et
   le fichier de `/usr/share` a la clé en commentaire : la valeur est celle
@@ -418,6 +418,75 @@ systemctl restart polkit
 
 Vérifier comme ci-dessus : après un mot de passe, `pkcheck --list-temp`
 doit de nouveau annoncer une expiration dans 5 minutes environ.
+
+### Avec le paquet RPM
+
+Depuis le lot 15, le même réglage existe en paquet : `emporium-polkit-keep`.
+Il est facultatif. Le paquet `emporium` ne l'exige pas et ne le recommande
+pas : il n'arrive jamais tout seul, il faut le demander. Il n'écrit rien
+dans `/etc`.
+
+Ce qu'il installe (`rpm -ql emporium-polkit-keep`) :
+
+- `/usr/share/emporium-polkit-keep/polkitd.conf` : la section `[Polkitd]`
+  et la ligne `ExpirationSeconds=3600`, avec en commentaire ce que fait le
+  réglage et pour qui ;
+- `/usr/lib/tmpfiles.d/emporium-polkit-keep.conf` : à chaque démarrage de
+  la machine, systemd refait le lien `/run/polkit-1/polkitd.conf` vers le
+  fichier ci-dessus (`/run` est vide à chaque démarrage).
+
+Installer. Aucun dépôt ne propose encore ce paquet : il se construit avec
+`tools/build-rpm.sh`, qui écrit son chemin à la fin. Depuis le dossier des
+sources d'Emporium :
+
+```sh
+tools/build-rpm.sh
+sudo dnf install ./build-rpm/RPMS/noarch/emporium-polkit-keep-*.noarch.rpm
+```
+
+À l'installation, le paquet crée le lien tout de suite, puis fait relire
+le réglage à polkit s'il tourne (`systemctl try-restart polkit`). Comme
+plus haut, cela fait oublier les autorisations en cours : le prochain mot
+de passe sera redemandé une fois.
+
+Vérifier :
+
+```sh
+readlink /run/polkit-1/polkitd.conf                    # /usr/share/emporium-polkit-keep/polkitd.conf
+grep ExpirationSeconds /run/polkit-1/polkitd.conf      # ExpirationSeconds=3600
+```
+
+Puis, comme dans « Vérifier » ci-dessus : installer une application RPM
+depuis Emporium, et `pkcheck --list-temp` doit annoncer une expiration
+dans une heure environ (« 59 min … »).
+
+Le fichier de `/etc` passe avant. Si l'administrateur a un
+`/etc/polkit-1/polkitd.conf` avec la clé `ExpirationSeconds`, c'est sa
+valeur qui vaut, et le paquet ne change rien : il ne crée, ne modifie et ne
+possède aucun fichier de `/etc`. De même, si `/run/polkit-1/polkitd.conf`
+existe déjà et n'est pas le lien du paquet, il est laissé tel quel.
+
+Revenir en arrière :
+
+```sh
+sudo dnf remove emporium-polkit-keep
+```
+
+Le paquet retire le lien (seulement si c'est le sien) et fait relire le
+réglage à polkit : la durée revient à 5 minutes.
+
+Vérifié le 21 déc. dans un conteneur mageia:10 par `tools/check-rpm.sh` :
+après l'installation le lien existe et donne `ExpirationSeconds=3600`,
+l'utilisateur `polkitd` peut le lire, aucun `/etc/polkit-1/polkitd.conf`
+n'est créé, un fichier de l'administrateur (dans `/etc` ou dans `/run`)
+n'est pas touché, et après la suppression le lien a disparu. Non vérifié :
+que polkitd applique vraiment une heure, et que le redémarrage de polkit
+se passe bien dans une session ouverte. Un conteneur n'a ni systemd ni
+fenêtre de mot de passe : c'est dans la recette du lot 15
+(`docs/internal/STATE.md`).
+
+`packaging/polkit/polkitd.conf.example` reste pour qui compile Emporium
+sans le paquet (« Appliquer sur une machine » ci-dessus).
 
 ## Recommandation
 

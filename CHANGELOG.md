@@ -15,6 +15,36 @@ Base: KDE Discover `v6.5.6`.
 
 ### Added
 
+- An RPM package for Mageia 10, `emporium` (`packaging/rpm/emporium.spec`,
+  built by `tools/build-rpm.sh` from the current commit). It installs
+  Emporium in a directory of its own, `/usr/lib64/emporium`, next to the
+  package `discover` of Mageia, which it requires and does not change: no
+  file of the two packages has the same path, Discover keeps its plugins,
+  its translations and the `appstream:` and `flatpak+https:` links. Four
+  files are outside that directory: the launcher `/usr/bin/emporium`, its
+  desktop file, the metainfo file and the icon. No package repository
+  offers it yet.
+- The installed program finds its own parts without any environment
+  variable (`libdiscover/EmporiumPrefix.h`): its library by its RUNPATH, its
+  plugins, its translation catalogues and its data files (categories,
+  selection, applications known under two names) in the directories it was
+  built for, ahead of the files of the same names of Discover. So nothing
+  changes for the applications started from Emporium. Its plugins have an
+  identifier of their own (`org.kde.discover.emporium.…`): it never loads a
+  plugin of Discover, and Discover never loads one of Emporium.
+- An optional package, `emporium-polkit-keep`, that nothing requires or
+  recommends: polkit keeps the password for one hour instead of 5 minutes
+  (the owner's choice of 15 Dec.). It writes nothing to `/etc`: at each
+  start a link, `/run/polkit-1/polkitd.conf`, is made to its file; a file
+  of the administrator wins and is never touched; `dnf remove
+  emporium-polkit-keep` undoes it. `docs/POLKIT.md`, "Avec le paquet RPM".
+- `tools/check-rpm.sh`, and the job `rpm` of the continuous integration,
+  which the required check `test` waits for: the package is built,
+  installed with dnf next to `discover`, started under Xvfb on the real
+  PackageKit next to Discover, and removed, in a throw-away `mageia:10`
+  container. `tools/check.sh` fails when the version or the build
+  dependencies of the `.spec` differ from `EmporiumVersion.cmake` and
+  `tools/build-mageia.sh`.
 - Page of an installed application whose publisher wrote no description in
   the language of the session (Firefox in French): the comment of its
   installed desktop file in that language ("Comment[fr]") is shown at the
@@ -157,6 +187,14 @@ Base: KDE Discover `v6.5.6`.
 
 ### Fixed
 
+- With Flathub Beta added after Flathub, the page of an application both
+  have (GIMP) opened on Flathub Beta, and "Install" would have taken the
+  beta (found in the acceptance test of 17 Dec.). A Flatpak remote named
+  `<name>-beta` is now never placed before the remote named `<name>`
+  (`FlatpakBetaOrder.h`): the page opens on Flathub, and Flathub Beta stays
+  in the menu of the sources, chosen by hand only. An application installed
+  from the beta is still shown from it; two remotes of different
+  catalogues keep the order of the advanced settings.
 - Sources page, the switch of a group of repositories ("Non-free software
   and codecs", the 32-bit switches, "Turn It Back On"): each repository now
   waits for the real end of its change, however long it lasts, instead of

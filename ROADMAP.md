@@ -200,11 +200,6 @@ relecture.** Même branche, même demande de fusion. Le détail est dans
    **connue, rien à corriger.** `Main` écrit la même ligne depuis le
    fichier de KDE.
 
-Constat de la session, non corrigé, identique sur `Main` : quand Flathub
-Beta est ajouté après Flathub, la fiche d'une appli présente dans les deux
-(GIMP) s'ouvre sur Flathub Beta, et « Installer » prendrait donc la version
-bêta. À décider par le propriétaire.
-
 Reste au propriétaire : la seconde passe de recette (« Lot 14 acceptance
 test, second pass » dans STATE : les boutons de la fiche à droite, le menu
 de source de GIMP et de Firefox avec Flathub Beta) ; puis la fusion.
@@ -224,8 +219,8 @@ rapport HTML. Détail : `docs/internal/STATE.md`, « VM acceptance tool ».
   par le propriétaire.
 - README avec de vraies captures : fait, demande de fusion 20, à relire et
   à fusionner par le propriétaire.
-- Préfixe privé `/usr/lib64/emporium` et paquet RPM installable à côté de
-  plasma-discover.
+- Préfixe privé et paquet RPM : fait, demande de fusion 22, à relire et à
+  fusionner par le propriétaire.
 
 ## Après la V1
 

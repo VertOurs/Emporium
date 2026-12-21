@@ -228,10 +228,37 @@ jobs:
             build-cov/coverage/
           if-no-files-found: ignore
 
+  # The RPM package: tools/check-rpm.sh builds it from the commit
+  # (tools/build-rpm.sh, a fourth compilation), installs it with dnf next to
+  # the package "discover" of Mageia, starts the installed program and
+  # Discover side by side, then removes it. The container is thrown away.
+  rpm:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    container:
+      image: docker.io/library/mageia:10@sha256:384eb924d1eea66f835e87aaed1463316da5e8c4b58fdf96831060e783b3db0c
+    steps:
+      - name: Install git
+        run: dnf install -y git-core
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the build dependencies, rpmbuild and rpmlint
+        run: tools/ci-setup.sh rpm-build rpmlint
+      - name: Run tools/check-rpm.sh
+        run: EMPORIUM_REAL_USER=ci tools/check-rpm.sh
+      - name: Keep the logs of tools/check-rpm.sh
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rpm-logs
+          path: |
+            build-rpm/check-logs/
+            build-rpm/rpmbuild.log
+          if-no-files-found: ignore
+
   # One stable check name for the ruleset of Main to require: "test". It
   # passes only when every job above passed.
   test:
-    needs: [lint, check, real, sanitizers, coverage]
+    needs: [lint, check, real, sanitizers, coverage, rpm]
     if: always()
     runs-on: ubuntu-26.04
     steps:
@@ -241,10 +268,12 @@ jobs:
           REAL: ${{ needs.real.result }}
           SANITIZERS: ${{ needs.sanitizers.result }}
           COVERAGE: ${{ needs.coverage.result }}
+          RPM: ${{ needs.rpm.result }}
         run: |
-          echo "lint: $LINT, check: $CHECK, real: $REAL, sanitizers: $SANITIZERS, coverage: $COVERAGE"
+          echo "lint: $LINT, check: $CHECK, real: $REAL, sanitizers: $SANITIZERS, coverage: $COVERAGE, rpm: $RPM"
           test "$LINT" = success
           test "$CHECK" = success
           test "$REAL" = success
           test "$SANITIZERS" = success
           test "$COVERAGE" = success
+          test "$RPM" = success
