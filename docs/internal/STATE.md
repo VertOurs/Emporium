@@ -10,6 +10,22 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
+- **Lot 15: point in progress: 2.** Branch `claude/lot15-rpm`, from
+  `origin/Main` at `6e1244de0` (21 Dec., pull request 21, the group switch
+  lot, merged), pull request into `Main`, "feat: package Emporium as an RPM
+  in a private prefix, next to Discover (lot 15)", never merged by an agent,
+  no rebase, no force push. The owner's decision of 15 Dec.: for V1,
+  Emporium is installed by an RPM package, in the private prefix
+  `/usr/lib64/emporium`, next to the `discover` package of Mageia 10,
+  without any file conflict and without changing Discover. Points: 1, the
+  start; 2, the inventory (every installed file, how the program finds its
+  parts, the proof that it runs its own parts); 3, the package
+  (`packaging/rpm/emporium.spec`, `tools/build-rpm.sh`); 4, the automatic
+  check of the package (`tools/check-rpm.sh`, a job of the CI); 5, the
+  optional sub-package `emporium-polkit-keep`; 6, Flathub before Flathub
+  Beta; 7, the README and the documents. Details and proofs: "Lot 15 (RPM)"
+  below.
+
 - **Group switch lot: last point done: 3, the last one; no point in
   progress.** Branch
   `claude/group-switch-slow`, from `origin/Main` at `e979e44d4` (20 Dec.,
@@ -287,6 +303,41 @@ proves it, or says "not verified".
   scenarios since lot 13), `tools/check-cpp.sh` after a change of C++, and, as the CI
   does, `tools/check.sh --sanitizers` and `--coverage` (`CONTRIBUTING.md`,
   "Checks before a pull request").
+
+## Lot 15 (RPM)
+
+Brief of 20 Dec. 2026, for an autonomous session (21 Dec.). The owner's
+choice (15 Dec.): for V1, Emporium is installed by an RPM package, in the
+private prefix `/usr/lib64/emporium` (`%{_libdir}/emporium`), NEXT TO the
+`discover` package of Mageia 10, with no file conflict and with nothing
+changed in Discover. Why a private prefix: installed into `/usr`, 254 of
+the 266 files would collide with those of `discover` (REPO-12,
+`docs/internal/review/4-repo.md`; "Known limits"). The owner's rules of the
+lot: a lot starts only once the one before is merged; dnf only, never
+urpmi; the user of the owner's VM is `vertours`.
+
+Out of scope (the brief): `EMPORIUM_VERSION`, the version section of the
+CHANGELOG and the tag (the closing of V1); publishing the RPMs or offering
+them to Mageia; dropping the dependency on `discover`, taking the
+`appstream:` and `flatpak+https:` links from Discover, rule 21, the RPM
+badge; a VM scenario for the package; the delays of the VM scenario
+`group-nonfree`.
+
+### Point 1: the start (21 Dec.)
+
+- `git fetch origin`, then `gh api
+  "repos/VertOurs/Emporium/pulls?state=open&base=Main&per_page=100"` (21
+  Dec. 08:58 UTC): an empty list, no pull request open into `Main`.
+- `git ls-tree origin/Main tools/`: `tools/vm-acceptance.sh` is there (pull
+  request 18). `origin/Main` at `6e1244de0` ("fix: let the switch of a
+  group of repositories wait for PackageKit, however slow (#21)", merged 21
+  Dec. 08:57 UTC).
+- The check `test` of `6e1244de0` (`gh api
+  repos/VertOurs/Emporium/commits/6e1244de0…/check-runs`, 21 Dec. 08:58
+  UTC): not there yet, the jobs `check`, `sanitizers` and `coverage` "in
+  progress", `lint` success (the merge was one minute old). Read again
+  later in the lot: "End of lot 15" below.
+- Branch `claude/lot15-rpm` from `origin/Main` at `6e1244de0`.
 
 ## Group switch lot
 
