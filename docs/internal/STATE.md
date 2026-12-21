@@ -10,21 +10,37 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Lot 15: point in progress: 2.** Branch `claude/lot15-rpm`, from
-  `origin/Main` at `6e1244de0` (21 Dec., pull request 21, the group switch
-  lot, merged), pull request into `Main`, "feat: package Emporium as an RPM
-  in a private prefix, next to Discover (lot 15)", never merged by an agent,
-  no rebase, no force push. The owner's decision of 15 Dec.: for V1,
-  Emporium is installed by an RPM package, in the private prefix
-  `/usr/lib64/emporium`, next to the `discover` package of Mageia 10,
+- **Lot 15: last point done: 7, the last one; no point in progress.**
+  Branch `claude/lot15-rpm`, from `origin/Main` at `6e1244de0` (21 Dec.,
+  pull request 21, the group switch lot, merged; `test` of `Main` green),
+  pull request 22 into `Main`, "feat: package Emporium as an RPM in a
+  private prefix, next to Discover (lot 15)", never merged by an agent, no
+  rebase, no force push. The owner's decision of 15 Dec.: for V1, Emporium
+  is installed by an RPM package, in the private prefix
+  `/usr/lib64/emporium`, next to the package `discover` of Mageia 10,
   without any file conflict and without changing Discover. Points: 1, the
-  start; 2, the inventory (every installed file, how the program finds its
-  parts, the proof that it runs its own parts); 3, the package
-  (`packaging/rpm/emporium.spec`, `tools/build-rpm.sh`); 4, the automatic
-  check of the package (`tools/check-rpm.sh`, a job of the CI); 5, the
-  optional sub-package `emporium-polkit-keep`; 6, Flathub before Flathub
-  Beta; 7, the README and the documents. Details and proofs: "Lot 15 (RPM)"
-  below.
+  start; 2, the inventory (263 installed files, 254 would collide in
+  `/usr`; four files of the package outside the prefix; the program finds
+  its parts without any environment variable, `libdiscover/EmporiumPrefix.h`,
+  and its plugins have an identifier of their own); 3, the package
+  (`packaging/rpm/emporium.spec`, `tools/build-rpm.sh`); 4, its automatic
+  check (`tools/check-rpm.sh`, the job `rpm` of the CI, which `test` waits
+  for); 5, the optional package `emporium-polkit-keep` (one hour, nothing
+  in `/etc`); 6, Flathub before Flathub Beta (`FlatpakBetaOrder.h`); 7, the
+  README and the documents. Details and proofs: "Lot 15 (RPM)" below.
+- Lot 15, what is left to the owner: the list "Lot 15 acceptance test"
+  below in the VM (12 gestures: build and install the RPM, Emporium and
+  Discover side by side, KMines, `rpm -V discover`, GIMP with Flathub Beta,
+  the optional package and `pkcheck --list-temp`, the removal, then the
+  full run of `tools/vm-acceptance.sh`), then read and merge pull request
+  22. To confirm, three decisions of the session (point 3 and point 2): no
+  wrapper script and no environment variable; the launcher of the package
+  claims no file type (Discover keeps the RPM and Flatpak files); no
+  `-debuginfo` package. "Found, not fixed": "Found, not fixed (lot 15)"
+  below. The CI of the last commit: the description of pull request 22.
+- Next after the merge (the brief of lot 15, out of its scope): the
+  closing of V1 (`EMPORIUM_VERSION`, the version section of the CHANGELOG,
+  the tag); the delays of the VM scenario `group-nonfree`.
 
 - **Group switch lot: last point done: 3, the last one; no point in
   progress.** Branch
@@ -45,10 +61,12 @@ proves it, or says "not verified".
   `tools/check-real.sh` ("34 passed, 0 failed"), `group-slow` three times
   on the build with the sanitizers. Pull request 21. Details and proofs:
   "Group switch lot" below.
-- Group switch lot, what is left to the owner: the run of "Group switch
-  lot, acceptance test" below in the VM, then read and merge pull request
-  21. The CI of the last commit: the description of pull request 21.
-  "Found, not fixed": "Found, not fixed (group switch lot)" below.
+- Group switch lot: pull request 21 merged (`git log origin/Main`, 21
+  Dec.: `6e1244de0`, "fix: let the switch of a group of repositories wait
+  for PackageKit, however slow (#21)"; its `test` on `Main` is green). What
+  was left to the owner: the run of "Group switch lot, acceptance test"
+  below in the VM (whether it was run: not known to this session). "Found,
+  not fixed": "Found, not fixed (group switch lot)" below.
 
 - **README lot: last point done: 3, the last one; no point in
   progress.** Branch `claude/readme-v1`, from `origin/Main` at
@@ -335,8 +353,9 @@ badge; a VM scenario for the package; the delays of the VM scenario
 - The check `test` of `6e1244de0` (`gh api
   repos/VertOurs/Emporium/commits/6e1244de0…/check-runs`, 21 Dec. 08:58
   UTC): not there yet, the jobs `check`, `sanitizers` and `coverage` "in
-  progress", `lint` success (the merge was one minute old). Read again
-  later in the lot: "End of lot 15" below.
+  progress", `lint` success (the merge was one minute old). Read again at
+  10:39 UTC: `test` success (10:00:46 UTC), as `lint`, `check`, `real`,
+  `sanitizers` and `coverage`. `Main` is green.
 - Branch `claude/lot15-rpm` from `origin/Main` at `6e1244de0`.
 
 ### Bench of lot 15
@@ -664,6 +683,26 @@ scenario for the installed program is `tools/tests/real/installed-package.qml`.
   `/usr/lib64/emporium` still there after `dnf remove` (files left by a
   copy made by hand on the bench, not by the package: removed, and the run
   made again).
+- Two failures of the job `rpm` in the CI, each one a difference between
+  the container of the CI and the bench, fixed in the script (the logs of
+  the jobs, `gh api repos/VertOurs/Emporium/actions/jobs/<id>/logs`, and the
+  artifact `rpm-logs`):
+  - `5f8cbaa22`: "MISMATCH: the program that runs is
+    /usr/lib64/emporium/bin/emporium", then exit code 2. In the containers
+    of the CI, root has no CAP_SYS_PTRACE and may not read
+    `/proc/<pid>/exe`, `maps` or `environ` of a process of another user;
+    the bench container is privileged. The three are now read as the test
+    user, who runs both programs.
+  - `977602d57`: one mismatch, "Discover does not run next to Emporium";
+    the log of Emporium has ""applications.menu" not found in QList()" and
+    no line of KIO. The container of the CI has no
+    `/etc/xdg/menus/applications.menu` (package `desktop-common-data`,
+    which a Mageia desktop has, and which `firefox` had brought to the
+    bench): KDE then knows no installed application and "Launch" starts
+    nothing. The package is now one of the bench of the script.
+  - Played on the bench as the CI does, without that capability (`capsh
+    --drop=cap_sys_ptrace -- -c "tools/check-rpm.sh --no-build"`): "RESULT:
+    PASS", 78 checks.
 - On the tree of the branch: see "End of lot 15".
 - What it does not see: the application menu and the real session (the
   owner's acceptance test below).
@@ -870,23 +909,25 @@ line per gesture. None of it was run by an agent.
 
 ### End of lot 15
 
-In progress: this section is completed with the last runs and the CI of
-the last commit.
+On the bench (the tree of the branch, 21 Dec.; the build of `tools/check.sh`
+for the scenarios, the package of `tools/build-rpm.sh` for the last line):
 
-- On the bench (the tree of the branch, user `ci`, 21 Dec.):
-  `tools/check.sh`: "All checks passed" (20 unit tests, 36 keyboard paths,
-  "qmllint OK: 95 files, 1435 notes, none new": the 9 notes of
-  `installed-package.qml` have their reason in `tools/qmllint-baseline.txt`;
-  "OK: version 0.11.0, 34 build dependencies"). `tools/check-cpp.sh`: "All
-  C++ checks passed" ("no finding in the 46 files of Emporium"; a first
-  pass found two `performance-no-automatic-move` in `EmporiumPrefix.h` and
-  a line of `FlatpakBetaOrderTest.cpp` to format: fixed).
-- `tools/check-rpm.sh` (root): "RESULT: PASS" on the tree before the three
-  checks added last (the libraries provided, the plugin identifiers, the
-  file types); the run with them, the full `tools/check-real.sh` and the CI:
-  not verified yet.
-- `shellcheck tools/*.sh` (0.11.0) and `reuse lint-file` on the files added
-  since `v6.5.6` (6.3.0), the versions of the CI: nothing.
+| Check | Result |
+|---|---|
+| `tools/check.sh` (user `ci`) | "All checks passed": 20 unit tests (the new `EmporiumPrefixTest` and `FlatpakBetaOrderTest` among them), 36 keyboard paths, "qmllint OK: 95 files, 1435 notes, none new" (the 9 notes of `installed-package.qml` have their reason in `tools/qmllint-baseline.txt`), "OK: version 0.11.0, 34 build dependencies" |
+| `tools/check-cpp.sh` (user `ci`) | "All C++ checks passed": "no finding in the 46 files of Emporium" (a first pass found two `performance-no-automatic-move` in `EmporiumPrefix.h` and a line of `FlatpakBetaOrderTest.cpp` to format: fixed) |
+| `tools/check-real.sh` (root, every scenario) | "34 passed, 0 failed", `source-menu-flathub-beta` among them ("PASS (123 s)" when run alone) |
+| `tools/check-rpm.sh` (root) | "RESULT: PASS", 77 checks, on the packages it built; then 78 checks with `--no-build` and without CAP_SYS_PTRACE, as in the CI (point 4) |
+| `shellcheck tools/*.sh` (0.11.0), `reuse lint-file` on the files added since `v6.5.6` (6.3.0): the versions of the CI | nothing |
+
+Not run on the bench: `tools/check.sh --sanitizers`, `--coverage` and
+`--screenshots` (the interface did not change); the CI runs the first two.
+The CI of the last commit: the description of pull request 22.
+
+Not verified, left to the owner: everything of "Lot 15 acceptance test"
+(the application menu, the two programs side by side in a Plasma session,
+the real password window, polkitd keeping the password for one hour,
+`tools/build-rpm.sh` in the VM).
 
 ## Group switch lot
 
