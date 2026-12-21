@@ -451,8 +451,10 @@ if [ "$ready" = 1 ]; then
         expect "it maps its own $part" grep -q -x -F "$PREFIX/$part" "$LOG_DIR/maps-emporium.txt"
     done
     expect_empty 'it maps no file of the package discover' "$(comm -12 "$LOG_DIR/maps-emporium.txt" "$LOG_DIR/files-discover.txt")"
+    # Outside its prefix and the home of this run, whose path may hold any name
+    # (the tree of the CI is /__w/Emporium/Emporium: the third run of the job "rpm")
     expect_empty 'it maps no library, plugin or catalogue named after Discover outside its prefix' \
-        "$(grep -v "^$PREFIX/" "$LOG_DIR/maps-emporium.txt" | grep -i -E 'discover' || true)"
+        "$(grep -v -e "^$PREFIX/" -e "^$RUN_HOME/" "$LOG_DIR/maps-emporium.txt" | grep -i -E 'discover' || true)"
     expect_not 'it refused or failed to load no plugin' grep -a -q -E "doesn't have the right IID|error loading|Didn't find any Discover backend" "$EMPORIUM_LOG"
 
     # Discover, started by Emporium as its "Launch" button does: what an
@@ -474,7 +476,9 @@ if [ "$ready" = 1 ]; then
         maps_of "$discover_pid" > "$LOG_DIR/maps-discover.txt"
         expect 'Discover maps its own libDiscoverCommon.so' grep -q -x -F /usr/lib64/plasma-discover/libDiscoverCommon.so "$LOG_DIR/maps-discover.txt"
         expect 'Discover maps its own PackageKit plugin' grep -q -x -F /usr/lib64/qt6/plugins/discover/packagekit-backend.so "$LOG_DIR/maps-discover.txt"
-        expect_empty 'Discover maps no file of Emporium' "$(grep -i -E 'emporium' "$LOG_DIR/maps-discover.txt" || true)"
+        expect_empty 'Discover maps no file of the package emporium' "$(comm -12 "$LOG_DIR/maps-discover.txt" "$LOG_DIR/files-emporium.txt")"
+        expect_empty 'nor any file named after Emporium, outside the home of this run' \
+            "$(grep -v "^$RUN_HOME/" "$LOG_DIR/maps-discover.txt" | grep -i -E 'emporium' || true)"
         # The environment Discover got from Emporium, against the one Emporium
         # was started with: nothing names the prefix, and no variable that
         # tells Qt or XDG where to look was added

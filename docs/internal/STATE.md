@@ -683,7 +683,7 @@ scenario for the installed program is `tools/tests/real/installed-package.qml`.
   `/usr/lib64/emporium` still there after `dnf remove` (files left by a
   copy made by hand on the bench, not by the package: removed, and the run
   made again).
-- Two failures of the job `rpm` in the CI, each one a difference between
+- Three failures of the job `rpm` in the CI, each one a difference between
   the container of the CI and the bench, fixed in the script (the logs of
   the jobs, `gh api repos/VertOurs/Emporium/actions/jobs/<id>/logs`, and the
   artifact `rpm-logs`):
@@ -700,9 +700,19 @@ scenario for the installed program is `tools/tests/real/installed-package.qml`.
     which a Mageia desktop has, and which `firefox` had brought to the
     bench): KDE then knows no installed application and "Launch" starts
     nothing. The package is now one of the bench of the script.
-  - Played on the bench as the CI does, without that capability (`capsh
+  - `a0903e59f`: one mismatch, "Discover maps no file of Emporium": the
+    files listed were the caches of that Discover, under
+    `/__w/Emporium/Emporium/build-rpm/check-home/`. The check looked for
+    the name in the paths, and the tree of the CI has that name. It now
+    compares with the files of the package (`rpm -ql emporium`), and looks
+    for the name outside the home of the run only; the same for the name
+    of Discover in the files Emporium maps.
+  - Played on the bench as the CI does, without that capability and from
+    a directory named after both programs
+    (`EMPORIUM_RPM_DIR=/work/Emporium-discover/build-rpm capsh
     --drop=cap_sys_ptrace -- -c "tools/check-rpm.sh --no-build"`): "RESULT:
-    PASS", 78 checks.
+    PASS", 79 checks; 58 of the files Discover maps and 60 of those
+    Emporium maps are under that directory.
 - On the tree of the branch: see "End of lot 15".
 - What it does not see: the application menu and the real session (the
   owner's acceptance test below).
@@ -917,7 +927,7 @@ for the scenarios, the package of `tools/build-rpm.sh` for the last line):
 | `tools/check.sh` (user `ci`) | "All checks passed": 20 unit tests (the new `EmporiumPrefixTest` and `FlatpakBetaOrderTest` among them), 36 keyboard paths, "qmllint OK: 95 files, 1435 notes, none new" (the 9 notes of `installed-package.qml` have their reason in `tools/qmllint-baseline.txt`), "OK: version 0.11.0, 34 build dependencies" |
 | `tools/check-cpp.sh` (user `ci`) | "All C++ checks passed": "no finding in the 46 files of Emporium" (a first pass found two `performance-no-automatic-move` in `EmporiumPrefix.h` and a line of `FlatpakBetaOrderTest.cpp` to format: fixed) |
 | `tools/check-real.sh` (root, every scenario) | "34 passed, 0 failed", `source-menu-flathub-beta` among them ("PASS (123 s)" when run alone) |
-| `tools/check-rpm.sh` (root) | "RESULT: PASS", 77 checks, on the packages it built; then 78 checks with `--no-build` and without CAP_SYS_PTRACE, as in the CI (point 4) |
+| `tools/check-rpm.sh` (root) | "RESULT: PASS", 77 checks, on the packages it built; then 79 checks with `--no-build`, without CAP_SYS_PTRACE and from a directory named after both programs, as in the CI (point 4) |
 | `shellcheck tools/*.sh` (0.11.0), `reuse lint-file` on the files added since `v6.5.6` (6.3.0): the versions of the CI | nothing |
 
 Not run on the bench: `tools/check.sh --sanitizers`, `--coverage` and
