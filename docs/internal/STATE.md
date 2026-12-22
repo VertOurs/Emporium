@@ -462,8 +462,17 @@ the audit.
 - Time on the bench (`time tools/check-real.sh --vm`, 22 Dec.): on `Main`,
   11 scenarios in 7 min 49 s; on this branch, 13 in 8 min 56 s, "13 passed, 0
   failed" (while other checks ran on the same machine).
-- Time in the CI: before, on `Main` (`57aac1e`): `test` 1 h 4 min 47 s
-  after the start. After: being measured on this branch.
+- Time in the CI (`gh api …/commits/<sha>/check-runs` and `…/actions/jobs/<id>`,
+  22 Dec., one run of each). Before, on `Main` (`57aac1e`): `test` ended 1 h
+  4 min 47 s after the start. After, on this branch (`ee27964`, all green): 1 h
+  16 min 26 s. The job `vm` took 14 min 8 s of machine and ended 27 min
+  before `real` (41 min 14 s; 41 min 7 s on `Main`), which starts at the same
+  moment: it adds nothing to the wait. The 11 min 39 s more: `check`, which
+  `real` waits for, took 34 min 40 s instead of 23 min 22 s. In it, installing
+  the packages took 11 min 12 s instead of 2 min 29 s (this branch does not
+  change that step); `tools/check.sh` 17 min 5 s instead of 15 min 2 s, which
+  holds the new keyboard paths; the share of the paths and that of the
+  machine: not verified.
 - Found by the first run on `Main`'s code: `vm-lot14-buttons` FAILED,
   "Cannot launch KMines", the failure called intermittent since the VM lot.
   Its cause: `/etc/xdg/menus/applications.menu` is in
