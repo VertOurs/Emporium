@@ -10,14 +10,37 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Lot 16: point in progress: 1.** Branch `claude/lot16-audit-fixes`, from
-  `origin/Main` at `da3ac06af` (22 Dec., pull request 22, lot 15, merged),
-  pull request into `Main`, "fix: apply the V1 audit fixes before the tag
-  (lot 16)", never merged by an agent, no rebase, no force push. Before the
-  tag `emporium-v1.0.0`, an audit in 8 read-only reviews looked at `Main`
-  at `da3ac06af`; the owner chose what is fixed before the tag; this lot
-  is the part "code and tests" (17 points). The points, their audit
-  identifiers and their proofs: "Lot 16 (V1 audit fixes)" below.
+- **Lot 16: last point done: 17, the last one; no point in progress.**
+  Branch `claude/lot16-audit-fixes`, from `origin/Main` at `da3ac06af` (22
+  Dec., pull request 22, lot 15, merged), pull request 23 into `Main`,
+  "fix: apply the V1 audit fixes before the tag (lot 16)", never merged by
+  an agent, no rebase, no force push. Before the tag `emporium-v1.0.0`, an
+  audit in 8 read-only reviews looked at `Main` at `da3ac06af`; the owner
+  chose what is fixed before the tag; this lot is the part "code and
+  tests", 17 points, all done: 1, Tab on the Installed list (the blocker);
+  2, the text of a catalogue shown as it is written; 3, an RPM another
+  package requires is not removed, and Emporium says why; 4 and 5, no card
+  for a bare package, no "-" row; 6, a sign of loading; 7, started without
+  network; 8 and 9, the page of the shortcuts and French; 10, a narrow
+  window; 11, the built program is GPL-3.0-only; 12 and 13, headers and
+  `CLAUDE.md`; 14, `preferred-source`; 15, the VM tool as patient as
+  Emporium (**its host part changed: the owner's archive of the tool is to
+  be made again**); 16 and 17, the release and the directory of
+  `tools/build-rpm.sh`. Details and proofs: "Lot 16 (V1 audit fixes)"
+  below.
+- Lot 16, what is left to the owner: the list "Lot 16 acceptance test"
+  below in the VM (11 gestures), the two reports for PackageKit (drafts
+  under point 3; not sent), then read and merge pull request 23. To
+  confirm, four decisions of the session: the two Sources pages carry the
+  licence of `SourcesPage.qml`, GPL-2.0-or-later (point 12); the date of a
+  release to the second (point 16); the scenario `refresh-error` replaced
+  by `refresh-offline` (point 7); a few one-line changes in files of KDE
+  for point 2. "Found, not fixed": "Found, not fixed (lot 16)" below. The
+  CI of the last commit: the description of pull request 23.
+- Next after the merge: lot 17, the closing of V1 (the CHANGELOG as the
+  description of 1.0.0, `EMPORIUM_VERSION`, `%changelog`, `<release>` of
+  the metainfo, the procedure of a version, the documents, the pictures),
+  then the tag.
 
 - **Lot 15: last point done: 7, the last one; no point in progress.**
   Branch `claude/lot15-rpm`, from `origin/Main` at `6e1244de0` (21 Dec.,
@@ -397,6 +420,713 @@ fails today), then the fix, then the proof in its section below.
 | 15 | V1-TST-03 | The VM tool waits for packagekitd and is as patient as Emporium |
 | 16 | V1-RPM-01 (decision D8) | A build that is not the tag has a release that carries its commit and grows, below 1 |
 | 17 | V1-RPM-02 | `tools/build-rpm.sh` only deletes what it made |
+
+### Bench of lot 16
+
+- `dockerd` started in the session; image
+  `public.ecr.aws/docker/library/mageia:10`, digest `sha256:384eb924d1ee…`
+  (`docker pull`), `docker run --network host --privileged`; the
+  certificates of the session (`agent-proxy-ca.crt`, `system-trust.ca.pem`,
+  `ca-bundle.crt`) in `/etc/pki/ca-trust/source/anchors` (with the first
+  one alone, dnf worked through its `proxy=` line but Qt and flatpak got
+  "SSL handshake failed" from `dl.flathub.org`), `proxy=` in
+  `/etc/dnf/dnf.conf`, the `baseurl=` of `/etc/yum.repos.d/*.repo` on
+  `https://distrib-coffee.ipsl.jussieu.fr/pub/linux/Mageia/` and the
+  `mirrorlist=` lines commented out.
+- `tools/build-mageia.sh deps`, then `dnf install` of the packages of the
+  bench of lot 15 plus `rsync xdotool openbox gdb`; the user `ci`; a clone
+  of the repository in the container, `/work/branch`, into which the
+  working tree of the session is copied before each build (rsync).
+  `rpm -q`: kirigami-addons-1.11.0-1.mga10, kirigami-6.22.0-1.mga10,
+  qqc2-desktop-style-6.22.0-1.mga10, packagekit-1.3.5-1.1.mga10,
+  lib64packagekitqt6_2-1.1.4-1.mga10.
+- The program of `Main`, to run the new scenarios against it (rule 19): a
+  clone at `da3ac06af` built into `/work/branch/build-base` (the cmake
+  options of `tools/check.sh`), used with
+  `EMPORIUM_BUILD_DIR=/work/branch/build-base tools/check-real.sh …`.
+- Before any change: `tools/check.sh` as `ci` on the tree of `aa909c9`
+  (`Main` plus the first commit of this lot, STATE only): "All checks
+  passed", 36 keyboard paths, 20 unit tests, "qmllint OK: 95 files, 1435
+  notes, none new" (22 Dec., 09:57 to 10:10 UTC). The first commit itself
+  was made before the bench existed: a change of STATE only, pushed without
+  `tools/check.sh` (rule 1 asks for it before every commit).
+
+### Point 1 (V1-UI-01, blocker): Tab after the arrows, on the Installed list
+
+- The test first: keyboard path "Installed, as a list: after the arrows
+  choose a row, Tab goes to the Remove button of that row, Space removes
+  its application and no other one, and Shift+Tab goes back to the row"
+  (`tools/tests/interactions.qml`). On the build of `Main` plus the path:
+  "FAIL … step 3: the one of the current row ("Dummy 101"), not the one of
+  "Dummy 1"", the finding of the audit word for word.
+- The fix: `SoukInstalledDelegate.qml`, `buttonActiveFocusOnTab:
+  root.ListView.isCurrentItem`: only the button of the current row is a
+  Tab stop (Discover has none there). With that alone, Shift+Tab from the
+  button went to "Sort", not back to the row; a `Keys.onBacktabPressed` on
+  the loader of the button is never called (Qt moves the focus from the
+  item that has it before its parents see the key). So
+  `InstallApplicationButton.qml` (a file of KDE, table A) gets one
+  property, `buttonBacktabTarget`, given to `KeyNavigation.backtab` of its
+  two buttons; the row gives itself.
+- After: the path passes; the path of the tiles still passes. A probe of
+  the Tab order of the page (Ctrl+F, then Tab 14 times): … "Sort: Name",
+  the current row, its Remove button, the search field: the list is two
+  stops, where every row had one.
+
+### Point 2 (V1-SEC-02): text of a catalogue shown as it is written
+
+- Who writes that text: the name, the summary, the author, the version and
+  the licenses of an application come from a catalogue (Flathub, a Flatpak
+  repository the user added, a mirror), the name of a source from the
+  repository itself. A Qt Quick label guesses its format by default
+  (`Text.AutoText`): with a tag in it the text is read as rich text, and
+  the image a tag names is fetched without a click.
+- The test first (rule 19), in two parts.
+  - One application of the dummy backend whose name, and so whose summary,
+    holds `<img src="http://127.0.0.1:<port>/emporium-markup.png">`:
+    `DummyMarkup.h`, behind the variable `EMPORIUM_DUMMY_MARKUP` that
+    `tools/check.sh` sets for the run of the keyboard paths (one line in
+    `DummyBackend.cpp`). The keyboard path "A name and a summary that hold a
+    tag are shown as they are written, wherever they appear: the card of
+    Explore, the rows of a search, the page of the application and its
+    licenses, Installed as a list and as tiles, Updates" looks at every text
+    on screen that holds the tag: it must be `Text.PlainText`.
+  - `tools/tests/markup-listener.py`: a web server on 127.0.0.1 that writes
+    down what it is asked; `tools/check.sh` starts it for that run and
+    fails when the image was asked for.
+  - Before the fix: the path fails at the card of Explore ("2 of 2 texts
+    that hold the tag do not show it as it is written: Heading (format 2)…;
+    Label (format 2)…"), and the server got "GET /emporium-markup.png".
+- Measured on the bench (KF 6.22, Kirigami Addons 1.11.0), a probe that
+  makes each component with a text that holds a tag: `Kirigami.Heading`,
+  `QQC2.Label`, `Kirigami.UrlButton`, `Kirigami.SelectableLabel`,
+  `Kirigami.InlineMessage`, `PlaceholderMessage`, `LoadingPlaceholder`, the
+  labels of the FormCard delegates, `FormHeader`, `ListSectionHeader`,
+  `ItemDelegate`, `CheckBox` and `Chip` all guess (`textFormat` 2);
+  `QQC2.Button` and `ToolButton` have no text item (the style draws their
+  text). `xi18nc()` escapes its arguments, `i18n()` does not. A second
+  probe gave each kind of label its own image address: only the control, a
+  plain `Label` with the raw text, asked for its image.
+- The fix: `SoukText.qml` (a singleton): `inAutoText()` for a label whose
+  format cannot be set, `escaped()` for a text that is rich on purpose.
+  - `textFormat: Text.PlainText` on the labels of Emporium that show such a
+    text: `SoukAppCard.qml` (name, summary), `SoukInstalledDelegate.qml`
+    and `SoukInstalledTile.qml` (name; version and size),
+    `SoukInfoTile.qml` (value, caption), `SoukApplicationPage.qml` (name,
+    author, summary, the names of the licenses in their dialog),
+    `SoukUpdatesPage.qml` (name, versions, origin).
+  - `inAutoText()`: `SoukApplicationPage.qml` (the placeholders "Screenshots
+    not available for…", "Loading reviews for…", "Reviews for… are
+    temporarily unavailable"; the message "… is already installed from…";
+    the button and the menu of the sources), `SoukSourceDelegate.qml` (name
+    and description of a source the table of Emporium does not know),
+    `SoukWindow.qml` (title of the dialog of point 3).
+  - `escaped()`: the one explanation of a license that is built with
+    `i18nc()` (the others use `xi18nc()`).
+  - Files of KDE, one line each (table A): `ApplicationDelegate.qml` (the
+    name in the rows of a search; its summary already was plain text),
+    `AddonsView.qml` (title of the sheet, name and summary of an add-on),
+    `ReviewDialog.qml` (its title and one sentence; the title of
+    `ReviewsPage.qml` is given by `SoukApplicationPage.qml`, that file is
+    not modified: once modified it is read by qmllint, which has a warning
+    for one of its own lines), and three pages the backends bring:
+    `FlatpakRemoveData.qml`, `FlatpakEolReason.qml` (the reason a publisher
+    writes when an application reaches its end of life), `DummyTop.qml`.
+  - `SoukDescription.qml` is unchanged (its list of allowed tags).
+- What the listener found and the path did not: with every label of the
+  page fixed, one request was left, 196 ms after the page of the
+  application opened. It was the title of the add-ons sheet
+  (`AddonsView.qml`, "Addons for %1"), made with the page and not on
+  screen. The path now also looks at the dialogs and sheets of the window
+  (`findEverywhere()`).
+- After: the path passes and "image requests: 0"; the full keyboard paths
+  with the listener: 43 passed, 0 failed, no request (22 Dec.).
+
+### Point 3 (V1-CPP-12, decision D1): an RPM that another installed package requires
+
+- Read in the source of PackageKit (`dnf download --srpm packagekit
+  --enablerepo="*-source"`, packagekit-1.3.5-1.1.mga10,
+  `backends/dnf5/`): `dnf5_process_dependency()`
+  (`dnf5-backend-utils.cpp`) answers RequiredBy with, for each thing the
+  package provides, the packages that require it
+  (`PackageQuery::filter_requires`), then `filter_latest_evr()`, and only
+  then the filters of the call. Two consequences. An installed package
+  that has an update pending is not in the answer when the filter
+  "installed" is asked (the latest version is the one of the repository):
+  Emporium asks without that filter and looks itself whether a package of
+  that name is installed. And a package that requires something another
+  installed package provides too is in the answer: see "Known limits".
+- The test first: scenario `rpm-remove-required` of `tools/check-real.sh`
+  (`tools/tests/real/remove-required.qml`), konsole and yakuake installed.
+  Without the call of the fix (a throw-away edit of `PKTransaction.cpp` in
+  the container): "FAIL (278 s)", polkit asked once for `package-remove`,
+  "PackageKit error: … ErrorTransactionError "Transaction failure"
+  "Transaction failed: "", no dialog.
+- The fix. `RemovalBlockersPolicy.h` (what counts and what is said, no
+  PackageKit: unit test `RemovalBlockersTest`, 9 functions, with names that
+  are tags, 500 characters long, on two lines) and `RemovalBlockers.h` (the
+  question to PackageKit). `PKTransaction.cpp` calls
+  `RemovalBlockers::thenRemove()`, one line, where the simulated removal
+  ended well and Emporium used to go on. When an installed package that is
+  not removed with the application requires it: no removal, the signal
+  `Transaction::refused()` (one declaration in `Transaction.h`), a dialog
+  of `SoukWindow.qml` with the sentence in plain text and a Close button.
+  Otherwise, or when PackageKit does not answer: as before. Title: the
+  string of Discover "Cannot remove '%1'" (libdiscover); two new strings.
+- After, on the real PackageKit: `tools/check-real.sh rpm-remove-required
+  rpm-remove`: "2 passed, 0 failed". `rpm-remove-required` (46 s): the
+  dialog says "Konsole cannot be removed: Yakuake and konsole-doc need it.
+  Nothing was removed."; polkit asked 0 times; the log has "RemovalBlockers:
+  "Konsole" is required by 2 installed package(s): QList("Yakuake",
+  "konsole-doc") - not removed, no password asked". `rpm-remove` (KMines):
+  "Removal of "KMines" takes 18 other packages…", "RemovalBlockers:
+  "KMines" - no installed package requires it ( 1 packages in the answer…):
+  the removal goes on", 1 request to polkit, kmines removed.
+- konsole-doc: it is installed with konsole and requires it. With konsole
+  and konsole-doc alone, `pkgcli list-requiring konsole` lists konsole-doc
+  and `pkgcli -y remove konsole` removes both (run on the bench): such a
+  package is in the simulated removal and forbids nothing. With Yakuake
+  installed it is not removed with Konsole, so it is named, after the other
+  software (the parts of the same software come last).
+- Keyboard path (rule 10): "A task that was refused says why in a dialog,
+  in plain text; Escape closes it, and Space on its button too". Return on
+  the button does not close it: as every button of Qt Quick Controls.
+
+#### Drafts of the two reports for PackageKit (not sent: the owner posts them)
+
+Report 1.
+
+> Title: dnf5 backend: RemovePackages ignores allow_deps, so a package
+> that an installed package requires can never be removed
+>
+> PackageKit 1.3.5, dnf5 backend (Mageia 10, packagekit-1.3.5-1.1.mga10).
+>
+> Steps: on a system where package B requires package A (for example
+> yakuake requires konsole), run `pkgcli remove konsole`, or call
+> RemovePackages with allow_deps = true (what KDE Discover does).
+>
+> Result: the simulation lists konsole alone; the real transaction asks
+> for the password, runs, and fails ("Transaction failed: "). Nothing is
+> removed. `dnf remove konsole` on the same system lists "Removing
+> dependent packages" and works.
+>
+> Expected: with allow_deps = true, the packages that depend on the removed
+> one are part of the transaction (and of its simulation, so that a client
+> can show them); with allow_deps = false, an error that names them.
+>
+> In the code (backends/dnf5/dnf5-backend-thread.cpp, 1.3.5): `allow_deps`
+> is read from the parameters ("(t^asbb)") and never used; the goal only
+> gets `goal.add_rpm_remove(pkg)` for each package.
+
+Report 2.
+
+> Title: dnf5 backend: a transaction that fails gives an error without a
+> text ("Transaction failed: ")
+>
+> PackageKit 1.3.5, dnf5 backend (Mageia 10, packagekit-1.3.5-1.1.mga10).
+>
+> Steps: any transaction that libdnf5 refuses to run, for example the
+> removal of a package that an installed package requires (`pkgcli remove
+> konsole` with yakuake installed).
+>
+> Result: ErrorCode(transaction-error, "Transaction failed: "), nothing
+> after the colon. A client can only show an empty message.
+>
+> Expected: the reason (the problems of the rpm transaction check, or of
+> the resolution of the goal).
+>
+> In the code (backends/dnf5/dnf5-backend-thread.cpp, 1.3.5): after
+> `trans.run()` fails, the message is built from
+> `trans.get_transaction_problems()` alone, which is empty in this case;
+> `Transaction::transaction_result_to_string(res)` is only written to the
+> debug log, and the problems of `goal.resolve()` are not read.
+
+Seen while writing the fix, worth a third report: the role RequiredBy with
+the filter "installed" misses an installed package that has an update
+pending (`filter_latest_evr()` before the filters,
+`dnf5-backend-utils.cpp`, `dnf5_process_dependency()`). Read in the source,
+not reproduced.
+
+### Point 4 (V1-UI-02, decision D2): no card for a bare package
+
+- `SoukSelection.qml`: an entry makes a card only when one of its rows is
+  an application (`AbstractResource.Application`: a source describes it,
+  with its name and its icon); the package alone made a card. `found`
+  counts the entries that show a card, `searching` those whose sources
+  still search.
+- The test first: `selection-cards.qml` now expects, without Flathub, at
+  least 13 cards, every one an application, none with the generic icon,
+  and none for firefox, thunderbird, gimp or krita. On the program of
+  `Main` (`EMPORIUM_BUILD_DIR=…/build-base tools/check-real.sh
+  selection-without-flathub`): "17 cards after 180 seconds", "firefox | from
+  Mageia | icon firefox | installed | a package", "MISMATCH: every card is
+  an application a catalogue describes, none a bare package: firefox,
+  thunderbird, gimp, krita", "RESULT: FAIL (3 of 4 checks)".
+- On the dummy backend: the list of the selection of `tools/check.sh` also
+  names `dummy://techie1`, a "System" resource; the path of Explore checks
+  that every card is an application and that there are as many cards as
+  applications found.
+- After, on the real backends: `tools/check-real.sh
+  selection-without-flathub`: "RESULT: PASS (4 checks)" (41 s);
+  `selection-with-flathub`: "RESULT: PASS (7 checks)" (51 s): 20 cards,
+  Firefox from Mageia (installed), Thunderbird, GIMP and Krita from
+  Flathub, each an application with its name.
+
+### Point 5 (V1-UI-03): no "-" row on the Sources page
+
+- `SoukSourceDelegate.qml`: a row without an identifier is not shown
+  (`sourceId.length > 0`), on the simple page and in the advanced settings
+  (the same delegate). The placeholder is `m_noSourcesItem` of
+  `FlatpakSourcesBackend.cpp`: a disabled item named "-", there so that
+  `Discover.SourcesModel` lists the backend at all (it only knows a
+  backend through its rows).
+- Test: keyboard path "Sources: a row without an identifier (the "-" of
+  Flatpak without a repository) is not shown, on the simple page and in the
+  advanced settings; a source with one is": the dummy backend has no such
+  row, so the path makes the row of the page with what the model gives for
+  the placeholder (a name "-", no identifier, disabled), in both modes.
+  Not verified: the page itself on a real Flatpak without a repository (no
+  scenario looks at it; it is in the acceptance test).
+
+### Point 6 (V1-UI-04): a sign of loading
+
+- Explore (`SoukBrowsingPage.qml`): while the selection has entries, shows
+  no card and at least one entry still searches (`ResourcesProxyModel.busy`
+  of its look-up), the heading of the selection shows with, under it, a
+  `BusyIndicator` and "Loading…" (the string of Discover, context "State
+  being fetched"). `Discover.ResourcesModel.isFetching` is not used: it is
+  no property in Discover 6.5.6 (see "Found, not fixed").
+- Sources (`SoukSourcesPage.qml`): the same sign under the cards that are
+  there while the PackageKit backend is loaded and lists no repository
+  yet, 15 minutes at most (the longest wait of Emporium for packagekitd).
+  `Discover.SourcesModel.sources` only lists a backend once it has a row,
+  so the page asks the program which backends are loaded:
+  `DiscoverObject::backendNames()` (one function, `discover/`).
+- The tests first, on the real PackageKit (rule 5): scenarios
+  `loading-explore` and `loading-sources` (`LoadingSign.qml`, which looks
+  at the page ten times a second from its first moment). As
+  `busy-at-start`, `pkgcli refresh force` runs first on a repository served
+  in 30 s, so that packagekitd is busy when Emporium starts. On the program
+  of `Main`: "the sign showed from never to never (0 looks), the content
+  came at 3.4 s" (Explore) and "… at 34.8 s" (Sources), "RESULT: FAIL (3 of
+  5 checks)" each. On the new program: Explore, the sign from 0.1 s to
+  2.8 s (19 looks), 13 cards at 2.8 s; Sources, the sign from 0.3 s to
+  34.4 s (329 looks), 4 groups at 34.9 s; both pass. On a packagekitd that
+  is free the cards of Explore came 1.4 s after the script started looking
+  (2 looks with the sign): hence the busy start. The catalogue of Mageia is
+  read from the disk, without PackageKit: the two to three minutes of the
+  owner's VM were not reproduced.
+- On the dummy backend: the path of Explore checks that the sign is gone
+  once the selection is there; path "Sources: while the backend of the
+  repositories has listed none, a sign of loading turns under the other
+  cards; it goes once a repository is listed".
+- Rule 8: the CHANGELOG records that the loading placeholder of
+  `BrowsingPage.qml` is replaced by this sign.
+
+### Point 7 (V1-UI-05, decision D3): started without network
+
+- What happened (read in `PackageKitBackend.cpp`): the error of the
+  refresh of the start went to `passiveMessage`, which opens "Update
+  Issue"; at the end of the refresh the updates were listed again, from
+  lists the failed forced refresh had left expired: an empty list, "Up to
+  date". And no list was read before the refresh: nothing was "known" in
+  the program.
+- The fix. `RefreshOutcome.h` (new; unit test `RefreshOutcomeTest`, 4
+  functions) and one-line calls in `PackageKitBackend.cpp`:
+  `checkForUpdates()` (what F5 and "Check for Updates" call) says the check
+  is asked for; the errors of the refresh and of the list of updates go to
+  the window only for such a check; after a refresh that failed the
+  updates are not listed again; at the start, the updates the lists on the
+  disk know are listed first, then the refresh starts
+  (`getUpdatesFinished()`). The backend keeps "the last check failed" as a
+  property of its object; `discover/UpdatesCheckWatch.h` (new) turns the
+  change of that property into the signal of
+  `DiscoverObject.updatesCheckFailed`; `SoukUpdatesPage.qml` has a state
+  "check-failed" ("Could not check for updates", a warning icon) and, above
+  a list of updates, the message "Could not check for updates. These are
+  the updates that were already known." Two strings of the `emporium`
+  domain: no catalogue of KDE has one for it (`grep -i 'check' po/fr/*.po`).
+- Why not `ResourcesUpdatesModel.isFetching`: it never changes for a
+  refresh (see "Found, not fixed").
+- The test, on the real PackageKit: scenario `refresh-offline`
+  (`refresh-offline.qml`): rootcerts pending and known, then
+  `proxy=http://127.0.0.1:9` in `dnf.conf`, as the review did. New program:
+  "PASS (52 s)", 11 checks: "after the start: page state "has-updates", 1
+  update(s) listed (rootcerts), the check failed: true, the message above
+  the list shows: true", no error message; then the refresh that is asked
+  for: "ERROR: Update Issue: Failed to download metadata … Usable URL not
+  found", rootcerts still listed. The log has the four decisions
+  ("RefreshOutcome: …"). On the program of `Main`: not run (the
+  script reads a property that program does not have: it would wait 15
+  minutes, then give up); what `Main` does there is the finding of review
+  3, on the same bench image: the window open at 25 s, 50 s and 130 s, and
+  "À jour".
+- It replaces the scenario `refresh-error` (first-launch refresh lot,
+  criterion 3, "the error of the refresh of the start is shown"), which
+  the owner's decision reverses for a refresh nobody asked for;
+  `tools/tests/real/refresh-error.qml` is removed.
+- Keyboard path: "Updates: when the last check could not be made, the page
+  says so above the list of the updates that were known, and no longer
+  once a check works" (the dummy backend never fails: the path sets what
+  the page read). Not verified: the state "check-failed" without any
+  update known (the bench always has rootcerts pending in that scenario;
+  it is in the acceptance test).
+
+### Point 8 (V1-UI-06, decision D4): the sentence about the arrow keys
+
+- `SoukWindow.qml`: "Move in a list or between the tiles of the Installed
+  page" (it was "Move in a list or from tile to tile"); French: "Se
+  déplacer dans une liste ou entre les tuiles de la page Installées" (the
+  tab is named "Installées"). No navigation was added. `ROADMAP.md`, V2:
+  the arrow keys on Explore.
+
+### Point 9 (V1-UI-09, 10, 11, decision D5): French
+
+- `po/fr/emporium.po`: the 18 plain spaces before ":" and ";" are U+00A0.
+  `tools/check-po.py` now fails on a plain space before `:;!?»` or after
+  `«` in a translation (run on the catalogue of `Main`: 18 lines "a plain
+  space where French wants a no-break space"), and on a string that a
+  `Souk*.qml` file asks from a catalogue of KDE that does not have it (run
+  before the fix: one line, "SoukWindow.qml: the string 'Refresh' … is
+  asked from the catalogue plasma-discover, which does not have it (it is
+  in libdiscover…)"; after: "129 strings asked from the catalogues of KDE
+  by the Souk*.qml files, all there").
+- Page of the shortcuts (`SoukWindow.qml`): the row of F5 takes the text of
+  the action itself; the sequences of Preferences, Keyboard Shortcuts and
+  About come from `nativeText` of three `Shortcut` objects that are never
+  active, as the one of Quit already did.
+- About page (`SoukAboutPage.qml`): the title and the label of the
+  copyright lines are strings of Emporium ("À propos d'%1", "Droits
+  d'auteur"); `msgunfmt` of the French catalogue of Kirigami Addons 1.11.0
+  gives "À propos de %1" and, for "Copyright", "Licence". The translators
+  are listed again (`aboutData.translators`, the header "Translators" of
+  Kirigami Addons, "Équipe de traduction" in French), hidden when there is
+  none. The first card is no Tab stop (`focusPolicy: Qt.NoFocus`).
+- Checked in French on the bench: a probe on the dummy backend
+  with `EMPORIUM_LOCALE=fr_FR.UTF-8` (not committed) printed the page of
+  the shortcuts: "F5 = Rafraîchir | Ctrl+Maj+, = Préférences | Ctrl+Alt+, =
+  Raccourcis clavier | F1 = À propos | Ctrl+Q = Quitter", "Flèches = Se
+  déplacer dans une liste ou entre les tuiles de la page Installées"; and
+  the About page: title "À propos d'Emporium", then "Emporium 0.11.0 | Une
+  logithèque | Basé sur KDE Discover 6.5.6 | Droits d'auteur | © 2026
+  VertOurs / © 2010-2025 the KDE Discover authors | Page d'accueil |
+  Signaler un bogue | Licence | GPL v3 | Auteurs | … | Équipe de
+  traduction" and three names; the first Tab stops after the menu: "Page
+  d'accueil", "Signaler un bogue", "Licence".
+
+### Point 10 (V1-UI-12, V1-UI-13): a narrow window
+
+- Probe at 480 pixels before the fix: the row of the application with a
+  long name (the one of `DummyMarkup.h`): its Remove button at x = 764,
+  ending at 890, in a row 427 wide. `SoukInstalledDelegate.qml`: the name
+  takes the width that is left, at most the width of its text (the layout
+  of the name of `SoukUpdatesPage.qml`); its width no longer depends on
+  the width of its own row. After: the button ends at 411.
+- The tiles of the page of an application, on two rows at that width, the
+  size set to "1,1 Mio (Plus 17 dépendances)": the tile was 99 high for
+  110 of content (a grid with rows of the same height shares the height
+  between its rows), the caption ended at 102. `SoukInfoTile.qml`:
+  `Layout.minimumHeight: implicitHeight`. After: 110.
+- Test: keyboard path "Narrow window: in the Installed list a long name is
+  cut and the Remove button stays in its row; on the page of an
+  application a tile whose value takes two lines keeps its caption inside".
+
+### Point 11 (V1-LIC-01, V1-DOC-08, decisions D6 and D16): licence and name
+
+- The reasoning, checked: `head -6 discover/PowerManagementInterface.cpp`:
+  "SPDX-License-Identifier: LGPL-3.0-or-later"; `discover/CMakeLists.txt:31`
+  compiles it into the program. The matrix of the FAQ of GNU
+  (`https://www.gnu.org/licenses/gpl-faq.html#AllCompatibility`, page dated
+  2026/01/13, read on 22 Dec. 2026): "I want to copy code under: LGPLv3"
+  into code under "GPLv2 only": "NO"; under "GPLv2 or later": "OK:
+  Combination is under GPLv3"; under "GPLv3 or later": "OK: Combination is
+  under GPLv3". The files of KDE offer version 2 or version 3: the built
+  program is under version 3 only. Same conclusion as the audit.
+- Changed: `discover/main.cpp` (`KAboutLicense::GPL_V3`; "A software
+  center", a string of Emporium, "Une logithèque"; "© 2010-2025 the KDE
+  Discover authors"), `COPYING` (one paragraph that says why version 3,
+  and that each file keeps its own licence; `LGPL-3.0-or-later` in the
+  list), `LICENSES/LGPL-3.0-or-later.txt` (the text of
+  `LGPL-3.0-only.txt`, under the name the header of that file uses),
+  `packaging/rpm/emporium.spec` (`License: GPL-3.0-only`; "Software
+  center…" in the Summary and the description), the metainfo file and its
+  template in `tools/sync-upstream-l10n.py` (`<project_license>`), the
+  README (badge and "License"). The headers of the source files are
+  unchanged.
+- Proof: in French on the bench, `emporium --license`: "Ce programme est
+  distribué selon les termes de la GPL v3."; `emporium --help`: "Une
+  logithèque"; the About page: "Licence | GPL v3" (point 9). The package:
+  `rpm -qp --qf '%{license} | %{summary}'` on the package built on the bench:
+  "GPL-3.0-only | Software center for Mageia, a new interface on the engine
+  of KDE Discover".
+
+### Point 12 (V1-LIC-02 to 05, V1-RPM-10, V1-LIC-09, decision D7): headers
+
+- `SoukUpdatesPage.qml`: `UpdatesPage.qml` has no header at `v6.5.6`
+  (`git show v6.5.6:discover/qml/UpdatesPage.qml | head`). As
+  `SoukWindow.qml`: the authors from the history of KDE Discover (a clone
+  of the fork with its whole history, `git log v6.5.6 --format=%an --
+  discover/qml/UpdatesPage.qml`: Aleix Pol 161 commits, 2012 to 2025, Nate
+  Graham 75, ivan tkachenko 12, Ismael Asensio 5, and others), then
+  VertOurs; licence GPL-2.0-or-later, the licence of the project Discover
+  declares; the file and the tag named.
+- `SoukSourcesPage.qml`, `SoukSourcesAdvancedPage.qml`: lines of
+  `SourcesPage.qml`, which has no header either (authors: Aleix Pol 175,
+  2012 to 2023, Nate Graham 22, ivan tkachenko 5, Carl Schwan 3, and
+  others): the same header, GPL-2.0-or-later. A decision of this session,
+  to confirm: these two files were LGPL-2.0-or-later with VertOurs alone;
+  with lines of a GPL file they are under the GPL.
+- `SoukInstalledDelegate.qml` (`ApplicationDelegate.qml`: 2012 Aleix Pol
+  Gonzalez, 2018-2021 Nate Graham, 2023 ivan tkachenko, LGPL-2.0-or-later)
+  and `SoukAddFlatpakRepoDialog.qml` (`AddSourceDialog.qml`: 2014 Aleix Pol
+  Gonzalez, LGPL-2.0-or-later): the copyright lines of the source, the
+  file and the tag; the licence was already the same.
+- `SoukAboutPage.qml`: `rpm -q kirigami-addons`:
+  kirigami-addons-1.11.0-1.mga10; `dnf download --srpm kirigami-addons
+  --enablerepo="*-source"`, `src/formcard/AboutPage.qml` (544 lines, the
+  same as the installed file, `cmp`): "2018 Aleix Pol Gonzalez", "2021 Carl
+  Schwan", LGPL-2.0-or-later. Those two lines, then VertOurs; the file and
+  the version named. Rule 18.1 of `CLAUDE.md` now names the second
+  exception, the KDE libraries Emporium already depends on (the owner's
+  decision).
+- The list of the build dependencies: the comment of
+  `tools/build-mageia.sh` no longer says "copied"; it says what the list
+  is (what the CMake files look for) and that it was checked against
+  Mageia's `discover.spec`, in whose order it is. Declared in the pull
+  request, "Outside code and data (rule 18)".
+- Tables of "Moving to a newer Discover": see there (table B:
+  `SoukAddFlatpakRepoDialog.qml` added, the version of Kirigami Addons, the
+  three files that take no line from `DiscoverDrawer.qml`; step 3
+  reworded).
+- `tools/check-copyright.sh`: "Copyright lines: OK". `reuse lint-file`:
+  `git diff -z
+  --name-only --no-renames --diff-filter=A v6.5.6 HEAD | xargs -0 reuse
+  lint-file` (reuse 6.3.0, the version the CI pins): exit code 0.
+  `shellcheck tools/*.sh` (0.11.0.1): exit code 0, after one finding in
+  `tools/check-rpm.sh` (SC1087) was fixed.
+
+### Point 13 (V1-LIC-06): the name in `CLAUDE.md`
+
+- Lines 31, 44 and 49 say "the owner (VertOurs)". `git grep -n -w -I
+  <short name> -- . ':!po'` (the name kept in a shell variable): nothing.
+
+### Point 14 (V1-TST-01): `preferred-source` and the lists that are still busy
+
+- `preferred-source.qml`: the search "de" is judged once the list is no
+  longer busy (both sources have answered) and has not grown for 5 s, 5
+  minutes at most; it then checks that more than 256 of its rows come from
+  Mageia, which is what makes the program write the line
+  `tools/check-real.sh` looks for. The other searches are not judged "as
+  they are" while a source still searches. `InstalledSource.qml`: the three
+  lists must no longer be busy.
+- `tools/check-real.sh preferred-source installed-source`: both pass;
+  `preferred-source`: "RESULT: PASS (10 checks)", ""de" read after 8
+  seconds - 2704 entries, 370 from Mageia, both sources have answered", and
+  the line "the preferred source was asked about 256 rows of this list" is
+  in the log. And as the audit did to make the
+  failure of the CI come (the run and 8 busy loops pinned to one processor,
+  `taskset -c 0`), where the script of `Main` failed after 147 s: "PASS
+  (390 s)", ""de" read after 30 seconds - 2705 entries, 371 from Mageia,
+  both sources have answered", the line about the 256 rows written before
+  it.
+- The failure of `preferred-source` under the sanitizers, "known" and "out
+  of scope" in the hygiene lot, the first-launch refresh lot, the group
+  switch lot and lot 15, is this defect of the test. There is no exception
+  any more: a red `preferred-source` is a failure to read.
+
+### Point 15 (V1-TST-03): the VM tool as patient as Emporium
+
+- `tools/vm-acceptance.sh` (the host): a password window is waited for 960
+  s (it was 90), a scenario may last 3600 s (1800); the note of a window
+  that did not come says what was expected. **The host part changed: the
+  owner's archive of the tool is to be made again.**
+- `tools/vm-acceptance-guest.sh` (in the VM): before Emporium starts for a
+  scenario, it waits until packagekitd is free (it does not run, or it
+  answers within 5 s that it has no transaction), 900 s at most, and
+  writes how it ended as the first line of the log of the scenario. On the
+  bench (`bash tools/vm-acceptance-guest.sh packagekit-free`): "PackageKit
+  does not run (after 0 s)", "PackageKit is free… (after 0 s)", and during
+  a `pkgcli refresh force`: "PackageKit is free… (after 6 s)". Not
+  verified: in the VM, under systemd.
+- `tools/tests/real/SwitchWatch.qml` (`group-nonfree` of the VM,
+  `group-switch` and the Flathub switches of the bench): the first click
+  waits until no refresh of the lists runs; each click may work for 900 s
+  (the clicks had 400 s in all); a wait that is given up says what was
+  awaited.
+- `tools/tests/vm-acceptance-mock.sh` (the tool against a fake VBoxManage):
+  "VM acceptance tool against a fake VBoxManage: all cases passed".
+  `tools/check-real.sh flathub-for-me group-switch vm-group-nonfree
+  group-slow`: "4 passed, 0 failed" (`group-slow`: 451 s, 12 checks). A
+  first version waited for `Discover.ResourcesModel.fetchingUpdatesProgress`
+  to reach 100: with the Flatpak backend alone it never does, and
+  `flathub-for-me` waited until `tools/check-real.sh` stopped it (600 s);
+  the script now asks the PackageKit backend alone.
+
+### Point 16 (V1-RPM-01, decision D8): the release of a build
+
+- `tools/build-rpm.sh`: `1` when `HEAD` carries the tag
+  `emporium-v<version>`; otherwise `0.<date of the commit, UTC,
+  YYYYMMDDhhmmss>.git<short sha>` (to the second, where the brief gave the
+  minute as an example: two commits of the same minute keep their order).
+  `--print-release` prints it. The `.spec` reads `emporium_release`.
+- Test without a compilation: `tools/tests/build-rpm-mock.sh`, a step of
+  `tools/check.sh` (a fake rpmbuild in a throw-away clone): 25 checks in
+  `mageia:10`, among them `rpmdev-vercmp`: the next commit is newer, 1 is
+  newer than any of them, with the suffix `.mga10` too. On the script of
+  `Main`: 8 failures, then it stops at `--print-release`.
+- `tools/check-rpm.sh`: the release of the package is the one announced
+  for `HEAD`, below the one of the tag, above the one of the parent commit
+  and of a commit of the day before; and `dnf install` of the package
+  replaces an older build (an empty package of the same name and version
+  with the older release), while `dnf install` of the older one then
+  changes nothing.
+- On the bench, as root, the tree of the session committed there:
+  `tools/check-rpm.sh`: "RESULT: PASS", after two things it found. rpmlint
+  has two warnings more for a build that is not the tag
+  (`incoherent-version-in-changelog`: the `%changelog` names the release 1;
+  `filename-too-long-for-joliet` for the optional package): kept with their
+  reason. And the check "`dnf install` of the older build then changes
+  nothing" was wrong: see below; it is now "for dnf it is an upgrade".
+- Two real builds, one commit after the other (an empty commit), installed
+  on the bench: `dnf install` of
+  `emporium-0.11.0-0.20261222124441.gitafadbe8.mga10`: "Installing"
+  (`sha256sum` of the program: `dc9483de03e8…`); then `dnf install` of
+  `…-0.20261222124843.gitbfe5835.mga10`: "Upgrading … replacing", `rpm -q
+  emporium` names the second build and the program is another one
+  (`c7e52fd912e9…`). Then `dnf install` of the first file again:
+  "Downgrading": dnf 5.4.0 of Mageia 10 goes back to an older build when it
+  is given its file. `dnf downgrade` of the first file while it is
+  installed: "The lowest available version … is already installed, cannot
+  downgrade it. Nothing to do."; `dnf reinstall` of it: "Reinstalling".
+  `rpm -V emporium`, `rpm -V discover`: nothing.
+- README and CONTRIBUTING: the file name of the package no longer ends
+  with `-1.mga10` (a glob); `dnf downgrade` to go back (and, as measured,
+  `dnf install` of the older file does it too), `dnf reinstall` for the
+  same build.
+
+### Point 17 (V1-RPM-02): the directory the build script works in
+
+- `tools/build-rpm.sh` leaves a marker, `.emporium-build-rpm`, in the
+  directory it works in, and only empties `BUILD`, `BUILDROOT`, `RPMS` and
+  `SOURCES` of a directory that has the marker, is empty, is new, or is
+  the default `<repo>/build-rpm`. Anything else: a message, exit code 2,
+  nothing deleted.
+- Test: `tools/tests/build-rpm-mock.sh` (above): a directory with the
+  files of another project is refused and keeps them; a file is refused; a
+  new directory, an empty one and one of the script are used.
+
+### Found, not fixed (lot 16)
+
+1. The changelog of an update (`SoukUpdatesPage.qml`, as `UpdatesPage.qml`)
+   is shown as `Text.StyledText`: an image a publisher names in it is
+   fetched when the row is opened. The same family as point 2; not in the
+   list of the brief (name, summary, publisher, version, licence, source).
+2. Reviews (off by default): `ReviewDelegate.qml` shows the summary, the
+   author and the text of a review, written by anyone on `odrs.gnome.org`,
+   through labels that guess their format.
+3. `DependenciesButton.qml` (PackageKit): the names and the summaries of
+   the packages in the dialog of the dependencies, behind a click; and the
+   messages of the backends in the window "Update Issue"
+   (`Text.StyledText`, as in Discover).
+4. `ResourcesUpdatesModel.isFetching` never changes during a refresh of
+   PackageKit: `PackageKitUpdater::isFetchingUpdates()` is "a refresher
+   exists", and `fetchingChanged` is emitted before the refresher is set
+   and after it is reset (`PackageKitBackend::refreshCache()`). So the
+   state "fetching" of the Updates page ("Fetching updates…") never shows.
+   Read; in Discover too.
+5. `Discover.ResourcesModel.fetchingUpdatesProgress` stays under 100 for
+   ever with the Flatpak backend alone and no repository (seen on the
+   bench, scenario `flathub-for-me`).
+6. Return does not press the button of a dialog that has the keyboard
+   focus (Qt Quick Controls): Space and Escape do. The page of the
+   shortcuts says "Space: press a button".
+7. After the tag `emporium-v1.0.0`, a build of a later commit that still
+   has the version 1.0.0 has a release below 1: `dnf install` does not put
+   it over the tagged build. The procedure of a version (lot 17) should
+   raise `EMPORIUM_VERSION` right after the tag.
+8. The pictures of the README and of `docs/screenshots/` still show what
+   points 4, 5 and 10 fix (V1-UI-14, V1-UI-20: lot 17). The About page now
+   lists three translators of the French team of KDE (from the catalogue
+   of Discover): the hygiene lot had kept the pictures of that page aside
+   for the names on it.
+9. On the About page in French, "© 2010-2025 the KDE Discover authors" is
+   in English: the copyright lines of `KAboutData` are not translated.
+10. The keyboard paths added by this lot were run in English only (the CI
+    is English; V1-UI-07, "after": three older paths fail in French).
+11. `docs/TESTING.md`: only the lines of the scenarios this lot adds or
+    changes were touched; the rest is for lot 17 (V1-TST-07). Older
+    sections of this file still name the scenario `refresh-error`: they
+    are the record of their lot.
+12. `SoukWindow.qml:125` still reads `Discover.ResourcesModel.isFetching`
+    ("Known limits").
+
+### Lot 16 acceptance test
+
+What only the owner's VM shows. VM "Mageia-kde", snapshot
+`recette-base-3`, user `vertours`; one line per gesture.
+
+- [ ] 1. In the VM, build the package of the branch and install it:
+      `cd ~/Emporium && git fetch origin claude/lot16-audit-fixes && git checkout --detach FETCH_HEAD`,
+      then `tools/build-rpm.sh` (its last lines are the paths of the
+      packages; `sudo dnf install -y rpm-build` first if rpmbuild is
+      missing), `sudo dnf install -y ./build-rpm/RPMS/x86_64/emporium-*.x86_64.rpm`,
+      `sudo systemctl restart packagekit`, `rpm -q emporium`: the release
+      is `0.<date>.git<7 letters of the commit>.mga10`. Start Emporium from
+      the menu.
+- [ ] 2. Installed, as a list: click a row, Down three times, then Tab:
+      the focus frame is on the "Supprimer" of the highlighted row, not of
+      another one; Shift+Tab goes back to the row. On an application you
+      can lose (KMines: `sudo dnf install -y kmines` first), Tab then
+      Space: it is that application that asks to be removed.
+- [ ] 3. Explore, without Flathub: no card named "firefox",
+      "thunderbird", "gimp" or "krita", no grey icon. Sources, without
+      Flathub: no line "-" under the switch of Flathub. Then turn Flathub
+      on ("Pour moi seulement"): back on Explore, the cards "Firefox" and
+      "Thunderbird" are there, with their icons.
+- [ ] 4. The sign of loading: close Emporium, `sudo systemctl stop packagekit`,
+      start Emporium: on Explore, under "Sélection Mageia", a sign that
+      turns and "Chargement en cours…" until the first cards come. Close,
+      stop packagekit again, start, open Sources at once (menu): the same
+      sign under the card of Flatpak until the cards of Mageia come.
+- [ ] 5. Without network. On the host: `VBoxManage controlvm "Mageia-kde" setlinkstate1 off`.
+      In the VM, more than an hour after the last start of Emporium (or
+      after `sed -i '/^LastForcedRefresh=/d' ~/.local/state/emporiumstaterc`,
+      which forgets the date of its last forced refresh): start Emporium: no window
+      "Problème de mises à jour". Updates tab: the updates that were known
+      are listed, with "Impossible de vérifier les mises à jour. Voici
+      celles qui étaient déjà connues." above them (with no update known:
+      "Impossible de vérifier les mises à jour", not "À jour"). F5: this
+      time the window "Problème de mises à jour" opens. Then, on the host:
+      `VBoxManage controlvm "Mageia-kde" setlinkstate1 on`; F5: the message
+      goes.
+- [ ] 6. Remove Konsole (search "Konsole", its page, "Supprimer"): a
+      dialog "Impossible de supprimer « Konsole »" says which package
+      needs it and that nothing was removed; no password window; `rpm -q konsole`
+      still answers.
+- [ ] 7. `rpm -q task-plasma-minimal`: whether that meta package is
+      installed (if it is, Dolphin, Ark, Gwenview, KWrite and Okular
+      answer as Konsole in gesture 6).
+- [ ] 8. About (menu), in French: the title "À propos d'Emporium", "Une
+      logithèque", "Droits d'auteur" above the copyright lines, one
+      "Licence" with "GPL v3", "Équipe de traduction" at the bottom; Tab
+      from the menu goes to "Page d'accueil", not to the first card.
+      Keyboard shortcuts (menu): "F5: Rafraîchir", "Ctrl+Maj+,".
+- [ ] 9. A narrow window (drag it to its smallest width): Installed, as a
+      list: every "Supprimer" stays inside its row, the long names are cut
+      with "…". The page of KMines: under "1,1 Mio (Plus 17 dépendances)"
+      the word "Taille" is inside its tile.
+- [ ] 10. Two builds, one after the other, installed by `dnf install`:
+      `mkdir -p ~/first && cp build-rpm/RPMS/x86_64/emporium-*.x86_64.rpm ~/first/`,
+      `git -c user.name=test -c user.email=test@example.org commit --allow-empty -m test`,
+      `tools/build-rpm.sh`, `sudo dnf install -y ./build-rpm/RPMS/x86_64/emporium-*.x86_64.rpm`:
+      dnf upgrades (not "Nothing to do"), and `rpm -q emporium` names the
+      new commit. `sudo dnf downgrade -y ~/first/emporium-*.x86_64.rpm`
+      goes back to the first build (`rpm -q emporium`), and
+      `sudo dnf reinstall -y ~/first/emporium-*.x86_64.rpm` installs that
+      same build again.
+- [ ] 11. On the NixOS computer, with the archive of the tool made again
+      from this branch (the host part changed, point 15), the full run:
+      `bash tools/vm-acceptance.sh --branch claude/lot16-audit-fixes --snapshot recette-base-3`
 
 ## Lot 15 (RPM)
 

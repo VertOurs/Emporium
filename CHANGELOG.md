@@ -255,7 +255,8 @@ Base: KDE Discover `v6.5.6`.
   the release 1; any other build has `0.<date of the commit>.git<short
   sha>`, below 1 and growing from one commit to the next, so that `dnf
   install` of a newer build replaces an older one. To go back: `dnf
-  downgrade`; the same build again: `dnf reinstall`.
+  downgrade` (or `dnf install`) with the file of the older build; the same
+  build again: `dnf reinstall`.
 - `tools/build-rpm.sh` no longer deletes `SOURCES` and `RPMS` of a
   directory it did not make (`EMPORIUM_RPM_DIR=~/rpmbuild`): it refuses a
   directory that is not empty and does not carry its marker.

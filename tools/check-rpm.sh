@@ -10,7 +10,7 @@
 #      checks that their release is the one of the commit (1 on the tag
 #      emporium-v<version>, otherwise the date and the short sha of the
 #      commit, below 1 and above an older commit for rpm), and that "dnf
-#      install" replaces an older build by it, never the reverse,
+#      install" replaces an older build by it, as an upgrade,
 #   2. installs "discover", then the package "emporium", with dnf: no file
 #      conflict; "rpm -V discover" says nothing; every file of the package is
 #      under /usr/lib64/emporium, but the closed list OUTSIDE below; no file
@@ -101,6 +101,13 @@ RPMLINT_KNOWN=(
     # It removes one link, /run/polkit-1/polkitd.conf, after it read that the
     # link is the one of the package
     '^emporium-polkit-keep\.noarch: W: dangerous-command-in-%postun rm$'
+    # A build that is not the tag of the version carries its commit in its
+    # release (0.<date>.git<sha>, tools/build-rpm.sh), while the %changelog
+    # names the release of the tag (1); and the name of its optional package
+    # is then longer than the 64 characters of a CD image, which nobody
+    # makes of it. A build of the tag has neither warning.
+    '^emporium\.[a-z0-9_]+: W: incoherent-version-in-changelog [0-9.]+-1\.mga[0-9]+ [0-9.]+-0\.[0-9]{14}\.git[0-9a-f]+\.mga[0-9]+$'
+    '^emporium-polkit-keep\.noarch: W: filename-too-long-for-joliet emporium-polkit-keep-[0-9.]+-0\.[0-9]{14}\.git[0-9a-f]+\.mga[0-9]+\.noarch\.rpm$'
 )
 
 DO_BUILD=1
@@ -345,7 +352,7 @@ if [ -n "$(as_owner git -C "$ROOT" tag --points-at HEAD --list "emporium-v$VERSI
     OLDER_RELEASE=$(rpm --eval '%mkrel 0.20200101000000.git0000000')
 else
     expect "HEAD is not the tag emporium-v$VERSION: the release carries the date and the short sha of the commit ($HEAD_SHA)" \
-        grep -q -x -E "0\.[0-9]{14}\.git$HEAD_SHA[0-9a-f]*" <<< "$RELEASE"
+        grep -q -x -E "0\.[0-9]{14}\.git${HEAD_SHA}[0-9a-f]*" <<< "$RELEASE"
     expect "rpm puts it below the release of the tag ($TAG_RELEASE)" test "$(vercmp "$VERSION-$PACKAGE_RELEASE" "$VERSION-$TAG_RELEASE")" = 12
     # A build of the day before, with a sha that would sort after any other
     DAY_BEFORE=$(date -u -d "$(sed -E 's/^0\.([0-9]{4})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})\..*$/\1-\2-\3 \4:\5:\6/' <<< "$RELEASE") UTC - 1 day" +%Y%m%d%H%M%S 2> /dev/null || true)
@@ -389,9 +396,12 @@ expect_empty 'rpmlint has no message but the ones kept with their reason' "$unkn
 # program that was installed. dnf decides on the name, the version and the
 # release only, so the older build here is an empty package named
 # "emporium" with the version of the real one and the older release
-# computed above; the real second build is in the owner's acceptance test
-# (docs/internal/STATE.md, "Lot 16 acceptance test").
-step "dnf install of a build replaces an older build, and an older one does not come back"
+# computed above; two real builds, one after the other, were installed on
+# the bench of lot 16 (docs/internal/STATE.md) and are in the owner's
+# acceptance test. dnf 5 also goes back to an older build when it is given
+# its file ("Downgrading"): what matters here is that it sees the build of
+# HEAD as the newer one.
+step "dnf install of a build replaces an older build, as an upgrade"
 
 STUB_DIR=$TOPDIR/older-build
 rm -rf "$STUB_DIR"
@@ -415,8 +425,8 @@ if as_owner rpmbuild -bb --define "_topdir $STUB_DIR" "$STUB_DIR/emporium.spec" 
     expect "dnf install of the build of HEAD replaces it: emporium-$VERSION-$PACKAGE_RELEASE" \
         test "$(rpm -q --qf '%{VERSION}-%{RELEASE}\n' emporium)" = "$VERSION-$PACKAGE_RELEASE"
     expect 'the program of the package is there' test -x "$PREFIX/bin/emporium"
-    dnf install -y "$OLDER_RPM" > "$LOG_DIR/dnf-older-again.log" 2>&1 || true
-    expect 'dnf install of the older build then changes nothing' test "$(rpm -q --qf '%{VERSION}-%{RELEASE}\n' emporium)" = "$VERSION-$PACKAGE_RELEASE"
+    expect 'for dnf it is an upgrade, not "Nothing to do"' grep -q -E '^Upgrading:' "$LOG_DIR/dnf-replace.log"
+    expect_not 'and not a downgrade' grep -q -E '^Downgrading:' "$LOG_DIR/dnf-replace.log"
     # Back to a system without the package, for the installation below
     dnf remove -y emporium > "$LOG_DIR/dnf-remove-replaced.log" 2>&1 || true
     expect_not 'removed again before the installation below' rpm -q emporium

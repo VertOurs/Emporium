@@ -23,8 +23,9 @@
 #     sha> (emporium-0.11.0-0.20261222101500.git1a2b3c4.mga10). It grows from
 #     one commit to the next and is always below 1, so "dnf install" of a
 #     newer build replaces an older one, and the build of the tag replaces
-#     them all. To go back to an older build: "dnf downgrade <file>"; to
-#     install the same build again: "dnf reinstall <file>".
+#     them all. To go back to an older build: "dnf downgrade <file>" (dnf 5
+#     also does it for "dnf install <file>"); to install the same build
+#     again: "dnf reinstall <file>".
 #
 # Usage: tools/build-rpm.sh [--print-release]
 #   --print-release  print the release the packages of HEAD would have,

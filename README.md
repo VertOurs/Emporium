@@ -158,7 +158,8 @@ The release of the package names the commit it was built from, for example
 then its short identifier); a build of a release tag has the release `1`.
 After `git pull`, the same two commands build and install the newer commit
 over the older one. To go back to an older build, use `dnf downgrade` with
-its file; to install the same build again, `dnf reinstall`.
+its file (dnf 5 also goes back when `dnf install` is given the file of an
+older build); to install the same build again, `dnf reinstall`.
 
 The package installs next to the Discover of Mageia, which it requires and
 leaves untouched. Everything is in `/usr/lib64/emporium`, but four files:

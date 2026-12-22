@@ -118,7 +118,9 @@ first. Their release says which commit that is: `1` when `HEAD` is the tag
 sha>`, which is always below `1` and grows from one commit to the next. So
 `dnf install <file>` of a newer build replaces an older one, and the build
 of the tag replaces them all. To go back to an older build: `dnf downgrade
-<file>`; to install the same build again: `dnf reinstall <file>`. The
+<file>` (measured with dnf 5.4 of Mageia 10: `dnf install <file>` of an
+older build also goes back to it, as a downgrade); to install the same
+build again: `dnf reinstall <file>`. The
 script deletes the `BUILD`, `BUILDROOT`, `RPMS` and `SOURCES` of the
 directory it works in (`build-rpm/`, or `EMPORIUM_RPM_DIR`), and therefore
 refuses a directory that is not empty and that it did not make: never point
