@@ -74,7 +74,7 @@ come from org.kde.discover.appdata.xml. Do not edit by hand.
   <id>{app_id}</id>
   <launchable type="desktop-id">{app_id}.desktop</launchable>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>GPL-2.0-only OR GPL-3.0-only</project_license>
+  <project_license>GPL-3.0-only</project_license>
   <name>Emporium</name>
 {summaries}
   <description>

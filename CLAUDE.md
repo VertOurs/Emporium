@@ -28,8 +28,8 @@ Read `docs/internal/STATE.md` first ("Reprise" block), then:
 15. Never write an em dash in a French text.
 16. Never work on `master` or `Plasma/6.5`: they are KDE's branches.
 17. No new logic in a KDE file of `libdiscover`: the logic goes into a new file, and the KDE file only gets a one-line call.
-18. Licences and reuse (Raf's safeguard, checked before every commit and in every review):
-    1. Never copy-paste, adapt or translate line by line the code of another project (other app stores such as Bazaar, GNOME Software or CachyOS packageinstaller, examples found online, any language). Take the idea, then write your own code. The only exception is KDE Discover, the upstream of this fork, under rule 9.
+18. Licences and reuse (the safeguard of the owner (VertOurs), checked before every commit and in every review):
+    1. Never copy-paste, adapt or translate line by line the code of another project (other app stores such as Bazaar, GNOME Software or CachyOS packageinstaller, examples found online, any language). Take the idea, then write your own code. The only exceptions, both under the conditions of rule 9 (licence and copyright lines kept, source file and tag or version named in the header, the file listed in "Moving to a newer Discover"): KDE Discover, the upstream of this fork, and the KDE libraries Emporium already depends on (Kirigami Addons: `SoukAboutPage.qml` is adapted from its `AboutPage.qml`; the owner's decision of 22 Dec. 2026).
     2. Outside code or data may enter only under a licence compatible with `GPL-2.0-only OR GPL-3.0-only`, the licence of the KDE files (for example `libdiscover/ScreenshotsModel.cpp`): GPL-2.0-or-later, LGPL-2.1, MIT, BSD, CC0. Never GPL-3.0 (only or or-later), AGPL, Apache-2.0, a licence you cannot identify, or no licence. Check the licence in the source repository on the day, before taking anything; if you cannot check it, take nothing. Keep the attribution and copyright lines, add the SPDX header, and declare in `REUSE.toml` any file that cannot carry one.
     3. Every reuse is declared in the pull request description: source (URL and commit or tag), licence, and what was taken. A pull request without that section takes nothing from outside.
     4. The copyright lines that Emporium writes name VertOurs, and only that name; `tools/check-copyright.sh` checks it.
@@ -41,12 +41,12 @@ Read `docs/internal/STATE.md` first ("Reprise" block), then:
 The state of this repository is tracked in the private GitHub repository VertOurs/etats-projets,
 file `claude/etat-emporium.md`. Rules: the `CLAUDE.md` of that repository.
 
-At the end of every big session, and when Raf says "synchro":
+At the end of every big session, and when the owner (VertOurs) says "synchro":
 1. If VertOurs/etats-projets is reachable, or can be added to the session
    with write access: update the state following its rules, then commit
    on its `main` with the message `etat(emporium): synchro du YYYY-MM-DD`.
    This commit only touches etats-projets, never this repository.
-2. Otherwise: give Raf the complete file in a code block.
+2. Otherwise: give the owner (VertOurs) the complete file in a code block.
 
 For details, point to this repository's `docs/internal/STATE.md` if it exists,
 without copying it.

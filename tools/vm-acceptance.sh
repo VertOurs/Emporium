@@ -84,10 +84,12 @@
 #   EMPORIUM_VM_SHOT_PAUSE        pause before a picture, in seconds (0.8)
 #   EMPORIUM_VM_WINDOW_PAUSE      pause between the password window and its
 #                                 picture, while it is drawn (1.5)
-#   EMPORIUM_VM_WINDOW_WAIT       how long a password window is waited for (90)
+#   EMPORIUM_VM_WINDOW_WAIT       how long a password window is waited for
+#                                 (960: Emporium itself waits for packagekitd
+#                                 for up to 15 minutes before it sends a call)
 #   EMPORIUM_VM_UNEXPECTED_WAIT   how long a password window that no scenario
 #                                 asked for stays open before Escape (20)
-#   EMPORIUM_VM_SCENARIO_TIMEOUT  how long a scenario may last (1800)
+#   EMPORIUM_VM_SCENARIO_TIMEOUT  how long a scenario may last (3600)
 #   EMPORIUM_VM_BOOT_TIMEOUT      how long the start of the VM may last (300)
 #   EMPORIUM_VM_NETWORK_TIMEOUT   how long the VM may take to reach origin
 #                                 (GitHub) before the checkout (180)
@@ -102,9 +104,15 @@ VBOXMANAGE=${EMPORIUM_VM_VBOXMANAGE:-VBoxManage}
 POLL=${EMPORIUM_VM_POLL_SECONDS:-1}
 SHOT_PAUSE=${EMPORIUM_VM_SHOT_PAUSE:-0.8}
 WINDOW_PAUSE=${EMPORIUM_VM_WINDOW_PAUSE:-1.5}
-WINDOW_WAIT=${EMPORIUM_VM_WINDOW_WAIT:-90}
+# V1 audit, V1-TST-03: not less patient than the program. Emporium waits for
+# packagekitd for up to 15 minutes before it sends a call
+# (PackageKitBusyPolicy.h, longestWaitMs), and the password window only comes
+# once the call is sent; 90 s gave a KO in the owner's VM while the program
+# did what it must (21 Dec.: packagekitd busy for 168 s, then a forced
+# refresh of 183 s). A scenario may hold several such waits.
+WINDOW_WAIT=${EMPORIUM_VM_WINDOW_WAIT:-960}
 UNEXPECTED_WAIT=${EMPORIUM_VM_UNEXPECTED_WAIT:-20}
-SCENARIO_TIMEOUT=${EMPORIUM_VM_SCENARIO_TIMEOUT:-1800}
+SCENARIO_TIMEOUT=${EMPORIUM_VM_SCENARIO_TIMEOUT:-3600}
 BOOT_TIMEOUT=${EMPORIUM_VM_BOOT_TIMEOUT:-300}
 NETWORK_TIMEOUT=${EMPORIUM_VM_NETWORK_TIMEOUT:-180}
 NETWORK_POLL=${EMPORIUM_VM_NETWORK_POLL:-3}
@@ -497,7 +505,12 @@ password() {
         poll_state
         while [ "${BEGUN:-0}" -le "$SEEN" ]; do
             if [ "$waited" -ge "$WINDOW_WAIT" ] || [ "$RUN_STATE" != running ]; then
-                note "no password window within $waited s after \"PASSWORD: $verb\""
+                # The text starts with "no password window": report() tells this note from the others by it
+                if [ "$RUN_STATE" != running ]; then
+                    note "no password window within $waited s after \"PASSWORD: $verb\": Emporium is no longer running ($RUN_STATE); expected: the window of polkit that asks for the password"
+                else
+                    note "no password window within $waited s after \"PASSWORD: $verb\"; expected: the window of polkit that asks for the password, which comes once Emporium has sent its call to PackageKit (it waits for a busy packagekitd for up to 15 minutes)"
+                fi
                 ack "$REQUESTS" none
                 return
             fi

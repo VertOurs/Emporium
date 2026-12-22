@@ -23,7 +23,7 @@ Kirigami.Dialog {
     rightPadding: Kirigami.Units.largeSpacing
     bottomPadding: Kirigami.Units.largeSpacing
 
-    title: i18n("Reviewing %1", application.name)
+    title: i18n("Reviewing %1", SoukText.inAutoText(application.name)) // Emporium (lot 16): the name comes from a catalogue, see SoukText.qml
 
     standardButtons: Kirigami.Dialog.NoButton
 
@@ -45,7 +45,7 @@ Kirigami.Dialog {
         QQC2.Label {
             Layout.fillWidth: true
 
-            text: i18n("If you love %1, tell people what's great about it! Focus on functionality, usability, and appearance. If the app didn't meet your needs, explain why.", reviewDialog.application.name)
+            text: i18n("If you love %1, tell people what's great about it! Focus on functionality, usability, and appearance. If the app didn't meet your needs, explain why.", SoukText.inAutoText(reviewDialog.application.name)) // Emporium (lot 16), see SoukText.qml
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
 

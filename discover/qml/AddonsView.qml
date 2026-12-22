@@ -25,7 +25,7 @@ Kirigami.OverlaySheet {
     readonly property bool containsAddons: listview.count > 0 || isExtended
     readonly property bool isExtended: Discover.ResourcesModel.isExtended(application.appstreamId)
 
-    title: i18n("Addons for %1", application.name)
+    title: i18n("Addons for %1", SoukText.inAutoText(application.name)) // Emporium (lot 16): the name comes from a catalogue, see SoukText.qml
 
     onOpened: {
         listview.forceActiveFocus(Qt.PopupFocusReason);
@@ -56,8 +56,10 @@ Kirigami.OverlaySheet {
             enabled: !root.isInstalling
 
             icon.width: 0
-            text: model.display
-            subtitle: model.toolTip
+            // Emporium (lot 16): the name and the summary of an add-on come from a catalogue,
+            // and this delegate does not let the format of its labels be set (SoukText.qml)
+            text: SoukText.inAutoText(model.display ?? "")
+            subtitle: SoukText.inAutoText(model.toolTip ?? "")
 
             checked: model.checked
             highlighted: ListView.isCurrentItem

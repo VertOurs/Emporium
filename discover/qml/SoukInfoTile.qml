@@ -33,6 +33,11 @@ BasicAbstractCard {
     implicitWidth: 0
     Layout.fillWidth: true
     Layout.fillHeight: true
+    // Lot 16 (V1 audit, V1-UI-13): never lower than what it shows. A grid with rows of the same
+    // height shares the height between its rows: a tile whose value took two lines ("1.1 MiB
+    // (plus 17 dependencies)") got less than it needed when the tiles were on two rows, and its
+    // caption was drawn on its lower edge.
+    Layout.minimumHeight: implicitHeight
 
     Accessible.name: i18ndc("emporium", "@info accessible name of a tile, %1 is a caption such as 'Size', %2 the value", "%1: %2", label, value)
     Accessible.role: hasDetails ? Accessible.Button : Accessible.StaticText
@@ -65,7 +70,10 @@ BasicAbstractCard {
         Kirigami.Heading {
             Layout.fillWidth: true
             level: 3
+            // A value is a version, a size, the names of the licenses: text of a catalogue,
+            // shown as it is written (SoukText.qml)
             text: root.value
+            textFormat: Text.PlainText
             color: root.valueColor
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
@@ -80,6 +88,7 @@ BasicAbstractCard {
             QQC2.Label {
                 Layout.maximumWidth: root.availableWidth - (detailsIcon.visible ? detailsIcon.width + parent.spacing : 0)
                 text: root.label
+                textFormat: Text.PlainText
                 opacity: 0.7
                 elide: Text.ElideRight
             }

@@ -8,7 +8,7 @@ import QtQuick
 import org.kde.discover as Discover
 
 /*
- * The work of first-launch.qml, refresh-error.qml, busy-at-start.qml and
+ * The work of first-launch.qml, busy-at-start.qml and
  * group-slow.qml (first-launch refresh lot, docs/internal/STATE.md), and of
  * group-long-change.qml (group switch lot): the pages a person
  * opens while packagekitd downloads the package lists, started by Emporium

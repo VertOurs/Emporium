@@ -15,6 +15,14 @@ Base: KDE Discover `v6.5.6`.
 
 ### Added
 
+- A sign of loading (lot 16, V1 audit). Explore: while nothing of the
+  selection is found yet and the sources still search, a sign that turns
+  and "Loading…" stand in the place of the selection, under its heading.
+  Sources: the same sign under the cards that are there until PackageKit
+  has listed the repositories of the distribution. `BrowsingPage.qml` of
+  Discover shows `Kirigami.LoadingPlaceholder` in the middle of the page
+  while its featured list is fetched; `SoukBrowsingPage.qml` had dropped it
+  without a replacement: this sign is its replacement.
 - An RPM package for Mageia 10, `emporium` (`packaging/rpm/emporium.spec`,
   built by `tools/build-rpm.sh` from the current commit). It installs
   Emporium in a directory of its own, `/usr/lib64/emporium`, next to the
@@ -187,6 +195,70 @@ Base: KDE Discover `v6.5.6`.
 
 ### Fixed
 
+- Installed page, as a list (lot 16, V1 audit): after the arrow keys chose a
+  row, Tab went to the Remove button of another row, the first one the list
+  had made, and Space removed that other application. Only the button of
+  the current row is a Tab stop now; Shift+Tab goes back from it to the row.
+  The tiles are unchanged.
+- Privacy: the name, the summary, the author, the version and the licenses
+  of an application, and the name of a source, are text of a catalogue or of
+  a repository, written by whoever publishes there. Labels read them as
+  rich text when they held a tag, and an image named by such a tag was
+  fetched from the network without a click. They are now shown as they are
+  written, on the cards, the lists, the page of an application and its
+  dialogs, the Updates page and the Sources page (`SoukText.qml`). The long
+  description keeps its list of allowed tags (`SoukDescription.qml`).
+- Removing an RPM that another installed package requires (Konsole, which
+  `plasma-workspace` requires) asked the password, then failed with
+  "Transaction failed:" and no reason: PackageKit 1.3.5 (dnf5) never removes
+  the packages that depend on the one it is asked to remove. Emporium now
+  asks PackageKit first which installed packages require the application;
+  when there are some it starts nothing, asks no password and says "Konsole
+  cannot be removed: plasma-workspace needs it. Nothing was removed." It
+  never offers to remove those packages.
+- Explore without Flathub showed cards named "firefox", "thunderbird",
+  "gimp" and "krita": a package name in lower case, a grey icon, an English
+  summary. An entry of the selection now only makes a card once a source
+  describes it as an application; the cards come back, as "Firefox" and
+  "Thunderbird", when Flathub is added.
+- Sources without Flathub showed a line "-" with a greyed switch drawn as
+  on: the placeholder the Flatpak backend lists while it has no repository.
+  Rows without an identifier are no longer shown, on the simple page and in
+  the advanced settings.
+- Started without network, Emporium opened the window "Update Issue" for
+  the refresh it forces at its start, which nobody had asked for, and the
+  Updates page said "Up to date" although updates were known. That error is
+  no longer shown in a window; the updates that were known stay listed; the
+  Updates page says "Could not check for updates" instead of "Up to date"
+  (above the list when there is one). A refresh that is asked for (F5,
+  "Check for Updates") still shows its error.
+- Page of the keyboard shortcuts: the arrow keys "move in a list or between
+  the tiles of the Installed page" (it said "from tile to tile", which is
+  not true on Explore); the line of F5 is translated ("Rafraîchir"; it
+  stayed "Refresh"), and the key sequences are written in the language of
+  the session ("Ctrl+Maj+," next to "Maj+Tab").
+- French: a no-break space before ":" and ";" in the texts of Emporium, as
+  in the catalogues of KDE (`tools/check-po.py` now refuses a plain one,
+  and a string asked from a catalogue of KDE that does not have it).
+- About page: in French its title is "À propos d'Emporium" and the label
+  above the copyright lines "Droits d'auteur" (it said "Licence", twice on
+  the page); the translators are listed again, as on the page of Kirigami
+  Addons it replaces (in French, the French team of KDE; none in English);
+  the first card, a text, is no longer a stop for the Tab key.
+- Narrow window (480 pixels): in the Installed list a long name is cut
+  instead of pushing the Remove button out of its row and of the window; on
+  the page of an application the caption of a tile whose value takes two
+  lines ("1,1 Mio (Plus 17 dépendances)") stays inside the tile.
+- `tools/build-rpm.sh`: every build of a version had the same name and
+  release, so `dnf install` of another build said "Nothing to do" and kept
+  the one that was installed. A build of the tag `emporium-v<version>` has
+  the release 1; any other build has `0.<date of the commit>.git<short
+  sha>`, below 1 and growing from one commit to the next, so that `dnf
+  install` of a newer build replaces an older one. To go back: `dnf
+  downgrade`; the same build again: `dnf reinstall`.
+- `tools/build-rpm.sh` no longer deletes `SOURCES` and `RPMS` of a
+  directory it did not make (`EMPORIUM_RPM_DIR=~/rpmbuild`): it refuses a
+  directory that is not empty and does not carry its marker.
 - With Flathub Beta added after Flathub, the page of an application both
   have (GIMP) opened on Flathub Beta, and "Install" would have taken the
   beta (found in the acceptance test of 17 Dec.). A Flatpak remote named
@@ -415,6 +487,23 @@ Base: KDE Discover `v6.5.6`.
 
 ### Changed
 
+- Licence (lot 16, V1 audit): the program as it is built, and its package,
+  are announced under `GPL-3.0-only` (About page and `emporium --license`:
+  "GPL v3"; `COPYING`, the `.spec`, the metainfo file, the README). They
+  said "GPL v2" or `GPL-2.0-only OR GPL-3.0-only`, which does not hold for
+  the binary: it contains `discover/PowerManagementInterface.cpp`
+  (LGPL-3.0-or-later), which cannot be combined with code under version 2
+  only. The source files keep their own licences.
+- The About page and `emporium --help` say "A software center" (it was "An
+  application explorer"), as the README, the metainfo file and the
+  launcher; the copyright line names "the KDE Discover authors".
+- Headers: `SoukUpdatesPage.qml`, `SoukSourcesPage.qml` and
+  `SoukSourcesAdvancedPage.qml` name the authors of the files of Discover
+  they are derived from and carry the licence of those files
+  (GPL-2.0-or-later); `SoukInstalledDelegate.qml` and
+  `SoukAddFlatpakRepoDialog.qml` name the authors of theirs;
+  `SoukAboutPage.qml` names `AboutPage.qml` of Kirigami Addons 1.11.0 and
+  its authors.
 - README: real screenshots, taken in the owner's Mageia 10 VM by
   `tools/vm-acceptance.sh` and cropped on the window of Emporium
   (`docs/screenshots/readme/`), instead of the pictures of the test

@@ -8756,6 +8756,24 @@ checks it.
   the launcher of the package claims no file type. "Lot 15 (RPM)" above.
 - Strings of Discover that name it ("Open Discover in a said mode…") are
   kept: changing them would lose their translations.
+- Removing an RPM (lot 16, point 3). Emporium refuses, with a message, the
+  removal of an application that an installed package requires, and never
+  offers to remove that package: with PackageKit 1.3.5 (dnf5) such a
+  removal cannot work at all. What is left: (1) to remove Konsole, the
+  user removes what requires it first, or uses dnf; on a Plasma system
+  (`plasma-workspace`, or `task-plasma-minimal` for Dolphin, Ark, Gwenview,
+  KWrite, Okular) that is not a thing to do. (2) PackageKit lists every
+  package that requires something the application provides, also when
+  another installed package provides the same thing: such a removal is
+  refused although it would have worked (read in
+  `dnf5_process_dependency()`, not reproduced). (3) When PackageKit does
+  not answer the question, the removal goes on as before: the password,
+  then "Transaction failed:". (4) The message names packages by their
+  package name unless the catalogue knows them as applications.
+- A check for updates that cannot be made (lot 16, point 7): the Updates
+  page says so and keeps the list that was known; the tab still shows the
+  count of that list. The error of a check nobody asked for (the start,
+  the hourly check) is only in the log ("RefreshOutcome: …").
 - The notifier of Mageia (system tray) starts Discover when its notification
   is clicked, and does not know that this program is running (SEC-05: with
   automatic updates enabled in System Settings it may start an unattended
@@ -8904,8 +8922,12 @@ scratch tree; the other steps were never run as a whole.
    `CMakeLists.txt` against `rpm -q lib64qt6core6 lib64kf6coreaddons6`.
    Known: 6.6.7 needs Qt 6.10 and KF 6.22 (fine on Mageia 10), 6.7.6 needs
    KF 6.26 (not buildable on Mageia 10); both read by review 4.
-3. Refresh `BUILD_REQUIRES` in `tools/build-mageia.sh` from the
-   `discover.spec` of Mageia's package of that version, if there is one.
+3. Refresh `BUILD_REQUIRES` in `tools/build-mageia.sh` and the
+   `BuildRequires` of `packaging/rpm/emporium.spec` (`tools/check.sh`
+   compares the two): the names are what the `CMakeLists.txt` files of the
+   new tag look for (`find_package()`, `pkg_check_modules()`). Mageia's
+   `discover.spec` of that version, if there is one, is a list to check
+   them against, not a file to copy (rule 18; lot 16, point 12).
 4. Resolve conflicts in the modified upstream files (table A).
 5. Port the upstream changes of the files this program copies or builds on
    (table B): `git diff <old tag> <new tag> -- <upstream file>` for each row,
@@ -8924,9 +8946,9 @@ scratch tree; the other steps were never run as a whole.
 |---|---|
 | `CMakeLists.txt` (root) | `WITH_KCM` and `WITH_NOTIFIER` off by default; one line includes `EmporiumPrefix.cmake`, which writes `EmporiumPrefixDirs.h` (the install directories) and gives the plugins an identifier of their own, `org.kde.discover.emporium.…` (lot 15) |
 | `discover/CMakeLists.txt` | program name, desktop and metainfo files, icon, no `snap:` and `apt:` handlers; includes `EmporiumVersion.cmake` |
-| `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews`, `flatpakForAllUsers` and `installedPageTiles` (lot 14) saved when changed; `restore()` keeps the maximised state; `openApplication()` does not open a plain package in place of the application; with `--test`, `Qt.exit(code)` of the script ends the program with that code (one `connect` in `DiscoverTestExecutor`, quality lot); `installedDesktopComment()`, one line that calls `InstalledDesktopComment.h` (lot 14) |
-| `discover/DiscoverObject.h` | `installedDesktopComment()` declared (lot 14) |
-| `libdiscover/backends/PackageKitBackend/PKTransaction.cpp` | removal asks for confirmation only when other applications go too, with a text for beginners; raw status logged at debug level; four one-line calls into `CancelOutcome.h` (when Cancel is allowed, what a "cancelled" transaction really did); two calls into `ProgressPolicy.h` in place of the made-up 50 % (lot 13); `trigger()` waits for packagekitd (`PackageKitBusy::later()`) and `cancel()` drops a call that waits (`PackageKitBusy::forget()`), one line each (first-launch refresh lot) |
+| `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews`, `flatpakForAllUsers` and `installedPageTiles` (lot 14) saved when changed; `restore()` keeps the maximised state; `openApplication()` does not open a plain package in place of the application; with `--test`, `Qt.exit(code)` of the script ends the program with that code (one `connect` in `DiscoverTestExecutor`, quality lot); `installedDesktopComment()`, one line that calls `InstalledDesktopComment.h` (lot 14); lot 16: `backendNames()` (the backends that are loaded, for the sign of loading of the Sources page) and the property `updatesCheckFailed` (one line creates `UpdatesCheckWatch`, `discover/UpdatesCheckWatch.h`) |
+| `discover/DiscoverObject.h` | `installedDesktopComment()` declared (lot 14); `backendNames()`, the property `updatesCheckFailed` and its signal declared (lot 16) |
+| `libdiscover/backends/PackageKitBackend/PKTransaction.cpp` | removal asks for confirmation only when other applications go too, with a text for beginners; raw status logged at debug level; four one-line calls into `CancelOutcome.h` (when Cancel is allowed, what a "cancelled" transaction really did); two calls into `ProgressPolicy.h` in place of the made-up 50 % (lot 13); `trigger()` waits for packagekitd (`PackageKitBusy::later()`) and `cancel()` drops a call that waits (`PackageKitBusy::forget()`), one line each (first-launch refresh lot); lot 16: one call into `RemovalBlockers.h` where the simulated removal ended well (it replaces the five lines that went on with the removal) |
 | `libdiscover/DiscoverBackendsFactory.cpp` | `--test` with `--backends` uses the backends named instead of the dummy one (one condition) |
 | `libdiscover/backends/DummyBackend/DummyTransaction.cpp` | one call into `DummyHold.h`: transactions paced for the keyboard paths when `EMPORIUM_DUMMY_PHASE_MS` is set |
 | `libdiscover/backends/PackageKitBackend/PackageKitUpdater.cpp` | progress per package logged at debug level; four one-line calls into `CancelOutcome.h` (when the Cancel of the Updates page is allowed, lot 13); one call into `ProgressPolicy.h` (lot 13); `setupTransaction()` and `fetchChangelog()` wait for packagekitd and `cancel()` drops a call that waits, one line each into `PackageKitBusy.h` (first-launch refresh lot) |
@@ -8936,21 +8958,25 @@ scratch tree; the other steps were never run as a whole.
 | `libdiscover/backends/FlatpakBackend/FlatpakBackend.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakBackend.h` | two one-line calls to `syncRemotes()` (constructor, `checkForUpdates()`); `FlatpakSourcesBackend` is a friend; `preferredInstallation()` calls `preferredInstallationFor()` (`FlatpakScopeGlue.cpp`, `FlatpakScope.h`); a remote added from a `.flatpakrepo` gets its title, not its comment (one argument); in `flatpakResourceLessThan()`, the comparison of the rows of two remotes is one call into `FlatpakBetaOrder.h` (lot 15) |
 | `libdiscover/backends/FlatpakBackend/CMakeLists.txt` | `FlatpakScopeGlue.cpp` |
 | `discover/qml/TransactionProgressIndicator.qml` | `busy`: frame at 0 %, sliding segment, light over the bar |
-| `discover/qml/InstallApplicationButton.qml` | the indicator is `busy` while the task runs; Cancel follows `isCancellable` (no assignment to `enabled`), can be reached with Tab and keeps the keyboard focus of the button it replaces |
+| `discover/qml/InstallApplicationButton.qml` | the indicator is `busy` while the task runs; Cancel follows `isCancellable` (no assignment to `enabled`), can be reached with Tab and keeps the keyboard focus of the button it replaces; lot 16: `buttonBacktabTarget`, where Shift+Tab goes from the button (a row of the Installed list gives itself) |
 | `discover/qml/ProgressView.qml` | while a task runs at 0 % (not known), the line says "Tasks" without a percentage (lot 13), a sign turns next to it and no bar is drawn (lot 14; lot 13 drew a bar without a value); same for each task of the list; `tasks` and `progress` are properties |
 | `discover/qml/DiscoverInlineMessage.qml` | the icon of a message about work in progress (`view-refresh`) turns |
-| `discover/qml/ApplicationDelegate.qml` | no Install button in list rows, only the progress of a running task |
+| `discover/qml/ApplicationDelegate.qml` | no Install button in list rows, only the progress of a running task; the name is plain text, as the summary already was (lot 16, point 2) |
+| `discover/qml/AddonsView.qml`, `discover/qml/ReviewDialog.qml` | the name of the application in their titles, and the name and the summary of an add-on, go through `SoukText.inAutoText()`: a label that guesses its format must not read them as rich text (lot 16, point 2; `ReviewsPage.qml` is not modified: `SoukApplicationPage.qml` gives it its title) |
+| `libdiscover/backends/DummyBackend/DummyBackend.cpp` | one call into `DummyMarkup.h`: one more application, named by `EMPORIUM_DUMMY_MARKUP`, for the keyboard path of lot 16, point 2 |
+| `libdiscover/backends/DummyBackend/qml/DummyTop.qml`, `libdiscover/backends/FlatpakBackend/qml/FlatpakEolReason.qml` | the name of the application, and the end-of-life reason a publisher writes, never hold a tag (`<` written as an entity; lot 16, point 2; `FlatpakRemoveData.qml`, already in this table, the same) |
+| `libdiscover/Transaction/Transaction.h` | one signal, `refused(title, explanation)`: a task that was not started, and why (lot 16, point 3, `RemovalBlockers.h`) |
 | `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.cpp` | compares the Tainted and Nonfree media of urpmi with the dnf repositories, warning with "Enable for Emporium" (`UrpmiMedia.h`); the log line when there is nothing to align comes from `UrpmiMedia::nothingToAlign()`; the calls that create a transaction wait for packagekitd, one line each into `PackageKitBusy.h` (`resetSources()`, `checkUrpmiAlignment()`, `enableRepositories()`, `removeSource()`, and `PackageKitBusy::repoEnable()` in place of the two lines of the switch of a repository; first-launch refresh lot) |
 | `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.h` | same |
 | `discover/FeaturedModel.cpp`, `discover/FeaturedModel.h` | the featured applications are the local selection file; `selection` property; vendor file `emporium/featuredurlrc`; the selection file is looked for with `EmporiumPrefix::locateData()` (lot 15) |
 | `discover/autotests/CMakeLists.txt` | `SelectionParserTest`, `InstalledDesktopCommentTest` (lot 14) |
 | `discover/discoversettings.kcfg` | `showReviews`, `flatpakForAllUsers`, `installedPageTiles` (lot 14) |
 | `discover/qml/ApplicationsListPage.qml` | `listDelegate` alias; `maximumRowWidth`: the default rows keep a maximal width and are centred (lot 13) |
-| `discover/main.cpp` | `KAboutData`: identity, version of Emporium (`EmporiumVersion.h`); "Based on KDE Discover" also as `otherText`; one call, `EmporiumPrefix::useOwnDirectories()` (lot 15) |
+| `discover/main.cpp` | `KAboutData`: identity, version of Emporium (`EmporiumVersion.h`); "Based on KDE Discover" also as `otherText`; one call, `EmporiumPrefix::useOwnDirectories()` (lot 15); lot 16: `KAboutLicense::GPL_V3`, "A software center" (a string of Emporium), "the KDE Discover authors" |
 | `discover/qml/Navigation.qml` | window type, application page, category page, no stars in lists while reviews are off |
-| `discover/qml/qmldir` | `SoukWindow`, `SoukCategories`, `SoukSourceLabels` |
+| `discover/qml/qmldir` | `SoukWindow`, `SoukCategories`, `SoukSourceLabels`, `SoukText` |
 | `discover/resources.qrc` | the `Souk*.qml` files |
-| `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists; one call into `PackageAliases.h` when an application is asked by its identifier; `InstalledMetainfo::packageNames(component)` in the five places that read `component.packageNames()`, and one call to `InstalledMetainfo::resolve()` once the pool is loaded; one call to `PackageAliases::adopt()` there too, and `ForeignCatalogs::stamp()` added to the stamp of the catalog (lot 13); `watchOtherBackends()` declared, its body in `ForeignCatalogsWatch.h` (included at the end of the `.cpp`), one call in the constructor: the catalogs are compared again when another backend says its contents changed (lot 14); `fetchUpdates()`, `refreshCache()`, `performDetailsFetch()` and the details of the updates wait for packagekitd, the refresh it starts makes every other call wait for its end, and the refresh of the start comes once the installed applications are known (`PackageKitBusy::afterFirstLoad()`), one line each into `PackageKitBusy.h` (first-launch refresh lot) |
+| `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists; one call into `PackageAliases.h` when an application is asked by its identifier; `InstalledMetainfo::packageNames(component)` in the five places that read `component.packageNames()`, and one call to `InstalledMetainfo::resolve()` once the pool is loaded; one call to `PackageAliases::adopt()` there too, and `ForeignCatalogs::stamp()` added to the stamp of the catalog (lot 13); `watchOtherBackends()` declared, its body in `ForeignCatalogsWatch.h` (included at the end of the `.cpp`), one call in the constructor: the catalogs are compared again when another backend says its contents changed (lot 14); `fetchUpdates()`, `refreshCache()`, `performDetailsFetch()` and the details of the updates wait for packagekitd, the refresh it starts makes every other call wait for its end, and the refresh of the start comes once the installed applications are known (`PackageKitBusy::afterFirstLoad()`), one line each into `PackageKitBusy.h` (first-launch refresh lot); lot 16: one-line calls into `RefreshOutcome.h` (a check that is asked for, the errors of the refresh and of the list of updates, the end of a refresh, the end of the list, and at the start the list before the refresh) |
 | `libdiscover/backends/PackageKitBackend/PackageKitBackend.h` | same |
 | `libdiscover/backends/PackageKitBackend/PKResolveTransaction.cpp` | `start()` waits for packagekitd, one line into `PackageKitBusy.h` (first-launch refresh lot) |
 | `libdiscover/backends/PackageKitBackend/PackageKitResource.cpp` | the icon of a package without AppStream metadata is the icon of the theme named like the package when there is one (one call into `PackageAliases.h`) |
@@ -8981,15 +9007,16 @@ untouched: upstream changes them at every translation sync.
 | `SoukApplicationPage.qml`, `SoukDescription.qml` | `ApplicationPage.qml` (the description is the rich text of that page, formatted) | v6.5.6 |
 | `SoukBrowsingPage.qml` | `BrowsingPage.qml` (placeholder, the two rated rows) | v6.5.6 |
 | `SoukInstalledPage.qml`, `SoukInstalledDelegate.qml`, `SoukInstalledTile.qml` | `InstalledPage.qml`, `ApplicationDelegate.qml`; the tile also follows `SoukAppCard.qml` | v6.5.6 |
-| `SoukUpdatesPage.qml` | `UpdatesPage.qml` (the whole file; only the section header and the row differ: `diff discover/qml/UpdatesPage.qml discover/qml/SoukUpdatesPage.qml`) | v6.5.6 |
-| `SoukPlasmaPage.qml`, `SoukCategories.qml` | the add-on categories of `DiscoverDrawer.qml` | v6.5.6 |
+| `SoukUpdatesPage.qml` | `UpdatesPage.qml` (the whole file; only the section header and the row differ: `diff discover/qml/UpdatesPage.qml discover/qml/SoukUpdatesPage.qml`; since lot 16 also the state "check-failed", its message and the plain text of the rows); its authors and its licence, GPL-2.0-or-later, in the header | v6.5.6 |
+| `SoukPlasmaPage.qml`, `SoukCategories.qml` | no line of an upstream file (V1 audit, V1-LIC-09: they share no line with `DiscoverDrawer.qml`, LGPL-2.0-or-later, VertOurs); they show the add-on categories that `DiscoverDrawer.qml` lists: look at that file when it changes | v6.5.6 |
 | `SoukAppCard.qml` | `GridApplicationDelegate.qml` (keyboard navigation) | v6.5.6 |
 | `SoukHeader.qml` | `DiscoverDrawer.qml` (search field, top-level actions) | v6.5.6 |
 | `SoukFooter.qml` | `DiscoverDrawer.qml` (progress view, tab bar) | v6.5.6 |
-| `SoukDrawerStub.qml` | `DiscoverDrawer.qml` (the functions other files call) | v6.5.6 |
+| `SoukDrawerStub.qml` | no line of an upstream file (V1-LIC-09): it has the names of the functions of `DiscoverDrawer.qml` that other files call | v6.5.6 |
 | `SoukCategoryPage.qml` | inherits `ApplicationsListPage.qml`, sets its page `header` | v6.5.6 |
 | `io.github.vertours.Emporium.desktop.cmake` | `org.kde.discover.desktop.cmake`, through `tools/sync-upstream-l10n.py` (`tools/check.sh` fails when it is out of date) | v6.5.6 |
 | `io.github.vertours.Emporium.metainfo.xml` | `org.kde.discover.appdata.xml`, same script | v6.5.6 |
-| `SoukSourcesPage.qml`, `SoukSourcesAdvancedPage.qml`, `SoukSourceDelegate.qml` | `SourcesPage.qml` (models, dialogs, per-source actions), replace it | v6.5.6 |
-| `SoukAboutPage.qml` | `FormCard.AboutPage` of Kirigami Addons (layout and strings), replaces `AboutPage.qml` | Kirigami Addons of Mageia 10 |
+| `SoukSourcesPage.qml`, `SoukSourcesAdvancedPage.qml`, `SoukSourceDelegate.qml` | `SourcesPage.qml` (models, dialogs, per-source actions), replace it; the first two carry its authors and its licence, GPL-2.0-or-later (lot 16, point 12) | v6.5.6 |
+| `SoukAddFlatpakRepoDialog.qml` | `AddSourceDialog.qml` (a few lines; its author in the header), replaces it for the Flatpak backend | v6.5.6 |
+| `SoukAboutPage.qml` | `src/formcard/AboutPage.qml` of Kirigami Addons (adapted: layout, delegates and strings; its two authors in the header), replaces `AboutPage.qml` | Kirigami Addons 1.11.0 (kirigami-addons-1.11.0-1.mga10) |
 | `SoukShortcutsPage.qml`, `SoukKeys.qml` | no upstream file: Discover has no list of its shortcuts; the page uses `FormCard` of Kirigami Addons, as `SoukAboutPage.qml` | Kirigami Addons of Mageia 10 |

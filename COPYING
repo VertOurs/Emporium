@@ -4,15 +4,23 @@ Emporium
 Copyright 2026 VertOurs
 Copyright 2010-2025 the authors of KDE Discover, on which Emporium is based
 
-Emporium as a whole is distributed under the terms of the GNU General Public
-License, version 2 or version 3:
+The program Emporium as it is built, and its package, are distributed under
+the terms of the GNU General Public License, version 3 only:
 
-    SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only
+    SPDX-License-Identifier: GPL-3.0-only
 
-Each source file carries its own licence in an SPDX-License-Identifier line
-(some are under the GNU Lesser General Public License or under BSD or CC0
-terms, all compatible with the above). The texts of all the licences used
-are in the LICENSES/ directory:
+Why version 3: most source files, inherited from KDE Discover, offer version
+2 or version 3 of that licence (GPL-2.0-only OR GPL-3.0-only OR
+LicenseRef-KDE-Accepted-GPL), and one file compiled into the program,
+discover/PowerManagementInterface.cpp, is under the GNU Lesser General Public
+License version 3 or later, which cannot be combined with code under version
+2 only. The combination is therefore under version 3.
+
+Each source file keeps its own licence, in an SPDX-License-Identifier line:
+you may reuse a file under the terms that file states (some are under the
+GNU Lesser General Public License or under BSD or CC0 terms, all compatible
+with the above). The texts of all the licences used are in the LICENSES/
+directory:
 
     LICENSES/GPL-2.0-only.txt
     LICENSES/GPL-3.0-only.txt
@@ -20,6 +28,7 @@ are in the LICENSES/ directory:
     LICENSES/LGPL-2.0-or-later.txt
     LICENSES/LGPL-2.1-only.txt
     LICENSES/LGPL-3.0-only.txt
+    LICENSES/LGPL-3.0-or-later.txt
     LICENSES/LicenseRef-KDE-Accepted-GPL.txt
     LICENSES/LicenseRef-KDE-Accepted-LGPL.txt
     LICENSES/BSD-3-Clause.txt

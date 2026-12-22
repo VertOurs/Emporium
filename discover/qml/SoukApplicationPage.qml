@@ -110,8 +110,10 @@ DiscoverPage {
                                  appInfo.application.name,
                                  appInfo.application.homepage.toString());
                 } else {
+                    // Not xi18nc as the texts above, which escapes what it is given: the name
+                    // is escaped here (the text is shown as rich text, SoukText.qml)
                     return i18nc("@info", "%1 does not indicate under which license it is distributed. Contact the application's author if you want to use it for anything other than private personal use.",
-                                 appInfo.application.name);
+                                 SoukText.escaped(appInfo.application.name));
                 }
 
             case "free":
@@ -135,6 +137,9 @@ DiscoverPage {
         sourceComponent: ReviewsPage {
             id: reviewsSheet
             parent: appInfo.QQC2.Overlay.overlay
+            // The title of ReviewsPage.qml with the name made safe for its label, which guesses
+            // its format (lot 16, SoukText.qml)
+            title: i18n("Reviews for %1", SoukText.inAutoText(appInfo.application.name))
             model: Discover.ReviewsModel {
                 id: reviewsModel
                 resource: appInfo.application
@@ -287,7 +292,9 @@ DiscoverPage {
     Kirigami.Action {
         id: originsMenuAction
 
-        text: i18nc("@item:inlistbox %1 is the name of an app source e.g. \"Flathub\" or \"Ubuntu\"", "From %1", appInfo.application.displayOrigin)
+        // The name of a source comes from the source itself (the title of a Flatpak
+        // repository): SoukText.qml
+        text: i18nc("@item:inlistbox %1 is the name of an app source e.g. \"Flathub\" or \"Ubuntu\"", "From %1", SoukText.inAutoText(appInfo.application.displayOrigin))
         visible: children.length > 1 && !transactionListener.isActive
         children: sourcesGroup.actions
     }
@@ -323,8 +330,8 @@ DiscoverPage {
 
             QQC2.ActionGroup.group: sourcesGroup
             text: model.availableVersion
-                ? i18n("%1 - %2", model.displayOrigin ?? "", model.availableVersion)
-                : model.displayOrigin ?? ""
+                ? i18n("%1 - %2", SoukText.inAutoText(model.displayOrigin ?? ""), SoukText.inAutoText(model.availableVersion))
+                : SoukText.inAutoText(model.displayOrigin ?? "")
             icon.name: appInfo.iconName(model.sourceIcon ?? "")
             icon.source: appInfo.iconAddress(model.sourceIcon ?? "")
             checkable: true
@@ -506,7 +513,10 @@ DiscoverPage {
                         Layout.fillWidth: true
                         Layout.topMargin: Kirigami.Units.largeSpacing
                         horizontalAlignment: Text.AlignHCenter
+                        // The name, the author and the summary come from a catalogue, written by
+                        // whoever publishes there: shown as they are written (SoukText.qml)
                         text: appInfo.application.name
+                        textFormat: Text.PlainText
                         level: 1
                         font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.8
                         type: Kirigami.Heading.Type.Primary
@@ -531,6 +541,7 @@ DiscoverPage {
                             Layout.maximumWidth: appBasicInfoLayout.width - Kirigami.Units.gridUnit * 2
                             visible: text.length > 0
                             horizontalAlignment: Text.AlignHCenter
+                            textFormat: Text.PlainText
 
                             text: {
                                 if (appInfo.isOfflineUpgrade) {
@@ -663,7 +674,8 @@ DiscoverPage {
             text: appInfo.installedPackage
                 ? i18ndc("emporium", "@info %1 is the name of an application, %2 a source such as Mageia 10, %3 the name of a package",
                          "%1 is already installed from %2 (package %3).",
-                         appInfo.application.name, appInfo.installedPackage.displayOrigin, appInfo.installedPackage.packageName)
+                         SoukText.inAutoText(appInfo.application.name), SoukText.inAutoText(appInfo.installedPackage.displayOrigin),
+                         SoukText.inAutoText(appInfo.installedPackage.packageName))
                 : ""
             actions: Kirigami.Action {
                 icon.name: "go-next-symbolic"
@@ -817,7 +829,7 @@ DiscoverPage {
 
             visible: carousel.hasFailed
             icon.name: "image-missing"
-            text: i18nc("@info placeholder message", "Screenshots not available for %1", appInfo.application.name)
+            text: i18nc("@info placeholder message", "Screenshots not available for %1", SoukText.inAutoText(appInfo.application.name))
         }
 
         CarouselInlineView {
@@ -905,6 +917,7 @@ DiscoverPage {
                 // display the info in the header instead
                 visible: !appInfo.isOfflineUpgrade && text.length > 0
                 text: appInfo.application.comment
+                textFormat: TextEdit.PlainText
                 wrapMode: Text.Wrap
 
                 // Match `level: 1` in Kirigami.Heading; a plain line when the comment in the
@@ -988,7 +1001,7 @@ DiscoverPage {
                     Layout.alignment: Qt.AlignHCenter
                     Layout.maximumWidth: Kirigami.Units.gridUnit * 15
                     visible: reviewsLoader.item.model.fetching
-                    text: i18n("Loading reviews for %1", appInfo.application.name)
+                    text: i18n("Loading reviews for %1", SoukText.inAutoText(appInfo.application.name))
                 }
 
                 Kirigami.PlaceholderMessage {
@@ -997,7 +1010,7 @@ DiscoverPage {
                     readonly property bool hasError: reviewsLoader.item.model.backend && reviewsLoader.item.model.backend.errorMessage.length > 0 && text.length > 0 && reviewsLoader.item.model.count === 0 && !reviewsLoadingPlaceholder.visible
                     visible: hasError
                     icon.name: "text-unflow"
-                    text: i18nc("@info placeholder message", "Reviews for %1 are temporarily unavailable", appInfo.application.name)
+                    text: i18nc("@info placeholder message", "Reviews for %1 are temporarily unavailable", SoukText.inAutoText(appInfo.application.name))
                     explanation: reviewsLoader.item.model.backend ? reviewsLoader.item.model.backend.errorMessage : ""
                 }
 
@@ -1214,7 +1227,9 @@ DiscoverPage {
                         acceptedButtons: delegate.hasUrl ? Qt.LeftButton : Qt.NoButton
                         mouseArea.cursorShape: delegate.hasUrl ? Qt.PointingHandCursor : undefined
 
+                        // The name of a license comes from the catalogue too
                         text: delegate.modelData.name
+                        textFormat: Text.PlainText
                         url: delegate.modelData.url ?? ""
                         horizontalAlignment: Text.AlignLeft
                         normalColor: appInfo.colorForLicenseType(delegate.modelData.licenseType ?? "unclassified")

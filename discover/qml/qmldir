@@ -9,3 +9,4 @@ DiscoverWindow DiscoverWindow.qml
 SoukWindow SoukWindow.qml
 singleton SoukCategories SoukCategories.qml
 singleton SoukSourceLabels SoukSourceLabels.qml
+singleton SoukText SoukText.qml

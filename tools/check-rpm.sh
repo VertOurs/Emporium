@@ -7,6 +7,10 @@
 #   1. builds the packages from the current commit (tools/build-rpm.sh) and
 #      runs rpmlint on them and on the .spec: any message that is not in the
 #      list below, with its reason, is a failure,
+#      checks that their release is the one of the commit (1 on the tag
+#      emporium-v<version>, otherwise the date and the short sha of the
+#      commit, below 1 and above an older commit for rpm), and that "dnf
+#      install" replaces an older build by it, never the reverse,
 #   2. installs "discover", then the package "emporium", with dnf: no file
 #      conflict; "rpm -V discover" says nothing; every file of the package is
 #      under /usr/lib64/emporium, but the closed list OUTSIDE below; no file
@@ -185,13 +189,14 @@ rm -rf "$LOG_DIR" "$RUN_HOME"
 mkdir -p "$LOG_DIR" "$RUN_HOME"/{home,config,cache,data,runtime}
 chmod 700 "$RUN_HOME/runtime"
 
-# rpm-build and rpmlint: the package; x11-server-xvfb: a display;
+# rpm-build and rpmlint: the package; rpmdevtools: rpmdev-vercmp, which
+# compares two releases as rpm does; x11-server-xvfb: a display;
 # plasma-integration: the KDE platform theme (icons); xdg-utils: xdg-mime;
 # polkit and dbus: PackageKit asks polkit when it refreshes its lists;
 # desktop-common-data: the menu of the applications of a Mageia desktop
 # (/etc/xdg/menus), without which KDE knows no installed application and
 # "Launch" starts nothing (seen in the CI: the second run of the job "rpm")
-BENCH_PACKAGES=(discover rpm-build rpmlint x11-server-xvfb plasma-integration xdg-utils polkit dbus procps-ng locales-fr locales-en desktop-common-data)
+BENCH_PACKAGES=(discover rpm-build rpmlint rpmdevtools x11-server-xvfb plasma-integration xdg-utils polkit dbus procps-ng locales-fr locales-en desktop-common-data)
 rpm -q "${BENCH_PACKAGES[@]}" > /dev/null 2>&1 || dnf install -y "${BENCH_PACKAGES[@]}" > "$LOG_DIR/dnf-bench.log" 2>&1 \
     || { tail -n 20 "$LOG_DIR/dnf-bench.log"; echo "could not install the packages of the bench" >&2; exit 1; }
 # The image ships the locales packages without their files
@@ -315,6 +320,49 @@ done
 [ -n "$MAIN_RPM" ] && [ -n "$KEEP_RPM" ] || { echo "tools/build-rpm.sh did not make emporium and emporium-polkit-keep (see $TOPDIR/rpmbuild.log)" >&2; exit 1; }
 good "two packages: $(basename "$MAIN_RPM"), $(basename "$KEEP_RPM")"
 expect "the package has the version of EmporiumVersion.cmake: $VERSION" test "$(rpm -qp --qf '%{VERSION}' "$MAIN_RPM")" = "$VERSION"
+
+# The release says which commit the package is made from (V1 audit,
+# V1-RPM-01): 1 on the tag emporium-v<version>, otherwise 0.<date of the
+# commit>.git<short sha>, which rpm puts below 1 and above the release of an
+# older commit. rpmdev-vercmp: 0 the same, 11 the first is newer, 12 the
+# second is newer.
+vercmp() {
+    local rc=0
+    rpmdev-vercmp "$1" "$2" > /dev/null 2>&1 || rc=$?
+    echo "$rc"
+}
+RELEASE=$(as_owner "$ROOT/tools/build-rpm.sh" --print-release 2> /dev/null || true)
+PACKAGE_RELEASE=$(rpm -qp --qf '%{RELEASE}' "$MAIN_RPM")
+TAG_RELEASE=$(rpm --eval '%mkrel 1')
+HEAD_SHA=$(as_owner git -C "$ROOT" rev-parse --short=7 HEAD)
+echo "  release: $PACKAGE_RELEASE (tools/build-rpm.sh --print-release: ${RELEASE:-nothing}; a build of the tag: $TAG_RELEASE)"
+expect 'the release of the package is the one tools/build-rpm.sh announces for HEAD' test -n "$RELEASE" -a "$PACKAGE_RELEASE" = "$(rpm --eval "%mkrel $RELEASE")"
+expect 'the polkit-keep package has the same release' test "$(rpm -qp --qf '%{RELEASE}' "$KEEP_RPM")" = "$PACKAGE_RELEASE"
+OLDER_RELEASE=
+if [ -n "$(as_owner git -C "$ROOT" tag --points-at HEAD --list "emporium-v$VERSION")" ]; then
+    expect "HEAD is the tag emporium-v$VERSION: release 1" test "$RELEASE" = 1
+    # Any build that is not the tag is below it
+    OLDER_RELEASE=$(rpm --eval '%mkrel 0.20200101000000.git0000000')
+else
+    expect "HEAD is not the tag emporium-v$VERSION: the release carries the date and the short sha of the commit ($HEAD_SHA)" \
+        grep -q -x -E "0\.[0-9]{14}\.git$HEAD_SHA[0-9a-f]*" <<< "$RELEASE"
+    expect "rpm puts it below the release of the tag ($TAG_RELEASE)" test "$(vercmp "$VERSION-$PACKAGE_RELEASE" "$VERSION-$TAG_RELEASE")" = 12
+    # A build of the day before, with a sha that would sort after any other
+    DAY_BEFORE=$(date -u -d "$(sed -E 's/^0\.([0-9]{4})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})\..*$/\1-\2-\3 \4:\5:\6/' <<< "$RELEASE") UTC - 1 day" +%Y%m%d%H%M%S 2> /dev/null || true)
+    OLDER_RELEASE=$(rpm --eval "%mkrel 0.${DAY_BEFORE:-20200101000000}.gitfffffff")
+    expect "and above the release of a commit of the day before ($OLDER_RELEASE)" test "$(vercmp "$VERSION-$PACKAGE_RELEASE" "$VERSION-$OLDER_RELEASE")" = 11
+    # The parents of HEAD (two for the merge commit the CI builds): when a
+    # parent is older by its date, rpm must find its release older too
+    for parent in $(as_owner git -C "$ROOT" rev-list --parents -n 1 HEAD | cut -d' ' -f2-); do
+        parent_date=$(TZ=UTC as_owner git -C "$ROOT" log -1 --format=%cd --date=format-local:%Y%m%d%H%M%S "$parent")
+        parent_release=$(rpm --eval "%mkrel 0.$parent_date.git$(as_owner git -C "$ROOT" rev-parse --short=7 "$parent")")
+        if [ "$parent_date" -lt "$(sed -E 's/^0\.([0-9]{14})\..*$/\1/' <<< "$RELEASE")" ]; then
+            expect "the build of the parent commit would be older: $parent_release" test "$(vercmp "$VERSION-$PACKAGE_RELEASE" "$VERSION-$parent_release")" = 11
+        else
+            echo "  note: the parent ${parent:0:7} does not have an older date than HEAD ($parent_date): not compared"
+        fi
+    done
+fi
 rpm -qp --requires "$MAIN_RPM" > "$LOG_DIR/requires.txt"
 for package in discover qt5compat6 libdnf5-plugin-appstream; do
     expect "the package requires $package" grep -q -x -F "$package" "$LOG_DIR/requires.txt"
@@ -333,6 +381,49 @@ rpmlint "$ROOT/packaging/rpm/emporium.spec" "${RPMS[@]}" > "$LOG_DIR/rpmlint.log
 sed 's/^/  rpmlint: /' "$LOG_DIR/rpmlint.log" | tail -n 40
 unknown=$(grep -E ': [EW]: ' "$LOG_DIR/rpmlint.log" | grep -v -E -f <(printf '%s\n' "${RPMLINT_KNOWN[@]}" '^$') || true)
 expect_empty 'rpmlint has no message but the ones kept with their reason' "$unknown"
+
+# --- 1b. A newer build replaces an older one ---------------------------------------
+
+# V1 audit, V1-RPM-01: with one release for every build, "dnf install" of
+# another build of the same version said "Nothing to do" and kept the
+# program that was installed. dnf decides on the name, the version and the
+# release only, so the older build here is an empty package named
+# "emporium" with the version of the real one and the older release
+# computed above; the real second build is in the owner's acceptance test
+# (docs/internal/STATE.md, "Lot 16 acceptance test").
+step "dnf install of a build replaces an older build, and an older one does not come back"
+
+STUB_DIR=$TOPDIR/older-build
+rm -rf "$STUB_DIR"
+as_owner mkdir -p "$STUB_DIR"
+as_owner tee "$STUB_DIR/emporium.spec" > /dev/null << EOF
+Name:           emporium
+Version:        $VERSION
+Release:        $OLDER_RELEASE
+Summary:        Stand-in for an older build of Emporium (tools/check-rpm.sh)
+License:        CC0-1.0
+%description
+An empty package with the name and the version of Emporium and an older
+release: tools/check-rpm.sh installs it to see dnf replace it.
+%files
+EOF
+if as_owner rpmbuild -bb --define "_topdir $STUB_DIR" "$STUB_DIR/emporium.spec" > "$LOG_DIR/older-build.log" 2>&1 \
+        && OLDER_RPM=$(find "$STUB_DIR/RPMS" -name 'emporium-*.rpm' | head -n 1) && [ -n "$OLDER_RPM" ] \
+        && dnf install -y "$OLDER_RPM" > "$LOG_DIR/dnf-older.log" 2>&1; then
+    expect "an older build is installed: emporium-$VERSION-$OLDER_RELEASE" test "$(rpm -q --qf '%{VERSION}-%{RELEASE}' emporium)" = "$VERSION-$OLDER_RELEASE"
+    dnf install -y "$MAIN_RPM" > "$LOG_DIR/dnf-replace.log" 2>&1 || true
+    expect "dnf install of the build of HEAD replaces it: emporium-$VERSION-$PACKAGE_RELEASE" \
+        test "$(rpm -q --qf '%{VERSION}-%{RELEASE}\n' emporium)" = "$VERSION-$PACKAGE_RELEASE"
+    expect 'the program of the package is there' test -x "$PREFIX/bin/emporium"
+    dnf install -y "$OLDER_RPM" > "$LOG_DIR/dnf-older-again.log" 2>&1 || true
+    expect 'dnf install of the older build then changes nothing' test "$(rpm -q --qf '%{VERSION}-%{RELEASE}\n' emporium)" = "$VERSION-$PACKAGE_RELEASE"
+    # Back to a system without the package, for the installation below
+    dnf remove -y emporium > "$LOG_DIR/dnf-remove-replaced.log" 2>&1 || true
+    expect_not 'removed again before the installation below' rpm -q emporium
+else
+    bad "the stand-in for an older build could not be made or installed:"
+    tail -n 20 "$LOG_DIR/older-build.log" "$LOG_DIR/dnf-older.log" 2> /dev/null | sed 's/^/    | /'
+fi
 
 # --- 2. Next to Discover ------------------------------------------------------------
 

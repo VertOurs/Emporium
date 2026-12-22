@@ -55,6 +55,7 @@ SCENARIOS=(
     group-switch
     rpm-install
     rpm-remove
+    rpm-remove-required
     rpm-install-cancel-pressed
     rpm-remove-cancel-pressed
     rpm-cancel-at-once
@@ -78,8 +79,10 @@ SCENARIOS=(
     flathub-for-all
     flathub-from-terminal
     first-launch
-    refresh-error
+    refresh-offline
     busy-at-start
+    loading-explore
+    loading-sources
     group-slow
     group-long-change
     group-refused
@@ -581,6 +584,23 @@ scenario_rpm-remove() {
     run_script rpm-remove cancel-late.qml packagekit-backend
     expect_not "rpm says kmines is not installed" rpm -q kmines
     expect_polkit "requests to polkit to remove" org.freedesktop.packagekit.package-remove 1
+}
+
+# Lot 16, point 3 (V1 audit, V1-CPP-12): an RPM that another installed
+# package requires. PackageKit 1.3.5 (dnf5) asked the password, then failed
+# with "Transaction failed: " and no reason. Yakuake requires Konsole.
+scenario_rpm-remove-required() {
+    rpm_installed konsole yakuake
+    polkit_mark
+    run_script rpm-remove-required remove-required.qml packagekit-backend
+    expect "rpm says konsole is still installed" rpm -q konsole
+    expect "rpm says yakuake is still installed" rpm -q yakuake
+    expect_polkit "requests to polkit to remove (no password)" org.freedesktop.packagekit.package-remove 0
+    # konsole-doc is installed with konsole and requires it: named after Yakuake
+    expect_log 'the backend logged its decision' 'is required by 2 installed package(s): QList("Yakuake", "konsole-doc") - not removed, no password asked'
+    expect_no_log 'PackageKit was not asked to remove anything' 'Transaction failed'
+    # Not left behind: the scenarios after this one count the installed applications
+    rpm_absent yakuake konsole
 }
 
 # Point 1, the owner's case of 12 Dec.: Cancel pressed while rpm works
@@ -1157,15 +1177,49 @@ scenario_first-launch() {
     slow_repo_off
 }
 
-# Criterion 3: the same start, the repository cannot be reached: the refresh
-# fails, and that error is shown
-scenario_refresh-error() {
-    slow_repo_on
+# Lot 16, point 7 (V1 audit, V1-UI-05; the owner's decision): the first
+# start after more than an hour, without network, with one update known
+# before (rootcerts, as rpm-update). Every download of dnf goes to a port
+# nobody listens on (proxy= in dnf.conf, as the review did). The refresh of
+# the start fails: no error window, the known update stays listed, and the
+# page says it could not check; a refresh that is asked for shows its error.
+# It replaces "refresh-error" (first-launch refresh lot, criterion 3: the
+# error of the refresh of the start was shown).
+scenario_refresh-offline() {
+    local pending=0 conf=/etc/dnf/dnf.conf kept=$RUN_HOME/dnf.conf.kept
+    flathub_state none
+    mkdir -p "$(dirname "$DNF_OVERRIDE")"
+    printf '[updates-x86_64]\nincludepkgs=rootcerts\n' > "$DNF_OVERRIDE"
+    dnf5 check-upgrade rootcerts > /dev/null 2>&1 || pending=$?
+    if [ "$pending" != 100 ]; then
+        dnf5 downgrade -y rootcerts >> "$LOG_DIR/dnf.log" 2>&1 || true
+        pending=0
+        dnf5 check-upgrade rootcerts > /dev/null 2>&1 || pending=$?
+    fi
+    if [ "$pending" != 100 ]; then
+        bad "could not prepare the scenario: no update of rootcerts is pending (see $LOG_DIR/dnf.log)"
+        rm -f "$DNF_OVERRIDE"
+        restart_packagekit
+        return
+    fi
+    # The lists PackageKit knows, made while the network is there
+    restart_packagekit
+    env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY pkgcli refresh >> "$LOG_DIR/pkgcli-refresh.log" 2>&1 || bad "pkgcli refresh before the scenario failed (see $LOG_DIR/pkgcli-refresh.log)"
     forced_refresh none
-    slow_repo_mode fail
-    SCRIPT_TIMEOUT=1200 run_script refresh-error refresh-error.qml packagekit-backend
+    # No network for dnf from here on
+    cp -p "$conf" "$kept"
+    sed -i '/^proxy[[:space:]]*=/d' "$conf"
+    echo 'proxy=http://127.0.0.1:9' >> "$conf"
+    restart_packagekit
+    SCRIPT_TIMEOUT=1200 run_script refresh-offline refresh-offline.qml packagekit-backend
+    cp -p "$kept" "$conf"
+    rm -f "$kept" "$DNF_OVERRIDE"
+    restart_packagekit
     expect_log "Emporium forced a refresh at its start" 'Refreshing the package lists, forced: true'
-    slow_repo_off
+    expect_log "the updates the lists on the disk know were listed first" 'RefreshOutcome: at the start, the updates the lists on the disk know first, then the refresh'
+    expect_log "the backend logged that nobody asked for the refresh that failed" 'RefreshOutcome: the refresh of the lists failed - nobody asked for this check: no error window'
+    expect_log "and that the known list stays" 'RefreshOutcome: the refresh failed - the list of updates known before stays'
+    expect_log "the error of the refresh that was asked for is shown" 'RefreshOutcome: the refresh of the lists failed - asked for by the user: the error is shown'
 }
 
 # Criteria 7 and 6: another program (pkgcli) forces a refresh, which lasts
@@ -1208,6 +1262,40 @@ scenario_busy-at-start() {
     slow_repo_off
     repos_put_back
 }
+
+# Lot 16, point 6 (V1 audit, V1-UI-04): a sign of loading while the
+# selection of Explore, then the repositories of Sources, are not there yet.
+# As busy-at-start: another program (pkgcli) forces a refresh that lasts
+# 30 s, and Emporium starts while packagekitd is busy with it: nothing of
+# PackageKit can come before, and the sign has that long to be seen (on a
+# packagekitd that is free, the selection came 1.4 s after the script
+# started looking).
+loading_sign() {
+    local name=$1 pkgcli_pid busy=0 rc=0
+    flathub_state none
+    repos_keep
+    slow_repo_on
+    forced_refresh now
+    packagekitd_up || bad "packagekitd did not answer within 60 s before \"pkgcli refresh force\""
+    slow_repo_mode slow 30
+    env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY pkgcli refresh force > "$LOG_DIR/pkgcli-refresh-force.log" 2>&1 &
+    pkgcli_pid=$!
+    for _ in $(seq 1 20); do
+        if ! packagekitd_answers; then
+            busy=1
+            break
+        fi
+        sleep 1
+    done
+    if [ "$busy" = 1 ]; then good "packagekitd does not answer: busy with the refresh of pkgcli when Emporium starts"; else bad "packagekitd still answered 20 s after \"pkgcli refresh force\""; fi
+    SCRIPT_TIMEOUT=900 run_script "$name" "$name.qml" packagekit-backend
+    wait "$pkgcli_pid" || rc=$?
+    if [ "$rc" = 0 ]; then good "pkgcli refresh force succeeded"; else bad "pkgcli refresh force failed, code $rc (see $LOG_DIR/pkgcli-refresh-force.log)"; fi
+    slow_repo_off
+    repos_put_back
+}
+scenario_loading-explore() { loading_sign loading-explore; }
+scenario_loading-sources() { loading_sign loading-sources; }
 
 # Criteria 6, 1 and 5: the switch of the non-free repositories, each
 # repository served in 35 s: turning one on makes PackageKit download its

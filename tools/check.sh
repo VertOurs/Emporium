@@ -6,14 +6,18 @@
 #   1. checks, before any build, that the copyright lines written for
 #      Emporium name VertOurs (tools/check-copyright.sh), and runs the tool of
 #      the acceptance test in a VM against a fake VBoxManage
-#      (tools/tests/vm-acceptance-mock.sh), and compares the .spec of the
-#      RPM package with EmporiumVersion.cmake and tools/build-mageia.sh,
+#      (tools/tests/vm-acceptance-mock.sh), and the script of the RPM
+#      package against a fake rpmbuild (tools/tests/build-rpm-mock.sh), and
+#      compares the .spec of the RPM package with EmporiumVersion.cmake and
+#      tools/build-mageia.sh,
 #   2. builds and installs into a private prefix inside the build directory,
 #   3. runs qmllint on every QML file added or changed since the upstream base,
 #   4. runs the unit tests that need no service,
 #   5. starts the application without a display, once per page, and fails if
 #      the log contains a QML error; then runs the keyboard paths of
-#      tools/tests/interactions.qml,
+#      tools/tests/interactions.qml, with one application whose name holds a
+#      tag that names an image on a local web server, which must not be
+#      asked for it (tools/tests/markup-listener.py),
 #   6. checks that the application has its own identity (program, desktop file,
 #      D-Bus name, configuration and cache), separate from Discover,
 #   7. with --screenshots, also renders every page in Breeze light and dark
@@ -101,6 +105,11 @@ step "The acceptance test in a VM, against a fake VBoxManage"
 "$ROOT/tools/tests/vm-acceptance-mock.sh" > "$LOG_DIR/vm-acceptance-mock.log" 2>&1 \
     || { grep -E 'FAIL|==>' "$LOG_DIR/vm-acceptance-mock.log" | tail -n 30; fail "tools/vm-acceptance.sh (see $LOG_DIR/vm-acceptance-mock.log)"; }
 tail -n 1 "$LOG_DIR/vm-acceptance-mock.log"
+
+step "The script of the RPM package, against a fake rpmbuild"
+"$ROOT/tools/tests/build-rpm-mock.sh" > "$LOG_DIR/build-rpm-mock.log" 2>&1 \
+    || { grep -E 'FAIL|==>' "$LOG_DIR/build-rpm-mock.log" | tail -n 30; fail "tools/build-rpm.sh (see $LOG_DIR/build-rpm-mock.log)"; }
+tail -n 1 "$LOG_DIR/build-rpm-mock.log"
 
 # The .spec of the RPM package (tools/build-rpm.sh) says what the build
 # says: one version, the one of EmporiumVersion.cmake, and the dependencies
@@ -332,7 +341,7 @@ fi
 # The upstream tests that pass without services (PackageKit, Flatpak, a
 # network connection); the other ones fail or time out on a pristine Discover
 # too in a mageia:10 container.
-EMPORIUM_TESTS='^(CancelPolicyTest|CategoriesTest|DuplicateKeyTest|EmporiumPrefixTest|FlatpakBetaOrderTest|FlatpakProgressTest|FlatpakRemotesDiffTest|FlatpakScopeTest|ForeignCatalogsTest|InstalledDesktopCommentTest|InstalledMetainfoTest|PackageKitBusyTest|ProgressPolicyTest|ProvidedIdsTest|RemovalConfirmationTest|SelectionParserTest|UpdatesRecheckTest|UrpmiMediaTest|listbackends|listmodes)$'
+EMPORIUM_TESTS='^(CancelPolicyTest|CategoriesTest|DuplicateKeyTest|EmporiumPrefixTest|FlatpakBetaOrderTest|FlatpakProgressTest|FlatpakRemotesDiffTest|FlatpakScopeTest|ForeignCatalogsTest|InstalledDesktopCommentTest|InstalledMetainfoTest|PackageKitBusyTest|ProgressPolicyTest|ProvidedIdsTest|RefreshOutcomeTest|RemovalBlockersTest|RemovalConfirmationTest|SelectionParserTest|UpdatesRecheckTest|UrpmiMediaTest|listbackends|listmodes)$'
 
 step "Unit tests of Emporium"
 TEST_LOG=$LOG_DIR/tests.log
@@ -379,8 +388,13 @@ color_scheme BreezeLight
 # Emporium, which names real applications. For the check it is a list of
 # applications of the dummy backend, set through the vendor file of Emporium
 # (emporium/featuredurlrc in the data directory).
+# dummy.markup only exists in the run of the keyboard paths (DummyMarkup.h).
+# techie1 is no application (a "System" resource of the dummy backend, as a
+# package of the distribution that no catalogue describes): it must make no
+# card (lot 16, point 4).
 FEATURED_LIST=$RUN_HOME/selection.txt
-printf 'dummy://dummy.%s\n' 1 2 3 4 5 6 7 8 > "$FEATURED_LIST"
+printf 'dummy://dummy.%s\n' 1 2 3 4 5 6 7 8 markup > "$FEATURED_LIST"
+echo 'dummy://techie1' >> "$FEATURED_LIST"
 for data in "$XDG_DATA_HOME/emporium" "$HOME/.qttest/share/emporium"; do
     mkdir -p "$data"
     printf '[Software]\nFeaturedListingURL=file://%s\n' "$FEATURED_LIST" > "$data/featuredurlrc"
@@ -417,15 +431,39 @@ done
 step "Keyboard paths (tools/tests/interactions.qml)"
 log=$LOG_DIR/interactions.log
 rc=0
+# EMPORIUM_DUMMY_MARKUP (lot 16, point 2): one application of the dummy
+# backend has a name, and so a summary, that holds a tag naming an image on
+# a web server of this machine, which writes down what it is asked
+# (tools/tests/markup-listener.py). The name starts with "A": first in the
+# lists sorted by name. A label that reads the name as rich text asks for
+# the image; after the run, nothing must have been asked.
+MARKUP_DIR=$RUN_HOME/markup
+mkdir -p "$MARKUP_DIR"
+python3 "$ROOT/tools/tests/markup-listener.py" "$MARKUP_DIR/port" "$MARKUP_DIR/requests" &
+MARKUP_PID=$!
+for _ in $(seq 50); do
+    [ -s "$MARKUP_DIR/port" ] && break
+    sleep 0.1
+done
+[ -s "$MARKUP_DIR/port" ] || { kill "$MARKUP_PID" 2> /dev/null || true; fail "tools/tests/markup-listener.py did not start"; }
+MARKUP_NAME="A name <img src=\"http://127.0.0.1:$(cat "$MARKUP_DIR/port")/emporium-markup.png\"> with a tag"
 # EMPORIUM_DUMMY_PHASE_MS: the transactions of the dummy backend last long
 # enough for the path of the Cancel button (DummyHold.h)
-EMPORIUM_DUMMY_PHASE_MS=2800 timeout "$PATHS_TIMEOUT" dbus-run-session -- bash -c "$SESSION_SHELL" "$log" \
+EMPORIUM_DUMMY_MARKUP=$MARKUP_NAME EMPORIUM_DUMMY_PHASE_MS=2800 timeout "$PATHS_TIMEOUT" dbus-run-session -- bash -c "$SESSION_SHELL" "$log" \
     "$PREFIX/bin/emporium" --test "$ROOT/tools/tests/interactions.qml" > "$log.session" 2>&1 || rc=$?
+kill "$MARKUP_PID" 2> /dev/null || true
+wait "$MARKUP_PID" 2> /dev/null || true
+cp "$MARKUP_DIR/requests" "$LOG_DIR/markup-requests.log"
 # With --test the exit code is the number of QML warnings, known ones
 # included, so judge the run on its log instead.
 check_log "$log" "the keyboard paths"
 grep -E 'interactions: (PASS|FAIL)' "$log" | sed 's/^qml: interactions: /  /'
 grep -q -E 'interactions: [0-9]+ passed, 0 failed' "$log" || { tail -n 15 "$log"; fail "keyboard paths (exit code $rc, log: $log)"; }
+if [ -s "$LOG_DIR/markup-requests.log" ]; then
+    sort "$LOG_DIR/markup-requests.log" | uniq -c
+    fail "a label read the name of an application as rich text: the image its tag names was asked from the network $(wc -l < "$LOG_DIR/markup-requests.log") times (lot 16, point 2)"
+fi
+echo "  no image named by a tag in the name of an application was asked from the network"
 
 # --- Documented upstream changes ----------------------------------------------
 

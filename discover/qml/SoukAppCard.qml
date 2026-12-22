@@ -112,7 +112,10 @@ T.AbstractButton {
                 Layout.fillWidth: true
                 level: 3
                 type: Kirigami.Heading.Type.Primary
+                // The name and the summary come from a catalogue, written by whoever publishes
+                // there: shown as they are written, never read as rich text (SoukText.qml)
                 text: root.application.name
+                textFormat: Text.PlainText
                 elide: Text.ElideRight
                 maximumLineCount: 1
             }
@@ -120,6 +123,7 @@ T.AbstractButton {
             QQC2.Label {
                 Layout.fillWidth: true
                 text: root.application.comment
+                textFormat: Text.PlainText
                 color: Kirigami.Theme.disabledTextColor
                 elide: Text.ElideRight
                 wrapMode: Text.Wrap

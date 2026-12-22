@@ -12,6 +12,7 @@
 #include "ForeignCatalogs.h"
 #include "PackageAliases.h"
 #include "PackageKitBusy.h"
+#include "RefreshOutcome.h"
 #include "AppPackageKitResource.h"
 #include "LocalFilePKResource.h"
 #include "PKResolveTransaction.h"
@@ -34,6 +35,7 @@
 #include <QFileInfo>
 #include <QDesktopServices>
 #include <QFileSystemWatcher>
+#include <QScopeGuard>
 #include <QFutureWatcher>
 #include <QHash>
 #include <QMimeDatabase>
@@ -254,9 +256,11 @@ PackageKitBackend::PackageKitBackend(QObject *parent)
             // Emporium (2026): at the start, download the lists again if this program has not done so
             // for an hour, whatever other programs refreshed without forcing
             if (forcedRefreshOlderThan(60 * 60)) {
-                PackageKitBusy::afterFirstLoad(this, [this] { refreshCache(true); }); // Emporium: the installed applications first, see PackageKitBusy.h
+                // Emporium: the installed applications first, see PackageKitBusy.h; then the updates already known, see RefreshOutcome.h
+                PackageKitBusy::afterFirstLoad(this, [this] { RefreshOutcome::listThen([this] { fetchUpdates(); }, [this] { refreshCache(true); }); });
             } else if (timeSince > 3600) {
-                PackageKitBusy::afterFirstLoad(this, [this] { refreshCache(false); }); // Emporium: the installed applications first, see PackageKitBusy.h
+                // Emporium: the installed applications first, see PackageKitBusy.h; then the updates already known, see RefreshOutcome.h
+                PackageKitBusy::afterFirstLoad(this, [this] { RefreshOutcome::listThen([this] { fetchUpdates(); }, [this] { refreshCache(false); }); });
             } else if (!PackageKit::Daemon::global()->offline()->upgradeTriggered()) {
                 fetchUpdates();
             }
@@ -529,7 +533,8 @@ void PackageKitBackend::fetchUpdates()
     PackageKit::Transaction *tUpdates = PackageKit::Daemon::getUpdates();
     connect(tUpdates, &PackageKit::Transaction::finished, this, &PackageKitBackend::getUpdatesFinished);
     connect(tUpdates, &PackageKit::Transaction::package, this, &PackageKitBackend::addPackageToUpdate);
-    connect(tUpdates, &PackageKit::Transaction::errorCode, this, &PackageKitBackend::transactionError);
+    // Emporium (lot 16): the window "Update Issue" only for a check the user asked for, see RefreshOutcome.h
+    connect(tUpdates, &PackageKit::Transaction::errorCode, this, [this](PackageKit::Transaction::Error error, const QString &message) { if (RefreshOutcome::shows(this, false, message)) transactionError(error, message); });
     m_updatesPackageId.clear();
     m_hasSecurityUpdates = false;
 
@@ -674,6 +679,7 @@ void PackageKitBackend::checkForUpdates()
 {
     // Asked by the user (F5, "Check for Updates") or by the notifier of the distribution. Not more
     // than one download every 5 minutes, whoever asks.
+    RefreshOutcome::asked(); // Emporium (lot 16): the errors of a check that was asked for are shown, see RefreshOutcome.h
     refreshCache(forcedRefreshOlderThan(5 * 60));
 }
 
@@ -696,15 +702,18 @@ void PackageKitBackend::refreshCache(bool force)
         }
         m_refresher = PackageKit::Daemon::refreshCache(force);
         PackageKitBusy::refreshing(m_refresher); // Emporium: the other calls wait for its end, see PackageKitBusy.h
+        RefreshOutcome::refreshStarted(); // Emporium (lot 16), see RefreshOutcome.h
         // Limit the cache-age so that we actually download new caches if necessary
         m_refresher->setHints(globalHints() << QStringLiteral("cache-age=300" /* 5 minutes */));
 
-        connect(m_refresher.data(), &PackageKit::Transaction::errorCode, this, &PackageKitBackend::transactionError);
+        // Emporium (lot 16): the window "Update Issue" only for a check the user asked for, see RefreshOutcome.h
+        connect(m_refresher.data(), &PackageKit::Transaction::errorCode, this, [this](PackageKit::Transaction::Error error, const QString &message) { if (RefreshOutcome::shows(this, true, message)) transactionError(error, message); });
         connect(m_refresher.data(), &PackageKit::Transaction::percentageChanged, this, &PackageKitBackend::fetchingUpdatesProgressChanged);
         connect(m_refresher.data(), &PackageKit::Transaction::finished, this, [this]() {
             m_refresher = nullptr;
             reloadCatalogIfChanged();
-            fetchUpdates();
+            if (RefreshOutcome::refreshEnded(this)) // Emporium (lot 16): after a refresh that failed, the list that was known stays, see RefreshOutcome.h
+                fetchUpdates();
             acquireFetching(false);
             Q_EMIT m_updater->fetchingChanged();
         });
@@ -1105,6 +1114,7 @@ void PackageKitBackend::addPackageToUpdate(PackageKit::Transaction::Info info, c
 
 void PackageKitBackend::getUpdatesFinished(PackageKit::Transaction::Exit, uint)
 {
+    const auto afterList = qScopeGuard([] { RefreshOutcome::listed(); }); // Emporium (lot 16): then the refresh of the start, see RefreshOutcome.h
     if (!m_updatesPackageId.isEmpty()) {
         resolvePackages(kTransform<QStringList>(m_updatesPackageId, [](const QString &pkgid) {
             return PackageKit::Daemon::packageName(pkgid);

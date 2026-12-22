@@ -116,7 +116,9 @@ T.AbstractButton {
                     Layout.fillWidth: true
                     level: 3
                     type: Kirigami.Heading.Type.Primary
+                    // From a catalogue: shown as it is written (SoukText.qml)
                     text: root.application?.name ?? ""
+                    textFormat: Text.PlainText
                     elide: Text.ElideRight
                     maximumLineCount: 1
                 }
@@ -129,6 +131,7 @@ T.AbstractButton {
                     Layout.fillWidth: true
                     // Version, then size, e.g. "25.08.3 · 12.4 MiB"; the line keeps its place when empty
                     text: root.application ? [root.application.installedVersion, root.application.sizeDescription].filter(part => part.length > 0).join(" · ") : ""
+                    textFormat: Text.PlainText
                     color: Kirigami.Theme.disabledTextColor
                     elide: Text.ElideRight
                     maximumLineCount: 1

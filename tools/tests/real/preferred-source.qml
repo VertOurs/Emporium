@@ -130,18 +130,27 @@ Item {
         onTriggered: {
             const search = root.searches[root.at];
             if (search.many !== undefined) {
-                // Judged once the list has stopped growing for 5 seconds
+                // Judged once both sources have answered (the list is no longer busy) and the
+                // list has stopped growing for 5 seconds; 5 minutes at most. V1 audit, V1-TST-01:
+                // "stopped growing for 5 seconds" alone read the list of Flathub before
+                // PackageKit had answered, on a slow run (the build with the sanitizers in the
+                // CI): 2305 entries, 0 from Mageia, so the program had nothing to ask about and
+                // the line tools/check-real.sh looks for was never written. The check below
+                // passed all the same: it counted the entries, not those of Mageia.
                 const size = merged.rowCount();
                 root.waited++;
-                root.steady = size > 0 && size === root.lastSize ? root.steady + 1 : 0;
+                root.steady = !merged.busy && size > 0 && size === root.lastSize ? root.steady + 1 : 0;
                 root.lastSize = size;
-                if (root.steady < 5 && root.waited < 60) {
+                if (root.steady < 5 && root.waited < 300) {
                     return;
                 }
                 stop();
                 const fromMageia = root.countFromMageia(merged);
-                console.log("preferred-source:", JSON.stringify(search.word), "read after", root.waited, "seconds -", size, "entries,", fromMageia, "from Mageia");
+                console.log("preferred-source:", JSON.stringify(search.word), "read after", root.waited, "seconds -", size, "entries,", fromMageia, "from Mageia,",
+                            merged.busy ? "the list still busy" : "both sources have answered");
+                verdict.check(!merged.busy, `"${search.word}": both sources answered within 5 minutes`);
                 verdict.check(size > search.many, `"${search.word}": the list has more than ${search.many} entries: ${size}`);
+                verdict.check(fromMageia > search.many, `"${search.word}": more than ${search.many} of them come from Mageia, enough for the program to ask Flathub about ${search.many} only: ${fromMageia}`);
                 root.next();
                 return;
             }
@@ -150,7 +159,8 @@ Item {
             const expected = shown.length === 1 && shown[0].startsWith(search.flathub + " from Flathub") && all.length === 2;
             root.waited++;
             root.steady = expected ? root.steady + 1 : 0;
-            if (root.steady < 3 && root.waited < 40) {
+            // Not judged "as it is" while a source has not answered yet (5 minutes at most)
+            if (root.steady < 3 && (root.waited < 40 || ((merged.busy || everySource.busy) && root.waited < 300))) {
                 return;
             }
             stop();

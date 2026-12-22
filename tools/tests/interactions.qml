@@ -94,6 +94,68 @@ Item {
         });
     }
 
+    // Lot 16, point 2: every text on screen that holds the tag of the application of
+    // DummyMarkup.h is shown as it is written (Text.PlainText, 0 for a Text and for a TextEdit),
+    // and there are at least "minimum" of them. A text that guesses its format, or that is rich,
+    // must not hold the tag: where the name enters a rich text, it is escaped. The whole window
+    // is looked at, with its dialogs.
+    // Everything the window shows: its header, its pages, its footer, and its dialogs and
+    // sheets (the overlay, which is not a child of the content)
+    function findEverywhere(accept: var): var {
+        const found = [];
+        for (const part of [appRoot.header, appRoot.contentItem, appRoot.footer, appRoot.overlay]) {
+            findItems(part, accept, found);
+        }
+        return found;
+    }
+
+    function refusedExplanation(): Item {
+        return findEverywhere(item => item.objectName === "refusedExplanation" && item.visible)[0] ?? null;
+    }
+
+    property var markupResource: null
+    property int markupRow: -1
+    property var removedSources: []
+    // The sources backend of the dummy backend: Discover.SourcesModel no longer lists it once
+    // it has no source
+    property var sourcesBackend: null
+    function shownAsWritten(where: string, minimum: int): void {
+        const texts = findEverywhere(item => item.visible && item.textFormat !== undefined && typeof item.text === "string" && item.text.includes("<img"));
+        const describe = item => {
+            const around = [];
+            for (let ancestor = item.parent; ancestor && around.length < 4; ancestor = ancestor.parent) {
+                around.push(typeName(ancestor) + (ancestor.objectName ? " " + ancestor.objectName : ""));
+            }
+            return `${typeName(item)}${item.objectName ? " " + item.objectName : ""} (format ${item.textFormat}) in ${around.join(" < ")}`;
+        };
+        const rich = texts.filter(item => item.textFormat !== Text.PlainText);
+        verify(rich.length === 0, `${where}: ${rich.length} of ${texts.length} texts that hold the tag do not show it as it is written: ${rich.map(describe).join("; ")}`);
+        verify(texts.length >= minimum, `${where}: ${texts.length} texts hold the tag, at least ${minimum} expected`);
+    }
+
+    // The row of the Installed list an item is in
+    function rowOf(item: Item): Item {
+        let row = item;
+        while (row && typeName(row) !== "SoukInstalledDelegate") {
+            row = row.parent;
+        }
+        return row;
+    }
+
+    // Names of the installed resources of the dummy backend
+    property var installedBefore: []
+    function installedNames(): var {
+        const names = [];
+        const model = page.model;
+        for (let row = 0; row < model.rowCount(); row++) {
+            const application = model.data(model.index(row, 0), Discover.ResourcesProxyModel.ApplicationRole);
+            if (application.isInstalled) {
+                names.push(application.name);
+            }
+        }
+        return names;
+    }
+
     // Depth-first search among the visual children of an item
     function findItem(item: Item, accept: var): Item {
         if (!item) {
@@ -206,6 +268,19 @@ Item {
                     const selection = findItem(page, item => typeName(item) === "SoukSelection");
                     verify(selection !== null && selection.visible, "the selection is shown");
                     verify(selection.found >= 4, "applications of the selection were found");
+                    // Lot 16, point 4 (V1-UI-02): the list of tools/check.sh also names
+                    // dummy://techie1, which is no application (a "System" resource, as a package of
+                    // the distribution that no catalogue describes): it makes no card
+                    const cards = findItems(page, item => typeName(item) === "SoukAppCard" && item.visible);
+                    compare(cards.length, selection.found, "as many cards as applications found");
+                    verify(cards.every(shown => shown.application.type === Discover.AbstractResource.Application),
+                           "every card is an application: " + cards.filter(shown => shown.application.type !== Discover.AbstractResource.Application).map(shown => shown.application.name).join(", "));
+                    verify(selection.selection.includes("dummy://techie1"), "the selection names a resource that is no application: " + selection.selection.join(" "));
+                    // Lot 16, point 6 (V1-UI-04): the sign of loading is for an empty selection whose
+                    // sources still search; here they answered
+                    const loading = findItem(page, item => item.objectName === "selectionLoading");
+                    verify(loading !== null && !loading.visible && !page.selectionLoading, "no sign of loading once the selection is there");
+                    compare(selection.searching, 0, "no entry still searches");
                     const categories = findItem(page, item => typeName(item) === "SoukTileGrid");
                     verify(categories !== null && categories.visible, "the category tiles are shown");
                     verify(categories.mapToItem(page, 0, 0).y < selection.mapToItem(page, 0, 0).y, "the categories are above the selection");
@@ -802,6 +877,153 @@ Item {
             ],
         },
         {
+            // Lot 16, point 2: the name and the summary of an application come from a catalogue
+            // (Flathub, a Flatpak repository someone added, a mirror): whoever publishes there
+            // writes them. A label that guesses its format (Text.AutoText, the default) reads a
+            // name that holds a tag as rich text, and fetches the image the tag names. The dummy
+            // backend has one such application in this run (EMPORIUM_DUMMY_MARKUP, DummyMarkup.h,
+            // set by tools/check.sh, which also checks that nothing was fetched). Placed before the
+            // path of the tiles of Installed, which removes the first application of the page:
+            // this one, whose name starts with "A".
+            name: "A name and a summary that hold a tag are shown as they are written, wherever they appear: the card of Explore, the rows of a search, the page of the application and its licenses, Installed as a list and as tiles, Updates",
+            steps: [
+                () => appRoot.currentTopLevel = appRoot.topBrowsingComp,
+                () => {
+                    const card = findItem(page, item => typeName(item) === "SoukAppCard" && item.visible && item.application.name.includes("<img"));
+                    verify(card !== null, "the dummy backend has an application whose name holds a tag (EMPORIUM_DUMMY_MARKUP, set by tools/check.sh), and Explore has its card");
+                    root.markupResource = card.application;
+                    verify(card.application.comment.includes("<img"), "its summary holds the tag too");
+                    shownAsWritten("the card of Explore", 2);
+                    search("with a tag");
+                },
+                () => {
+                    const row = visibleRows().find(candidate => candidate.application === root.markupResource) ?? null;
+                    verify(row !== null, "the search finds the application");
+                    shownAsWritten("the rows of a search", 2);
+                    app.openApplication("dummy://dummy.markup");
+                },
+                () => {
+                    compare(typeName(page), "SoukApplicationPage", "page of the application");
+                    compare(page.application, root.markupResource, "the one whose name holds a tag");
+                    shownAsWritten("the page of the application", 2);
+                    const license = findItems(page, item => typeName(item) === "SoukInfoTile")[2];
+                    license.forceActiveFocus(Qt.TabFocusReason);
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    verify(page.licensesDialog.visible, "the dialog of the licenses is open");
+                    // The dummy application has no license that the dialog explains with its name:
+                    // nothing more holds the tag, and nothing may read it as rich text
+                    shownAsWritten("the page of the application with the dialog of its licenses", 2);
+                    key(Qt.Key_Escape);
+                },
+                () => {
+                    appRoot.pageStack.pop();
+                    key(Qt.Key_Escape);
+                    appRoot.currentTopLevel = appRoot.topInstalledComp;
+                },
+                () => {
+                    compare(typeName(page), "SoukInstalledPage", "page of the installed applications");
+                    verify(!page.tiles, "as a list");
+                    // The list only makes the rows that are on screen: go to the one of the application
+                    const model = page.model;
+                    let row = -1;
+                    for (let candidate = 0; candidate < model.rowCount() && row < 0; candidate++) {
+                        if (model.data(model.index(candidate, 0), Discover.ResourcesProxyModel.ApplicationRole) === root.markupResource) {
+                            row = candidate;
+                        }
+                    }
+                    verify(row >= 0, "the application is installed");
+                    root.markupRow = row;
+                    page.flickable.positionViewAtIndex(row, ListView.Beginning);
+                },
+                () => {
+                    shownAsWritten("Installed, as a list", 1);
+                    DiscoverApp.DiscoverSettings.installedPageTiles = true;
+                },
+                () => {
+                    verify(page.tiles, "as tiles");
+                    const rows = page.flickable.model;
+                    for (let candidate = 0; candidate < rows.count; candidate++) {
+                        const tiles = rows.get(candidate);
+                        if (root.markupRow >= tiles.first && root.markupRow < tiles.first + tiles.size) {
+                            page.flickable.positionViewAtIndex(candidate, ListView.Beginning);
+                        }
+                    }
+                },
+                () => {
+                    shownAsWritten("Installed, as tiles", 1);
+                    DiscoverApp.DiscoverSettings.installedPageTiles = false;
+                },
+                () => appRoot.currentTopLevel = appRoot.topUpdateComp,
+                () => {
+                    compare(typeName(page), "SoukUpdatesPage", "page of the updates");
+                    // Its name starts with "A": the first of the applications
+                    page.flickable.positionViewAtBeginning();
+                },
+                () => {
+                    shownAsWritten("Updates", 1);
+                    appRoot.currentTopLevel = appRoot.topBrowsingComp;
+                },
+            ],
+        },
+        {
+            // Lot 16, point 10 (V1 audit, V1-UI-12 and V1-UI-13), on a window 480 pixels wide. In a
+            // row of the Installed list a long name kept its full width and pushed the Remove
+            // button out of the row and of the window ("Console « KUserFeedback »" in French);
+            // the application of DummyMarkup.h has such a name. On the page of an application the
+            // tiles are on two rows there, and a tile whose value takes two lines ("1,1 Mio (Plus
+            // 17 dépendances)", every RPM with dependencies) was given less height than it
+            // needed: its caption was drawn on its lower edge.
+            name: "Narrow window: in the Installed list a long name is cut and the Remove button stays in its row; on the page of an application a tile whose value takes two lines keeps its caption inside",
+            steps: [
+                () => {
+                    root.widthBefore = appRoot.width;
+                    appRoot.width = 480;
+                    appRoot.currentTopLevel = appRoot.topInstalledComp;
+                },
+                () => {
+                    compare(typeName(page), "SoukInstalledPage", "page of the installed applications");
+                    page.flickable.positionViewAtIndex(root.markupRow, ListView.Beginning);
+                },
+                () => {
+                    const row = findItems(page, item => typeName(item) === "SoukInstalledDelegate" && item.visible).find(candidate => candidate.application === root.markupResource) ?? null;
+                    verify(row !== null, "the row of the application with a long name is on screen");
+                    const name = findItem(row, item => item.text === root.markupResource.name);
+                    verify(name !== null && name.truncated, `its name is cut: ${name?.width} of ${name?.implicitWidth}`);
+                    const button = findItem(row, item => item.objectName === "installOrRemoveButton");
+                    const right = button.mapToItem(row, 0, 0).x + button.width;
+                    verify(right <= row.width - row.rightPadding + 1, `the Remove button ends inside the row: at ${Math.round(right)} of ${Math.round(row.width - row.rightPadding)}`);
+                    verify(button.mapToItem(appRoot.contentItem, 0, 0).x + button.width <= appRoot.width, "and inside the window");
+                    app.openApplication("dummy://dummy.1");
+                },
+                () => {
+                    compare(typeName(page), "SoukApplicationPage", "page of an application");
+                    const tiles = findItems(page, item => typeName(item) === "SoukInfoTile" && item.visible);
+                    verify(tiles.length >= 4, "the tiles are there: " + tiles.length);
+                    verify(Math.abs(tiles[0].mapToItem(page, 0, 0).y - tiles[2].mapToItem(page, 0, 0).y) > 1, "on two rows on a narrow window");
+                    // What the size of an RPM with dependencies looks like
+                    tiles[1].value = "1,1 Mio (Plus 17 dépendances)";
+                },
+                () => {
+                    const tiles = findItems(page, item => typeName(item) === "SoukInfoTile" && item.visible);
+                    const value = findItem(tiles[1], item => item.text === tiles[1].value);
+                    verify(value !== null && value.lineCount === 2, "the value takes two lines: " + value?.lineCount);
+                    for (const tile of tiles) {
+                        const caption = findItem(tile, item => item.text === tile.label);
+                        const bottom = caption.mapToItem(tile, 0, 0).y + caption.height;
+                        verify(bottom <= tile.height - tile.bottomPadding + 1, `the caption "${tile.label}" ends inside its tile: at ${Math.round(bottom)} of ${Math.round(tile.height - tile.bottomPadding)}`);
+                        verify(tile.height >= tile.implicitHeight, `the tile "${tile.label}" is as high as what it shows: ${tile.height} for ${tile.implicitHeight}`);
+                    }
+                    compare(tiles[0].height, tiles[1].height, "the tiles of a row have the same height");
+                    tiles[1].value = Qt.binding(() => page.application.sizeDescription);
+                    appRoot.pageStack.pop();
+                    appRoot.width = root.widthBefore;
+                    appRoot.currentTopLevel = appRoot.topBrowsingComp;
+                },
+            ],
+        },
+        {
             // Lot 14, point 8 (owner, 2026-12-10): content in the middle with a maximal width, and
             // next to the sorting a choice between a list and tiles, kept in the settings.
             name: "Installed: the rows are centred with a maximal width; Tab and Space switch to tiles, in sections, several per row, with the badge of the source; the arrows go from a tile to the next, Return opens its application, Tab and Space on its button remove it; Tab and Space switch back to the list",
@@ -937,6 +1159,132 @@ Item {
                     const row = findItem(page, item => typeName(item) === "SoukInstalledDelegate" && item.visible);
                     verify(row.contentItem.width > page.width - Kirigami.Units.gridUnit * 5, `narrow window: the rows take the width: ${row.contentItem.width} of ${page.width}`);
                     appRoot.width = root.widthBefore;
+                    appRoot.currentTopLevel = appRoot.topBrowsingComp;
+                },
+            ],
+        },
+        {
+            // Lot 16, point 1 (V1 audit, V1-UI-01): in the list every Remove button was a Tab
+            // stop, and Tab left the current row for the first button of the focus chain, the
+            // one of another row; Space then removed that other application.
+            name: "Installed, as a list: after the arrows choose a row, Tab goes to the Remove button of that row, Space removes its application and no other one, and Shift+Tab goes back to the row",
+            steps: [
+                () => appRoot.currentTopLevel = appRoot.topInstalledComp,
+                () => {
+                    compare(typeName(page), "SoukInstalledPage", "page of the installed applications");
+                    verify(!page.tiles, "as a list");
+                    const view = page.flickable;
+                    view.forceActiveFocus(Qt.TabFocusReason);
+                    view.currentIndex = 0;
+                    key(Qt.Key_Down);
+                    key(Qt.Key_Down);
+                    key(Qt.Key_Down);
+                },
+                () => {
+                    const view = page.flickable;
+                    compare(view.currentIndex, 3, "Down three times: the current row");
+                    const row = view.currentItem;
+                    verify(row.activeFocus, "the current row has the focus");
+                    root.otherResource = row.application;
+                    verify(root.otherResource.isInstalled, "its application is installed: " + root.otherResource.name);
+                    root.installedBefore = installedNames();
+                    key(Qt.Key_Tab);
+                    const focused = appRoot.activeFocusItem;
+                    compare(focused?.objectName, "installOrRemoveButton", "Tab from a row goes to a Remove button");
+                    const owner = rowOf(focused);
+                    verify(owner === row, `the one of the current row ("${row.application.name}"), not the one of "${owner?.application?.name}"`);
+                    key(Qt.Key_Backtab, Qt.ShiftModifier);
+                    verify(appRoot.activeFocusItem === row, "Shift+Tab goes back to the row: " + typeName(appRoot.activeFocusItem));
+                    key(Qt.Key_Tab);
+                    verify(rowOf(appRoot.activeFocusItem) === row, "and Tab to its button again");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    if (root.otherResource.isInstalled) {
+                        return "again";
+                    }
+                    const gone = root.installedBefore.filter(name => !installedNames().includes(name));
+                    compare(gone.join(", "), root.otherResource.name, "Space removed the application of the current row, and only that one");
+                    appRoot.currentTopLevel = appRoot.topBrowsingComp;
+                },
+            ],
+        },
+        {
+            // Lot 16, point 7 (V1 audit, V1-UI-05): started without network, the Updates page said
+            // "Up to date" and an error window opened. The program now knows when its last check
+            // could not be made (app.updatesCheckFailed, from the backend); the dummy backend
+            // never fails, so the path sets what the page read. The real case, with the window:
+            // tools/tests/real/refresh-offline.qml.
+            name: "Updates: when the last check could not be made, the page says so above the list of the updates that were known, and no longer once a check works",
+            steps: [
+                () => appRoot.currentTopLevel = appRoot.topUpdateComp,
+                () => {
+                    compare(typeName(page), "SoukUpdatesPage", "page of the updates");
+                    compare(app.updatesCheckFailed, false, "the dummy backend has not failed a check");
+                    const message = findItem(page.header, item => item.objectName === "checkFailedMessage");
+                    verify(message !== null && !message.visible && !page.checkFailed, "nothing says that the check failed");
+                    compare(page.state, "has-updates", "the dummy backend has updates");
+                    page.checkFailed = true;
+                },
+                () => {
+                    const message = findItem(page.header, item => item.objectName === "checkFailedMessage");
+                    verify(message.visible, "the page says above the list that it could not check for updates");
+                    compare(message.text, i18ndc("emporium", "@info above the list of updates", "Could not check for updates. These are the updates that were already known."), "in these words");
+                    compare(page.state, "has-updates", "and still lists the updates");
+                    verify(page.updateModel.rowCount() > 0, "they are there: " + page.updateModel.rowCount());
+                    page.checkFailed = false;
+                },
+                () => {
+                    verify(!findItem(page.header, item => item.objectName === "checkFailedMessage").visible, "a check that works takes the message away");
+                    page.checkFailed = Qt.binding(() => app.updatesCheckFailed);
+                    appRoot.currentTopLevel = appRoot.topBrowsingComp;
+                },
+            ],
+        },
+        {
+            // Lot 16, point 3 (V1 audit, V1-CPP-12): a removal that another installed package
+            // forbids is not started; the task says why (Transaction::refused, RemovalBlockers.h)
+            // and the window shows the sentence in a dialog. The dummy backend refuses nothing:
+            // the path sends the signal of a task of its own. The real case:
+            // tools/tests/real/remove-required.qml.
+            name: "A task that was refused says why in a dialog, in plain text; Escape closes it, and Space on its button too",
+            steps: [
+                () => appRoot.currentTopLevel = appRoot.topInstalledComp,
+                () => {
+                    root.otherResource = page.model.data(page.model.index(page.model.rowCount() - 1, 0), Discover.ResourcesProxyModel.ApplicationRole);
+                    Discover.ResourcesModel.removeApplication(root.otherResource);
+                },
+                () => {
+                    const task = Discover.TransactionModel.transactionFromResource(root.otherResource);
+                    verify(task !== null, "a task runs");
+                    task.refused("Cannot remove 'Konsole <b>'", "Konsole cannot be removed: <img src=\"x.png\"> & plasma-workspace need it. Nothing was removed.");
+                    task.cancel();
+                },
+                () => {
+                    const explanation = refusedExplanation();
+                    verify(explanation !== null, "the dialog is open");
+                    compare(explanation.text, "Konsole cannot be removed: <img src=\"x.png\"> & plasma-workspace need it. Nothing was removed.", "its sentence");
+                    compare(explanation.textFormat, Text.PlainText, "shown as it is written");
+                    verify(root.otherResource.isInstalled, "the task was cancelled: the application is still installed");
+                    key(Qt.Key_Escape);
+                },
+                () => {
+                    verify(refusedExplanation() === null, "Escape closes the dialog");
+                    Discover.ResourcesModel.removeApplication(root.otherResource);
+                },
+                () => {
+                    const task = Discover.TransactionModel.transactionFromResource(root.otherResource);
+                    verify(task !== null, "a task runs again");
+                    task.refused("Cannot remove 'Konsole'", "Konsole cannot be removed: plasma-workspace needs it. Nothing was removed.");
+                    task.cancel();
+                },
+                () => {
+                    verify(refusedExplanation() !== null, "the dialog is open again");
+                    verify(appRoot.activeFocusItem?.text !== undefined && typeName(appRoot.activeFocusItem).includes("Button"), "its button has the keyboard focus: " + typeName(appRoot.activeFocusItem));
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    verify(refusedExplanation() === null, "Space on the button closes the dialog");
                     appRoot.currentTopLevel = appRoot.topBrowsingComp;
                 },
             ],
@@ -1172,6 +1520,75 @@ Item {
                     compare(typeName(page), "SoukApplicationPage", "the page of the package");
                     compare(page.application, root.otherResource, "resource of that page");
                     root.pageBefore.installedPackage = null;
+                },
+            ],
+        },
+        {
+            // Lot 16, point 5 (V1 audit, V1-UI-03): while Flatpak has no repository, its backend
+            // lists one placeholder named "-", without an identifier and disabled. The Sources
+            // page showed it as a source: a greyed switch drawn "on". The dummy backend has no
+            // such row: the path makes the row of the page with what the model gives for it.
+            name: "Sources: a row without an identifier (the \"-\" of Flatpak without a repository) is not shown, on the simple page and in the advanced settings; a source with one is",
+            steps: [
+                () => {
+                    const component = Qt.createComponent("qrc:/qt/qml/org/kde/discover/qml/SoukSourceDelegate.qml");
+                    verify(component.status === Component.Ready, `the row of a source loads: ${component.errorString()}`);
+                    const backend = Discover.SourcesModel.sources[0];
+                    const placeholder = { display: "-", enabled: false, sourcesBackend: backend };
+                    const source = { display: "My Repository", sourceId: "my-repository", enabled: true, checkState: Qt.Checked, sourcesBackend: backend };
+                    for (const advanced of [false, true]) {
+                        const where = advanced ? "advanced settings" : "simple page";
+                        const hidden = component.createObject(appRoot.contentItem, { index: 0, model: placeholder, backend, advanced });
+                        verify(hidden !== null, "the row is made");
+                        verify(!hidden.visible, `${where}: the row "-" without an identifier is not shown`);
+                        hidden.destroy();
+                        const shown = component.createObject(appRoot.contentItem, { index: 0, model: source, backend, advanced });
+                        verify(shown.visible, `${where}: a source with an identifier is shown`);
+                        compare(shown.text, "My Repository", "under its name");
+                        shown.destroy();
+                    }
+                },
+            ],
+        },
+        {
+            // Lot 16, point 6 (V1 audit, V1-UI-04): the repositories of the distribution come from
+            // PackageKit later than the rest; until then the page ended after the card of Flatpak.
+            // Here the dummy backend plays the late one: without a source it "loads".
+            name: "Sources: while the backend of the repositories has listed none, a sign of loading turns under the other cards; it goes once a repository is listed",
+            steps: [
+                () => appRoot.currentTopLevel = appRoot.topSourcesComp,
+                () => {
+                    compare(typeName(page), "SoukSourcesPage", "page of the sources");
+                    const sign = findItem(page, item => item.objectName === "repositoriesLoading");
+                    verify(sign !== null && !sign.visible && !page.repositoriesLoading, "no sign of loading when the repositories are listed");
+                    const backend = Discover.SourcesModel.sources[0];
+                    root.removedSources = [];
+                    const model = backend.sources;
+                    for (let row = 0; row < model.rowCount(); row++) {
+                        root.removedSources.push(model.data(model.index(row, 0), Discover.AbstractSourcesBackend.IdRole));
+                    }
+                    verify(root.removedSources.length > 0, "the dummy backend has sources: " + root.removedSources.join(" "));
+                    root.sourcesBackend = backend;
+                    page.lateBackends = [backend.resourcesBackend.name];
+                    for (const id of root.removedSources) {
+                        backend.removeSource(id);
+                    }
+                },
+                () => {
+                    const sign = findItem(page, item => item.objectName === "repositoriesLoading");
+                    verify(page.repositoriesLoading && sign.visible, "the backend lists no source yet: the sign of loading shows");
+                    const turning = findItem(sign, item => item.running === true);
+                    verify(turning !== null, "and it turns");
+                    compare(findItem(sign, item => item.text !== undefined).text, i18ndc("plasma-discover", "State being fetched", "Loading…"), "with the word of Discover for it");
+                    root.sourcesBackend.addSource(root.removedSources[0]);
+                },
+                () => {
+                    verify(!page.repositoriesLoading && !findItem(page, item => item.objectName === "repositoriesLoading").visible, "a first source is listed: the sign is gone");
+                    for (const id of root.removedSources.slice(1)) {
+                        root.sourcesBackend.addSource(id);
+                    }
+                    page.lateBackends = ["packagekit-backend"];
+                    appRoot.currentTopLevel = appRoot.topBrowsingComp;
                 },
             ],
         },

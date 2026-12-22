@@ -20,6 +20,8 @@
 #   prepare SCENARIO             the starting state of one scenario
 #   start SCENARIO               polkit at the level "info", the recorder of
 #                                the password windows, then Emporium
+#   packagekit-free              waits until packagekitd is free (what the
+#                                start of a scenario does first), and says so
 #   poll SCENARIO OFFSET         one line "STATE <running|ended|gone> <code>
 #                                <windows>", then the log from byte OFFSET
 #   ack SCENARIO NUMBER WORD     the answer to the request NUMBER of the scenario
@@ -269,6 +271,37 @@ packagekit_idle() {
         sleep 1
     done
     say "PackageKit: still at work after 60 s ($(printf '%s' "$reply" | head -c 200)); compared all the same"
+}
+# V1 audit, V1-TST-03: a scenario starts once packagekitd is free. In the
+# owner's VM (21 Dec.) packagekitd was busy for 168 s when the scenario
+# started: a refresh another program had asked for (the applet of Mageia at
+# the start of the session), during which the daemon answers no call
+# (PackageKit 1.3.5, dnf5). Emporium waits for it, up to 15 minutes; the
+# scenarios used to give up before. Free: the daemon does not run (Emporium
+# starts it), or it answers within 5 s that it has no transaction. Waits
+# EMPORIUM_VM_PACKAGEKIT_WAIT seconds at most (900, the longest wait of
+# Emporium), then starts all the same. One line says how it ended.
+PACKAGEKIT_WAIT=${EMPORIUM_VM_PACKAGEKIT_WAIT:-900}
+packagekit_free() {
+    local started=$SECONDS owner reply
+    while :; do
+        owner=$(busctl --system call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus NameHasOwner s org.freedesktop.PackageKit 2> /dev/null || true)
+        if [ "$owner" = "b false" ]; then
+            say "guest: PackageKit does not run (after $((SECONDS - started)) s): Emporium starts it"
+            return
+        fi
+        reply=$(busctl --system --auto-start=no --timeout=5 call org.freedesktop.PackageKit /org/freedesktop/PackageKit \
+            org.freedesktop.PackageKit GetTransactionList 2> /dev/null || true)
+        if [ "$reply" = "ao 0" ]; then
+            say "guest: PackageKit is free: it answers and has no transaction (after $((SECONDS - started)) s)"
+            return
+        fi
+        if [ $((SECONDS - started)) -ge "$PACKAGEKIT_WAIT" ]; then
+            say "guest: PackageKit is still busy after $((SECONDS - started)) s (its answer: $(printf '%s' "${reply:-none within 5 s}" | head -c 120)): the scenario starts all the same"
+            return
+        fi
+        sleep 2
+    done
 }
 # repos_compare: the differences with the start, in lines "on now, off at the
 # start: …", "off now, on at the start: …", "files not as at the start: …";
@@ -585,7 +618,9 @@ cmd_run_emporium() {
     export QT_FORCE_STDERR_LOGGING=1
     export QML_XHR_ALLOW_FILE_READ=1
     export QT_LOGGING_RULES="qml.debug=true;org.kde.plasma.libdiscover*.info=true"
-    "$ROOT/tools/build-mageia.sh" run --test "$SCRIPTS/$name.qml" --backends "$BACKENDS" > "$dir/emporium.log" 2>&1 || rc=$?
+    # First line of the log of the scenario: how long packagekitd was waited for
+    packagekit_free > "$dir/emporium.log" 2>&1 || true
+    "$ROOT/tools/build-mageia.sh" run --test "$SCRIPTS/$name.qml" --backends "$BACKENDS" >> "$dir/emporium.log" 2>&1 || rc=$?
     echo "$rc" > "$dir/exit-code"
 }
 
@@ -756,6 +791,7 @@ case ${1:-} in
     prepare) shift; cmd_prepare "$@" ;;
     start) shift; cmd_start "$@" ;;
     run-emporium) shift; cmd_run_emporium "$@" ;;
+    packagekit-free) packagekit_free ;;
     poll) shift; cmd_poll "$@" ;;
     ack) shift; cmd_ack "$@" ;;
     host-check) shift; cmd_host_check "$@" ;;

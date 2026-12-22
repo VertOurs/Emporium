@@ -14,7 +14,8 @@ Kirigami.InlineMessage {
     Discover.Activatable.active: text.length > 0
 
     Layout.fillWidth: true
-    text: resource.eolReason
+    // Emporium (lot 16): written by whoever publishes the application; the label guesses its format, the text never holds a tag (discover/qml/SoukText.qml)
+    text: resource.eolReason.replace(/</g, "&lt;")
     height: visible ? implicitHeight : 0
     type: Kirigami.MessageType.Warning
 }

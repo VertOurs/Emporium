@@ -12,7 +12,7 @@ SPDX-License-Identifier: CC0-1.0
 **A software center for Mageia with Plasma, built on KDE Discover.**
 
 [![CI](https://github.com/VertOurs/Emporium/actions/workflows/ci.yml/badge.svg?branch=Main)](https://github.com/VertOurs/Emporium/actions/workflows/ci.yml)
-[![License: GPL-2.0-only OR GPL-3.0-only](https://img.shields.io/badge/license-GPL--2.0--only%20OR%20GPL--3.0--only-blue.svg)](COPYING)
+[![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](COPYING)
 
 </div>
 
@@ -146,12 +146,19 @@ cd Emporium
 tools/build-mageia.sh deps    # once, asks for the root password: the build dependencies
 su -c 'dnf install rpm-build' # once: rpmbuild
 tools/build-rpm.sh            # builds the packages; its last lines are their paths
-su -c 'dnf install ./build-rpm/RPMS/x86_64/emporium-0.11.0-1.mga10.x86_64.rpm'
+su -c 'dnf install ./build-rpm/RPMS/x86_64/emporium-*.x86_64.rpm'
 su -c 'systemctl restart packagekit'  # once, after the first installation
 ```
 
 Emporium is then in the application menu, and `emporium` starts it from a
 terminal. To remove it: `su -c 'dnf remove emporium'`.
+
+The release of the package names the commit it was built from, for example
+`emporium-0.11.0-0.20261222101500.git1a2b3c4.mga10` (the date of the commit,
+then its short identifier); a build of a release tag has the release `1`.
+After `git pull`, the same two commands build and install the newer commit
+over the older one. To go back to an older build, use `dnf downgrade` with
+its file; to install the same build again, `dnf reinstall`.
 
 The package installs next to the Discover of Mageia, which it requires and
 leaves untouched. Everything is in `/usr/lib64/emporium`, but four files:
@@ -168,7 +175,7 @@ Emporium has its own name on the session bus, its own configuration
 installs unless you ask for it:
 
 ```sh
-su -c 'dnf install ./build-rpm/RPMS/noarch/emporium-polkit-keep-0.11.0-1.mga10.noarch.rpm'
+su -c 'dnf install ./build-rpm/RPMS/noarch/emporium-polkit-keep-*.noarch.rpm'
 ```
 
 polkit then remembers the password for one hour instead of 5 minutes, for
@@ -213,10 +220,12 @@ Developed with AI assistance (Claude Code), following the rules of
 
 ## License
 
-Emporium is free software. Like KDE Discover, it is made of files under the
-GNU General Public License (version 2 or 3) and the GNU Lesser General Public
-License; each file says which one, and the texts are in
-[`LICENSES/`](LICENSES/). See [`COPYING`](COPYING).
+Emporium is free software. The program as it is built, and its package,
+are under the GNU General Public License, version 3 only (`GPL-3.0-only`).
+Like KDE Discover, it is made of files under the GNU General Public License
+(version 2 or 3) and the GNU Lesser General Public License; each file says
+which one, and the texts are in [`LICENSES/`](LICENSES/). See
+[`COPYING`](COPYING).
 
 © 2026 VertOurs for Emporium; © 2010-2025 the authors of KDE Discover
 for the code it is based on.

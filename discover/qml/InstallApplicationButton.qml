@@ -13,6 +13,9 @@ ConditionalLoader {
     property bool availableFromOnlySingleSource: false
     property bool flat: false
     property bool buttonActiveFocusOnTab: false
+    // Emporium (lot 16): where Shift+Tab goes from the button; null leaves the usual order.
+    // A row of a list gives itself, so that Shift+Tab goes back to the row (V1-UI-01).
+    property Item buttonBacktabTarget: null
     property var installOrRemoveButtonDisplayStyle: QQC2.AbstractButton.TextBesideIcon
 
     readonly property alias isActive: listener.isActive
@@ -100,6 +103,7 @@ ConditionalLoader {
             // loader is a focus scope: see "focus" on the other button)
             activeFocusOnTab: root.buttonActiveFocusOnTab
             focus: true
+            KeyNavigation.backtab: root.buttonBacktabTarget
 
             flat: root.flat
             display: QQC2.AbstractButton.IconOnly
@@ -122,6 +126,7 @@ ConditionalLoader {
         // when the loader has it, so that the focus stays here when the
         // button is replaced by the progress and Cancel, and back
         focus: true
+        KeyNavigation.backtab: root.buttonBacktabTarget
         objectName: "installOrRemoveButton"
 
         display: root.installOrRemoveButtonDisplayStyle

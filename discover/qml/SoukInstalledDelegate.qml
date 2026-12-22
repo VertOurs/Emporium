@@ -1,8 +1,14 @@
 /*
+ *   SPDX-FileCopyrightText: 2012 Aleix Pol Gonzalez <aleixpol@blue-systems.com>
+ *   SPDX-FileCopyrightText: 2018-2021 Nate Graham <nate@kde.org>
+ *   SPDX-FileCopyrightText: 2023 ivan tkachenko <me@ratijas.tk>
  *   SPDX-FileCopyrightText: 2026 VertOurs
  *
  *   SPDX-License-Identifier: LGPL-2.0-or-later
  */
+
+// Some of its lines come from discover/qml/ApplicationDelegate.qml of KDE
+// Discover, tag v6.5.6, whose licence and copyright lines are the ones above.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -90,12 +96,19 @@ T.ItemDelegate {
                 spacing: Kirigami.Units.largeSpacing
 
                 Kirigami.Heading {
-                    // As wide as its text, so that the badge follows the name;
-                    // cut only when the two do not fit
-                    Layout.preferredWidth: Math.min(implicitWidth, nameRow.width - badge.width - nameRow.spacing)
+                    // As wide as its text, so that the badge follows the name; cut only when
+                    // the two do not fit (the empty item after the badge takes what is left).
+                    // Lot 16 (V1 audit, V1-UI-12): the width of the name no longer depends on
+                    // the width of its own row: a long name kept its full width and pushed the
+                    // Remove button out of the row and of a narrow window. Rounded up: a layout
+                    // gives whole pixels, and a text one fraction of a pixel short is cut.
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: Math.ceil(implicitWidth)
                     level: 3
                     type: Kirigami.Heading.Type.Primary
+                    // From a catalogue: shown as it is written (SoukText.qml)
                     text: root.application.name
+                    textFormat: Text.PlainText
                     elide: Text.ElideRight
                     maximumLineCount: 1
                 }
@@ -107,6 +120,7 @@ T.ItemDelegate {
 
                 Item {
                     Layout.fillWidth: true
+                    Layout.preferredWidth: 0
                 }
             }
 
@@ -114,6 +128,7 @@ T.ItemDelegate {
                 Layout.fillWidth: true
                 // Version, then size, e.g. "25.08.3 · 12.4 MiB"
                 text: [root.application.installedVersion, root.application.sizeDescription].filter(part => part.length > 0).join(" · ")
+                textFormat: Text.PlainText
                 visible: text.length > 0
                 color: Kirigami.Theme.disabledTextColor
                 elide: Text.ElideRight
@@ -127,7 +142,14 @@ T.ItemDelegate {
             Layout.preferredHeight: Kirigami.Units.gridUnit * 2.2
 
             application: root.application
-            buttonActiveFocusOnTab: true
+            // Lot 16 (V1 audit, V1-UI-01): only the button of the current row is a Tab stop.
+            // When every button was one, Tab left the row the arrows had chosen for the first
+            // button of the focus chain, the one of another row, and Space removed that other
+            // application. Discover has no Tab stop here at all (buttonActiveFocusOnTab is
+            // false by default).
+            buttonActiveFocusOnTab: root.ListView.isCurrentItem
+            // And Shift+Tab goes back from the button to its row, where the arrows work
+            buttonBacktabTarget: root
         }
     }
 }

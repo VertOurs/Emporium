@@ -14,6 +14,7 @@
 #include "LimitedRowCountProxyModel.h"
 #include "OdrsAppsModel.h"
 #include "UnityLauncher.h"
+#include "UpdatesCheckWatch.h" // Emporium (lot 16)
 #include <Transaction/TransactionModel.h>
 
 // Qt includes
@@ -103,6 +104,7 @@ DiscoverObject::DiscoverObject(const QVariantMap &initialProperties)
     m_engine->setNetworkAccessManagerFactory(m_networkAccessManagerFactory.get());
 
     new RefreshNotifier(this);
+    new UpdatesCheckWatch(this, [this] { Q_EMIT updatesCheckFailedChanged(); }); // Emporium (lot 16), see UpdatesCheckWatch.h
 
     const auto uriApp = "org.kde.discover.app";
 
@@ -666,6 +668,22 @@ void DiscoverObject::copyTextToClipboard(const QString text)
 QString DiscoverObject::installedDesktopComment(const QStringList &desktopIds) const
 {
     return InstalledDesktopComment::forApplication(desktopIds, QLocale().name());
+}
+
+// Emporium (lot 16): the names of the backends that are loaded ("packagekit-backend"…). Discover.SourcesModel only
+// knows a backend once it lists a source: the Sources page asks here which ones it still waits for.
+QStringList DiscoverObject::backendNames() const
+{
+    return kTransform<QStringList>(ResourcesModel::global()->backends(), [](AbstractResourcesBackend *backend) {
+        return backend->name();
+    });
+}
+
+// Emporium (lot 16): whether a backend says that its last check for updates could not be made (without network, for
+// instance), see UpdatesCheckWatch.h. The Updates page reads it.
+bool DiscoverObject::updatesCheckFailed() const
+{
+    return UpdatesCheckWatch::failed();
 }
 
 QUrl DiscoverObject::searchUrl(const QString searchText)

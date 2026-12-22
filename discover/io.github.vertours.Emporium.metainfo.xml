@@ -11,7 +11,7 @@ come from org.kde.discover.appdata.xml. Do not edit by hand.
   <id>io.github.vertours.Emporium</id>
   <launchable type="desktop-id">io.github.vertours.Emporium.desktop</launchable>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>GPL-2.0-only OR GPL-3.0-only</project_license>
+  <project_license>GPL-3.0-only</project_license>
   <name>Emporium</name>
   <summary>Install and remove apps and add-ons</summary>
   <summary xml:lang="ar">ثبت وأزل الحزم والملحقات</summary>

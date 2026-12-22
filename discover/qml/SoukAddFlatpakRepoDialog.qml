@@ -1,8 +1,12 @@
 /*
+ *   SPDX-FileCopyrightText: 2014 Aleix Pol Gonzalez <aleixpol@blue-systems.com>
  *   SPDX-FileCopyrightText: 2026 VertOurs
  *
  *   SPDX-License-Identifier: LGPL-2.0-or-later
  */
+
+// A few of its lines come from discover/qml/AddSourceDialog.qml of KDE
+// Discover, tag v6.5.6, whose licence and copyright line are the ones above.
 
 pragma ComponentBehavior: Bound
 

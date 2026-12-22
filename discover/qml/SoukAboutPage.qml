@@ -1,8 +1,15 @@
 /*
+ *   SPDX-FileCopyrightText: 2018 Aleix Pol Gonzalez <aleixpol@blue-systems.com>
+ *   SPDX-FileCopyrightText: 2021 Carl Schwan <carl@carlschwan.eu>
  *   SPDX-FileCopyrightText: 2026 VertOurs
  *
  *   SPDX-License-Identifier: LGPL-2.0-or-later
  */
+
+// Adapted from src/formcard/AboutPage.qml of Kirigami Addons 1.11.0 (the
+// version of Mageia 10, kirigami-addons-1.11.0-1.mga10), whose licence and
+// copyright lines are the ones above: the structure of the page, its
+// delegates and its strings come from that file.
 
 pragma ComponentBehavior: Bound
 
@@ -17,8 +24,8 @@ import org.kde.kirigamiaddons.formcard as FormCard
  * The About page of Emporium. It replaces AboutPage.qml, which shows the page
  * of Kirigami Addons (FormCard.AboutPage): that one always lists the libraries
  * in use and downloads avatars of the contributors, with no way to turn
- * either off. This page shows the same KAboutData (set in main.cpp) with the
- * same components, without those two parts.
+ * either off. This page is that page without those two parts: it shows the
+ * same KAboutData (set in main.cpp) with the same components.
  *
  * The strings are those of Kirigami Addons, requested from its catalogue so
  * that they stay translated.
@@ -29,13 +36,18 @@ FormCard.FormCardPage {
     readonly property bool isHome: true
     readonly property var aboutData: Core.AboutData
 
-    title: i18nd("kirigami-addons6", "About %1", aboutData.displayName)
+    // Lot 16 (V1 audit, V1-UI-11): a string of Emporium. The one of Kirigami Addons gives "À
+    // propos de Emporium" in French; French wants "À propos d'Emporium".
+    title: i18ndc("emporium", "@title:window %1 is the name of the program, Emporium", "About %1", aboutData.displayName)
 
     FormCard.FormCard {
         Layout.topMargin: Kirigami.Units.largeSpacing * 4
 
         FormCard.AbstractFormDelegate {
             background: null
+            // Lot 16: a text, not a button: no stop for the Tab key (it had neither a name nor
+            // a role for a screen reader)
+            focusPolicy: Qt.NoFocus
             contentItem: RowLayout {
                 spacing: Kirigami.Units.largeSpacing * 2
 
@@ -80,7 +92,9 @@ FormCard.FormCardPage {
         FormCard.FormDelegateSeparator {}
 
         FormCard.FormTextDelegate {
-            text: i18nd("kirigami-addons6", "Copyright")
+            // Lot 16: a string of Emporium. The French catalogue of Kirigami Addons 1.11.0
+            // translates "Copyright" as "Licence": the page had two labels "Licence".
+            text: i18ndc("emporium", "@label above the copyright lines of the program", "Copyright")
             descriptionItem.textFormat: Text.PlainText
             description: page.aboutData.copyrightStatement
         }
@@ -146,6 +160,24 @@ FormCard.FormCardPage {
     FormCard.FormCard {
         Repeater {
             model: page.aboutData.credits
+            delegate: personDelegate
+        }
+    }
+
+    // Lot 16 (V1 audit, V1-UI-11): the translators, as the page of Kirigami Addons lists them.
+    // They are those of the catalogue of Discover in the language of the session (main.cpp,
+    // setTranslator()): none in English, the French team of KDE in French.
+    FormCard.FormHeader {
+        objectName: "translatorsHeader"
+        visible: page.aboutData.translators.length > 0
+        title: i18nd("kirigami-addons6", "Translators")
+    }
+
+    FormCard.FormCard {
+        visible: page.aboutData.translators.length > 0
+
+        Repeater {
+            model: page.aboutData.translators
             delegate: personDelegate
         }
     }

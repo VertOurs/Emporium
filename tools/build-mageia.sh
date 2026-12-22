@@ -27,8 +27,12 @@ PREFIX=${EMPORIUM_PREFIX:-$BUILD_DIR/prefix}
 TOOLS=(cmake ninja gcc-c++ extra-cmake-modules gettext git-core qtdeclarative6 breeze
     desktop-file-utils appstream python3)
 
-# The BuildRequires of Mageia's own package, copied from discover.spec of
-# discover-6.5.5-4.1.mga10.src.rpm. dnf resolves these provides to packages.
+# What the CMakeLists.txt files of this tree look for (find_package(),
+# pkg_check_modules()), under the names dnf resolves to packages. The list
+# was checked against the BuildRequires of Mageia's own package of Discover
+# (discover.spec of discover-6.5.5-4.1.mga10.src.rpm), which asks for the
+# same 34 names; it is in the order of that file (declared in pull request
+# 23, "Outside code and data").
 BUILD_REQUIRES=(
     'cmake(Qt6Widgets)' 'cmake(Qt6Test)' 'cmake(Qt6Network)'
     'cmake(Qt6Concurrent)' 'cmake(Qt6DBus)' 'cmake(Qt6Quick)'
