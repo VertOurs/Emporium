@@ -1046,6 +1046,14 @@ not reproduced.
 - Not run on the bench: `tools/check.sh --sanitizers` and `--coverage`
   with the real scenarios (the CI runs them), and `--screenshots` (the
   pictures are for lot 17).
+- A mistake of this session: the correction of `remove-required.qml` (one
+  line) was pushed without `tools/check.sh` (commits `dc12f65` and
+  `a8f8ea1`): the CI failed on a note of qmllint that the reference did not
+  have for the new line ("Things that cost time"). The reference was
+  corrected and `tools/check.sh` run again before the next push:
+  `tools/check.sh` (dummy backend, bench, working tree of the commit that
+  follows `a8f8ea1`): "qmllint OK: 104 files, 1571 notes, none new", "All
+  checks passed."
 
 ### Found, not fixed (lot 16)
 
@@ -9543,6 +9551,36 @@ checks it.
   not reproduced).
 
 ## Things that cost time (do not rediscover)
+
+- Lot 16: `tools/qmllint-baseline.txt` names a note by its line of code:
+  changing one line of a script that has a note (a test script, most of
+  the time) makes the note "new", and `tools/check.sh` fails in the CI. Run
+  `tools/check.sh` again after any change of a QML file, a test script
+  included, before the push (rule 1): one push made without it cost a
+  whole run of the CI.
+- Lot 16: in the clone of the bench, `git commit` runs the hook that the
+  configuration of the build wrote (ECM, clang-format) and fails ("no
+  .clang-format file found"): a throw-away commit there needs
+  `--no-verify`. With `… || true` after it, `tools/build-rpm.sh` then
+  packaged the commit before, without a word.
+- Lot 16: `pkill -f <text>` inside `docker exec … bash -c '…'` also kills
+  that shell when its own command line holds the text: write the pattern
+  with a bracket (`pkill -f "[c]heck-rpm.sh"`).
+- Lot 16: a copy of the working tree into the bench that leaves out
+  `build-*` also leaves out `tools/build-rpm.sh` and
+  `tools/build-mageia.sh`: leave out `/build-*/` only.
+- Lot 16: `Discover.SourcesModel.sources` only lists a backend that has at
+  least one source; `Discover.ResourcesModel.isFetching` does not exist;
+  `ResourcesUpdatesModel.isFetching` never changes for a refresh of
+  PackageKit; `Discover.ResourcesModel.fetchingUpdatesProgress` stays
+  under 100 with the Flatpak backend alone ("Found, not fixed (lot 16)").
+- Lot 16: a label in a `Kirigami.Dialog` or a sheet is not under
+  `appRoot.contentItem`: look in `appRoot.overlay` too. A `TextEdit`
+  (`Kirigami.SelectableLabel`, the label of an inline message) loads the
+  images of a rich text as soon as its text is set, a `Text` once it is
+  complete.
+- Lot 16: dnf 5.4 downgrades when `dnf install` is given the file of an
+  older build of an installed package.
 
 - Lot 14: run a new scenario after the ones that come before it in
   `tools/check-real.sh`, not only alone: they share the Flatpak remotes and
