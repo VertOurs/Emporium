@@ -761,11 +761,14 @@ not reproduced.
   the list shows: true", no error message; then the refresh that is asked
   for: "ERROR: Update Issue: Failed to download metadata … Usable URL not
   found", rootcerts still listed. The log has the four decisions
-  ("RefreshOutcome: …"). On the program of `Main`: not run (the
-  script reads a property that program does not have: it would wait 15
-  minutes, then give up); what `Main` does there is the finding of review
-  3, on the same bench image: the window open at 25 s, 50 s and 130 s, and
-  "À jour".
+  ("RefreshOutcome: …"). On the program of `Main`
+  (`EMPORIUM_BUILD_DIR=…/build-base tools/check-real.sh refresh-offline`):
+  "5.4 ERROR: Update Issue: Failed to download metadata … Usable URL not
+  found" (the window, 5 s after the start, for a refresh nobody asked
+  for), then the script waits for a program that knows its check failed,
+  and gives up: "RESULT: FAIL … the scenario ended within 15 minutes
+  (stopped at stage 1)", "FAIL (938 s)"; none of the four lines of
+  `RefreshOutcome` in the log. Review 3 saw the rest on `Main`: "À jour".
 - It replaces the scenario `refresh-error` (first-launch refresh lot,
   criterion 3, "the error of the refresh of the start is shown"), which
   the owner's decision reverses for a refresh nobody asked for;
