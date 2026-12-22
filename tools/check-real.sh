@@ -16,7 +16,8 @@
 #      (written for tools/vm-acceptance.sh, in the owner's VM) as the host of
 #      that script does, a password window replaced by a polkit rule that
 #      waits for the answer of this script (see "The host of the VM
-#      scenarios" below). Not in the default run, nor in the CI.
+#      scenarios" below). Not in the run without arguments; the CI has a
+#      job for them ("vm").
 #
 # It installs and removes packages, turns repositories on and off, and adds
 # and removes Flatpak remotes: it only runs as root inside a throw-away
@@ -100,6 +101,9 @@ VM_SCENARIOS=(
     vm-flathub-scope
     vm-lot14-add-beta
     vm-lot14-source-menu
+    vm-polkit-keep
+    # Not in the VM: the same scenario, the authorisation made to look old
+    vm-group-nonfree-late
 )
 
 if [ "${1:-}" = "--list" ]; then
@@ -171,7 +175,11 @@ id "$BENCH_USER" > /dev/null 2>&1 || useradd --create-home "$BENCH_USER"
 # is the KDE platform theme: without it no icon of the theme is found
 # (docs/internal/STATE.md, lot 12, point 6).
 # createrepo_c and python3: the repositories served slowly (slow-repo.py).
-BENCH_PACKAGES=(flatpak plasma-integration polkit dbus curl procps-ng locales-fr locales-en createrepo_c python3)
+# desktop-common-data: the menu of the applications of a Mageia desktop
+# (/etc/xdg/menus/applications.menu); without it KDE knows no installed
+# application and "Launch" starts nothing (vm-lot14-buttons: "Cannot launch
+# KMines", until a scenario with Firefox had brought the package; lot 17).
+BENCH_PACKAGES=(flatpak plasma-integration polkit dbus curl procps-ng locales-fr locales-en createrepo_c python3 desktop-common-data)
 rpm -q "${BENCH_PACKAGES[@]}" > /dev/null 2>&1 || dnf install -y "${BENCH_PACKAGES[@]}" > "$BUILD_DIR/real-dnf.log" 2>&1 \
     || { tail -n 20 "$BUILD_DIR/real-dnf.log"; echo "could not install the packages of the bench" >&2; exit 1; }
 # The image ships the locales packages without their files
@@ -533,6 +541,7 @@ EOF
     cp "$URPMI_BACKUP" "$URPMI_CFG"
     rm -f "$URPMI_BACKUP"
     expect_log 'About says "Basé sur KDE Discover 6.5.6"' 'pages: About says: Basé sur KDE Discover 6.5.6'
+    expect_log 'About names the authors of Discover in French' 'pages: About copyright: © 2026 VertOurs | © 2010-2025 les auteurs de KDE Discover'
     expect_log 'the log names the medium of the installation disc that urpmi never updates' \
         'urpmi alignment: urpmi uses no online Tainted or Nonfree medium (left out: 1 medium/media of the installation disc, which urpmi never updates: Nonfree Release (Installer))'
 }
@@ -1404,14 +1413,19 @@ scenario_group-refused() {
 #     checks polkit makes of the actions that imply the one denied get "no"
 #     without a window, as on a real session;
 #   - the checks of the host are made here (kmines-running, flathub-system,
-#     rootcerts-up-to-date).
+#     rootcerts-up-to-date); polkit-keep-one-hour and polkit-keep-off are
+#     answered "none": a rule stands for the password, there is nothing to see.
 # The log is written by the program under test: only the lines of the
 # protocol are read, with fixed verbs and checked names; nothing in them is run.
 
 VM_ACK=$ROOT/build-vm-acceptance/ack
 WINDOW_DIR=/run/emporium-bench
 VM_READY=0
-VM_PROTOCOL='^qml: vm: (SHOT|PASSWORD|HOST|WINDOWS|RESULT): (.{1,2000})$'
+VM_PROTOCOL='^qml: vm: (SHOT|PASSWORD|HOST|WINDOWS|LATE-PASSWORD|RESULT): (.{1,2000})$'
+# Set by a scenario for its own run: a function called with the name of each
+# picture before it is answered, and one called with each line of the log
+VM_ON_SHOT=
+VM_ON_LINE=
 
 vm_bench_setup() {
     [ "$VM_READY" = 0 ] || return 0
@@ -1483,6 +1497,20 @@ RULES
     VM_READY=1
 }
 
+# A window that no request waits for: right, and answered "yes", when the
+# scenario said "LATE-PASSWORD: N" and N seconds went by since the last
+# password, as late_window of tools/vm-acceptance.sh; else it is left to the
+# helper, and counted as one too many
+vm_late_window() {
+    [ -n "$VM_LATE" ] && [ -n "$VM_TYPED_AT" ] && [ "$(vm_windows)" -gt "$VM_SEEN" ] || return 0
+    [ $((SECONDS - VM_TYPED_AT)) -ge "$VM_LATE" ] || return 0
+    VM_SEEN=$((VM_SEEN + 1))
+    VM_HANDLED=$((VM_HANDLED + 1))
+    echo yes > "$WINDOW_DIR/answer-$VM_SEEN"
+    echo "    window $VM_SEEN opened $((SECONDS - VM_TYPED_AT)) s after the last password (kept $VM_LATE s): typed again, one window more expected"
+    VM_TYPED_AT=$SECONDS
+    VM_MAX=$((VM_MAX + 1))
+}
 # The answer to request NUMBER: one word in the file the scenario reads
 vm_ack() {
     printf '%s\n' "$2" > "$VM_ACK/.$1"
@@ -1504,6 +1532,7 @@ vm_wait_window() {
 }
 vm_line() {
     local line=$1 verb argument
+    [ -z "$VM_ON_LINE" ] || "$VM_ON_LINE" "$line"
     [[ $line =~ $VM_PROTOCOL ]] || return 0
     verb=${BASH_REMATCH[1]}
     argument=${BASH_REMATCH[2]}
@@ -1518,6 +1547,7 @@ vm_line() {
             # "<name> sheet": an error window of Emporium is open (VmHost.qml)
             if [[ $argument =~ ^[a-z0-9-]{1,40}( sheet)?$ ]]; then
                 echo "    picture asked: $argument (no screen on the bench)"
+                [ -z "$VM_ON_SHOT" ] || "$VM_ON_SHOT" "$argument"
                 vm_ack "$VM_REQUESTS" ok
             else
                 bad "a picture with a name that is not allowed was asked for"
@@ -1536,6 +1566,7 @@ vm_line() {
                     fi
                     VM_HANDLED=$((VM_HANDLED + 1))
                     if [ "$argument" = type ]; then
+                        VM_TYPED_AT=$SECONDS
                         echo yes > "$WINDOW_DIR/answer-$VM_SEEN"
                         vm_ack "$VM_REQUESTS" typed
                     else
@@ -1563,6 +1594,10 @@ vm_line() {
                 rootcerts-up-to-date)
                     if dnf5 check-upgrade rootcerts > /dev/null 2>&1; then vm_ack "$VM_REQUESTS" yes; else vm_ack "$VM_REQUESTS" no; fi
                     ;;
+                polkit-keep-one-hour | polkit-keep-off)
+                    echo "    $argument: not seen on the bench, a polkit rule stands for the password"
+                    vm_ack "$VM_REQUESTS" none
+                    ;;
                 *) bad "unknown host check: $argument"; vm_ack "$VM_REQUESTS" none ;;
             esac
             ;;
@@ -1571,6 +1606,9 @@ vm_line() {
                 VM_MIN=${BASH_REMATCH[1]}
                 VM_MAX=${BASH_REMATCH[2]}
             fi
+            ;;
+        LATE-PASSWORD)
+            if [[ $argument =~ ^[1-9][0-9]{0,3}$ ]]; then VM_LATE=$argument; fi
             ;;
     esac
 }
@@ -1598,7 +1636,7 @@ run_vm_script() {
     : > "$WINDOW_DIR/windows.log"
     rm -f "$WINDOW_DIR"/answer-* "$WINDOW_DIR/kept" "$WINDOW_DIR/denied"
     chmod 666 "$WINDOW_DIR/windows.log"
-    VM_REQUESTS=0 VM_SEEN=0 VM_HANDLED=0 VM_MIN='' VM_MAX=''
+    VM_REQUESTS=0 VM_SEEN=0 VM_HANDLED=0 VM_MIN='' VM_MAX='' VM_LATE='' VM_TYPED_AT=''
     as_user touch "$LAST_LOG"
     as_user env QML_XHR_ALLOW_FILE_READ=1 timeout "${SCRIPT_TIMEOUT:-1800}" dbus-run-session -- bash -c "$SESSION_SHELL" "$LAST_LOG" \
         "$PREFIX/bin/emporium" --test "$ROOT/tools/tests/vm/$name.qml" --backends packagekit-backend,flatpak-backend > "$LAST_LOG.session" 2>&1 &
@@ -1612,6 +1650,7 @@ run_vm_script() {
                 vm_line "$line"
             done
         fi
+        vm_late_window
         kill -0 "$pid" 2> /dev/null || break
         sleep 0.5
     done
@@ -1677,10 +1716,58 @@ scenario_vm-password-cancel() {
 scenario_vm-group-nonfree() {
     run_vm_script group-nonfree
 }
+# The answer of polkit 300 s old when the second click comes, without waiting:
+# between the two clicks (the switch is on, SwitchWatch.qml waits 3 s), the
+# answers kept by the helper are dropped and the password is 300 s older. The
+# second click then opens a window, which is right (lot 17, point 4).
+scenario_vm-group-nonfree-late() {
+    VM_ON_LINE=vm_age_password
+    run_vm_script group-nonfree
+    VM_ON_LINE=
+    if [ "$(vm_windows)" = 2 ]; then good "a window opened for each click"; else bad "windows for the two clicks, 300 s apart: $(vm_windows), expected 2"; fi
+}
+vm_age_password() {
+    if [[ $1 =~ ^qml:\ vm:\ [0-9.]+\ switch\ ON,\ idle ]] && [ -s "$WINDOW_DIR/kept" ]; then
+        rm -f "$WINDOW_DIR/kept"
+        VM_TYPED_AT=$((VM_TYPED_AT - 300))
+        echo "    the password is made 300 s older: polkit would ask again"
+    fi
+}
+# The refresh Emporium does at its start lasts 30 s (a repository served
+# slowly) and ends while the first picture is taken, with a new file in the
+# AppStream catalog: Emporium loads its catalog and makes its lists again, as
+# in the VM on 22 Dec., where packagekitd took 26 s to start (lot 17, point
+# 5). The buttons of the Installed page are destroyed and made again.
+VM_BENCH_CATALOG=/var/cache/swcatalog/xml/emporium-bench.xml
+vm_rebuild_lists() {
+    [ "$1" = installed-maximized ] || return 0
+    if grep -a -q -F 'packagekitd: the refresh of the lists is over' "$LAST_LOG"; then
+        bad "the refresh of the start was over before the picture: nothing makes the lists again"
+        return 0
+    fi
+    printf '<?xml version="1.0" encoding="UTF-8"?>\n<components version="1.0" origin="emporium-bench"/>\n' > "$VM_BENCH_CATALOG"
+    for _ in $(seq 1 180); do
+        if grep -a -q -F 'The AppStream catalog of the system or of a Flatpak remote changed' "$LAST_LOG"; then
+            # The lists are made again once the catalog is loaded
+            sleep 3
+            good "the lists were made again while the picture was taken"
+            return 0
+        fi
+        sleep 0.5
+    done
+    bad "the lists were not made again while the picture was taken"
+}
 scenario_vm-maximized-remove() {
     rpm_installed kmines
     flathub_state none
+    slow_repo_on
+    forced_refresh none
+    slow_repo_mode slow 30
+    VM_ON_SHOT=vm_rebuild_lists
     run_vm_script maximized-remove
+    VM_ON_SHOT=
+    rm -f "$VM_BENCH_CATALOG"
+    slow_repo_off
     expect_not "rpm says kmines is not installed" rpm -q kmines
 }
 scenario_vm-lot14-buttons() {
@@ -1712,6 +1799,15 @@ scenario_vm-lot14-source-menu() {
     run_vm_script lot14-source-menu
     user_flatpak remote-delete --force flathub-beta || true
     flathub_state none
+}
+scenario_vm-polkit-keep() {
+    rpm_absent kmines
+    rpm_absent klines
+    flathub_state none
+    run_vm_script polkit-keep
+    expect "rpm says kmines is installed" rpm -q kmines
+    expect "rpm says klines is installed" rpm -q klines
+    rpm_absent klines
 }
 
 # --- Run ------------------------------------------------------------------------

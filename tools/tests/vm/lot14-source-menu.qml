@@ -111,7 +111,9 @@ VmScenario {
                     button.clicked();
                 }
                 root.shot(wanted.picture, () => {
-                    const menu = button ? root.menuOf(button) : null;
+                    // The button again: the picture took a moment (VmScenario.qml)
+                    const shown = root.sourceButton();
+                    const menu = shown ? root.menuOf(shown) : null;
                     menu?.close();
                     root.current++;
                     root.next();

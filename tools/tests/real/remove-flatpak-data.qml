@@ -32,8 +32,15 @@ Item {
 
     readonly property string application: "appstream://org.kde.kcolorchooser"
     readonly property Item page: appRoot?.pageStack.currentItem ?? null
+    // Looked up again at each tick, never kept (lot 17, point 5)
     property Item control: null
     property Item message: null
+    function currentControl(): Item {
+        return root.findItem(root.page, item => item.cancelAction !== undefined && item.listener !== undefined && item.application);
+    }
+    function currentMessage(): Item {
+        return root.findItem(root.page, item => root.typeName(item) === "FlatpakRemoveData" && item.visible);
+    }
     property int stage: 0
     property int waited: 0
     property bool atWork: false
@@ -88,6 +95,13 @@ Item {
                 root.giveUp("the removal and the message took less than 3 minutes (stopped at stage " + root.stage + ")");
                 return;
             }
+            if (root.stage > 0) {
+                root.control = root.currentControl();
+                root.message = root.currentMessage();
+                if (!root.control) {
+                    return;
+                }
+            }
             switch (root.stage) {
             case 0: {
                 const button = root.findItem(root.page, item => item.objectName === "installOrRemoveButton");
@@ -123,7 +137,6 @@ Item {
             }
             case 2: {
                 // The message needs the answer of a query to show
-                root.message = root.findItem(root.page, item => root.typeName(item) === "FlatpakRemoveData" && item.visible);
                 if (!root.message && root.waited < 10 * 20) {
                     return;
                 }
@@ -151,13 +164,13 @@ Item {
                 return;
             }
             case 3: {
-                const gone = !root.control.application.hasData && !root.message.visible;
+                const gone = !root.control.application.hasData && !root.message;
                 if (!gone && root.waited < 10 * 10) {
                     return;
                 }
                 tick.stop();
                 verdict.check(!root.control.application.hasData, "after the button the application has no data left");
-                verdict.check(!root.message.visible, "and the message is gone");
+                verdict.check(!root.message, "and the message is gone");
                 verdict.end();
                 return;
             }

@@ -71,6 +71,15 @@ Item {
         return null;
     }
 
+    // The Install or Remove button of the page of an application (InstallApplicationButton.qml:
+    // it holds the button, or the progress and Cancel while a task runs), looked up at each use
+    // (lot 17, point 5). Never keep an item of a page across a wait: the page may be rebuilt
+    // meanwhile (PackageKit that answers late), the item is destroyed and the next line reads
+    // null (maximized-remove, 22 Dec.)
+    function installControl(): Item {
+        return scenario.findItem(scenario.page, item => item.cancelAction !== undefined && item.listener !== undefined && item.application);
+    }
+
     function countItems(item: Item, accept: var): int {
         if (!item) {
             return 0;

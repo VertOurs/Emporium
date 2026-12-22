@@ -47,7 +47,10 @@ Item {
     ]
 
     property double startedAt: Date.now()
+    // The line, looked up again at each tick (lot 17, point 5): a page made again while the
+    // script waits destroys it, and the next line would read null
     property Item row: null
+    property bool rowSeen: false
     property int done: 0
     property var errors: []
     property var countsSeen: []
@@ -204,16 +207,17 @@ Item {
         interval: 50
         repeat: true
         onTriggered: {
+            root.row = root.findItem(root.page, item => item.objectName === "group-nonfree" && item.visible);
             if (!root.row) {
-                root.row = root.findItem(root.page, item => item.objectName === "group-nonfree" && item.visible);
-                if (!root.row) {
-                    if (Date.now() - root.startedAt > 240000) {
-                        tick.stop();
-                        verdict.check(false, "the Sources page shows the switch \"Non-free software and codecs\" within 240 s");
-                        verdict.end();
-                    }
-                    return;
+                if (!root.rowSeen && Date.now() - root.startedAt > 240000) {
+                    tick.stop();
+                    verdict.check(false, "the Sources page shows the switch \"Non-free software and codecs\" within 240 s");
+                    verdict.end();
                 }
+                return;
+            }
+            if (!root.rowSeen) {
+                root.rowSeen = true;
                 root.sourcesAtStart = root.sources();
                 root.say("sources on at the start: " + root.sourcesAtStart);
                 verdict.check(root.nonfreeState() === "off" && !root.row.checked, `at the start the group is off: ${root.nonfreeState()}`);

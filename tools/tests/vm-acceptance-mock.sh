@@ -24,7 +24,9 @@
 # (updates-applet not run, KO); an error shown by Emporium (KO, the picture
 # marked); a crash found after the checks of its scenario (given back to
 # it); the colour scheme of the start that cannot be applied again (its
-# error in events.txt); the repositories of dnf left changed by a scenario
+# error in events.txt); a second window that opens once polkit no longer
+# keeps the password (typed again, OK), or before that (closed, KO); the
+# repositories of dnf left changed by a scenario
 # and put back (KO, the next scenario runs), still changed once put back (KO,
 # the run stops), or an answer of the guard that is not one line GUARD (KO);
 # a line RESULT of 2876 characters (read, its start in the report); the
@@ -223,6 +225,12 @@ case $1 in
             else
                 printf '%s\n' "0|qml: vm: WINDOWS: 1-1" "0|qml: vm: JUDGE: a point <judged> by a person" "0|qml: vm: SHOT: first"
             fi
+            if [ -n "${MOCK_LATE:-}" ]; then
+                # Two clicks, one password asked for; the second window opens MOCK_LATE seconds
+                # after the password, polkit keeps it 3 (group-nonfree, 22 Dec.)
+                printf '%s\n' "0|qml: vm: LATE-PASSWORD: 3" "1|qml: vm: PASSWORD: type" "answered|qml: vm: RESULT: PASS (1 checks)"
+                return
+            fi
             printf '%s\n' "1|qml: vm: PASSWORD: type" "2|qml: vm: HOST: kmines-running" "3|qml: vm: ok: the answers came"
             if [ "${MOCK_LEAK:-0}" = 1 ]; then printf '%s\n' "3|qml: vm: the search field says: $MOCK_PASSWORD"; fi
             if [ "${MOCK_LEAK:-0}" = word ]; then printf '%s\n' "3|qml: vm: a longer word of the log: un${MOCK_PASSWORD}ed"; fi
@@ -239,7 +247,7 @@ case $1 in
         helper() {
             local dir=$state/scenario-${2:-none}
             case $1 in
-                version) echo "emporium-vm-acceptance-guest 3" ;;
+                version) echo "emporium-vm-acceptance-guest 4" ;;
                 status) printf 'sudo: yes\nsession: 2 wayland active=yes\nemitted_finished: 0\n' ;;
                 build) [ "${MOCK_BUILD_FAIL:-0}" = 0 ] || { echo "ninja: build stopped"; return 1; }; echo "build: OK" ;;
                 show) echo "the log of the build" ;;
@@ -291,10 +299,15 @@ case $1 in
                         gate=${line%%|*}
                         text=${line#*|}
                         total=$((total + 1))
+                        # The second window of MOCK_LATE: the scenario ends once a key answered it
+                        if [ "$gate" = answered ] && [ -f "$dir/ack/2" ] && [ "$(($(date +%s) - $(stat -c %Y "$dir/ack/2")))" -ge "$MOCK_LATE" ]; then
+                            windows=$((windows + 1))
+                            [ "$(wc -l < "$state/keyboard.log")" -lt 2 ] || : > "$dir/ack/answered"
+                        fi
                         if [ "$gate" = 0 ] || [ -f "$dir/ack/$gate" ]; then
                             printf '%s\n' "$text" >> "$dir/log"
                             released=$((released + 1))
-                            [[ $text != *"PASSWORD:"* ]] || windows=$((windows + 1))
+                            [[ $text != *"vm: PASSWORD:"* ]] || windows=$((windows + 1))
                             # MOCK_LOCKED=password: the screen locks while the window is open
                             if [ "${MOCK_LOCKED:-}" = password ] && [[ $text == *"PASSWORD:"* ]]; then : > "$state/locked"; fi
                             # A window that the scenario does not ask for
@@ -485,6 +498,22 @@ report=$(report_of)
 if grep -q 'scancode 01 81' "$CASE_DIR/state/keyboard.log"; then pass "it was closed with Escape"; else fail "Escape was not pressed: $(tr '\n' ' ' < "$CASE_DIR/state/keyboard.log")"; fi
 if grep -q -E 'a password window (that the scenario did not ask for|was still open when Emporium ended)' "$report"; then pass "the report says so"; else fail "the report does not say so"; fi
 if grep -q 'id="pages-light">pages-light : KO' "$report"; then pass "the scenario is KO"; else fail "the scenario is not KO"; fi
+
+echo "==> A second window, once polkit no longer keeps the password (LATE-PASSWORD)"
+run late MOCK_LATE=5 EMPORIUM_VM_UNEXPECTED_WAIT=1 -- group-nonfree
+common
+report=$(report_of)
+if [ "$RC" = 0 ]; then pass "exit code 0"; else fail "exit code $RC"; tail -n 20 "$CASE_DIR/output.txt"; fi
+if [ "$(tr '\n' ' ' < "$CASE_DIR/state/keyboard.log")" = "typed typed " ]; then pass "the password was typed in both windows, no Escape"; else fail "keyboard: $(tr '\n' ' ' < "$CASE_DIR/state/keyboard.log")"; fi
+if grep -q '2 ouverte(s) (attendu : 1-2)' "$report"; then pass "the report expects one window more"; else fail "the report does not expect one window more: $(grep -o '[0-9]* ouverte(s)[^,]*' "$report" | head -n 1)"; fi
+if grep -q -E 'ok: window 2 opened [0-9]+ s after the last password typed; polkit keeps it 3 s' "$report"; then pass "the report says why the second window is right"; else fail "the report does not say why the second window is right"; fi
+
+echo "==> A second window too early: polkit still keeps the password"
+run early MOCK_LATE=0 EMPORIUM_VM_UNEXPECTED_WAIT=5 -- group-nonfree
+common
+report=$(report_of)
+if [ "$(tr '\n' ' ' < "$CASE_DIR/state/keyboard.log")" = "typed scancode 01 81 " ]; then pass "the password was typed once, the second window closed with Escape, although it stayed open past the 3 s"; else fail "keyboard: $(tr '\n' ' ' < "$CASE_DIR/state/keyboard.log")"; fi
+if grep -q 'id="group-nonfree">group-nonfree : KO' "$report"; then pass "the scenario is KO"; else fail "the scenario is not KO"; fi
 
 echo "==> A short password (3 letters) inside a word of a log, then alone"
 (umask 077; printf '%s\n' kfj > "$WORK/password-short")

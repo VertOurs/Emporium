@@ -23,7 +23,6 @@ import org.kde.discover as Discover
 VmScenario {
     id: root
 
-    property Item control
     property var kmines: null
 
     // The row of KMines in the model of the Installed page
@@ -38,7 +37,10 @@ VmScenario {
         return -1;
     }
 
-    // The Remove button of KMines on the page: its row is brought into view first
+    // The Remove button of KMines on the page: its row is brought into view first. Looked up
+    // right before each use, never kept (lot 17, point 5): on 22 Dec. PackageKit took 26 s to
+    // start, the list was made again while the picture was taken, the button kept from before
+    // was gone and the scenario stopped on "Cannot read property 'action' of null"
     function kminesControl(): Item {
         const row = root.kminesRow();
         if (row < 0) {
@@ -58,18 +60,29 @@ VmScenario {
             root.end();
             return;
         }
-        root.kmines = root.control.application;
-        root.check(root.kmines.isInstalled, "KMines is installed at the start");
+        root.check(root.kminesControl().application.isInstalled, "KMines is installed at the start");
         root.shot("installed-maximized", () => {
-            root.say(`pressing "${root.control.action.text}" on the row of ${root.kmines.name}`);
-            root.control.click();
-            root.password("type", word => root.check(word === "typed", `the removal opened a password window and the password was typed: ${word}`));
-            root.waitFor(() => !root.kmines.isInstalled && !root.control?.isActive, 600, "KMines is removed", removed => {
-                root.check(removed, "KMines is removed, by what the backend says");
-                root.waitFor(() => false, 3, "a moment for the window to change, if it does", () => {
-                    root.check(root.appRoot.visibility === Window.Maximized, `the window stays maximised after the removal (D4): visibility ${root.appRoot.visibility}`);
-                    root.shot("removed-maximized", () => root.unmaximize());
-                });
+            root.waitFor(() => root.kminesControl() !== null, 120, "the Installed page still shows KMines with its button, after the picture", still => {
+                if (root.check(still, "after the picture the Installed page still lists KMines with its Remove button")) {
+                    root.press();
+                } else {
+                    root.end();
+                }
+            });
+        });
+    }
+
+    function press(): void {
+        const control = root.kminesControl();
+        root.kmines = control.application;
+        root.say(`pressing "${control.action.text}" on the row of ${root.kmines.name}`);
+        control.click();
+        root.password("type", word => root.check(word === "typed", `the removal opened a password window and the password was typed: ${word}`));
+        root.waitFor(() => !root.kmines.isInstalled && Discover.TransactionModel.count === 0, 600, "KMines is removed", removed => {
+            root.check(removed, "KMines is removed, by what the backend says");
+            root.waitFor(() => false, 3, "a moment for the window to change, if it does", () => {
+                root.check(root.appRoot.visibility === Window.Maximized, `the window stays maximised after the removal (D4): visibility ${root.appRoot.visibility}`);
+                root.shot("removed-maximized", () => root.unmaximize());
             });
         });
     }
@@ -93,10 +106,7 @@ VmScenario {
         root.waitFor(() => root.appRoot.visibility === Window.Maximized, 20, "the window is maximised", maximized => {
             root.check(maximized, `the window is maximised: visibility ${root.appRoot.visibility}`);
             root.appRoot.currentTopLevel = root.appRoot.topInstalledComp;
-            root.waitFor(() => {
-                root.control = root.typeName(root.page) === "SoukInstalledPage" ? root.kminesControl() : null;
-                return root.control !== null;
-            }, 120, "the Installed page shows KMines", ok => root.removeIt(ok));
+            root.waitFor(() => root.typeName(root.page) === "SoukInstalledPage" && root.kminesControl() !== null, 120, "the Installed page shows KMines", ok => root.removeIt(ok));
         });
     }
 }
