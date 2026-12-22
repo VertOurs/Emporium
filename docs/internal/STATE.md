@@ -517,10 +517,8 @@ the audit.
   in `tools/tests/real/`, `CancelTask.qml`, `SwitchWatch.qml`,
   `RefreshPages.qml`, `group-refused.qml`, `remove-required.qml`,
   `remove-flatpak-data.qml`. None of them had failed for that reason. They
-  still pass, in the
-  full run of `tools/check-real.sh` (its 37 scenarios, in two halves in two
-  containers, 22 Dec.): 34 passed, 0 failed; `group-slow`, `group-long-change`
-  and `group-refused` were still running at this commit.
+  still pass, in the full run of `tools/check-real.sh` (its 37 scenarios,
+  in two halves in two containers, 22 Dec.): 37 passed, 0 failed.
 
 ### Point 6: the password kept one hour
 
@@ -631,7 +629,7 @@ No gesture by hand: the full run of the tool, then its report.
       bash tools/vm-acceptance.sh --branch claude/lot17-tests-ci --snapshot recette-base-4
 
 - Time: the second full run (19 Dec., 11 scenarios) took 31 minutes, the first
-  46;  `polkit-keep` adds about 10 (it waits 310 s on purpose, and installs two
+  46; `polkit-keep` adds about 10 (it waits 310 s on purpose, and installs two
   packages). Expect 45 minutes to 1 hour; not measured.
 
 | Line of the report | Expected |
