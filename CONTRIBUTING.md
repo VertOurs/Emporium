@@ -113,7 +113,18 @@ tools/check-rpm.sh   # builds them, then installs, starts and removes them
 ```
 
 `tools/build-rpm.sh` makes the packages from `HEAD` (`git archive`): commit
-first. `tools/check-rpm.sh` installs `emporium` with dnf next to the package
+first. Their release says which commit that is: `1` when `HEAD` is the tag
+`emporium-v<version>`, otherwise `0.<date of the commit, UTC>.git<short
+sha>`, which is always below `1` and grows from one commit to the next. So
+`dnf install <file>` of a newer build replaces an older one, and the build
+of the tag replaces them all. To go back to an older build: `dnf downgrade
+<file>` (measured with dnf 5.4 of Mageia 10: `dnf install <file>` of an
+older build also goes back to it, as a downgrade); to install the same
+build again: `dnf reinstall <file>`. The
+script deletes the `BUILD`, `BUILDROOT`, `RPMS` and `SOURCES` of the
+directory it works in (`build-rpm/`, or `EMPORIUM_RPM_DIR`), and therefore
+refuses a directory that is not empty and that it did not make: never point
+it at `~/rpmbuild`. `tools/check-rpm.sh` installs `emporium` with dnf next to the package
 `discover` of Mageia and checks that nothing of Discover changed (`rpm -V
 discover`, its links, its plugins), that the installed program finds its own
 parts and shows Explore in French, that the optional package

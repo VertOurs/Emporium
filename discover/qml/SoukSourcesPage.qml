@@ -1,8 +1,16 @@
 /*
+ *   SPDX-FileCopyrightText: 2012-2025 Aleix Pol Gonzalez, Nate Graham, ivan tkachenko, Carl Schwan and the other authors of SourcesPage.qml (git log of KDE Discover)
  *   SPDX-FileCopyrightText: 2026 VertOurs
  *
- *   SPDX-License-Identifier: LGPL-2.0-or-later
+ *   SPDX-License-Identifier: GPL-2.0-or-later
  */
+
+// Some of its lines come from discover/qml/SourcesPage.qml of KDE Discover,
+// tag v6.5.6: the sheet that asks before a source is changed
+// (sourceProceedDialog), the messages and the actions of the backends.
+// SourcesPage.qml has no licence header upstream: the licence above is the
+// project licence that org.kde.discover.appdata.xml declares (GPL-2.0+), as
+// for SoukWindow.qml.
 
 pragma ComponentBehavior: Bound
 
@@ -147,6 +155,43 @@ FormCard.FormCardPage {
             }
         }
         return count;
+    }
+
+    // Lot 16 (V1 audit, V1-UI-04): the repositories of the distribution come from PackageKit,
+    // later than the rest (packagekitd may be busy for minutes at a first start): until its
+    // first repository is listed, the page says "loading" under the card of Flatpak instead of
+    // ending there. Not for ever: a system without any repository would turn without end.
+    property list<string> lateBackends: ["packagekit-backend"]
+    property bool repositoriesPatience: true
+    Timer {
+        // The longest wait of Emporium for packagekitd (PackageKitBusyPolicy.h)
+        interval: 15 * 60 * 1000
+        running: true
+        onTriggered: page.repositoriesPatience = false
+    }
+    readonly property bool repositoriesLoading: {
+        revision;
+        if (generalTab || !repositoriesPatience) {
+            return false;
+        }
+        // Discover.SourcesModel only knows a backend once it lists a source: the backends that
+        // are loaded are asked from the program (DiscoverObject::backendNames())
+        const loaded = app.backendNames();
+        for (const name of lateBackends) {
+            if (loaded.indexOf(name) < 0) {
+                continue;
+            }
+            let listed = 0;
+            for (let row = 0; row < registry.count; row++) {
+                if (registry.objectAt(row)?.sourcesBackend?.resourcesBackend?.name === name) {
+                    listed++;
+                }
+            }
+            if (listed === 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // The cards of the groups: [{ id, title, groupIds }], only the groups that
@@ -823,6 +868,32 @@ FormCard.FormCardPage {
                     }
                 }
             }
+        }
+    }
+
+    // Lot 16: the sign of loading, where the cards of the repositories will come
+    RowLayout {
+        objectName: "repositoriesLoading"
+
+        Layout.alignment: Qt.AlignHCenter
+        Layout.topMargin: Kirigami.Units.gridUnit
+        visible: page.repositoriesLoading
+        spacing: Kirigami.Units.largeSpacing
+
+        Accessible.role: Accessible.StaticText
+        Accessible.name: repositoriesLoadingLabel.text
+
+        QQC2.BusyIndicator {
+            implicitWidth: Kirigami.Units.iconSizes.medium
+            implicitHeight: Kirigami.Units.iconSizes.medium
+            running: page.repositoriesLoading
+        }
+        QQC2.Label {
+            id: repositoriesLoadingLabel
+            text: i18nc("State being fetched", "Loading…")
+            textFormat: Text.PlainText
+            color: Kirigami.Theme.disabledTextColor
+            Accessible.ignored: true
         }
     }
 

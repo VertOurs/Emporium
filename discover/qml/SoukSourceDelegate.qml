@@ -54,17 +54,23 @@ FormCard.FormSwitchDelegate {
     }
 
     objectName: "source-" + sourceId
-    visible: shown && mine && (model.display ?? "").length > 0
+    // Lot 16 (V1 audit, V1-UI-03): a row without an identifier is no source. While Flatpak has
+    // no repository, its backend lists one placeholder named "-" (FlatpakSourcesBackend.cpp,
+    // m_noSourcesItem): it showed as a greyed switch drawn "on" under the switch of Flathub.
+    visible: shown && mine && sourceId.length > 0 && (model.display ?? "").length > 0
         && !(hideGrouped && SoukSourceLabels.groupOf(sourceId) !== null)
         && hiddenIds.indexOf(sourceId) < 0
         && (text + " " + sourceId + " " + plainDescription).toLowerCase().indexOf(filter.toLowerCase()) >= 0
     enabled: model.enabled && (Discover.SourcesModel.flags(modelIndex) & Qt.ItemIsUserCheckable)
 
-    text: (described?.name ?? "") || model.display
+    // The name and the description of a source that SoukSourceLabels does not know come from
+    // the source itself (the title of a Flatpak repository, written by whoever publishes it),
+    // and this delegate does not let the format of its labels be set: SoukText.qml
+    text: SoukText.inAutoText((described?.name ?? "") || (model.display ?? ""))
     // The technical name in small letters, for whoever knows it under that name
     description: advanced && text !== sourceId
         ? (plainDescription.length > 0 ? escaped(plainDescription) + "<br>" : "") + "<font size=\"2\">" + escaped(sourceId) + "</font>"
-        : plainDescription
+        : SoukText.inAutoText(plainDescription)
     Accessible.description: plainDescription + (advanced ? " " + sourceId : "")
     // The model is the truth. No binding on "checked": FormSwitchDelegate assigns it when its
     // switch moves, which removes a binding, and the switch then no longer follows a change
@@ -96,7 +102,7 @@ FormCard.FormSwitchDelegate {
             display: QQC2.AbstractButton.IconOnly
             onClicked: {
                 if (!delegate.backend.moveSource(delegate.sourceId, -1)) {
-                    applicationWindow().showPassiveNotification(i18n("Failed to increase '%1' preference", delegate.model.display))
+                    applicationWindow().showPassiveNotification(i18n("Failed to increase '%1' preference", SoukText.inAutoText(delegate.model.display ?? "")))
                 }
             }
             QQC2.ToolTip.text: text
@@ -111,7 +117,7 @@ FormCard.FormSwitchDelegate {
             display: QQC2.AbstractButton.IconOnly
             onClicked: {
                 if (!delegate.backend.moveSource(delegate.sourceId, +1)) {
-                    applicationWindow().showPassiveNotification(i18n("Failed to decrease '%1' preference", delegate.model.display))
+                    applicationWindow().showPassiveNotification(i18n("Failed to decrease '%1' preference", SoukText.inAutoText(delegate.model.display ?? "")))
                 }
             }
             QQC2.ToolTip.text: text

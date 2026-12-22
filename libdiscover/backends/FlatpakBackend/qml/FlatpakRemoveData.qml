@@ -17,7 +17,8 @@ Kirigami.InlineMessage {
 
     Layout.fillWidth: true
     // Emporium (lot 12): the sentence names what the button deletes, since the button is one verb
-    text: i18ndc("emporium", "@info %1 is the name of an application", "%1 is no longer installed, but its settings and data are still on this computer.", resource.name)
+    text: i18ndc("emporium", "@info %1 is the name of an application", "%1 is no longer installed, but its settings and data are still on this computer.",
+                 resource.name.replace(/</g, "&lt;")) // Emporium (lot 16): the label guesses its format; a name never holds a tag (discover/qml/SoukText.qml)
     height: visible ? implicitHeight : 0
 
     Discover.ResourcesProxyModel {

@@ -138,9 +138,14 @@ int main(int argc, char **argv)
     KAboutData about(QStringLiteral("emporium"),
                      QStringLiteral("Emporium"),
                      QStringLiteral(EMPORIUM_VERSION), // Emporium's own version, not the one of Discover
-                     i18n("An application explorer"),
-                     KAboutLicense::GPL,
-                     QStringLiteral("© 2026 VertOurs\n© 2010-2025 KDE Discover"));
+                     // Emporium (lot 16): "A software center", as the README, the metainfo file and the launcher say
+                     i18ndc("emporium", "@info what Emporium is, on its About page and in emporium --help", "A software center"),
+                     // Emporium (lot 16): version 3 only. The program contains PowerManagementInterface.cpp
+                     // (LGPL-3.0-or-later), which cannot be combined with code under version 2 only: the
+                     // files of KDE offer version 2 or version 3, so the built program is under version 3
+                     // (COPYING). Discover says KAboutLicense::GPL, "GPL v2".
+                     KAboutLicense::GPL_V3,
+                     QStringLiteral("© 2026 VertOurs\n© 2010-2025 the KDE Discover authors"));
     about.setOrganizationDomain("vertours.github.io");
     about.setDesktopFileName(QStringLiteral("io.github.vertours.Emporium"));
     about.setHomepage(QStringLiteral("https://github.com/VertOurs/Emporium"));

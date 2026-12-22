@@ -19,6 +19,14 @@ import org.kde.kirigami as Kirigami
  * its own, the way the application page looks up the other sources of an
  * application: an application that several sources have gives one card, from
  * the preferred source, and one that no source has gives none.
+ *
+ * Lot 16 (V1 audit, V1-UI-02; the owner's decision): an entry only makes a
+ * card once a source describes it as an application, with its name and its
+ * icon. A package of the distribution that no catalogue describes (Firefox,
+ * Thunderbird, GIMP, Krita on a Mageia 10 without Flathub) made a card with
+ * its package name in lower case, a grey icon and an English summary; it now
+ * makes none, and the card comes as soon as a source has the application
+ * (Flathub added).
  */
 Grid {
     id: root
@@ -26,8 +34,11 @@ Grid {
     // appstream: URLs, in the order to show
     property list<string> selection
     property int maximumColumns: 4
-    // Number of applications found so far
+    // Number of applications shown so far
     property int found: 0
+    // Number of entries whose sources have not all answered yet (lot 16: the page says
+    // "loading" while nothing is found and some still search)
+    property int searching: 0
 
     readonly property real minimumCellWidth: Kirigami.Units.gridUnit * 16
     readonly property int fittingColumns: Math.max(1, Math.min(maximumColumns, Math.floor((width + spacing) / (minimumCellWidth + spacing))))
@@ -47,20 +58,42 @@ Grid {
             required property string modelData
 
             model: Discover.ResourcesProxyModel {
+                id: lookup
+
                 resourcesUrl: entry.modelData
             }
 
-            // The row that makes the card. Only one: the same application from another remote
-            // would be a second card. Lot 12: an application that the distribution packages
-            // without AppStream metadata (Firefox, Thunderbird, GIMP, Krita on Mageia 10, see
-            // PackageAliases.h) comes as two rows when Flathub has it too: the bare package (its
-            // package name, no icon of its own) and the application. The card showed the first
-            // row, the package (owner, 2026-12-12: no icon). It shows the application when
-            // there is one; the package alone still makes a card.
-            property int shownIndex: 0
+            // Whether its sources still search
+            readonly property bool busy: lookup.busy
+            property bool countedBusy: false
+            function countBusy(): void {
+                if (busy !== countedBusy) {
+                    countedBusy = busy;
+                    root.searching += busy ? 1 : -1;
+                }
+            }
+            onBusyChanged: countBusy()
+            Component.onCompleted: countBusy()
+
+            // The row that makes the card, -1 when none does. Only one: the same application
+            // from another remote would be a second card. Lot 12: an application that the
+            // distribution packages without AppStream metadata (Firefox, Thunderbird, GIMP,
+            // Krita on Mageia 10, see PackageAliases.h) comes as two rows when Flathub has it
+            // too: the bare package (its package name, no icon of its own) and the application.
+            // The card showed the first row, the package (owner, 2026-12-12: no icon). It shows
+            // the application; since lot 16 the package alone makes no card.
+            property int shownIndex: -1
+            // The entry is going away (the list of the selection changed, the window closes): it
+            // took itself out of the counts of the grid and counts nothing more. pickShown runs
+            // a moment after the rows change (Qt.callLater), which can be after that; when the
+            // program ends, the scope of the entry may then no longer have the grid.
+            property bool leaving: false
 
             function pickShown(): void {
-                let picked = 0;
+                if (leaving || !root) {
+                    return;
+                }
+                let picked = -1;
                 for (let row = 0; row < count; row++) {
                     const card = itemAt(row);
                     if (card && card.application && card.application.type === Discover.AbstractResource.Application) {
@@ -68,7 +101,20 @@ Grid {
                         break;
                     }
                 }
+                if ((picked >= 0) !== (shownIndex >= 0)) {
+                    root.found += picked >= 0 ? 1 : -1;
+                }
                 shownIndex = picked;
+            }
+
+            Component.onDestruction: {
+                leaving = true;
+                if (shownIndex >= 0) {
+                    root.found--;
+                }
+                if (countedBusy) {
+                    root.searching--;
+                }
             }
 
             delegate: SoukAppCard {
@@ -77,18 +123,8 @@ Grid {
                 height: visible ? implicitHeight : 0
             }
 
-            onItemAdded: (index, item) => {
-                if (index === 0) {
-                    root.found++;
-                }
-                Qt.callLater(entry.pickShown);
-            }
-            onItemRemoved: (index, item) => {
-                if (index === 0) {
-                    root.found--;
-                }
-                Qt.callLater(entry.pickShown);
-            }
+            onItemAdded: Qt.callLater(entry.pickShown)
+            onItemRemoved: Qt.callLater(entry.pickShown)
         }
     }
 }

@@ -1,13 +1,17 @@
 /*
+ *   SPDX-FileCopyrightText: 2012-2025 Aleix Pol Gonzalez, Nate Graham, ivan tkachenko, Ismael Asensio and the other authors of UpdatesPage.qml (git log of KDE Discover)
  *   SPDX-FileCopyrightText: 2026 VertOurs
  *
- *   SPDX-License-Identifier: LGPL-2.0-or-later
+ *   SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-// The Updates page of Emporium (lot 14). Derived from UpdatesPage.qml of KDE
-// Discover v6.5.6, written by the authors of Discover; that file carries no
-// copyright or licence line of its own (the QML files around it are
-// LGPL-2.0-or-later: DiscoverPage.qml, ApplicationsListPage.qml). Only the
+// UpdatesPage.qml has no licence header upstream: the licence above is the
+// project licence that org.kde.discover.appdata.xml declares (GPL-2.0+), as
+// for SoukWindow.qml.
+//
+// The Updates page of Emporium (lot 14). Derived from
+// discover/qml/UpdatesPage.qml of KDE Discover, tag v6.5.6, written by the
+// authors of Discover (652 of its 660 lines are kept). Only the
 // rows of the list change: everything else (the models, the actions, the
 // states, the error sheet, the footer) is kept line for line, so that a
 // change of UpdatesPage.qml upstream can be ported with a plain diff.
@@ -49,6 +53,11 @@ DiscoverPage {
     // For tools/tests/
     readonly property alias updateModel: updateModel
     readonly property alias updatesView: updatesView
+
+    // Emporium (lot 16, V1 audit, V1-UI-05): the last check for updates could not be made
+    // (started without network, for instance). The page then says so instead of "Up to date",
+    // and keeps the list that was known (RefreshOutcome.h, UpdatesCheckWatch.h).
+    property bool checkFailed: app.updatesCheckFailed
 
     Discover.ResourcesUpdatesModel {
         id: resourcesUpdatesModel
@@ -214,6 +223,17 @@ DiscoverPage {
             inlineMessage: Discover.ResourcesModel.inlineMessage
         }
 
+        // Emporium (lot 16): above a list of updates that could not be checked again
+        Kirigami.InlineMessage {
+            objectName: "checkFailedMessage"
+
+            Layout.fillWidth: true
+            position: Kirigami.InlineMessage.Position.Header
+            visible: page.checkFailed && page.state === "has-updates"
+            type: Kirigami.MessageType.Warning
+            text: i18ndc("emporium", "@info above the list of updates", "Could not check for updates. These are the updates that were already known.")
+        }
+
         Repeater {
             model: resourcesUpdatesModel.errorMessages
             delegate: Kirigami.InlineMessage {
@@ -366,7 +386,8 @@ DiscoverPage {
 
             icon.name: {
                 if (page.footerProgress === 0 && page.footerLabel !== "" && !page.busy) {
-                    return "update-none"
+                    // Emporium (lot 16): not the sign of "nothing to update" when nobody knows
+                    return page.state === "check-failed" ? "dialog-warning" : "update-none"
                 } else {
                     return ""
                 }
@@ -547,7 +568,10 @@ DiscoverPage {
                                 // fraction of a pixel short is cut)
                                 Layout.fillWidth: true
                                 Layout.maximumWidth: Math.ceil(implicitWidth)
+                                // Emporium (lot 16): the name and the versions come from a
+                                // catalogue; shown as they are written (SoukText.qml)
                                 text: listItem.model.display
+                                textFormat: Text.PlainText
                                 level: 3
                                 elide: Text.ElideRight
                                 maximumLineCount: 1
@@ -572,6 +596,7 @@ DiscoverPage {
                             visible: !listItem.versionsColumn
                             elide: truncated ? Text.ElideLeft : Text.ElideRight
                             text: listItem.model.resource?.upgradeText ?? ""
+                            textFormat: Text.PlainText
                             color: listItem.down ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
                             opacity: 0.75
                         }
@@ -586,6 +611,7 @@ DiscoverPage {
                         visible: listItem.versionsColumn
                         elide: truncated ? Text.ElideLeft : Text.ElideRight
                         text: listItem.model.resource?.upgradeText ?? ""
+                        textFormat: Text.PlainText
                         color: listItem.down ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
                         opacity: 0.75
                     }
@@ -645,6 +671,7 @@ DiscoverPage {
                         text: listItem.model.resource.origin.length === 0 ? listItem.model.resource.backend.displayName
                                 : i18nc("%1 is the backend that provides this app, %2 is the specific repository or address within that backend","%1 (%2)",
                                         listItem.model.resource.backend.displayName, listItem.model.resource.origin)
+                        textFormat: Text.PlainText
                         elide: Text.ElideRight
                         color: listItem.down ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
                     }
@@ -670,6 +697,7 @@ DiscoverPage {
             : resourcesUpdatesModel.isFetching           ? "fetching"
             : updateModel.hasUpdates                     ? "has-updates"
             : resourcesUpdatesModel.needsReboot          ? "reboot"
+            : page.checkFailed                           ? "check-failed"
             : secSinceUpdate < 0                         ? "unknown"
             : secSinceUpdate === 0                       ? "now-uptodate"
             : secSinceUpdate < 1000 * 60 * 60 * 24       ? "uptodate"
@@ -716,6 +744,14 @@ DiscoverPage {
                     }
                 }
             }
+        },
+        State {
+            // Emporium (lot 16): not "Up to date": nobody knows
+            name: "check-failed"
+            PropertyChanges { page.footerLabel: i18ndc("emporium", "@info the page of the updates, when the check could not be made, for instance without network", "Could not check for updates") }
+            PropertyChanges { page.actions: [refreshAction] }
+            PropertyChanges { statusLabel.explanation: "" }
+            PropertyChanges { statusLabel.progressBar.visible: false }
         },
         State {
             name: "now-uptodate"

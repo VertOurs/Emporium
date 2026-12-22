@@ -23,11 +23,15 @@ import org.kde.discover as Discover
  * Expected, and checked by the script (code 1 otherwise), with the firefox
  * RPM installed. With the Flatpak backend and Flathub added: 20 cards, none
  * with the generic icon, and Firefox, Thunderbird, GIMP and Krita shown
- * from Flathub. Without the Flatpak backend: at least 17 cards (a new
- * Mageia 10; 19 with the Nonfree and Tainted repositories on), and the one
- * of firefox has the icon "firefox" (thunderbird, gimp and krita, not
- * installed, keep the generic icon: a known limit). Lines start with
- * "selection-cards:".
+ * with the name of their application ("Firefox" from Mageia, where it is
+ * installed, the three others from Flathub). Without the Flatpak backend
+ * (lot 16, V1 audit, V1-UI-02): at least 13 cards (a new Mageia 10; more
+ * with the Nonfree and Tainted repositories on), every one an application
+ * a catalogue describes, none with the generic icon; Firefox, Thunderbird,
+ * GIMP and Krita, which Mageia packages without a description, make no
+ * card (they showed as "firefox", "thunderbird", "gimp", "krita", a package
+ * name in lower case, three of them with the generic icon). Lines start
+ * with "selection-cards:".
  */
 Item {
     id: root
@@ -66,14 +70,19 @@ Item {
         const page = root.appRoot.pageStack.currentItem;
         const cards = root.findItems(page, item => item.toString().startsWith("SoukAppCard") && item.visible);
         const generic = [];
+        const packages = [];
         const shown = {};
         const lines = [];
         for (const card of cards) {
             const resource = card.application;
             const icon = typeof resource.icon === "string" ? resource.icon : "QIcon";
-            lines.push(`${resource.name} | from ${resource.displayOrigin} | icon ${icon} | ${resource.isInstalled ? "installed" : "not installed"}`);
+            const application = resource.type === Discover.AbstractResource.Application;
+            lines.push(`${resource.name} | from ${resource.displayOrigin} | icon ${icon} | ${resource.isInstalled ? "installed" : "not installed"} | ${application ? "an application" : "a package"}`);
             if (icon === "applications-other") {
                 generic.push(resource.name);
+            }
+            if (!application) {
+                packages.push(resource.name);
             }
             shown[resource.name] = { origin: resource.displayOrigin, icon: icon };
         }
@@ -81,6 +90,7 @@ Item {
         if (root.withFlatpak()) {
             checks.push([cards.length === 20, `with Flathub the selection has 20 cards: ${cards.length}`]);
             checks.push([generic.length === 0, `no card has the generic icon: ${generic.join(", ")}`]);
+            checks.push([packages.length === 0, `every card is an application a catalogue describes: ${packages.join(", ")}`]);
             // Firefox is installed as an RPM: since lot 13 it is one application with two
             // sources, and the installed one is shown (PackageAliases.h)
             checks.push([shown["Firefox"]?.origin === "Mageia", `the card of Firefox, installed as an RPM, shows the application of Mageia: ${shown["Firefox"]?.origin}`]);
@@ -88,13 +98,14 @@ Item {
                 checks.push([shown[name]?.origin.startsWith("Flathub") ?? false, `the card of ${name} shows the application of Flathub`]);
             }
         } else {
-            // 13 applications of Mageia's catalog and the 4 packages known by their name
-            // (PackageAliases.h); Steam and HandBrake need Nonfree and Tainted, LibreOffice
-            // is not one application in Mageia's catalog
-            checks.push([cards.length >= 17, `without Flathub the selection has at least 17 cards: ${cards.length}`]);
-            checks.push([shown["firefox"]?.icon === "firefox", `the card of the installed firefox has the icon "firefox": ${shown["firefox"]?.icon}`]);
-            checks.push([generic.every(name => ["thunderbird", "gimp", "krita"].includes(name)),
-                         `only thunderbird, gimp and krita keep the generic icon: ${generic.join(", ")}`]);
+            // 13 applications of Mageia's catalog; Steam and HandBrake need Nonfree and
+            // Tainted, LibreOffice is not one application in Mageia's catalog. The 4 packages
+            // known by their name only (PackageAliases.h) make no card since lot 16.
+            checks.push([cards.length >= 13, `without Flathub the selection has at least 13 cards: ${cards.length}`]);
+            checks.push([packages.length === 0, `every card is an application a catalogue describes, none a bare package: ${packages.join(", ")}`]);
+            const bare = ["firefox", "thunderbird", "gimp", "krita"].filter(name => Object.keys(shown).some(card => card.toLowerCase() === name));
+            checks.push([bare.length === 0, `no card for firefox, thunderbird, gimp or krita, which no catalogue of Mageia describes: ${bare.join(", ")}`]);
+            checks.push([generic.length === 0, `no card has the generic icon: ${generic.join(", ")}`]);
         }
         return { lines: lines, checks: checks, good: checks.every(check => check[0]) };
     }

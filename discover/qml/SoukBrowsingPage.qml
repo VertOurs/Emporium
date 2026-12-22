@@ -51,6 +51,10 @@ DiscoverPage {
     readonly property real maximumContentWidth: Kirigami.Units.gridUnit * 64
     readonly property bool showReviews: DiscoverApp.DiscoverSettings.showReviews
     readonly property bool hasApplications: selectionGrid.found > 0 || SoukCategories.applications.length > 0
+    // Lot 16 (V1 audit, V1-UI-04): nothing of the selection is found yet and the sources still
+    // search (at a first start in the owner's VM, two to three minutes): the page says so
+    // instead of looking finished and empty
+    readonly property bool selectionLoading: featuredModel.selection.length > 0 && selectionGrid.found === 0 && selectionGrid.searching > 0
 
     // The list of the selection comes from this model (see FeaturedModel.cpp)
     DiscoverApp.FeaturedModel {
@@ -129,9 +133,38 @@ DiscoverPage {
             Layout.maximumWidth: page.maximumContentWidth
             Layout.alignment: Qt.AlignHCenter
 
-            visible: selectionGrid.found > 0
+            visible: selectionGrid.found > 0 || page.selectionLoading
             title: i18ndc("emporium", "@title:group the applications chosen by the distribution, %1 is its name", "%1 Selection", Discover.ResourcesModel.distroName)
             subtitle: i18ndc("emporium", "@info", "Well-known applications to start with.")
+        }
+
+        // In place of the selection while it loads: a sign that turns and the word of Discover
+        // for it. BrowsingPage.qml has Kirigami.LoadingPlaceholder in the middle of the page
+        // while its featured list is fetched; here the categories are already above.
+        RowLayout {
+            objectName: "selectionLoading"
+
+            Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: Kirigami.Units.largeSpacing
+            Layout.bottomMargin: Kirigami.Units.gridUnit
+            visible: page.selectionLoading
+            spacing: Kirigami.Units.largeSpacing
+
+            Accessible.role: Accessible.StaticText
+            Accessible.name: loadingLabel.text
+
+            QQC2.BusyIndicator {
+                implicitWidth: Kirigami.Units.iconSizes.medium
+                implicitHeight: Kirigami.Units.iconSizes.medium
+                running: page.selectionLoading
+            }
+            QQC2.Label {
+                id: loadingLabel
+                text: i18nc("State being fetched", "Loading…")
+                textFormat: Text.PlainText
+                color: Kirigami.Theme.disabledTextColor
+                Accessible.ignored: true
+            }
         }
 
         SoukSelection {

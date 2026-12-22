@@ -187,6 +187,9 @@ Q_SIGNALS:
      */
     void proceedRequest(const QString &title, const QString &description);
 
+    /// Emporium (lot 16): the transaction was not started, and why, in plain text (RemovalBlockers.h)
+    void refused(const QString &title, const QString &explanation);
+
     void passiveMessage(const QString &message);
 
     /**

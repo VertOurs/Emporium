@@ -33,11 +33,16 @@
 Name:           emporium
 # The same number as EMPORIUM_VERSION in EmporiumVersion.cmake (tools/check.sh compares them)
 Version:        0.11.0
-Release:        %mkrel 1
-Summary:        Application explorer for Mageia, a new interface on the engine of KDE Discover
+# 1 for a build of the tag emporium-v<version>. tools/build-rpm.sh gives any
+# other commit a release that carries its date and its short sha and stays
+# below 1 (emporium_release, see the header of that script).
+Release:        %mkrel %{?emporium_release}%{!?emporium_release:1}
+Summary:        Software center for Mageia, a new interface on the engine of KDE Discover
 Group:          Graphical desktop/KDE
-# SPDX, as COPYING says it: version 2 or version 3 of the GPL, no later one
-License:        GPL-2.0-only OR GPL-3.0-only
+# SPDX, as COPYING says it: the built program is under version 3 of the GPL
+# only (its source files offer version 2 or 3, and one file compiled in is
+# LGPL-3.0-or-later, which version 2 only does not accept)
+License:        GPL-3.0-only
 URL:            https://github.com/VertOurs/Emporium
 # Made by tools/build-rpm.sh with "git archive"
 Source0:        %{name}-%{version}.tar.gz
@@ -113,7 +118,7 @@ Requires:       kuserfeedback
 Requires:       purpose
 
 %description
-Emporium is an application explorer for Mageia 10 with Plasma 6: a new
+Emporium is a software center for Mageia 10 with Plasma 6: a new
 interface on top of the engine of KDE Discover, for the packages of Mageia
 (PackageKit with dnf5) and for Flatpak.
 

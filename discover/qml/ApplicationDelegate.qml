@@ -84,6 +84,9 @@ BasicAbstractCard {
                     level: root.compact ? 2 : 1
                     type: Kirigami.Heading.Type.Primary
                     text: root.application.name
+                    // Emporium (lot 16): the name comes from a catalogue; shown as it is written,
+                    // as the summary below already is (SoukText.qml)
+                    textFormat: Text.PlainText
                     elide: Text.ElideRight
                     maximumLineCount: 1
                     TextMetrics {

@@ -215,6 +215,24 @@ Kirigami.ApplicationWindow {
         enabled: false
         sequences: [StandardKey.Quit]
     }
+    // Lot 16 (V1 audit, V1-UI-10): the same for the key sequences the actions above give as a
+    // text ("Ctrl+Shift+,"): the page of the shortcuts showed them as they are written here,
+    // "Ctrl+Shift+," next to "Maj+Tab" in French. nativeText is in the language of the session.
+    Shortcut {
+        id: preferencesKeys
+        enabled: false
+        sequence: preferencesAction.shortcut
+    }
+    Shortcut {
+        id: shortcutsKeys
+        enabled: false
+        sequence: shortcutsAction.shortcut
+    }
+    Shortcut {
+        id: aboutKeys
+        enabled: false
+        sequence: aboutAction.shortcut
+    }
 
     // What SoukShortcutsPage.qml lists: [{ title, rows: [{ keys, what }] }]. The keys are read
     // from the actions and the Shortcut objects themselves, so that the page follows them; the
@@ -234,10 +252,12 @@ Kirigami.ApplicationWindow {
         {
             title: i18ndc("emporium", "@title:group group of keyboard shortcuts", "Window"),
             rows: [
-                { keys: refreshAction.shortcut.nativeText, what: i18n("Refresh") },
-                { keys: preferencesAction.shortcut, what: window.plainText(preferencesAction.text) },
-                { keys: shortcutsAction.shortcut, what: window.plainText(shortcutsAction.text) },
-                { keys: aboutAction.shortcut, what: window.plainText(aboutAction.text) },
+                // Lot 16 (V1-UI-10): the text of the action itself ("Refresh" is a string of
+                // libdiscover; asked from the catalogue of the program, it stayed in English)
+                { keys: refreshAction.shortcut.nativeText, what: window.plainText(refreshAction.text) },
+                { keys: preferencesKeys.nativeText, what: window.plainText(preferencesAction.text) },
+                { keys: shortcutsKeys.nativeText, what: window.plainText(shortcutsAction.text) },
+                { keys: aboutKeys.nativeText, what: window.plainText(aboutAction.text) },
                 // The action every Kirigami window has (AbstractApplicationWindow.qml): found
                 // missing here by the keyboard path that compares the page with what is declared
                 { keys: quitKeys.nativeText, what: window.plainText(window.quitAction.text) },
@@ -248,7 +268,7 @@ Kirigami.ApplicationWindow {
             rows: [
                 { keys: i18ndc("emporium", "@info name of a key", "Tab"), what: i18ndc("emporium", "@info what a key does", "Go to the next button, field or list") },
                 { keys: i18ndc("emporium", "@info names of two keys pressed together", "Shift+Tab"), what: i18ndc("emporium", "@info what a key does", "Go back to the previous one") },
-                { keys: i18ndc("emporium", "@info name of the arrow keys", "Arrows"), what: i18ndc("emporium", "@info what a key does", "Move in a list or from tile to tile") },
+                { keys: i18ndc("emporium", "@info name of the arrow keys", "Arrows"), what: i18ndc("emporium", "@info what a key does", "Move in a list or between the tiles of the Installed page") },
                 { keys: i18ndc("emporium", "@info name of a key", "Enter"), what: i18ndc("emporium", "@info what a key does", "Open what is selected") },
                 { keys: i18ndc("emporium", "@info name of a key", "Space"), what: i18ndc("emporium", "@info what a key does", "Press a button, tick a box, flip a switch") },
             ],
@@ -532,6 +552,36 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    // Lot 16 (V1 audit, V1-CPP-12): a task that was not started, and why (Transaction::refused,
+    // RemovalBlockers.h): the removal of an application that another installed package
+    // requires. Not an error of an update nor a defect to report: one sentence and a button to
+    // close it. The names in the sentence come from PackageKit and the catalogs: plain text.
+    Component {
+        id: refusedDialogComponent
+
+        Kirigami.Dialog {
+            id: refusedDialog
+
+            property string explanation
+
+            objectName: "refusedDialog"
+            padding: Kirigami.Units.largeSpacing
+            preferredWidth: Kirigami.Units.gridUnit * 22
+            standardButtons: Kirigami.Dialog.Close
+
+            QQC2.Label {
+                objectName: "refusedExplanation"
+                text: refusedDialog.explanation
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+            }
+
+            // The keyboard closes it at once: Escape, or Space on its only button
+            onOpened: standardButton(Kirigami.Dialog.Close)?.forceActiveFocus(Qt.PopupFocusReason)
+            onClosed: destroy()
+        }
+    }
+
     Kirigami.Dialog {
         id: messagesSheet
 
@@ -652,6 +702,12 @@ Kirigami.ApplicationWindow {
 
             function onPassiveMessage(message) {
                 messagesSheet.addMessage(message);
+            }
+
+            function onRefused(title, explanation) {
+                // The title holds the name of the application, from a catalogue: SoukText.qml
+                refusedDialogComponent.createObject(window, { title: SoukText.inAutoText(title), explanation }).open();
+                app.restore();
             }
 
             function onDistroErrorMessage(message, actions) {

@@ -247,6 +247,10 @@ ligne de la liste). Le projet est rendu visible à la fin de cette version.
   fusion, ou un ticket en cas de conflit.
 - Pourcentage pendant une mise à jour RPM : la recette du 17 déc. n'a vu
   que l'indicateur qui tourne, jamais "Tâches (n %)".
+- Flèches du clavier sur la page Explorer : passer d'une tuile de catégorie
+  ou d'une carte de la sélection à sa voisine, comme entre les tuiles de la
+  page Installé. En V1, Tab est le seul chemin (audit V1, V1-UI-06 ;
+  décision du propriétaire du 22 déc.).
 
 Idées du 16 déc. pour la V2 (à préciser) :
 

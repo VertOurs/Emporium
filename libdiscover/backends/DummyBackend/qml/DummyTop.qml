@@ -14,5 +14,6 @@ Kirigami.InlineMessage {
     Discover.Activatable.active: true
 
     Layout.fillWidth: true
-    text: "Message on top " + resource.name
+    // Emporium (lot 16): the label of an inline message guesses its format; a name never holds a tag (discover/qml/SoukText.qml)
+    text: "Message on top " + resource.name.replace(/</g, "&lt;")
 }

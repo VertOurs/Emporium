@@ -1,8 +1,14 @@
 /*
+ *   SPDX-FileCopyrightText: 2012-2025 Aleix Pol Gonzalez, Nate Graham, ivan tkachenko, Carl Schwan and the other authors of SourcesPage.qml (git log of KDE Discover)
  *   SPDX-FileCopyrightText: 2026 VertOurs
  *
- *   SPDX-License-Identifier: LGPL-2.0-or-later
+ *   SPDX-License-Identifier: GPL-2.0-or-later
  */
+
+// A few of its lines come from discover/qml/SourcesPage.qml of KDE Discover,
+// tag v6.5.6 (the card of a backend and its actions). SourcesPage.qml has no
+// licence header upstream: the licence above is the project licence that
+// org.kde.discover.appdata.xml declares (GPL-2.0+), as for SoukWindow.qml.
 
 pragma ComponentBehavior: Bound
 

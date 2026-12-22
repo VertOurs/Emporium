@@ -5,6 +5,7 @@
  */
 
 #include "DummyBackend.h"
+#include "DummyMarkup.h"
 #include "DummyResource.h"
 #include "DummyReviewsBackend.h"
 #include "DummySourcesBackend.h"
@@ -38,6 +39,7 @@ DummyBackend::DummyBackend(QObject *parent)
     connect(m_updater, &StandardBackendUpdater::updatesCountChanged, this, &DummyBackend::updatesCountChanged);
 
     populate(QStringLiteral("Dummy"));
+    DummyMarkup::addTo(m_resources, this); // Emporium (lot 16), keyboard tests only: see DummyMarkup.h
     if (!m_fetching)
         m_reviews->initialize();
 

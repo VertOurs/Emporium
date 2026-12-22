@@ -168,12 +168,17 @@ Item {
         repeat: true
         onTriggered: {
             root.waited++;
-            root.steady = root.expectedNow() ? root.steady + 1 : 0;
-            if (root.steady < 5 && root.waited < 120) {
+            // Read once the three lists are no longer busy (every source has answered) and
+            // have been as expected for 5 seconds, or after 5 minutes as they are. V1 audit,
+            // V1-TST-01: a list that is "steady" while a source has not answered yet is not
+            // the list to judge.
+            const busy = merged.busy || everySource.busy || installed.busy;
+            root.steady = !busy && root.expectedNow() ? root.steady + 1 : 0;
+            if (root.steady < 5 && (root.waited < 120 || (busy && root.waited < 300))) {
                 return;
             }
             stop();
-            console.log(root.tag, "lists read after", root.waited, "seconds");
+            console.log(root.tag, "lists read after", root.waited, "seconds;", busy ? "a list is still busy" : "every source has answered");
             const entries = root.list(merged, `search "${root.words}", one entry per application:`);
             const fromMageia = `${root.name} from Mageia (installed)`;
             verdict.check(entries.join("; ") === fromMageia,

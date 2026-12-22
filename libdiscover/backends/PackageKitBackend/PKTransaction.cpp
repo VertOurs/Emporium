@@ -13,6 +13,7 @@
 #include "PackageKitMessages.h"
 #include "PackageKitResource.h"
 #include "PackageKitUpdater.h"
+#include "RemovalBlockers.h"
 #include "RemovalConfirmation.h"
 #include "libdiscover_backend_packagekit_debug.h"
 #include "utils.h"
@@ -240,11 +241,8 @@ void PKTransaction::cleanup(PackageKit::Transaction::Exit exit, uint runtime)
             const QString text = RemovalConfirmation::text(removedName, kTransform<QStringList>(otherApplications, resourceName));
             qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "Removal of" << removedName << "takes" << packagesToRemove.count() << "other packages and"
                                                        << otherApplications.count() << "other applications:" << (text.isEmpty() ? "no question" : "asking");
-            if (text.isEmpty()) {
-                proceed();
-            } else {
-                Q_EMIT proceedRequest(RemovalConfirmation::title(), text);
-            }
+            // Emporium (lot 16): not when an installed package requires it, see RemovalBlockers.h
+            RemovalBlockers::thenRemove(this, backend, m_apps, m_pkgnames, packagesToRemove, text);
         }
         return;
     }
