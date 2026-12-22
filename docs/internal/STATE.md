@@ -10,6 +10,15 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
+- **Lot 16: point in progress: 1.** Branch `claude/lot16-audit-fixes`, from
+  `origin/Main` at `da3ac06af` (22 Dec., pull request 22, lot 15, merged),
+  pull request into `Main`, "fix: apply the V1 audit fixes before the tag
+  (lot 16)", never merged by an agent, no rebase, no force push. Before the
+  tag `emporium-v1.0.0`, an audit in 8 read-only reviews looked at `Main`
+  at `da3ac06af`; the owner chose what is fixed before the tag; this lot
+  is the part "code and tests" (17 points). The points, their audit
+  identifiers and their proofs: "Lot 16 (V1 audit fixes)" below.
+
 - **Lot 15: last point done: 7, the last one; no point in progress.**
   Branch `claude/lot15-rpm`, from `origin/Main` at `6e1244de0` (21 Dec.,
   pull request 21, the group switch lot, merged; `test` of `Main` green),
@@ -321,6 +330,73 @@ proves it, or says "not verified".
   scenarios since lot 13), `tools/check-cpp.sh` after a change of C++, and, as the CI
   does, `tools/check.sh --sanitizers` and `--coverage` (`CONTRIBUTING.md`,
   "Checks before a pull request").
+
+## Lot 16 (V1 audit fixes)
+
+Brief of 22 Dec. 2026, for an autonomous session (nobody answers before
+the end). Before the tag `emporium-v1.0.0`, an audit in 8 read-only reviews
+looked at `Main` at `da3ac06af`. The owner chose what is fixed before the
+tag; this lot is the part "code and tests". The detail of each finding is
+in the reports, one file each, on branches of their own that this lot only
+reads (`git fetch origin
+"refs/heads/claude/audit-v1-*:refs/remotes/origin/claude/audit-v1-*"`, then
+`git show origin/claude/audit-v1-<n>:docs/internal/audit-v1/<n>.md`):
+`2-cpp`, `3-interface`, `4-tests-ci`, `5-rpm`, `6-licences` (and `7-docs`,
+`8-maintainability`, for the next lot). The seven branches were there on 22
+Dec. (`git branch -r`); nothing is pushed to them, none is deleted, and the
+reports are not copied into this branch. The owner's rules of the lot: a
+lot starts only once the one before is merged; dnf only, never urpmi; the
+user of the owner's VM is `vertours`; pushes are grouped (one push starts
+about 70 minutes of CI and cancels the run in progress).
+
+Out of scope (the brief): lot 17, the closing (the CHANGELOG rewritten as
+the description of 1.0.0, `EMPORIUM_VERSION`, `%changelog`, `<release>` of
+the metainfo, the version procedure, ROADMAP, DESIGN, TESTING, CONTRIBUTING
+"Versions", PRIVACY, POLKIT, SECURITY, the reference sections of STATE, the
+pictures `tasks-*`, `about-*` and of the README); every finding marked
+"after" in the reports, unless it sits on a line this lot changes anyway;
+any other stale sentence seen in passing goes to "Found, not fixed (lot
+16)".
+
+### Guards at the start (22 Dec., 09:50 UTC)
+
+- `git fetch origin`, then `gh api
+  "repos/VertOurs/Emporium/pulls?state=open&base=Main&per_page=100"`: an
+  empty list, no pull request open into `Main`.
+- `git cat-file -e origin/Main:packaging/rpm/emporium.spec`: the file is
+  there (pull request 22). `origin/Main` at `da3ac06af` ("feat: package
+  Emporium as an RPM in a private prefix, next to Discover (lot 15)
+  (#22)").
+- The check `test` of `da3ac06af` (`gh api
+  repos/VertOurs/Emporium/commits/da3ac06af…/check-runs`): success, as
+  `check`, `real`, `sanitizers`, `coverage`, `rpm`, `lint` and the three
+  "Analyze" jobs. `Main` is green.
+- Branch `claude/lot16-audit-fixes` from `origin/Main` at `da3ac06af`.
+
+### The points of lot 16
+
+Each point: rule 19 first (the test, keyboard path or real scenario that
+fails today), then the fix, then the proof in its section below.
+
+| Point | Audit | What |
+|---|---|---|
+| 1 | V1-UI-01 (blocker) | Installed as a list: after the arrows, Tab goes to the Remove button of the current row |
+| 2 | V1-SEC-02 | Names and summaries from a catalogue are shown as plain text (no image fetched from a tag in a name) |
+| 3 | V1-CPP-12 (decision D1) | Removing an RPM another installed package requires: no task, no password, a plain message; drafts of two reports for PackageKit |
+| 4 | V1-UI-02 (decision D2) | Explore without Flathub: no card for a bare package name; the card comes once a source gives its name and icon |
+| 5 | V1-UI-03 | Sources without Flathub: no "-" row (rows without an identifier are hidden) |
+| 6 | V1-UI-04 | A sign of loading on Explore and on Sources |
+| 7 | V1-UI-05 (decision D3) | Started without network: no error window for a refresh nobody asked for, the known list stays, the Updates page says it could not check |
+| 8 | V1-UI-06 (decision D4) | The sentence of the shortcuts page about the arrow keys (no new navigation; ROADMAP, V2) |
+| 9 | V1-UI-09, 10, 11 (decision D5) | French: no-break spaces before ":" and ";", "Refresh" and "Shift" on the shortcuts page, the About page; guards in `tools/check-po.py` |
+| 10 | V1-UI-12, 13 | Narrow window: the Remove button stays in its row; the caption of an information tile stays inside it |
+| 11 | V1-LIC-01, V1-DOC-08 (decisions D6, D16) | The built program and the package are announced as GPL-3.0-only; "A software center"; "the KDE Discover authors" |
+| 12 | V1-LIC-02 to 05, V1-RPM-10, V1-LIC-09 (decision D7) | Headers of the files derived from KDE files, rule 18.1 extended to the KDE libraries Emporium depends on, table B, the comment of the BuildRequires |
+| 13 | V1-LIC-06 | `CLAUDE.md` names "the owner (VertOurs)" only |
+| 14 | V1-TST-01 | `preferred-source` and `InstalledSource.qml` wait for the end of the search and for the rows of Mageia |
+| 15 | V1-TST-03 | The VM tool waits for packagekitd and is as patient as Emporium |
+| 16 | V1-RPM-01 (decision D8) | A build that is not the tag has a release that carries its commit and grows, below 1 |
+| 17 | V1-RPM-02 | `tools/build-rpm.sh` only deletes what it made |
 
 ## Lot 15 (RPM)
 
