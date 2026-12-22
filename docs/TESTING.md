@@ -323,8 +323,20 @@ Lot 15, the RPM package and Flathub before Flathub Beta ("Lot 15 (RPM)" in
 |---|---|---|
 | The package installs next to Discover and changes nothing in it | `tools/check-rpm.sh` (below) | the application menu of Plasma, the two programs side by side on a real screen |
 | The installed program runs its own parts, in French | `tools/check-rpm.sh`; `EmporiumPrefixTest` | nothing |
-| The password kept for one hour, as an optional package | `tools/check-rpm.sh`: the link, its content, nothing in `/etc`, the removal | that polkitd really keeps the password one hour (`pkcheck --list-temp`): it needs a real session |
+| The password kept for one hour, as an optional package | `tools/check-rpm.sh`: the link, its content, nothing in `/etc`, the removal; VM scenario `polkit-keep`: `pkcheck --list-temp`, then an installation more than 5 minutes after the password without a window | nothing |
 | Flathub before Flathub Beta | `FlatpakBetaOrderTest`; scenario `source-menu-flathub-beta`; VM scenario `lot14-source-menu` | nothing |
+
+Lot 17, the test gaps of the V1 audit ("Lot 17 (test gaps, VM scenarios in
+the CI)" in `docs/internal/STATE.md`). `tools/check-real.sh --vm` plays the
+VM scenarios on the bench, a polkit rule in place of the password window; the
+job `vm` of the continuous integration runs it on every pull request:
+
+| Point | Covered by | Still manual, and why |
+|---|---|---|
+| "Launch" asks the backend to start the application | keyboard path "Launch: on the page of an installed application…"; VM scenario `lot14-buttons` | nothing |
+| Typing on a page starts a search | keyboard path "Typing on Explore, without Ctrl+F…" | nothing |
+| One password window per click for the four non-free repositories, a second one only when the first password is more than 300 s old | VM scenario `group-nonfree`; on the bench `vm-group-nonfree-late` | nothing |
+| The list of changes of an update: no image is asked from the network | keyboard path "The changelog of an update…" | nothing |
 
 What no script sees, on any point: the real password window and how many
 times it shows, the look on a real screen in the light and the dark theme,
