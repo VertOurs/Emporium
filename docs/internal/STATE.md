@@ -582,6 +582,11 @@ fails today), then the fix, then the proof in its section below.
   "Removal of "KMines" takes 18 other packages…", "RemovalBlockers:
   "KMines" - no installed package requires it ( 1 packages in the answer…):
   the removal goes on", 1 request to polkit, kmines removed.
+- The name of what requires the application: the name of an application
+  when the backend knows the package as one, else the package name. In
+  the full run of `tools/check-real.sh` (the click 2.8 s after the start,
+  yakuake installed a moment before) the dialog said "yakuake and
+  konsole-doc": the scenario accepts both.
 - konsole-doc: it is installed with konsole and requires it. With konsole
   and konsole-doc alone, `pkgcli list-requiring konsole` lists konsole-doc
   and `pkgcli -y remove konsole` removes both (run on the bench): such a
@@ -1014,6 +1019,30 @@ not reproduced.
 - Test: `tools/tests/build-rpm-mock.sh` (above): a directory with the
   files of another project is refused and keeps them; a file is refused; a
   new directory, an empty one and one of the script are used.
+
+### Checks of the end (lot 16)
+
+- `tools/check.sh` as `ci` (22 Dec., 12:25 to 12:38 UTC, the tree of commit
+  `08ff688`): "All checks passed": "100% tests passed, 0 tests failed out
+  of 22", 43 keyboard paths passed, "qmllint OK: 104 files, 1571 notes, none
+  new" (160 new notes, each with its reason: the new scripts and lines, and
+  the files of KDE that qmllint reads since they are modified), "VM
+  acceptance tool against a fake VBoxManage: all cases passed",
+  "tools/build-rpm.sh against a fake rpmbuild: 25 checks, all passed", "no
+  image named by a tag in the name of an application was asked from the
+  network".
+- `tools/check-cpp.sh`: "All C++ checks passed" (53 files of Emporium, no
+  finding of clang-tidy, no compiler warning).
+- `tools/check-rpm.sh` as root: "RESULT: PASS" (point 16).
+- The full `tools/check-real.sh` as root (22 Dec., 13:04 to 13:44 UTC):
+  "Scenarios on the real backends: 36 passed, 1 failed":
+  `rpm-remove-required`, whose script wanted "Yakuake" where the dialog
+  said "yakuake" (point 3: both are right; the scenario was corrected).
+  Then `tools/check-real.sh rpm-remove rpm-remove-required`: "2 passed, 0
+  failed".
+- Not run on the bench: `tools/check.sh --sanitizers` and `--coverage`
+  with the real scenarios (the CI runs them), and `--screenshots` (the
+  pictures are for lot 17).
 
 ### Found, not fixed (lot 16)
 

@@ -596,8 +596,11 @@ scenario_rpm-remove-required() {
     expect "rpm says konsole is still installed" rpm -q konsole
     expect "rpm says yakuake is still installed" rpm -q yakuake
     expect_polkit "requests to polkit to remove (no password)" org.freedesktop.packagekit.package-remove 0
-    # konsole-doc is installed with konsole and requires it: named after Yakuake
-    expect_log 'the backend logged its decision' 'is required by 2 installed package(s): QList("Yakuake", "konsole-doc") - not removed, no password asked'
+    # konsole-doc is installed with konsole and requires it: named after
+    # Yakuake, which is "yakuake", its package name, when the backend does
+    # not know the application yet (seen in a full run, the click 2.8 s
+    # after the start)
+    expect 'the backend logged its decision' grep -a -q -i -E 'is required by 2 installed package\(s\): QList\("yakuake", "konsole-doc"\) - not removed, no password asked' "$LAST_LOG"
     expect_no_log 'PackageKit was not asked to remove anything' 'Transaction failed'
     # Not left behind: the scenarios after this one count the installed applications
     rpm_absent yakuake konsole

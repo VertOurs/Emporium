@@ -20,8 +20,9 @@ import org.kde.discover as Discover
  * no reason.
  *
  * The script opens the page of Konsole and presses "Remove". Expected: a
- * dialog says that Konsole cannot be removed and that Yakuake needs it, in
- * plain text; the task is over; Konsole is still installed; the window
+ * dialog says that Konsole cannot be removed and that Yakuake needs it
+ * (named as the application, or by its package name, "yakuake", when the
+ * backend does not know the application yet), in plain text; the task is over; Konsole is still installed; the window
  * "Update Issue" did not open. tools/check-real.sh checks that polkit was
  * asked nothing (no password) and that rpm still has both packages. Lines
  * start with "remove-required:".
@@ -119,7 +120,9 @@ Item {
                     return;
                 }
                 root.say("the dialog says: " + explanation.text);
-                verdict.check(explanation.text.includes("Konsole") && explanation.text.includes("Yakuake"),
+                // "Yakuake" when the catalogue already gave the backend that application, its
+                // package name "yakuake" otherwise (seen right after the package was installed)
+                verdict.check(explanation.text.includes("Konsole") && explanation.text.toLowerCase().includes("yakuake"),
                               `the dialog names Konsole and what requires it, Yakuake: "${explanation.text}"`);
                 verdict.check(explanation.textFormat === Text.PlainText, "in plain text");
                 root.stage = 2;
