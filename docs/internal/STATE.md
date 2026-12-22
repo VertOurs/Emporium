@@ -10,6 +10,18 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
+- **Lot 17: point in progress: 1.** Branch `claude/lot17-tests-ci`, from
+  `origin/Main` at `57aac1e` (22 Dec., pull request 23, lot 16, merged),
+  pull request into `Main`, "test: close the test gaps of the V1 audit and
+  run the VM scenarios in the CI (lot 17)", never merged by an agent, no
+  rebase, no force push. Eight points: 1, "Launch"; 2, typing on a page; 3,
+  the VM scenarios in the CI; 4, `group-nonfree`; 5, `maximized-remove`; 6,
+  the password kept one hour, as a VM scenario; 7, the changelog of an
+  update; 8, the copyright line in French. Details and proofs: "Lot 17
+  (test gaps, VM scenarios in the CI)" below.
+- Next after the merge: lot 18, the closing of V1 (what the lines of lot 16
+  below still call "lot 17, the closing"), then the tag.
+
 - **Lot 16: last point done: 17, the last one; no point in progress.**
   Branch `claude/lot16-audit-fixes`, from `origin/Main` at `da3ac06af` (22
   Dec., pull request 22, lot 15, merged), pull request 23 into `Main`,
@@ -353,6 +365,59 @@ proves it, or says "not verified".
   scenarios since lot 13), `tools/check-cpp.sh` after a change of C++, and, as the CI
   does, `tools/check.sh --sanitizers` and `--coverage` (`CONTRIBUTING.md`,
   "Checks before a pull request").
+
+## Lot 17 (test gaps, VM scenarios in the CI)
+
+Brief of 22 Dec. 2026, for an autonomous session (nobody answers before the
+end). The rest of the tests of the V1 audit (V1-TST-05, V1-SEC-06,
+V1-RPM-06), two scenarios of the VM tool that failed for a reason of their
+own in the owner's run of 22 Dec. (`20261222-184445`), and two remains of
+lot 16 (its "Found, not fixed" 1 and 9).
+
+The owner's rule of 22 Dec.: "la recette automatique est là pour éviter que
+je fasse des gestes" (the automatic acceptance test is there so that the
+owner does no gesture). The acceptance test of a lot is the full run of the
+VM tool (`tools/vm-acceptance.sh`), plus what is to be looked at in its
+report. What only the VM shows becomes a scenario of the tool
+(`tools/tests/vm/`), not a gesture by hand.
+
+The other rules of the lot: a lot starts only once the one before is
+merged; dnf only, never urpmi; the user of the owner's VM is `vertours`;
+pushes are grouped (one push starts more than an hour of CI and cancels the
+run in progress); rule 19 for each point, the test first.
+
+Out of scope (the brief): lot 18, the closing (the CHANGELOG rewritten as
+the description of 1.0.0, `EMPORIUM_VERSION`, `%changelog`, `<release>` of
+the metainfo, the procedure of a version, ROADMAP, DESIGN, TESTING,
+CONTRIBUTING, PRIVACY, POLKIT, SECURITY, the reference sections of this
+file, the pictures); the other remains of lot 16 (the reviews of ODRS, the
+dialog of the dependencies, `isFetching`); the findings marked "after" in
+the audit.
+
+### Guards at the start of lot 17 (22 Dec., 19:26 UTC)
+
+- `git fetch origin`, then `gh api
+  "repos/VertOurs/Emporium/pulls?state=open&base=Main&per_page=100"`: an
+  empty list, no pull request open into `Main`.
+- `git ls-tree -r origin/Main --name-only`: `tools/tests/real/refresh-offline.qml`
+  is there (pull request 23). `origin/Main` at `57aac1e`.
+- The check `test` of `57aac1e` (`gh api
+  repos/VertOurs/Emporium/commits/57aac1e…/check-runs`, 19:26 UTC): not there
+  yet, `check`, `sanitizers` and `coverage` still running (started 19:10
+  UTC); `lint`, `rpm` and CodeQL success. Read again at the end of the lot.
+
+### The points of lot 17
+
+| Point | Source | What |
+|---|---|---|
+| 1 | V1-TST-05 (a) | A keyboard path presses "Launch" and checks that the backend was asked |
+| 2 | V1-TST-05 (b) | A keyboard path types a letter on Explore, without Ctrl+F, and reads the search field |
+| 3 | V1-TST-05 (c) | `tools/check-real.sh --vm` in the CI, waited for by `test`; the time it adds |
+| 4 | run of 22 Dec. | `group-nonfree`: one password window per click at most, the second only when the first password is more than 300 s old |
+| 5 | run of 22 Dec. | `maximized-remove`: the button is found again right before it is pressed; the same defect looked for in every scenario |
+| 6 | lot 15, gesture 10; V1-SEC-06, V1-RPM-06 | The password kept one hour, a new VM scenario; `%post` and `%postun` of `emporium-polkit-keep`: reload or restart |
+| 7 | lot 16, found 1 | The changelog of an update without pictures |
+| 8 | lot 16, found 9 | "the KDE Discover authors" in French |
 
 ## Lot 16 (V1 audit fixes)
 
