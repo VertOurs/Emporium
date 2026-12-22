@@ -83,8 +83,16 @@ Grid {
             // The card showed the first row, the package (owner, 2026-12-12: no icon). It shows
             // the application; since lot 16 the package alone makes no card.
             property int shownIndex: -1
+            // The entry is going away (the list of the selection changed, the window closes): it
+            // took itself out of the counts of the grid and counts nothing more. pickShown runs
+            // a moment after the rows change (Qt.callLater), which can be after that; when the
+            // program ends, the scope of the entry may then no longer have the grid.
+            property bool leaving: false
 
             function pickShown(): void {
+                if (leaving || !root) {
+                    return;
+                }
                 let picked = -1;
                 for (let row = 0; row < count; row++) {
                     const card = itemAt(row);
@@ -100,6 +108,7 @@ Grid {
             }
 
             Component.onDestruction: {
+                leaving = true;
                 if (shownIndex >= 0) {
                     root.found--;
                 }

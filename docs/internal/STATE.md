@@ -676,6 +676,38 @@ not reproduced.
   `selection-with-flathub`: "RESULT: PASS (7 checks)" (51 s): 20 cards,
   Firefox from Mageia (installed), Thunderbird, GIMP and Krita from
   Flathub, each an application with its name.
+- A defect of this point, found after the push of `e1f8fc3` and fixed in
+  the commit that follows it. An entry counts its rows a moment after they
+  change (`Qt.callLater(entry.pickShown)`, as on `Main`), and since this
+  point that count writes `found` of the grid. When the entry went away
+  before the count ran, the count ran all the same.
+  - Seen once: the real scenarios on the build that counts the lines
+    (bench, 22 Dec., about 15:05 UTC, `EMPORIUM_BUILD_DIR=…/build-cov
+    tools/check-real.sh`, tree of `e1f8fc3`, while other tests used the
+    processors): "36 passed, 1 failed", `source-menu-flathub-beta`: after
+    "add-beta: RESULT: PASS (7 checks)", twelve lines
+    "SoukSelection.qml:97: TypeError: Cannot read property 'found' of
+    undefined (exception occurred during delayed function evaluation)".
+    Not seen again: the same scenario three times on the build of the
+    check and three times on the build that counts the lines with four
+    busy loops, tree of `e1f8fc3`: 6 times "1 passed, 0 failed". How the
+    scope of the entry lost the grid in that run is not verified.
+  - The test first (rule 19), on the dummy backend: the keyboard path
+    "Explore: a selection replaced while its entries count their rows
+    leaves no error and the right count" takes the rows of every entry
+    away and replaces the list in the same turn. Without the fix: "FAIL: …
+    step 3: still waiting after 20 tries", the grid counting 0 applications
+    for 9 cards (each entry that left was taken out of the count twice),
+    which hides the whole selection. `tools/check.sh` also fails on a
+    "TypeError" in the log of the paths.
+  - The fix: an entry that goes away says so (`leaving`) and counts nothing
+    more; the count also stops when its scope no longer has the grid, which
+    is the line the log named.
+  - After: the path passes; `tools/check.sh` as `ci` (dummy backend,
+    bench, 22 Dec., 15:55 to 16:07 UTC, the working tree of the commit that
+    follows `e1f8fc3`): "All checks passed", 44 keyboard paths passed,
+    "qmllint OK: 104 files, 1571 notes, none new", "100% tests passed, 0
+    tests failed out of 22".
 
 ### Point 5 (V1-UI-03): no "-" row on the Sources page
 
@@ -1043,9 +1075,23 @@ not reproduced.
   said "yakuake" (point 3: both are right; the scenario was corrected).
   Then `tools/check-real.sh rpm-remove rpm-remove-required`: "2 passed, 0
   failed".
-- Not run on the bench: `tools/check.sh --sanitizers` and `--coverage`
-  with the real scenarios (the CI runs them), and `--screenshots` (the
-  pictures are for lot 17).
+- The coverage as the CI measures it, on the bench (22 Dec., 14:37 to
+  15:27 UTC, tree of `e1f8fc3`): `tools/check.sh --coverage` as `ci`, then
+  `EMPORIUM_BUILD_DIR=…/build-cov tools/check-real.sh` as root ("36 passed,
+  1 failed": `source-menu-flathub-beta`, see point 4), then
+  `tools/coverage.sh` with gcovr 8.9: "Line coverage of the C++ files of
+  Emporium: 93.9 % (1270 of 1352 lines, 34 files); reference: 93.0 %",
+  "Coverage OK."
+- The CI of `e1f8fc3` (pull request 23, read with `gh api
+  repos/VertOurs/Emporium/commits/e1f8fc3…/check-runs`): `test` "success" at
+  15:46 UTC, with `lint`, `check`, `rpm`, `sanitizers`, `coverage`, `real`
+  and CodeQL; the job `real`: "Scenarios on the real backends: 37 passed, 0
+  failed"; the job `coverage`: "37 passed, 0 failed", "Line coverage of the
+  C++ files of Emporium: 93.9 % (1270 of 1352 lines, 34 files); reference:
+  93.0 %". The CI of the commit that follows (the defect of point 4): the
+  description of pull request 23.
+- Not run on the bench: `tools/check.sh --sanitizers` (the CI runs it) and
+  `--screenshots` (the pictures are for lot 17).
 - A mistake of this session: the correction of `remove-required.qml` (one
   line) was pushed without `tools/check.sh` (commits `dc12f65` and
   `a8f8ea1`): the CI failed on a note of qmllint that the reference did not
@@ -9569,6 +9615,11 @@ checks it.
 - Lot 16: a copy of the working tree into the bench that leaves out
   `build-*` also leaves out `tools/build-rpm.sh` and
   `tools/build-mageia.sh`: leave out `/build-*/` only.
+- Lot 16: a function given to `Qt.callLater` by a delegate can run after
+  the delegate went away (its `Component.onDestruction` has run, the object
+  is not deleted yet): it must not write to the outside then. The pages of
+  the tabs stay alive when the tab changes (`globalPool`, a page pool of
+  Kirigami): their models go on receiving rows while another page shows.
 - Lot 16: `Discover.SourcesModel.sources` only lists a backend that has at
   least one source; `Discover.ResourcesModel.isFetching` does not exist;
   `ResourcesUpdatesModel.isFetching` never changes for a refresh of

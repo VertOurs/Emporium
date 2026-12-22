@@ -305,6 +305,44 @@ Item {
             ],
         },
         {
+            // Lot 16 (found by the real scenarios run on the build that counts the lines, 22 Dec.
+            // 2026): an entry of the selection counts its rows a moment after they came
+            // (Qt.callLater). When the entry went away in between (the list of the selection
+            // changed, as when a source is added), that count still ran, read the grid from a
+            // scope that no longer had it, and wrote "TypeError: Cannot read property 'found' of
+            // undefined" in the log. tools/check.sh reads the log of these paths and fails on
+            // that line; the path itself checks that the count is right afterwards.
+            name: "Explore: a selection replaced while its entries count their rows leaves no error and the right count",
+            steps: [
+                () => appRoot.currentTopLevel = appRoot.topBrowsingComp,
+                () => {
+                    const selection = findItem(page, item => typeName(item) === "SoukSelection");
+                    verify(selection !== null && selection.found >= 4, "applications of the selection were found");
+                    root.selectionFound = selection.found;
+                    const list = Array.from(selection.selection);
+                    const entries = findItems(selection, item => item.shownIndex !== undefined);
+                    compare(entries.length, list.length, "one entry per line of the selection");
+                    // In one turn: the rows of every entry go away, which asks each entry for a
+                    // new count, and the list changes, which takes the entries away before
+                    // they counted
+                    for (const entry of entries) {
+                        entry.model = null;
+                    }
+                    selection.selection = [];
+                    selection.selection = list;
+                },
+                () => {
+                    const selection = findItem(page, item => typeName(item) === "SoukSelection");
+                    if (selection.searching > 0 || selection.found < root.selectionFound) {
+                        return "again";
+                    }
+                    compare(selection.found, root.selectionFound, "applications found once the list is back");
+                    compare(findItems(page, item => typeName(item) === "SoukAppCard" && item.visible).length, root.selectionFound, "cards shown");
+                },
+                () => appRoot.currentTopLevel = appRoot.topInstalledComp,
+            ],
+        },
+        {
             name: "Installed is in sections by type; Down goes from one section to the next",
             steps: [
                 () => appRoot.currentTopLevel = appRoot.topInstalledComp,
@@ -2171,6 +2209,8 @@ Item {
     property Item sourceSwitch: null
     property bool sourceWasChecked: false
 
+    // Applications of the selection found before it is replaced
+    property int selectionFound: 0
     property int installedTriggers: 0
     Connections {
         target: root.appRoot?.tabActions[1] ?? null
