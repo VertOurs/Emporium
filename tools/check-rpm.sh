@@ -37,8 +37,9 @@
 #
 # It installs and removes packages: it only runs as root inside a
 # throw-away container (mageia:10), and refuses anything else. That polkitd
-# really keeps the password for one hour cannot be seen in a container: it
-# is in the owner's acceptance test (docs/internal/STATE.md, "Lot 15").
+# really keeps the password for one hour cannot be seen in a container
+# without a session: tools/vm-acceptance.sh plays it in the owner's VM
+# (tools/tests/vm/polkit-keep.qml).
 #
 # Usage: tools/check-rpm.sh [--no-build]
 #   --no-build  use the packages tools/build-rpm.sh already made
@@ -632,6 +633,15 @@ expect 'read through the link: ExpirationSeconds=3600 in [Polkitd]' \
 expect "polkitd, which runs as the user polkitd, can read it" runuser -u polkitd -- cat "$KEEP_LINK"
 expect_not "no $ADMIN_FILE was created" test -e "$ADMIN_FILE"
 expect_empty 'the package owns no file under /etc' "$(rpm -ql emporium-polkit-keep | grep '^/etc' || true)"
+# V1 audit, V1-RPM-06: a restart of polkitd forgets what it has authorised in
+# every session. The installation (and each update) only makes it read its
+# files again; the removal restarts it, because without a file that has the
+# key polkitd keeps the last value it read (measured under systemd,
+# docs/internal/STATE.md, lot 17, point 6: there is no systemd here, so the
+# scripts of the package are read).
+keep_script() { rpm -q --qf "%{$1}" emporium-polkit-keep | grep -v '^ *#' | grep -o -E 'systemctl [a-z-]+ polkit\.service' || true; }
+expect 'the installation makes polkitd read its files again, without a restart' test "$(keep_script POSTIN)" = 'systemctl try-reload-or-restart polkit.service'
+expect 'the removal restarts polkitd: a reload would leave one hour' test "$(keep_script POSTUN)" = 'systemctl try-restart polkit.service'
 # At the next start of the system /run is empty: the tmpfiles.d file makes the link again
 rm -f "$KEEP_LINK"
 systemd-tmpfiles --create emporium-polkit-keep.conf > "$LOG_DIR/tmpfiles.log" 2>&1 || true

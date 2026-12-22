@@ -201,13 +201,16 @@ grep -q -x -F 'L /run/polkit-1/polkitd.conf - - - - %{keep_dir}/polkitd.conf' %{
 
 %post polkit-keep
 # Makes the link now ("L" never replaces an existing file), then lets
-# polkitd read the setting: it reads it when it starts
+# polkitd read the setting: on a reload, which keeps what it has authorised
+# in every session (a restart forgets it)
 %tmpfiles_create emporium-polkit-keep.conf
-systemctl try-restart polkit.service > /dev/null 2>&1 || :
+systemctl try-reload-or-restart polkit.service > /dev/null 2>&1 || :
 
 %postun polkit-keep
 # Only when the package is removed, not when it is updated. The link is
-# removed only if it is ours: a file of the administrator stays.
+# removed only if it is ours: a file of the administrator stays. A restart
+# here, not a reload: without a file that has the key, polkitd keeps the
+# last value it read, and one hour would last until the next start.
 if [ "$1" = 0 ]; then
     if [ "$(readlink /run/polkit-1/polkitd.conf 2> /dev/null)" = "%{keep_dir}/polkitd.conf" ]; then
         rm -f /run/polkit-1/polkitd.conf
