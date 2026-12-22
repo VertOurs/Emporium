@@ -962,15 +962,19 @@ DiscoverPage {
 
                 Layout.fillWidth: true
 
+                objectName: "applicationChangelog"
                 // Some backends are known to produce empty line break as a text
-                visible: text !== "" && text !== "<br />"
+                visible: text !== "" && text !== "<br>"
                 wrapMode: Text.WordWrap
+                // Emporium (lot 17): written by whoever publishes the application; only a few
+                // elements stay, no picture (SoukMarkup.qml)
+                textFormat: Text.RichText
 
                 Component.onCompleted: appInfo.application.fetchChangelog()
                 Connections {
                     target: appInfo.application
                     function onChangelogFetched(changelog) {
-                        changelogLabel.text = changelog
+                        changelogLabel.text = SoukMarkup.changelog(changelog);
                     }
                 }
             }

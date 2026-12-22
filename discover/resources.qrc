@@ -56,6 +56,7 @@
     <file>qml/SoukAddingSourceRow.qml</file>
     <file>qml/SoukSourceLabels.qml</file>
     <file>qml/SoukText.qml</file>
+    <file>qml/SoukMarkup.qml</file>
     <file>qml/SoukSwitchRow.qml</file>
     <file>qml/SoukKeys.qml</file>
     <file>qml/SoukShortcutsPage.qml</file>

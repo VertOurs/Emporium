@@ -632,15 +632,19 @@ DiscoverPage {
                 QQC2.Frame {
                     Layout.fillWidth: true
                     implicitHeight: view.implicitHeight
-                    visible: listItem.model.extended && listItem.model.changelog.length > 0
+                    visible: listItem.model.extended && view.text.length > 0
                     QQC2.Label {
                         id: view
                         anchors {
                             right: parent.right
                             left: parent.left
                         }
-                        text: listItem.model.changelog
-                        textFormat: Text.StyledText
+                        objectName: "updateChangelog"
+                        // Emporium (lot 17): a publisher or a packager writes it; as a rich text
+                        // of its own an image it names was fetched when the row was opened. Only
+                        // a few elements stay, no picture (SoukMarkup.qml)
+                        text: SoukMarkup.changelog(listItem.model.changelog)
+                        textFormat: Text.RichText
                         wrapMode: Text.WordWrap
                         color: listItem.down ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
                         onLinkActivated: link => Qt.openUrlExternally(link)

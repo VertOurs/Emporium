@@ -8,6 +8,7 @@ import QtQuick
 import QtTest
 import org.kde.discover as Discover
 import org.kde.discover.app as DiscoverApp
+import org.kde.discover.qml as DiscoverQml
 import org.kde.kirigami as Kirigami
 
 /*
@@ -1001,6 +1002,114 @@ Item {
                 },
                 () => {
                     shownAsWritten("Updates", 1);
+                    appRoot.currentTopLevel = appRoot.topBrowsingComp;
+                },
+            ],
+        },
+        {
+            // Lot 17, point 7: whoever publishes an application, or the packager of an RPM, writes
+            // the list of changes of an update. It was a rich text of its own: an image it names was
+            // fetched when the row was opened, without another click. The update of the application of
+            // DummyMarkup.h names such an image; tools/check.sh checks that nothing was fetched. The
+            // page of the application ("What's New"), which shows the same text, was opened by the
+            // path above.
+            name: "The changelog of an update: Tab and Return open it with its text, without the image it names, on the Updates page and under \"What's New\"",
+            steps: [
+                () => appRoot.currentTopLevel = appRoot.topUpdateComp,
+                () => {
+                    compare(typeName(page), "SoukUpdatesPage", "page of the updates");
+                    page.flickable.positionViewAtBeginning();
+                    key(Qt.Key_F, Qt.ControlModifier);
+                    verify(tabTo("updateRow"), "Tab reaches the first row of the list");
+                    verify(appRoot.activeFocusItem.model.resource === root.markupResource, "the one whose changelog names an image: " + appRoot.activeFocusItem.model.display);
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    const row = appRoot.activeFocusItem;
+                    verify(row.objectName === "updateRow" && row.extended, "Return opens the details of the row");
+                    verify(row.model.changelog.includes("<img") && row.model.changelog.includes("emporium-changelog.png"), "the backend gives a changelog that names an image: " + row.model.changelog.slice(0, 200));
+                    const changelog = findItem(row, item => item.objectName === "updateChangelog");
+                    verify(changelog !== null && changelog.visible && changelog.height > 0, "the changelog is shown");
+                    verify(changelog.text.includes("What the publisher says of this version.") && changelog.text.includes("3.0"), "with its text: " + changelog.text.slice(0, 400));
+                    verify(!/<img/i.test(changelog.text), "without the image");
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    verify(!appRoot.activeFocusItem.extended, "Return closes them");
+                    app.openApplication("dummy://dummy.markup");
+                },
+                () => {
+                    compare(typeName(page), "SoukApplicationPage", "page of the application");
+                    const changelog = findItem(page, item => item.objectName === "applicationChangelog");
+                    // Not whether it is seen: the section stays hidden, as in Discover 6.5.6
+                    // (STATE.md, "Found, not fixed (lot 17)"), but its label holds the text
+                    verify(changelog !== null, "it has the label of \"What's New\"");
+                    verify(changelog.text.includes("What the publisher says of this version.") && !/<img/i.test(changelog.text), "with its text, without the image: " + changelog.text.slice(0, 400));
+                    // What the backends write, and what they should never have
+                    const format = text => DiscoverQml.SoukMarkup.changelog(text);
+                    const packagekit = format("<p><b>Release Notes:</b>&nbsp;<p>One</p>\n<ul><li>Two</li></ul></p><p><b>Vendor:</b>&nbsp;<a href='https://example.org/a?b=1'>notes</a></p>");
+                    verify(packagekit.includes("<b>Release Notes:</b>&nbsp;") && packagekit.includes("Two</li>") && packagekit.includes('<a href="https://example.org/a?b=1">notes</a>'), "the notes of PackageKit keep their titles, lists and web links: " + packagekit);
+                    const system = format("<h3>kmines</h3>Upgrade to new version 25<br/>Release notes:<blockquote>Three</blockquote>");
+                    verify(system.includes("<b>kmines</b>") && system.includes("25<br>Release notes:") && system.includes("Three") && !system.includes("&lt;"), "so do those of the system: " + system);
+                    const bad = format('<IMG SRC=x.png><img src="http://example.org/a.png"/><h3 style="background-image:url(http://example.org/b.png)">A</h3><a href="file:///etc/passwd">B</a><style>p{}</style><object data="c">C</object>');
+                    verify(!/img|example|style="back|file:|object|p\{/i.test(bad) && bad.includes("A") && bad.includes("B") && bad.includes("C"), "pictures, styles and links that are not web addresses are left out: " + bad);
+                    verify(format("<p>" + "word ".repeat(100000) + "</p>").length <= 200200, "a list of changes of 500000 characters is cut");
+                    compare(format(""), "", "no changes: nothing");
+                    verify(format("Plain & simple\n- one").includes("Plain &amp; simple"), "a plain text stays a text");
+                    appRoot.pageStack.pop();
+                    appRoot.currentTopLevel = appRoot.topBrowsingComp;
+                },
+            ],
+        },
+        {
+            // Lot 17, point 1 (V1 audit, V1-TST-05): the scripts on the real backends read
+            // canExecute, a property of the application, not the button: with the line that
+            // starts the application taken out of SoukApplicationPage.qml, everything passed.
+            // The dummy backend writes the launch down (EMPORIUM_DUMMY_LAUNCHES, DummyLaunch.h).
+            name: "Launch: on the page of an installed application, Tab reaches the button and Space asks the backend to start that application",
+            steps: [
+                () => app.openApplication("dummy://dummy.markup"),
+                () => {
+                    compare(typeName(page), "SoukApplicationPage", "page of the application");
+                    verify(page.application.isInstalled && page.application.canExecute, "of an installed application that can be started");
+                    root.otherResource = page.application;
+                    page.application.backend.objectName = "";
+                    page.forceActiveFocus(Qt.TabFocusReason);
+                    verify(tabToButton(page.application.executeLabel), "Tab reaches the button \"" + page.application.executeLabel + "\"");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    compare(root.otherResource.backend.objectName, "launched: " + root.otherResource.name, "what the backend was asked by Space (EMPORIUM_DUMMY_LAUNCHES, set by tools/check.sh)");
+                    root.otherResource.backend.objectName = "";
+                    appRoot.pageStack.pop();
+                    appRoot.currentTopLevel = appRoot.topBrowsingComp;
+                },
+            ],
+        },
+        {
+            // Lot 17, point 2 (V1 audit, V1-TST-05): DiscoverPage.qml hands the first character to
+            // the header, which writes it in the search field (suggestSearchText() of
+            // SoukHeader.qml) and gives it the focus: the next ones follow.
+            name: "Typing on Explore, without Ctrl+F, starts a search with what was typed",
+            steps: [
+                () => appRoot.currentTopLevel = appRoot.topBrowsingComp,
+                () => {
+                    searchField.clear();
+                    page.forceActiveFocus(Qt.TabFocusReason);
+                    verify(!searchField.activeFocus, "the search field does not have the focus");
+                    compare(searchField.text, "", "and it is empty");
+                    type("d");
+                },
+                () => {
+                    compare(searchField.text, "d", "the search field, after one letter typed on the page");
+                    verify(searchField.activeFocus, "it has the focus");
+                    type("ummy");
+                    compare(searchField.text, "dummy", "the search field, after the next letters");
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    verify(visibleRows().length > 0, "Return shows what was found");
+                    search("");
                     appRoot.currentTopLevel = appRoot.topBrowsingComp;
                 },
             ],
@@ -2179,6 +2288,18 @@ Item {
             key(Qt.Key_Tab);
         }
         return appRoot.activeFocusItem?.objectName === objectName;
+    }
+
+    // Press Tab until the button with this text has the focus (a button of a page takes the name
+    // of its action, with "&" before a letter)
+    function tabToButton(text: string): bool {
+        for (let presses = 0; presses < 60; presses++) {
+            if ((appRoot.activeFocusItem?.text ?? "").replace("&", "") === text) {
+                return true;
+            }
+            key(Qt.Key_Tab);
+        }
+        return false;
     }
 
     property int refreshRequests: 0
