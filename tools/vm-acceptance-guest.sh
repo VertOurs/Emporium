@@ -398,11 +398,18 @@ cmd_repos() {
 KEEP_DIR=/run/emporium-polkit-keep
 KEEP_LINK=/run/polkit-1/polkitd.conf
 KEEP_ETC=/etc/polkit-1
-KEEP_STATE=$RUN/polkit-keep
+# What "prepare" keeps for the end. Never $RUN/<name of a scenario>: "start"
+# erases that directory after "prepare" (run of 23 Dec. in the owner's VM: it
+# was $RUN/polkit-keep, and the setting was never taken away). No scenario can
+# have this name: scenario_name() allows no dot.
+KEEP_STATE=$RUN/polkit-keep.state
 
 polkitd_pid() { systemctl show polkit.service --property=MainPID --value; }
 # Every file under /etc/polkit-1, its size and its date (rules.d is closed to the user)
 polkit_etc() { sudo -n find "$KEEP_ETC" -printf '%P %y %s %T@\n' | LC_ALL=C sort; }
+# Whether the link in place is the one polkit_keep_on makes, not the one of
+# the package emporium-polkit-keep
+polkit_keep_ours() { [ "$(readlink "$KEEP_LINK")" = "$KEEP_DIR/polkitd.conf" ]; }
 
 polkit_keep_on() {
     rm -rf "$KEEP_STATE"
@@ -429,23 +436,35 @@ polkit_keep_on() {
 # keeps the last value it read (parse_expiration_seconds() and on_sighup(),
 # polkitd.c of polkit 127; measured, docs/internal/STATE.md, lot 17, point 6):
 # removing the link and reloading would leave one hour. So polkitd first
-# reads 300, its own default, then the link goes. Status 1 when something is
-# not as at the start, said in $KEEP_STATE/off.txt.
+# reads 300, its own default, then the link goes. The link of polkit_keep_on
+# is enough to do it, even when what it kept of the start is gone. Status 1
+# when something is not as at the start, or cannot be compared with it, said
+# in $KEEP_STATE/off.txt.
 polkit_keep_off() {
-    local wrong=0
-    [ -e "$KEEP_STATE/on" ] || return 0
+    local wrong=0 kept=1
+    if [ ! -e "$KEEP_STATE/on" ]; then
+        polkit_keep_ours || return 0
+        kept=0
+        mkdir -p "$KEEP_STATE"
+    fi
     {
+        sudo -n install -d -m 755 "$KEEP_DIR"
         printf '[Polkitd]\nExpirationSeconds=300\n' | sudo -n tee "$KEEP_DIR/polkitd.conf" > /dev/null
         sudo -n systemctl reload polkit.service || { echo "the reload failed"; wrong=1; }
-        if [ "$(readlink "$KEEP_LINK")" = "$KEEP_DIR/polkitd.conf" ]; then sudo -n rm -f "$KEEP_LINK"; fi
+        if polkit_keep_ours; then sudo -n rm -f "$KEEP_LINK"; fi
         sudo -n rm -rf "$KEEP_DIR"
-        if [ -e "$KEEP_STATE/made-directory" ]; then sudo -n rmdir "$(dirname "$KEEP_LINK")" || wrong=1; fi
+        if [ "$kept" = 1 ] && [ -e "$KEEP_STATE/made-directory" ]; then sudo -n rmdir "$(dirname "$KEEP_LINK")" || wrong=1; fi
         sudo -n systemctl reload polkit.service || { echo "the reload failed"; wrong=1; }
         if [ -e "$KEEP_LINK" ] || [ -L "$KEEP_LINK" ]; then echo "$KEEP_LINK is still there"; wrong=1; fi
         if sudo -n test -e "$KEEP_ETC/polkitd.conf"; then echo "$KEEP_ETC/polkitd.conf exists"; wrong=1; fi
-        polkit_etc > "$KEEP_STATE/etc-end"
-        [ "$(cat "$KEEP_STATE/etc-start")" = "$(cat "$KEEP_STATE/etc-end")" ] || { echo "$KEEP_ETC is not as at the start"; wrong=1; }
-        [ "$(polkitd_pid)" = "$(cat "$KEEP_STATE/pid-start")" ] || { echo "polkitd was restarted"; wrong=1; }
+        if [ "$kept" = 1 ]; then
+            polkit_etc > "$KEEP_STATE/etc-end"
+            [ "$(cat "$KEEP_STATE/etc-start")" = "$(cat "$KEEP_STATE/etc-end")" ] || { echo "$KEEP_ETC is not as at the start"; wrong=1; }
+            [ "$(polkitd_pid)" = "$(cat "$KEEP_STATE/pid-start")" ] || { echo "polkitd was restarted"; wrong=1; }
+        else
+            echo "$KEEP_LINK was left behind, without what was kept at the start: taken away, 300 s read; $KEEP_ETC and polkitd not compared with the start"
+            wrong=1
+        fi
         [ "$wrong" = 1 ] || echo "as at the start: no $KEEP_LINK, no $KEEP_ETC/polkitd.conf, $KEEP_ETC unchanged, 300 s read, polkitd not restarted"
     } > "$KEEP_STATE/off.txt" 2>&1
     rm -f "$KEEP_STATE/on"
@@ -495,7 +514,7 @@ cmd_prepare() {
     mkdir -p "$RUN"
     PACKAGES_CHANGED=0
     # Left by a scenario that stopped half way in its starting state
-    polkit_keep_off || say "WARNING: polkit is not as at the start: $(head -c 300 "$KEEP_STATE/off.txt" | tr '\n' ' ')"
+    polkit_keep_off || say "WARNING: polkit is not as at the start, or not compared with it: $(head -c 300 "$KEEP_STATE/off.txt" | tr '\n' ' ')"
     case $name in
         pages-light)
             theme_save
@@ -748,7 +767,7 @@ cmd_ack() {
 }
 
 cmd_host_check() {
-    local waited
+    local waited kept=0
     scenario_name "${1:-}" > /dev/null
     case ${2:-} in
         kmines-running)
@@ -782,7 +801,9 @@ cmd_host_check() {
             if [ "$waited" -gt 55 ]; then say "yes (expires in $waited min)"; else say "no"; fi
             ;;
         polkit-keep-off)
-            if [ -e "$KEEP_STATE/on" ] && polkit_keep_off; then say "yes"; else say "no"; fi
+            # "no" too when nothing was kept, but the link goes all the same
+            if [ -e "$KEEP_STATE/on" ]; then kept=1; fi
+            if polkit_keep_off && [ "$kept" = 1 ]; then say "yes"; else say "no"; fi
             ;;
         *) fail "not a check: ${2:-}" ;;
     esac
@@ -795,7 +816,7 @@ cmd_stop() {
     sudo -n systemctl stop "$MONITOR_UNIT.service" > /dev/null 2>&1 || true
     pkill -u "$USER_ID" -x kmines 2> /dev/null || true
     # Also when polkit-keep did not reach its end
-    polkit_keep_off || say "WARNING: polkit is not as at the start: $(head -c 300 "$KEEP_STATE/off.txt" | tr '\n' ' ')"
+    polkit_keep_off || say "WARNING: polkit is not as at the start, or not compared with it: $(head -c 300 "$KEEP_STATE/off.txt" | tr '\n' ' ')"
     say "stopped: $name"
 }
 

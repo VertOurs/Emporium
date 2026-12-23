@@ -19,9 +19,14 @@ proves it, or says "not verified".
   `vm`); 4, `group-nonfree`; 5, `maximized-remove`; 6, the password kept one
   hour, as the VM scenario `polkit-keep`; 7, the changelog of an update
   without pictures; 8, the copyright line in French. **The host part of the
-  VM tool changed: the owner's archive is to be made again.** Next step: the
-  owner's run, "Lot 17 acceptance test" (no gesture by hand), then the
-  merge. Details and proofs: "Lot 17 (test gaps, VM scenarios in the CI)".
+  VM tool changed: the owner's archive is to be made again.** The owner's
+  run of 23 Dec. (`20261223-104524`) failed in one check, the end of
+  `polkit-keep`: fixed the same day on the same branch, in the guest part
+  only, "Lot 17, fix of polkit-keep (23 Dec.)"; **the host part did not
+  change since that run, the archive is not to be made again for it.** Next
+  step: the owner plays that scenario alone (the command is there, no
+  gesture by hand), then the merge. Details and proofs: "Lot 17 (test gaps,
+  VM scenarios in the CI)".
 - Next after the merge: lot 18, the closing of V1 (what the lines of lot 16
   below still call "lot 17, the closing"), then the tag.
 
@@ -575,8 +580,8 @@ the audit.
   touched.
 - On the bench (`tools/check-real.sh vm-polkit-keep`): PASS (7 checks), it
   says "not seen on the bench, a polkit rule stands for the password" and
-  does not wait. Not verified until the owner's run: the scenario as a whole,
-  in the VM, with the window of Plasma.
+  does not wait. In the VM, the owner's run of 23 Dec.: 8 checks of 9; the
+  end was not undone, "Lot 17, fix of polkit-keep (23 Dec.)" below.
 
 ### Point 7: the changelog of an update without pictures
 
@@ -656,6 +661,134 @@ No gesture by hand: the full run of the tool, then its report.
 
 Points 2, 7 and 8 have nothing to look at in the VM: a keyboard path or a
 bench scenario covers each one (`tools/check.sh`, `tools/check-real.sh pages`).
+
+## Lot 17, fix of polkit-keep (23 Dec.)
+
+Brief of 23 Dec. 2026, for an autonomous session, on the same branch and the
+same pull request (24). Out of scope: everything else (lot 18, the CHANGELOG
+of 1.0.0, the documents, the pictures).
+
+Guards (23 Dec., 10:20 UTC): `gh api repos/VertOurs/Emporium/pulls/24`: open,
+not merged, head `22e0a1f`; `gh api
+"repos/VertOurs/Emporium/pulls?state=open&base=Main&per_page=100"`: that one
+alone.
+
+### The defect and its cause
+
+- The owner's run `20261223-104524` in the VM (report read by the owner,
+  quoted in the brief): `polkit-keep`, 8 checks of 9. One window,
+  "polkit-keep-one-hour (expires in 59 min)", KLines installed 350 s after
+  the password without a window; then "MISMATCH: polkit-keep-off", the host
+  answered "no".
+- The cause (`tools/vm-acceptance-guest.sh` at `22e0a1f`): what `prepare`
+  keeps for the end was in `$RUN/polkit-keep`, which is also the directory of
+  the scenario of that name. `start`, called right after, erases it (`rm -rf
+  "$dir"`). Without the file `on`, `polkit_keep_off` returned 0 and did
+  nothing: the check said "no", `stop` and the next `prepare` said nothing.
+- The effect: `/run/polkit-1/polkitd.conf` and `/run/emporium-polkit-keep`
+  stayed until the VM was powered off. Nothing left (`/run` is in memory, the
+  snapshot is restored at each run, the scenario is the last one). Played
+  before another scenario, it would have changed the count of its windows.
+- Why the bench passed: `tools/check-real.sh vm-polkit-keep` answered "none"
+  to that check and never ran the guest part of the tool.
+
+### The test first (rule 19)
+
+- Where, decision: `tools/check-real.sh --vm` (job `vm` of the CI, which
+  `test` waits for), not `tools/tests/vm-acceptance-mock.sh`. The guest works
+  on fixed paths of `/run` and `/etc`, as root: the mock, run by
+  `tools/check.sh` as a plain user, could only play a changed copy of it. On
+  the bench the script, `sudo`, polkitd and `/run` are the real ones. No
+  systemd there: two stand-ins in `/usr/local/bin`, for the time of the
+  scenario, take the place of `systemctl` (a reload is the SIGHUP that
+  systemd sends to `polkit.service`, `Type=notify-reload`; the value polkitd
+  is about to read is written down) and of `systemd-run` (starts nothing).
+- `vm-polkit-keep` now follows the order of the host: guest `prepare`, guest
+  `start`, Emporium, guest `host-check polkit-keep-off`, guest `stop`.
+- `vm-polkit-keep-left` (new, 4 to 13 s, without Emporium): `prepare polkit-keep`,
+  the start of every scenario of `tools/tests/vm/`, then the end must still
+  say "yes"; the setting left without what was kept must be taken away by the
+  `prepare` of the next scenario, which says so; a link to another file (the
+  package `emporium-polkit-keep`) is left alone.
+- Proof (23 Dec., `mageia:10` container, user `ci`, PackageKit, KMines and
+  KLines absent, no Flathub): `tools/check-real.sh vm-polkit-keep` and
+  `… vm-polkit-keep-left`, same tests, only the guest differs.
+
+  | Guest | `vm-polkit-keep` | `vm-polkit-keep-left` |
+  |---|---|---|
+  | of `22e0a1f` | FAIL: the host answered "no" to "HOST: polkit-keep-off", the message of the VM; the link and the directory still there; polkitd read 3600 and nothing after | FAIL, 6 mismatches |
+  | of this fix | PASS (8 checks); no link, no directory; polkitd read 3600, 300, then no file | PASS |
+
+- The same order played by hand once, without any stand-in, in a `mageia:10`
+  container started with its systemd (258.7, polkit 127, 23 Dec.): `prepare`,
+  `start`, `host-check polkit-keep-off`, `stop`, `after`. Guest of `22e0a1f`:
+  "no", the link and the directory left. This guest: its `prepare
+  lot14-source-menu` takes away what the other one left and says so; then
+  its own run: "yes", nothing left, "as at the start…" in `after`, the same
+  process of polkitd all along. How long a password is then kept was not
+  measured again: the steps are those of point 6, measured on 22 Dec.
+
+### The fix (guest part only)
+
+- What is kept is in `$RUN/polkit-keep.state`. Decision: a dot in the name
+  rather than `polkit-keep-state`, because the name of a scenario cannot hold
+  one (`scenario_name()`), so no scenario to come can erase it.
+- `polkit_keep_off` also works when the file `on` is missing: the link to its
+  own copy is enough. It then cannot compare with the start (`/etc/polkit-1`,
+  the process of polkitd), says so, and the check stays "no": never an OK for
+  what was not compared.
+- `tools/vm-acceptance.sh`, `tools/qml-log.sh` and `PROTOCOL` (4): not
+  changed.
+
+### The same defect elsewhere: none
+
+- Read: `start` erases `$RUN/<scenario>` and `$RUN/ack`; `stop` and `after`
+  erase nothing, except through `polkit_keep_off`. What is kept from one
+  command to another is in `$RUN/repos-start`, `$RUN/theme-start`,
+  `$RUN/pending-ours` and `$RUN/polkit-keep.state`; none is the name of a
+  scenario.
+- Played once (23 Dec., same container, a throw-away copy of
+  `tools/check-real.sh`): guest `state`, `prepare pages-light`, `prepare
+  polkit-keep`, then `start` of the 12 scenarios: the 20 files kept are all
+  still there; then `after` and `stop` of the 12: only
+  `polkit-keep.state` changed, as it should. `prepare pages-light` fails
+  there after it kept `theme-start` (no `plasma-apply-colorscheme` on the
+  bench).
+
+### Checks of this fix
+
+23 Dec., `mageia:10` containers (the digest of the CI), user `ci`:
+
+- `tools/check-real.sh --vm`: "14 passed, 0 failed" (the 13 of before and
+  `vm-polkit-keep-left`), while `tools/check.sh` ran on the same machine.
+- `tools/check.sh` (dummy backend): "All checks passed", 47 keyboard paths;
+  then again with `--no-build` on the final tree: the same.
+- `shellcheck tools/*.sh` (0.11.0) and `reuse lint-file` on the three changed
+  scripts: no finding.
+- The CI of the last commit: the description of pull request 24.
+
+### Found, not fixed (fix of polkit-keep)
+
+1. When `prepare` fails, `tools/vm-acceptance.sh` (`play_scenario`) does not
+   call `stop`: what a `prepare polkit-keep` that fails half way did stays
+   until the next `prepare`, which takes it away, or the end of the run, which
+   powers the VM off. Harmless, and in the host part, which this fix leaves as
+   it is.
+
+### Acceptance test of this fix
+
+No gesture by hand. The archive of the run of 23 Dec. is still the right one.
+The command that plays this scenario alone:
+
+    bash tools/vm-acceptance.sh --branch claude/lot17-tests-ci --snapshot recette-base-4 polkit-keep
+
+- Time: 15 to 25 minutes expected (the build in the VM, two installations, 310 s
+  waited on purpose); not measured.
+- In the report, "Lot 15, geste 10" is OK, with 1 window. In
+  `host-checks.txt`: "ok: polkit-keep-one-hour (expires in 5x min)" and "ok:
+  polkit-keep-off". In `after.txt`, the line "as at the start: no
+  /run/polkit-1/polkitd.conf…" in place of "No such file or directory".
+- Not verified until that run: the fix in the VM, with the window of Plasma.
 
 ## Lot 16 (V1 audit fixes)
 

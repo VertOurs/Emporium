@@ -24,8 +24,8 @@ import QtQuick
  *   4. The host takes the setting away and checks that all is as at the start.
  *
  * On the bench a polkit rule stands for the password window: the host
- * answers "none" to its two checks, the scenario says what it cannot see
- * there, and does not wait for the 5 minutes.
+ * answers "none" to the check of step 2, the scenario says what it cannot see
+ * there, and does not wait for the 5 minutes. Step 4 is the one of the VM.
  *
  *   tools/vm-acceptance.sh polkit-keep      in the VM
  *   tools/check-real.sh vm-polkit-keep      on the bench
@@ -104,11 +104,7 @@ VmScenario {
 
     function finish(): void {
         root.hostCheck("polkit-keep-off", word => {
-            if (word === "none") {
-                root.say("not seen here: the setting taken away, there was none");
-            } else {
-                root.check(word === "yes", `the setting is taken away, polkit is as at the start, nothing in /etc/polkit-1: ${word}`);
-            }
+            root.check(word === "yes", `the setting is taken away, polkit is as at the start, nothing in /etc/polkit-1: ${word}`);
             root.end();
         });
     }
