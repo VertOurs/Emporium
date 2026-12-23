@@ -270,9 +270,11 @@ describe a version that exists: they change when it is prepared.
 
 ## Releases
 
-Run once, for 1.0.0, up to step 2, and with a tag that stayed local for
-step 4 (`docs/internal/STATE.md`, "Lot 18"); **pushing the tag was not run
-yet** when this was written.
+Run once, for 1.0.0 (`docs/internal/STATE.md`, "Lot 18" and "Version 1.0.1
+in preparation"). The tag `emporium-v1.0.0` was pushed on 23 Dec. 2026, on
+`ff15a5e`, the squash commit of pull request 25. The CI of the tag (run
+51436855649, started at 20:59 UTC): the job `rpm` passed (21:07 UTC); the
+other jobs were still in progress at 21:23 UTC, when this was written.
 
 1. On `Main`: the check `test` is green, and the last run of
    `tools/vm-acceptance.sh` in the VM of the owner passed

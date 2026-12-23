@@ -10,16 +10,13 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **The V1 is closed by lot 18.** Branch `claude/lot18-closing-v1`, from
-  `origin/Main` at `fa3c883` (23 Dec., pull request 24, lot 17, merged), pull
-  request 25 into `Main`, "chore(release): prepare Emporium 1.0.0, documents
-  and pictures of V1 (lot 18)": six points, all done. Never merged by an
-  agent, no rebase, no force push, no tag created or pushed. Details and
-  proofs: "Lot 18 (closing of V1, 1.0.0)" below.
-- **Next, for the owner** ("Lot 18 acceptance test" below): read pull request
-  25 on github.com, merge it (squash), wait for `test` on `Main`, push the tag
-  `emporium-v1.0.0`, then open the pull request that raises the version to
-  1.0.1. The commands are in `CONTRIBUTING.md`, "Releases".
+- **The V1 is closed and tagged.** Lot 18, pull request 25, is merged:
+  `ff15a5e` on `Main` (23 Dec., 19:05 UTC). The tag `emporium-v1.0.0` is on
+  that commit.
+- **`Main` prepares 1.0.1**: branch `claude/version-1.0.1`, from `ff15a5e`,
+  "chore(release): prepare Emporium 1.0.1". Proofs: "Version 1.0.1 in
+  preparation" below.
+- **Next, for the owner**: read that pull request and merge it (squash).
 - **Next, for a session**: V1.x of `ROADMAP.md`, first the move to Discover
   6.6 ("Moving to a newer Discover" below), from `Main`, on a new branch.
 
@@ -62,6 +59,32 @@ them until 23 Dec.: `git show fa3c883:docs/internal/STATE.md`):
 | 13 | 15 | "Lot 13 (defects of the acceptance test of 15 Dec.)" |
 | Quality | 13 (with 8 inside) | "Quality lot (15 Dec.)" |
 | 7 to 12 | 2, 10, 11 | "Session of 14 Dec.…", "Night of 11 Dec. (lot 11)" and the sections after them |
+
+## Version 1.0.1 in preparation
+
+Step 5 of "Releases" (`CONTRIBUTING.md`), 23 Dec. 2026. Places 1, 2 and 3 of
+"Versions" say 1.0.1; the others stay at 1.0.0, the About pictures too, until
+a version is prepared.
+
+- Before any change (21:03 UTC): `git rev-parse 'emporium-v1.0.0^{commit}'`,
+  `git rev-parse origin/Main` and `gh api repos/VertOurs/Emporium/pulls/25
+  --jq '.merged, .merge_commit_sha'` give the same commit, `ff15a5e` (merged:
+  true); no pull request was open into `Main`; `EmporiumVersion.cmake` said
+  1.0.0. The check `test` of `ff15a5e` on `Main`: success (`gh api
+  …/commits/ff15a5e…/check-runs`).
+- The three `sed` lines of step 5, run as they are: `git diff` shows the two
+  versions and one entry of `%changelog`.
+- `tools/build-rpm.sh --print-release` on the commit of the version:
+  `0.20261223210443.git60b4bb6`. `rpmdev-vercmp` in a `mageia:10` container:
+  `1.0.1-0.20261223210443.git60b4bb6 > 1.0.0-1`; with 1.0.0 in front, the same
+  release is `< 1.0.0-1`.
+- `tools/check.sh` in the bench ("Test bench" below), as `ci`, dummy backend,
+  new build: "All checks passed.", exit code 0.
+- The CI of the tag (`gh api
+  "repos/VertOurs/Emporium/actions/runs?per_page=20"`, run 51436855649, event
+  `push`, `emporium-v1.0.0`): the job `rpm` passed (21:07 UTC). The other
+  jobs were in progress at 21:23 UTC: their result is not verified here, the
+  pull request gives it.
 
 ## Lot 18 (closing of V1, 1.0.0)
 
