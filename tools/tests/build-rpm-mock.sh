@@ -46,9 +46,11 @@ expect() {
 }
 
 # A clone of HEAD with the script and the .spec of the working tree,
-# committed there, so that the test runs what is being written
+# committed there, so that the test runs what is being written. Without the
+# tags: the test makes the one of the version itself, which this repository
+# has too once the version is out (lot 18: "tag 'emporium-v…' already exists")
 CLONE=$WORK/clone
-git clone -q --no-hardlinks "$ROOT" "$CLONE"
+git clone -q --no-hardlinks --no-tags "$ROOT" "$CLONE"
 cp "$ROOT/tools/build-rpm.sh" "$CLONE/tools/build-rpm.sh"
 cp "$ROOT/packaging/rpm/emporium.spec" "$CLONE/packaging/rpm/emporium.spec"
 cp "$ROOT/EmporiumVersion.cmake" "$CLONE/EmporiumVersion.cmake"

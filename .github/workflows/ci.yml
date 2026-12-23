@@ -7,6 +7,9 @@ on:
   pull_request:
   push:
     branches: [Main]
+    # A version (CONTRIBUTING.md, "Releases"): the job "rpm" builds and
+    # checks its package, with the release 1
+    tags: ['emporium-v*']
   workflow_dispatch:
 
 permissions:
