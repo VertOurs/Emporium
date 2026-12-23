@@ -282,6 +282,10 @@ jobs:
       - name: Install git
         run: dnf install -y git-core
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # With the tags: the release is 1 when the commit is the tag of
+          # its version (tools/build-rpm.sh).
+          fetch-depth: 0
       - name: Install the build dependencies, rpmbuild and rpmlint
         run: tools/ci-setup.sh rpm-build rpmlint
       - name: Run tools/check-rpm.sh
