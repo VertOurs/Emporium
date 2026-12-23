@@ -176,7 +176,8 @@ The backends, the engine and the C++ of the application are the ones of
 Discover, except the files listed with a reason for each in
 `docs/internal/STATE.md`, "Moving to a newer Discover", table A;
 `tools/check.sh` fails when that table misses one. The command line options
-and the internal names (plugins, libraries, QML modules) are unchanged.
+and the internal names (plugins, libraries, QML modules) are unchanged;
+`emporium --listmodes` names the pages that `--mode` opens.
 
 [Unreleased]: https://github.com/VertOurs/Emporium/compare/emporium-v1.0.0...Main
 [1.0.0]: https://github.com/VertOurs/Emporium/compare/v6.5.6...emporium-v1.0.0

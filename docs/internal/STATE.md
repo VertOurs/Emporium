@@ -99,6 +99,256 @@ after lots 16 and 17 was kept.
 | 5 | What the package says to its user: PRIVACY, the password kept one hour, POLKIT |
 | 6 | The pictures of the bench and of the README |
 
+### Lot 18, point 1: the version 1.0.0
+
+- `EmporiumVersion.cmake` (1.0.0, new comment), `packaging/rpm/emporium.spec`
+  (`Version:` and the first entry of `%changelog`), the title of
+  `CHANGELOG.md`, the `<release>` of the metainfo, the README, the example of
+  `tools/build-rpm.sh`, "Identity" above, the About pictures (point 6). One
+  date everywhere: 2026-12-23.
+- The metainfo is generated: `tools/sync-upstream-l10n.py` reads the dated
+  titles of `CHANGELOG.md` (`## [x.y.z] - YYYY-MM-DD`) and writes one
+  `<release>` for each. So a title without its `<release>` fails
+  `tools/check.sh`. `appstreamcli validate --no-net --pedantic` (bench, 23
+  Dec.): "Validation was successful: pedantic: 1" (the upper-case letter of the
+  id; the note about the missing release list is gone).
+- Proof: `tools/check.sh` in `mageia:10` (table "Checks of the end" below), and
+  `git grep -n "0\.11\.0" -- ':!docs/internal' ':!po'` (23 Dec.): the old entry
+  of `%changelog`, and `shellcheck-py==0.11.0.1`, which is another program.
+
+### Lot 18, point 2: the CHANGELOG
+
+- One section, `[1.0.0] - 2026-12-23`, for someone who installs Emporium:
+  what it is, Added, Changed, Removed, Known limits, the files of Discover
+  that are modified; an empty `[Unreleased]` above. The log of the lots is in
+  git and in this file (`git show fa3c883:CHANGELOG.md`).
+- Gone because false: pages "unchanged" that changed, the banner, "not yet
+  seen on Mageia", "No valid full run in a VM yet". Added: the file types (the
+  launcher of the package has no `MimeType`: an `.rpm` file or a Flatpak link
+  still opens Discover; `tools/check-rpm.sh`, "the RPM and Flatpak files are
+  opened by the same programs as before").
+- The link `[1.0.0]` and the one of the metainfo name the tag
+  `emporium-v1.0.0`: they answer 404 until the owner pushes it.
+
+### Lot 18, point 3: the procedure of a version
+
+- `CONTRIBUTING.md`, "Versions" (the 12 places and what checks each) and
+  "Releases" (five steps with their commands).
+- Decisions. The tag is a plain one made by the owner with `git tag` and `git
+  push`: the shortest way that creates no Release page (the page "Releases" of
+  github.com makes both), and a plain tag holds no name and no address. The
+  next version is 1.0.1.
+- Read, not changed: `gh api repos/VertOurs/Emporium/rulesets` (23 Dec.): one
+  ruleset, `default-branch`; none on tags. `git ls-remote --tags origin
+  'emporium-v*'`: nothing.
+- `.github/workflows/ci.yml` also runs on the tags `emporium-v*`. Nothing else
+  changes for `Main` and the pull requests: no job has a condition on the kind
+  of event or on the ref (`grep -n 'if:\|github\.'`), and the concurrency group
+  is per ref. Not verified: the run on a real tag (no tag was pushed).
+- Two defects that a tag would have met, found by the rehearsal and by
+  reading, fixed (tools and CI only):
+  - `tools/tests/build-rpm-mock.sh` (run by `tools/check.sh`) made the tag of
+    the version in a clone of the repository; with that tag already there:
+    "fatal: tag 'emporium-v0.11.0' already exists", exit 128. The CI of the
+    tag would have failed, and so would every commit of `Main` until the next
+    version. The clone is made with `--no-tags`: all its checks pass, with the
+    tag and without it (25 on the bench, 22 where `rpmdev-vercmp` is missing).
+  - The job `rpm` cloned the last commit alone, without `fetch-depth: 0`: not
+    sure to know the tag, on which the release `1` depends. It now has the
+    line of the other jobs (`lint` reads the tag `v6.5.6` thanks to it).
+- dnf and the order of the builds (`rpmdev-vercmp`, bench, 23 Dec.):
+  `1.0.1-0.20261224101500.git1a2b3c4 > 1.0.0-1` and
+  `1.0.0-0.20261224101500.git1a2b3c4 < 1.0.0-1`: why the version goes up right
+  after the tag. The three `sed` lines of step 5 were run in a scratch clone:
+  the diff is the two versions and one entry of `%changelog`.
+
+Rehearsal (V1-TST-08), 23 Dec., in the bench, in a clone of the branch; the tag
+stayed in that clone:
+
+```text
+$ git status --short
+$ git log -1 --format=%h %cd --date=iso
+6d924fc 2026-12-23 14:12:57 +0000
+$ tools/build-rpm.sh --print-release
+0.20261223141257.git6d924fc
+$ git tag emporium-v1.0.0
+$ tools/build-rpm.sh --print-release
+1
+
+tools/build-rpm.sh against a fake rpmbuild: 25 checks, all passed
+# EMPORIUM_REAL_USER=ci tools/check-rpm.sh
+  ok: two packages: emporium-1.0.0-1.mga10.x86_64.rpm, emporium-polkit-keep-1.0.0-1.mga10.noarch.rpm
+  ok: HEAD is the tag emporium-v1.0.0: release 1
+  … 90 lines "ok", 0 "MISMATCH"
+RESULT: PASS
+exit code 0
+$ ls build-rpm/RPMS/*
+build-rpm/RPMS/noarch:
+emporium-polkit-keep-1.0.0-1.mga10.noarch.rpm
+
+build-rpm/RPMS/x86_64:
+emporium-1.0.0-1.mga10.x86_64.rpm
+$ git tag -d emporium-v1.0.0
+Deleted tag 'emporium-v1.0.0' (was 6d924fc)
+$ git tag -l emporium-v*
+```
+
+The names are those of the README. `6d924fc` is the last commit before the one
+that writes this transcript. Two earlier passes ended with one mismatch each,
+both because the container was shared, which the CI never does:
+
+- "no file named after Emporium is left outside /home": the three files listed
+  were written at that moment by a `tools/check.sh` running in another folder;
+- "dnf install failed": dnf itself, after the package was in place, "filesystem
+  error: cannot copy: No such file or directory
+  [/usr/lib/sysimage/libdnf5/packages.toml.new]". The `packagekitd` of the pass
+  before was still running. The pass above started without it; that it is the
+  cause is not verified.
+
+### Lot 18, point 4: the documents
+
+- `ROADMAP.md` (French): rewritten. The V1 closed; a part "V1.x" with the
+  findings "after" of the public reviews 2 to 8, one line each; the V2 and the
+  V3 as the owner decided them. The findings of the security review are
+  private: the pull request says so, and nothing here lists them.
+- `DESIGN.md`: base `v6.5.6`, the pages of today, the nine edited QML files of
+  KDE, "Left for later" without what is done.
+- `docs/TESTING.md`: the VM tool instead of the manual list nobody played; what
+  is left to judge on the pictures; numbers of the last full runs (23 Dec.:
+  `tools/check-real.sh --vm`, 14 passed; the run of the owner
+  `20261223-130225`); troubleshooting without `dnf5 config-manager` or urpmi.
+  Played on the bench: `pkgcli repo-enable updates-x86_64` (it works without a
+  proxy variable: with `https_proxy` set and no session, "setting the proxy
+  failed: failed to get the session").
+- `SECURITY.md`: 1.0.0 and `Main` are followed; the scope names `packaging/`
+  and the scriptlets of `emporium-polkit-keep`. The bug report asks for `rpm -q
+  emporium` first.
+- `README.md`: "version 1.0.0, not announced"; the tag to build; no
+  repository, so an update is a build by hand; x86_64 only; what `dnf remove
+  emporium` takes away. That last one was run in a new `mageia:10` container
+  with `discover` alone (23 Dec.): `dnf install ./emporium-1.0.0-1….rpm`, then
+  `dnf remove emporium` lists "Removing unused dependencies", among them
+  `libdnf5-plugin-appstream`. After `dnf mark user libdnf5-plugin-appstream` it
+  stays: 46 packages removed, `rpm -V discover` says nothing. Installed by
+  `tools/build-mageia.sh deps` its reason is "User" (`dnf repoquery
+  --installed --qf '%{name} %{reason}'`), so it stays too.
+- "software center" everywhere in English (D16): lot 16 had changed the
+  program and the package; `git grep -n -i "application explorer" --
+  ':!docs/internal' ':!po'` finds nothing.
+- This file: "Reprise" is one page; "Test bench", "Review findings", "What
+  exists", "Not tested", "Identity" and "Known limits" say what is true today.
+
+### Lot 18, point 5: what the package says to its user
+
+- `docs/PRIVACY.md`: at every start, the add-ons plugin asks
+  `autoconfig.kde.org` (8 of the 9 `.knsrc` files) and `cdn.kde.org` (the
+  ninth), and the fwupd plugin asks `cdn.fwupd.org`, updatable firmware or not
+  (owner's brief: seen on 22 Dec. on the installed package, with a DNS server
+  that writes the names down; read again in `KNSBackend.cpp` and
+  `FwupdBackend.cpp` on 23 Dec.).
+- How to avoid it: `emporium --backends packagekit,flatpak`. Checked in
+  `libdiscover/DiscoverBackendsFactory.cpp`, then on the bench, in
+  `/proc/<pid>/maps` of the running program: `flatpak-backend.so` and
+  `packagekit-backend.so`; without the option, `fwupd-backend.so` and
+  `kns-backend.so` too. The names asked with the option were not captured again
+  (not verified).
+- The password kept one hour: the three points (which actions, who can use the
+  hour, removing opens installing) are in `docs/POLKIT.md`, in the description
+  of `emporium-polkit-keep` and in its `polkitd.conf`. Read on the bench in
+  `/usr/share/polkit-1/actions` (23 Dec.): `auth_admin_keep` for
+  `package-install`, `package-remove` (which implies `package-install`),
+  `system-sources-configure`, the three actions of Flatpak and those of fwupd.
+- `docs/POLKIT.md`: the result of the owner's run `20261223-130225` on
+  `11de1eb` (scenario `polkit-keep`, PASS, 9 checks) replaces the "non
+  vérifié" of the hour; the false sentences are corrected.
+
+### Lot 18, point 6: the pictures
+
+- Bench: `tools/check.sh --no-build --screenshots` at 1.0.0. The ten expected
+  pictures changed, each looked at: `about-light` and `about-dark` say
+  "Emporium 1.0.0"; the eight `tasks-*` have all their rows closed
+  (`setFirstUpdateOpen()` of `tools/screenshots.qml`; they had the details of
+  the first row open since `updates-details`). Ten others came out different
+  and were not taken: `category-*`, `search-*`, `sources-busy-*` and
+  `sources-narrow-*`, 174 to 1 744 pixels, under the limits of
+  `tools/screenshot-variation.txt` (random order of the dummy backend, turning
+  sign). No other picture changed.
+- README: the nine pictures come from `origin/VertOurs-patch-1` (`49e2c8d`, 23
+  Dec., the whole screen of the VM, 1920 x 1080). Each was looked at before and
+  after: cropped on the window with its title bar (`magick … -crop
+  938x732+171+255 +repage -strip`), then `optipng -o7 -strip all`; no change of
+  the pixels (`magick compare -metric AE` against the crop: 0 for each), 24 to
+  91 KB. Light and dark have the same size.
+- All nine are finished states: Installed with its 80 applications and their
+  sizes, Sources with the Mageia cards, Explore without a card in lower case.
+  Nothing else than Emporium is inside the frame, and no name of a person.
+  None of the old ones was kept.
+- Not used: `05-about-light.png` and `05-about-dark.png` (the README has no
+  picture of that page, and they show 0.11.0), `logo.png`.
+
+### Found, not fixed (lot 18)
+
+1. The template of the pull requests has no section for rule 18 (what is reused
+   from outside); each pull request writes it by hand.
+2. The CI gives no build of a tag to download: the owner builds 1.0.0 from the
+   tag (a Release with the package is V2, decision of 23 Dec.).
+
+### Checks of the end (lot 18)
+
+In the bench (`mageia:10`, as "Test bench" says), 23 Dec.:
+
+| Command | Tree | Result |
+|---|---|---|
+| `tools/check.sh --no-build --screenshots`, as `ci`, after a full build of the same sources | `e89fdb8` | "All checks passed.", exit code 0 |
+| `tools/check.sh`, as `ci` | the last commit | "All checks passed.", exit code 0 |
+| `tools/check-rpm.sh`, as root, with the local tag | `6d924fc` | "RESULT: PASS", 90 lines "ok" |
+| `shellcheck tools/*.sh tools/tests/*.sh` (`.github/requirements-ci.txt`) | the last commit | nothing to say |
+
+`tools/check-real.sh`, the sanitizers and the coverage were not run again
+here: no code of the program changes; the CI of the pull request runs them.
+
+- `test` of `Main` at `fa3c883` (`gh api …/check-runs`, 23 Dec., 14:35 UTC):
+  not there yet. The first pass of the job `sanitizers` failed on the real
+  scenario `busy-at-start` (owner's brief: the slow download of the bench's
+  repository was cut by the client, the 15 checks of the scenario passed);
+  the job is running a second time (attempt 2), every other job is green.
+  Known instability, V1-TST-02, planned after the tag; the scenario is not
+  changed here.
+
+### Lot 18 acceptance test
+
+No VM. On github.com, branch `claude/lot18-closing-v1`:
+
+1. The README: the nine pictures and "Install".
+2. `CHANGELOG.md`: the section 1.0.0.
+3. `ROADMAP.md`.
+
+Then merge pull request 25 (squash) and wait until `test` is green on `Main`.
+
+The tag, in a clone of Emporium, one command after the other:
+
+```sh
+git fetch origin
+git log -1 origin/Main        # must be the commit of pull request 25
+git tag emporium-v1.0.0 origin/Main
+git push origin emporium-v1.0.0
+```
+
+Right after, the pull request that raises the version:
+
+```sh
+git switch -c chore/version-1.0.1 origin/Main
+sed -i 's/^set(EMPORIUM_VERSION "1\.0\.0")$/set(EMPORIUM_VERSION "1.0.1")/' EmporiumVersion.cmake
+sed -i 's/^\(Version: *\)1\.0\.0$/\11.0.1/' packaging/rpm/emporium.spec
+sed -i "s/^%changelog\$/&\n* $(LC_ALL=C date -u '+%a %b %d %Y') VertOurs <VertOurs@users.noreply.github.com> 1.0.1-1.mga10\n- In preparation (Main after emporium-v1.0.0)\n/" packaging/rpm/emporium.spec
+git diff                      # the two versions and one entry of %changelog
+git commit -a -m "chore(release): prepare Emporium 1.0.1"
+git push -u origin chore/version-1.0.1
+```
+
+Then open it on github.com ("Compare & pull request"). Not verified: these two
+pushes (no agent creates a tag).
+
 ## Lot 17 (test gaps, VM scenarios in the CI)
 
 Brief of 22 Dec. 2026, for an autonomous session (nobody answers before the
