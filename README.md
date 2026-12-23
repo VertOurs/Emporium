@@ -16,16 +16,17 @@ SPDX-License-Identifier: CC0-1.0
 
 </div>
 
-> **Status: work in progress, unofficial, not released.** Emporium is not a
-> KDE project and is not supported by KDE or by Mageia. There is no release
-> and no package repository yet; the RPM package is built from the sources
-> (see [Install](#install)). The project will be announced, and open to
-> testers, at the end of its second version (see [`ROADMAP.md`](ROADMAP.md),
-> in French). Every change is built and checked in a `mageia:10` container,
-> and its owner tests it in a Mageia 10 virtual machine with the automatic
-> acceptance tool of the repository (`tools/vm-acceptance.sh`).
+> **Status: version 1.0.0, not announced, unofficial.** Emporium is not a
+> KDE project and is not supported by KDE or by Mageia. The version is a tag
+> of this repository, `emporium-v1.0.0`; there is no package repository, and
+> the RPM package is built from the sources (see [Install](#install)). The
+> project will be announced, and open to testers, at the end of its second
+> version (see [`ROADMAP.md`](ROADMAP.md), in French). Every change is built
+> and checked in a `mageia:10` container, and its owner tests it in a Mageia 10
+> virtual machine with the automatic acceptance tool of the repository
+> ([`docs/TESTING.md`](docs/TESTING.md)).
 
-![Emporium on Mageia 10, in French: the Explore page, with the tabs Explore, Installed, Updates and Plasma in the header, twelve tiles of categories, then the Mageia Selection with the cards of firefox, thunderbird, Okular, Kate, KeePassXC and GIMP](docs/screenshots/readme/explore-light.png)
+![Emporium on Mageia 10, in French: the Explore page, with the tabs Explore, Installed, Updates and Plasma in the header, twelve tiles of categories, then the Mageia Selection with the cards of Okular, Kate, KeePassXC, GIMP, Inkscape and digiKam](docs/screenshots/readme/explore-light.png)
 
 <details>
 <summary>More screenshots: an application, Installed, Sources, Updates, dark theme</summary>
@@ -36,11 +37,11 @@ The page of an application:
 
 The Installed page, as a list:
 
-![The Installed page: 81 items, sorted by name, the choice between List and Tiles, and the first applications, each with its RPM badge, its version, its size and a Remove button](docs/screenshots/readme/installed-light.png)
+![The Installed page: 80 items, sorted by name, the choice between List and Tiles, and the first applications, each with its RPM badge, its version, its size and a Remove button](docs/screenshots/readme/installed-light.png)
 
 The Sources page:
 
-![The Sources page: in the Flatpak card, Flathub with one switch, off, and the line to add another source; in the Mageia 10 card, Mageia, always on, and one switch for the non-free software and codecs; then two switches for the 32-bit software](docs/screenshots/readme/sources-light.png)
+![The Sources page: in the Flatpak card, Flathub with one switch, off, and the line to add another source; in the Mageia 10 card, Mageia, always on, and one switch for the non-free software and codecs; then two switches for the 32-bit software, and the top of the line of the advanced settings](docs/screenshots/readme/sources-light.png)
 
 The Updates page:
 
@@ -55,9 +56,9 @@ The same pages in Breeze Dark:
 
 </details>
 
-The screenshots were taken in December 2026 in a Mageia 10 virtual machine
-(Plasma 6.5.5, without Flathub) by `tools/vm-acceptance.sh`, and cropped on
-the window of Emporium.
+The screenshots were taken on 23 December 2026 in a Mageia 10 virtual machine
+(Plasma 6.5.5 on Wayland, in French, without Flathub) by
+`tools/vm-acceptance.sh`, and cropped on the window of Emporium.
 
 ## What it is
 
@@ -65,10 +66,10 @@ Emporium is a software center for the Plasma desktop. It finds, installs,
 updates and removes RPM packages (through PackageKit and dnf5) and Flatpak
 applications, as well as Plasma add-ons and firmware.
 
-It is based on [KDE Discover](https://apps.kde.org/discover/) 6.5.x
+It is based on [KDE Discover](https://apps.kde.org/discover/) 6.5.6
 ([source](https://invent.kde.org/plasma/discover)): the engine (backends,
-transactions, updates) is the one of Discover, and only the interface is
-different. The interface is organised like GNOME Software, with Explore,
+transactions, updates) is the one of Discover, with a few changes for Mageia,
+and the interface is new. The interface is organised like GNOME Software, with Explore,
 Installed and Updates tabs, and keeps the Breeze look of Plasma. Thanks to
 the authors of KDE Discover, whose work this is for the most part.
 
@@ -103,16 +104,18 @@ the authors of KDE Discover, whose work this is for the most part.
   needs no password.
 - **The password for one hour, as an option**: polkit can keep the
   authorisation for an hour, so that the password is asked once to install
-  and once to remove. Nothing is installed for that by default: it is a
+  and once to remove. It holds for every program, not only Emporium, and during
+  that hour anyone at the open session installs and removes without a question.
+  Nothing is installed for that by default: it is a
   package of its own, `emporium-polkit-keep`, which writes nothing to
   `/etc`. [`docs/POLKIT.md`](docs/POLKIT.md) (in French) says what it does
   and how to undo it.
 - **Keyboard**: a page lists the keyboard shortcuts (Ctrl+Alt+,), and the
   keyboard paths of the pages are checked by `tools/check.sh`
   (`tools/tests/interactions.qml`).
-- **Privacy**: no usage statistics, reviews off by default, no request to
-  `autoconfig.kde.org`. Every server it contacts is listed in
-  [`docs/PRIVACY.md`](docs/PRIVACY.md).
+- **Privacy**: no usage statistics, reviews off by default. Every server it
+  contacts, some of them at each start, is listed in
+  [`docs/PRIVACY.md`](docs/PRIVACY.md), with the way to avoid it.
 - **Next to Discover**: its own program name, D-Bus name, configuration and
   cache, and a package that puts its files in a directory of its own,
   `/usr/lib64/emporium`: it is installed and runs beside the Discover of
@@ -124,13 +127,14 @@ The full list of differences with KDE Discover is in
 
 ## Install
 
-No package repository offers Emporium yet: its RPM package is built from
-the sources, on the machine, then installed with dnf.
+No package repository offers Emporium: its RPM package is built from the
+sources, on the machine, then installed with dnf. So nothing updates it by
+itself: an update is a new build, by hand (below).
 
 ### Requirements
 
-Mageia 10 (Plasma 6.5, Qt 6.10, KDE Frameworks 6.22). Other distributions
-are not tested.
+Mageia 10 (Plasma 6.5, Qt 6.10, KDE Frameworks 6.22) on x86_64 only. Other
+architectures and other distributions are not tested.
 
 One package matters more than the others: `libdnf5-plugin-appstream`. It is
 what gives PackageKit the catalog of applications of Mageia's repositories.
@@ -143,7 +147,8 @@ requires it, and `tools/build-mageia.sh deps` installs it.
 ```sh
 git clone https://github.com/VertOurs/Emporium.git
 cd Emporium
-tools/build-mageia.sh deps    # once, asks for the root password: the build dependencies
+git checkout emporium-v1.0.0  # the version 1.0.0; without this line: Main, the newest work
+tools/build-mageia.sh deps    # once, asks for a password: the build dependencies
 su -c 'dnf install rpm-build' # once: rpmbuild
 tools/build-rpm.sh            # builds the packages; its last lines are their paths
 su -c 'dnf install ./build-rpm/RPMS/x86_64/emporium-*.x86_64.rpm'
@@ -151,13 +156,15 @@ su -c 'systemctl restart packagekit'  # once, after the first installation
 ```
 
 Emporium is then in the application menu, and `emporium` starts it from a
-terminal. To remove it: `su -c 'dnf remove emporium'`.
+terminal.
 
-The release of the package names the commit it was built from, for example
-`emporium-0.11.0-0.20261222101500.git1a2b3c4.mga10` (the date of the commit,
-then its short identifier); a build of a release tag has the release `1`.
-After `git pull`, the same two commands build and install the newer commit
-over the older one. To go back to an older build, use `dnf downgrade` with
+The build of the tag makes `emporium-1.0.0-1.mga10.x86_64.rpm`. The build of
+any other commit names it in its release,
+`emporium-<version>-0.<date of the commit>.git<short sha>.mga10.x86_64.rpm`.
+
+To update: `git switch Main && git pull` for the newest work, or `git fetch`
+then `git checkout` of a newer tag, then `tools/build-rpm.sh` and the same `dnf
+install`: the newer build replaces the older one. To go back to an older build, use `dnf downgrade` with
 its file (dnf 5 also goes back when `dnf install` is given the file of an
 older build); to install the same build again, `dnf reinstall`.
 
@@ -180,16 +187,16 @@ su -c 'dnf install ./build-rpm/RPMS/noarch/emporium-polkit-keep-*.noarch.rpm'
 ```
 
 polkit then remembers the password for one hour instead of 5 minutes, for
-every program that uses polkit. Nothing is written to `/etc`, and `su -c
+every program that uses polkit: read [`docs/POLKIT.md`](docs/POLKIT.md) (in
+French), "Avec le paquet RPM", before installing it. Nothing is written to `/etc`, and `su -c
 'dnf remove emporium-polkit-keep'` undoes it.
-[`docs/POLKIT.md`](docs/POLKIT.md) (in French), "Avec le paquet RPM".
 
 ### For development: build into a working prefix
 
 Without a package, into `build-mageia/prefix` (nothing goes into `/usr`):
 
 ```sh
-tools/build-mageia.sh deps    # once, asks for the root password
+tools/build-mageia.sh deps    # once, asks for a password
 systemctl restart packagekit  # once, as root, after the line above
 tools/build-mageia.sh         # build, then start Emporium
 ```
@@ -199,7 +206,8 @@ To start it again later: `tools/build-mageia.sh run`.
 ## Reporting a bug
 
 Please report problems at <https://github.com/VertOurs/Emporium/issues>, not
-to KDE: say what you did, what happened, and add the output of
+to KDE: say which package you have (`rpm -q emporium`), what you did, what
+happened, and add the output of
 `QT_FORCE_STDERR_LOGGING=1 emporium` (or `QT_FORCE_STDERR_LOGGING=1
 tools/build-mageia.sh run` for a build without the package) if you can. Security
 problems: see [`SECURITY.md`](SECURITY.md).
@@ -212,7 +220,10 @@ before a pull request, commit and branch conventions.
 Other documents:
 
 - [`DESIGN.md`](DESIGN.md): how the interface is built.
-- [`docs/TESTING.md`](docs/TESTING.md): the manual test checklist.
+- [`docs/TESTING.md`](docs/TESTING.md): how Emporium is tested, and the
+  acceptance test in a virtual machine.
+- [`docs/PRIVACY.md`](docs/PRIVACY.md) and [`docs/POLKIT.md`](docs/POLKIT.md):
+  the servers it contacts, and the password.
 - [`CLAUDE.md`](CLAUDE.md) and `docs/internal/`: working rules and state of
   the project.
 
