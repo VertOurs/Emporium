@@ -10,6 +10,13 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
+- **Lot 18: point in progress: 1.** Branch `claude/lot18-closing-v1`, from
+  `origin/Main` at `fa3c883` (23 Dec., pull request 24, lot 17, merged),
+  pull request into `Main`, "chore(release): prepare Emporium 1.0.0,
+  documents and pictures of V1 (lot 18)", never merged by an agent, no
+  rebase, no force push, no tag created. Details and proofs: "Lot 18
+  (closing of V1, 1.0.0)" below.
+
 - **Lot 17: last point done: 8, the last one; no point in progress.**
   Branch `claude/lot17-tests-ci`, from `origin/Main` at `57aac1e` (22 Dec.,
   pull request 23, lot 16, merged), pull request 24 into `Main`, "test: close
@@ -373,6 +380,42 @@ proves it, or says "not verified".
   scenarios since lot 13), `tools/check-cpp.sh` after a change of C++, and, as the CI
   does, `tools/check.sh --sanitizers` and `--coverage` (`CONTRIBUTING.md`,
   "Checks before a pull request").
+
+## Lot 18 (closing of V1, 1.0.0)
+
+Brief of 23 Dec. 2026, for an autonomous session (nobody answers before the
+end). This lot changes no behaviour of the program: it changes the version,
+the documents, the texts the user reads (metainfo, description of the
+package, `--help`), the trigger of the workflow, and pictures. The source of
+the points is the V1 audit: the public reports on the branches
+`claude/audit-v1-<N>-<slug>`, above all "Closure list for 1.0.0" of
+`7-docs.md`. Its line numbers are those of `da3ac06`; only what is still true
+after lots 16 and 17 was kept.
+
+### Guards at the start of lot 18 (23 Dec., 13:44 UTC)
+
+- `git fetch origin`, then `gh api
+  "repos/VertOurs/Emporium/pulls?state=open&base=Main&per_page=100"`: an
+  empty list.
+- `origin/Main` at `fa3c883`: `tools/tests/vm/polkit-keep.qml` is there, and
+  `tools/vm-acceptance-guest.sh` line 405 is
+  `KEEP_STATE=$RUN/polkit-keep.state`.
+- `origin/VertOurs-patch-1` (`49e2c8d`): `git ls-tree --name-only … | grep
+  -c '^[0-9][0-9]-.*\.png$'`: 11.
+- The check `test` of `fa3c883` (`gh api …/commits/fa3c883…/check-runs`,
+  13:44 UTC): not there yet, the job `sanitizers` still in progress; `lint`,
+  `check`, `rpm`, `real`, `vm`, `coverage` and CodeQL success.
+
+### The points of lot 18
+
+| Point | What |
+|---|---|
+| 1 | The version 1.0.0 in its 12 places |
+| 2 | The CHANGELOG as the description of 1.0.0 against KDE Discover 6.5.6 |
+| 3 | The procedure of a version, the tags in the CI, a rehearsal |
+| 4 | The documents: ROADMAP, DESIGN, TESTING, STATE, SECURITY, the bug report, the README, the name of the program |
+| 5 | What the package says to its user: PRIVACY, the password kept one hour, POLKIT |
+| 6 | The pictures of the bench and of the README |
 
 ## Lot 17 (test gaps, VM scenarios in the CI)
 
