@@ -32,7 +32,7 @@
 
 Name:           emporium
 # The same number as EMPORIUM_VERSION in EmporiumVersion.cmake (tools/check.sh compares them)
-Version:        1.0.0
+Version:        1.0.1
 # 1 for a build of the tag emporium-v<version>. tools/build-rpm.sh gives any
 # other commit a release that carries its date and its short sha and stays
 # below 1 (emporium_release, see the header of that script).
@@ -251,6 +251,9 @@ fi
 %{_tmpfilesdir}/emporium-polkit-keep.conf
 
 %changelog
+* Wed Dec 23 2026 VertOurs <VertOurs@users.noreply.github.com> 1.0.1-1.mga10
+- In preparation (Main after emporium-v1.0.0)
+
 * Wed Dec 23 2026 VertOurs <VertOurs@users.noreply.github.com> 1.0.0-1.mga10
 - Version 1.0.0, the first with a tag (emporium-v1.0.0); what it is and what
   it changes: CHANGELOG.md, in the documents of the package
