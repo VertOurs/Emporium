@@ -334,8 +334,9 @@ new file carries `SPDX-FileCopyrightText` and `SPDX-License-Identifier`
 lines, with the licence of the files around it: `LGPL-2.0-or-later` for
 the QML of the interface, `GPL-2.0-only OR GPL-3.0-only OR
 LicenseRef-KDE-Accepted-GPL` for C++, `BSD-3-Clause` for the scripts of
-`tools/` and the `.spec` of the package, `CC0-1.0` for short documents. Code copied from KDE keeps its
-licence and copyright lines and names its source file and tag (rule 9).
+`tools/` and the `.spec` of the package, `CC0-1.0` for short documents. Code
+copied from KDE keeps its licence and copyright lines and names its source file
+and tag (rule 9).
 See [`COPYING`](COPYING).
 
 The copyright lines that Emporium writes name VertOurs, and only that

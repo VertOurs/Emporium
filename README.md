@@ -164,9 +164,17 @@ any other commit names it in its release,
 
 To update: `git switch Main && git pull` for the newest work, or `git fetch`
 then `git checkout` of a newer tag, then `tools/build-rpm.sh` and the same `dnf
-install`: the newer build replaces the older one. To go back to an older build, use `dnf downgrade` with
-its file (dnf 5 also goes back when `dnf install` is given the file of an
-older build); to install the same build again, `dnf reinstall`.
+install`: the newer build replaces the older one. To go back to an older build,
+use `dnf downgrade` with its file (dnf 5 also goes back when `dnf install` is
+given the file of an older build); to install the same build again, `dnf
+reinstall`.
+
+To remove Emporium: `su -c 'dnf remove emporium'`. dnf also removes the packages
+that came with it and that nothing else needs, and lists them before it asks.
+`libdnf5-plugin-appstream` is one of them, unless you or
+`tools/build-mageia.sh deps` installed it: without it, Discover no longer lists
+the RPM applications. To keep it, first run
+`su -c 'dnf mark user libdnf5-plugin-appstream'`.
 
 The package installs next to the Discover of Mageia, which it requires and
 leaves untouched. Everything is in `/usr/lib64/emporium`, but four files:
