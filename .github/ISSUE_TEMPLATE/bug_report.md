@@ -14,13 +14,15 @@ labels: bug
 **System**
 
 - Distribution and version (`cat /etc/os-release`):
-- Commit of Emporium you built (`git rev-parse --short HEAD` in your clone):
+- Version of the package (`rpm -q emporium`):
+- Only for a development build, without the package: the commit (`git rev-parse --short HEAD` in your clone):
 - Source of the application, if one is involved (Mageia package or Flatpak):
 - `rpm -q libdnf5-plugin-appstream`:
 - Does the Discover of Mageia show the same problem? (yes, no, not tried):
 
 **Log**
 
-Paste the output of `QT_FORCE_STDERR_LOGGING=1 tools/build-mageia.sh run`
-while you reproduce the problem. It may hold paths of your home directory:
+Paste the output of `QT_FORCE_STDERR_LOGGING=1 emporium` (for a development
+build: `QT_FORCE_STDERR_LOGGING=1 tools/build-mageia.sh run`) while you
+reproduce the problem. It may hold paths of your home directory:
 remove anything you do not want to share.
