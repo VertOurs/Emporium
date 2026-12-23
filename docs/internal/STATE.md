@@ -10,369 +10,344 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
-- **Lot 17: last point done: 8, the last one; no point in progress.**
-  Branch `claude/lot17-tests-ci`, from `origin/Main` at `57aac1e` (22 Dec.,
-  pull request 23, lot 16, merged), pull request 24 into `Main`, "test: close
-  the test gaps of the V1 audit and run the VM scenarios in the CI (lot 17)",
-  never merged by an agent, no rebase, no force push. Eight points, all
-  done: 1, "Launch"; 2, typing on a page; 3, the VM scenarios in the CI (job
-  `vm`); 4, `group-nonfree`; 5, `maximized-remove`; 6, the password kept one
-  hour, as the VM scenario `polkit-keep`; 7, the changelog of an update
-  without pictures; 8, the copyright line in French. **The host part of the
-  VM tool changed: the owner's archive is to be made again.** The owner's
-  run of 23 Dec. (`20261223-104524`) failed in one check, the end of
-  `polkit-keep`: fixed the same day on the same branch, in the guest part
-  only, "Lot 17, fix of polkit-keep (23 Dec.)"; **the host part did not
-  change since that run, the archive is not to be made again for it.** Next
-  step: the owner plays that scenario alone (the command is there, no
-  gesture by hand), then the merge. Details and proofs: "Lot 17 (test gaps,
-  VM scenarios in the CI)".
-- Next after the merge: lot 18, the closing of V1 (what the lines of lot 16
-  below still call "lot 17, the closing"), then the tag.
+- **The V1 is closed by lot 18.** Branch `claude/lot18-closing-v1`, from
+  `origin/Main` at `fa3c883` (23 Dec., pull request 24, lot 17, merged), pull
+  request 25 into `Main`, "chore(release): prepare Emporium 1.0.0, documents
+  and pictures of V1 (lot 18)": six points, all done. Never merged by an
+  agent, no rebase, no force push, no tag created or pushed. Details and
+  proofs: "Lot 18 (closing of V1, 1.0.0)" below.
+- **Next, for the owner** ("Lot 18 acceptance test" below): read pull request
+  25 on github.com, merge it (squash), wait for `test` on `Main`, push the tag
+  `emporium-v1.0.0`, then open the pull request that raises the version to
+  1.0.1. The commands are in `CONTRIBUTING.md`, "Releases".
+- **Next, for a session**: V1.x of `ROADMAP.md`, first the move to Discover
+  6.6 ("Moving to a newer Discover" below), from `Main`, on a new branch.
 
-- **Lot 16: last point done: 17, the last one; no point in progress.**
-  Branch `claude/lot16-audit-fixes`, from `origin/Main` at `da3ac06af` (22
-  Dec., pull request 22, lot 15, merged), pull request 23 into `Main`,
-  "fix: apply the V1 audit fixes before the tag (lot 16)", never merged by
-  an agent, no rebase, no force push. Before the tag `emporium-v1.0.0`, an
-  audit in 8 read-only reviews looked at `Main` at `da3ac06af`; the owner
-  chose what is fixed before the tag; this lot is the part "code and
-  tests", 17 points, all done: 1, Tab on the Installed list (the blocker);
-  2, the text of a catalogue shown as it is written; 3, an RPM another
-  package requires is not removed, and Emporium says why; 4 and 5, no card
-  for a bare package, no "-" row; 6, a sign of loading; 7, started without
-  network; 8 and 9, the page of the shortcuts and French; 10, a narrow
-  window; 11, the built program is GPL-3.0-only; 12 and 13, headers and
-  `CLAUDE.md`; 14, `preferred-source`; 15, the VM tool as patient as
-  Emporium (**its host part changed: the owner's archive of the tool is to
-  be made again**); 16 and 17, the release and the directory of
-  `tools/build-rpm.sh`. Details and proofs: "Lot 16 (V1 audit fixes)"
-  below.
-- Lot 16, what is left to the owner: the list "Lot 16 acceptance test"
-  below in the VM (11 gestures), the two reports for PackageKit (drafts
-  under point 3; not sent), then read and merge pull request 23. To
-  confirm, four decisions of the session: the two Sources pages carry the
-  licence of `SourcesPage.qml`, GPL-2.0-or-later (point 12); the date of a
-  release to the second (point 16); the scenario `refresh-error` replaced
-  by `refresh-offline` (point 7); a few one-line changes in files of KDE
-  for point 2. "Found, not fixed": "Found, not fixed (lot 16)" below. The
-  CI of the last commit: the description of pull request 23.
-- Next after the merge: lot 17, the closing of V1 (the CHANGELOG as the
-  description of 1.0.0, `EMPORIUM_VERSION`, `%changelog`, `<release>` of
-  the metainfo, the procedure of a version, the documents, the pictures),
-  then the tag.
+Standing rules of the owner, beside `CLAUDE.md`:
 
-- **Lot 15: last point done: 7, the last one; no point in progress.**
-  Branch `claude/lot15-rpm`, from `origin/Main` at `6e1244de0` (21 Dec.,
-  pull request 21, the group switch lot, merged; `test` of `Main` green),
-  pull request 22 into `Main`, "feat: package Emporium as an RPM in a
-  private prefix, next to Discover (lot 15)", never merged by an agent, no
-  rebase, no force push. The owner's decision of 15 Dec.: for V1, Emporium
-  is installed by an RPM package, in the private prefix
-  `/usr/lib64/emporium`, next to the package `discover` of Mageia 10,
-  without any file conflict and without changing Discover. Points: 1, the
-  start; 2, the inventory (263 installed files, 254 would collide in
-  `/usr`; four files of the package outside the prefix; the program finds
-  its parts without any environment variable, `libdiscover/EmporiumPrefix.h`,
-  and its plugins have an identifier of their own); 3, the package
-  (`packaging/rpm/emporium.spec`, `tools/build-rpm.sh`); 4, its automatic
-  check (`tools/check-rpm.sh`, the job `rpm` of the CI, which `test` waits
-  for); 5, the optional package `emporium-polkit-keep` (one hour, nothing
-  in `/etc`); 6, Flathub before Flathub Beta (`FlatpakBetaOrder.h`); 7, the
-  README and the documents. Details and proofs: "Lot 15 (RPM)" below.
-- Lot 15, what is left to the owner: the list "Lot 15 acceptance test"
-  below in the VM (12 gestures: build and install the RPM, Emporium and
-  Discover side by side, KMines, `rpm -V discover`, GIMP with Flathub Beta,
-  the optional package and `pkcheck --list-temp`, the removal, then the
-  full run of `tools/vm-acceptance.sh`), then read and merge pull request
-  22. To confirm, three decisions of the session (point 3 and point 2): no
-  wrapper script and no environment variable; the launcher of the package
-  claims no file type (Discover keeps the RPM and Flatpak files); no
-  `-debuginfo` package. "Found, not fixed": "Found, not fixed (lot 15)"
-  below. The CI of the last commit: the description of pull request 22.
-- Next after the merge (the brief of lot 15, out of its scope): the
-  closing of V1 (`EMPORIUM_VERSION`, the version section of the CHANGELOG,
-  the tag); the delays of the VM scenario `group-nonfree`.
+- A lot starts when the one before is merged. One branch and one pull request
+  per lot, from `Main`; `Main` only takes "Squash and merge" (ruleset
+  `default-branch`: pull request, linear history, signed commits, required
+  checks). No push to `Main`, no rebase, no force push, no merge by an agent.
+- dnf (dnf5) only, never urpmi, in the code, the scripts, the documents and
+  the commands (12 Dec.). Emporium reads the list of repositories of urpmi to
+  warn about a difference; it never runs it.
+- The owner signs VertOurs, and only that name; the user of the VM is
+  `vertours`.
+- The acceptance test is automatic, so that the owner does no gesture:
+  `tools/vm-acceptance.sh` (`docs/TESTING.md`). A change of the host part of
+  that tool means the owner's copy of it is to be made again; lot 18 changes
+  nothing in it.
+- Nothing is announced before the end of the V2, and a version is a tag
+  without a GitHub Release page (D13, 22 Dec.).
 
-- **Group switch lot: last point done: 3, the last one; no point in
-  progress.** Branch
-  `claude/group-switch-slow`, from `origin/Main` at `e979e44d4` (20 Dec.,
-  pull request 20, the README lot, merged), pull request into `Main`,
-  "fix: let the switch of a group of repositories wait for PackageKit,
-  however slow", never merged by an agent, no rebase, no force push. The
-  defect: the switch "Non-free software and codecs" stops in the middle
-  when one change of a repository lasts longer than the fixed time-out of
-  two minutes of `SoukSourcesPage.qml`; the red `test` of `Main` (job
-  `sanitizers`, scenario `group-slow`). Points: 1, the tests first: two
-  real scenarios, `group-long-change` (one change lasts 150 s) and
-  `group-refused` (polkit says no to a change), both fail on `Main`; 2, the
-  fix: PackageKit says when each change ends (`sourceChangeReported`), the
-  page waits for that, a stop says how far it went and a click goes on
-  with the rest; both scenarios pass; 3, the checks of the end: on the
-  bench `tools/check.sh`, `--sanitizers`, `tools/check-cpp.sh`, the full
-  `tools/check-real.sh` ("34 passed, 0 failed"), `group-slow` three times
-  on the build with the sanitizers. Pull request 21. Details and proofs:
-  "Group switch lot" below.
-- Group switch lot: pull request 21 merged (`git log origin/Main`, 21
-  Dec.: `6e1244de0`, "fix: let the switch of a group of repositories wait
-  for PackageKit, however slow (#21)"; its `test` on `Main` is green). What
-  was left to the owner: the run of "Group switch lot, acceptance test"
-  below in the VM (whether it was run: not known to this session). "Found,
-  not fixed": "Found, not fixed (group switch lot)" below.
+To check a change: "Test bench" below, then `CONTRIBUTING.md`, "Checks before
+a pull request".
 
-- **README lot: last point done: 3, the last one; no point in
-  progress.** Branch `claude/readme-v1`, from `origin/Main` at
-  `796a34f0a` (19 Dec., pull request 19, the first-launch refresh lot,
-  merged: "fix: keep Emporium usable while PackageKit refreshes its lists
-  (#19)"), pull request 20 into `Main`, "docs: show real screenshots from
-  a Mageia 10 VM in the README", never merged by an agent, no rebase, no
-  force push. The owner's decision of 15 Dec.: before V1, a finished
-  README with real screenshots of the owner's Mageia 10 VM instead of the
-  pictures of the bench. Points: 1, the start; 2, the screenshots (read
-  from the branch `readme-captures`, cropped, made lighter, under
-  `docs/screenshots/readme/`); 3, the text of the README. Details and
-  proofs: "README lot" below.
-- README lot: pull request 20 merged (`gh api
-  repos/VertOurs/Emporium/pulls/20`, 20 Dec.: `merged: true`, `Main` at
-  `e979e44d4`). What was left to the owner: "README acceptance test" below
-  (look at the README of the branch on github.com; no VM), then read and
-  merge pull request 20. After the merge, the branch `readme-captures`
-  can be deleted (this lot only read it). Kept aside: the two pictures of
-  the About page (person names other than VertOurs). "Found, not fixed":
-  "End of the README lot" below, among them the red `test` of `Main`
-  (job `sanitizers`, scenarios `preferred-source` and `group-slow`). The
-  CI of the last commit: the description of pull request 20.
+The lots, newest first (each has its section below; what this block said of
+them until 23 Dec.: `git show fa3c883:docs/internal/STATE.md`):
 
-- **First-launch refresh lot: last point done: 3, the last one; no point
-  in progress.** Branch `claude/first-launch-refresh`, from `origin/Main`
-  at `310d99f07` (19 Dec., pull request 18, the VM acceptance tool,
-  merged: `gh api repos/VertOurs/Emporium/pulls/18`, `merged: true`, 19
-  Dec. 14:18 UTC; no other pull request open into `Main`), pull request 19
-  into `Main`, "fix: keep Emporium usable while PackageKit refreshes its
-  lists", never merged by an agent, no rebase, no force push. The defect:
-  the window "Problème de mises à jour" ("Did not receive a reply") and an
-  empty Installed page while packagekitd downloads the lists. The fix: the
-  calls to packagekitd wait while it cannot answer (`PackageKitBusy.h`),
-  and the refresh of the start comes once the installed applications are
-  known. Points: 1, four scenarios of `tools/check-real.sh` with a
-  repository served slowly (`first-launch`, `refresh-error`,
-  `busy-at-start`, `group-slow`): three fail on `Main`, `refresh-error`
-  passes there (it guards criterion 3); 2, the fix: the four pass;
-  3, the checks of the end: `tools/check.sh`, `tools/check-cpp.sh`, the
-  full `tools/check-real.sh` (32 passed), an emulation of the VM scenarios.
-  Details and proofs: "First-launch refresh lot" below.
-- First-launch refresh lot, what is left to the owner: the run of
-  "First-launch refresh lot, acceptance test" below in the VM, then read
-  and merge pull request 19. The CI of the last commit: the description of
-  pull request 19.
+| Lot | Pull request | Section |
+|---|---|---|
+| 18, closing of V1 | 25 | "Lot 18 (closing of V1, 1.0.0)" |
+| 17, test gaps, VM scenarios in the CI | 24 | "Lot 17 (test gaps, VM scenarios in the CI)", "Lot 17, fix of polkit-keep (23 Dec.)" |
+| 16, fixes of the V1 audit | 23 | "Lot 16 (V1 audit fixes)" |
+| 15, the RPM package | 22 | "Lot 15 (RPM)" |
+| Group switch | 21 | "Group switch lot" |
+| README | 20 | "README lot" |
+| First-launch refresh | 19 | "First-launch refresh lot" |
+| VM acceptance tool | 18 | "VM acceptance tool" |
+| Hygiene | 17 | "Hygiene (VertOurs)" |
+| 14, and its fixes | 16 | "Lot 14 (defects of the acceptance test of 16 Dec., then finishing)", "Lot 14 fixes (acceptance test of 17 Dec.)" |
+| 13 | 15 | "Lot 13 (defects of the acceptance test of 15 Dec.)" |
+| Quality | 13 (with 8 inside) | "Quality lot (15 Dec.)" |
+| 7 to 12 | 2, 10, 11 | "Session of 14 Dec.…", "Night of 11 Dec. (lot 11)" and the sections after them |
 
-- **VM acceptance tool: tuning 4 done (19 Dec., the commits after
-  `5a9b116`), from the second full run in the VM (19 Dec. 12:20 to 12:51,
-  `5a9b116`, snapshot `recette-base-3`): the screen stayed on, 5 scenarios
-  OK, 2 to judge, 3 KO because of Emporium and PackageKit ("Did not receive
-  a reply"), `updates-applet` KO because of the scenario; details under
-  "VM acceptance tool", "Second full run on the VM (19 Dec.)" below.**
-  Branch `claude/vm-acceptance`, from `origin/Main` at `c805c3c85` (17 Dec.,
-  pull request 17, hygiene, merged), pull request 18 into `Main`, never
-  merged by an agent, no rebase, no force push. One command on the owner's
-  computer (NixOS, VirtualBox) runs the acceptance test of a version in the
-  owner's Mageia 10 VM, in the real Plasma session with the real password
-  window, and writes one HTML report. On the bench, its 11 scenarios pass
-  (`tools/check-real.sh --vm`, 19 Dec., tree of `0e421e1`: 10 passed, and
-  `vm-lot14-buttons`, failed once with "Cannot launch KMines" as at tuning
-  3, passed alone), and
-  the script itself passes against a fake VBoxManage
-  (`tools/tests/vm-acceptance-mock.sh`, a step of `tools/check.sh`: 29 runs
-  of the tool, 217 checks, since tuning 4).
-- Tuning 4 (19 Dec.), from the second full run, three defects of the tool:
-  `updates-applet` read rootcerts in the list of before the refresh that F5
-  starts, then pressed "Refresh" as "Update All" (now: it waits for the end
-  of the refresh, 5 s of the same state, and finds "Update All" by what it
-  is; a page that says "Up to date" while rootcerts is pending is a point
-  to judge with a picture); `group-nonfree` left `mageia-x86_64-tainted`
-  on for the next scenarios (now: the helper keeps the files of
-  `/etc/yum.repos.d` and the repositories on at the starting state, and
-  after every scenario puts them back when they differ: the scenario KO,
-  the run stopped when they cannot be put back; protocol 3); a line RESULT
-  of 2 601 characters was not read (now: `Verdict.qml` keeps it under 300
-  characters, and the host reads one of any length).
-- What the owner runs next (on NixOS, in the clone of Emporium, after `git
-  pull`), the short check of tuning 4: `bash tools/vm-acceptance.sh --branch
-  claude/vm-acceptance --snapshot recette-base-3 updates-applet
-  group-nonfree lot14-buttons`, then the archive to a session. In
-  `events.txt`: "repositories on at the start: …", and after each scenario
-  "repositories of dnf: … GUARD …".
-- Known defect of Emporium found by the VM tool, at the first start after
-  more than an hour, the window "Problème de mises à jour" ("Did not
-  receive a reply", fact 2 of "First full run on the VM (18 Dec.)"): fixed
-  by the first-launch refresh lot (pull request 19, not merged yet).
-- Second run in the VM (owner, 18 Dec. 15:40, `94bd7bb`): tuning 1 works
-  (uid 1000, home, session, polkit agent, keyboard `fr`); then `git fetch`
-  failed, "Could not resolve host: github.com". The owner's diagnostics:
-  each restore of the snapshot makes the link of the VM go down and come
-  back, and IPv4 comes about 17 s after `startvm`; the tool fetched before.
-  Tuning 2: a stage "Waiting for the network of the VM" before the
-  checkout (`git ls-remote` of origin every 3 s, up to
-  `EMPORIUM_VM_NETWORK_TIMEOUT`, 180 s; on a timeout, a stop with the
-  network of the VM), and `git fetch` up to 3 tries, 10 s apart.
-- First run in the VM (owner, 18 Dec. 14:10, `91de8b9`): the uid of the
-  user was read as 100010001000, so the tool waited 300 s for the polkit
-  agent; Ctrl-C, the trap powered the VM off and wrote the report. Tuning
-  1: every value read in the VM is taken from one line in the expected
-  form only (the uid also checked against `getent passwd`), the raw output
-  of the first calls goes to `events.txt`; a password under 8 characters
-  is searched as a whole word; the sudoers file is `zz-recette`. Cause of
-  100010001000: not known, the next run shows the raw output.
-- VM acceptance tool, what is left to the owner: the short check of tuning
-  4 above, then the full run again (`bash tools/vm-acceptance.sh --branch
-  claude/vm-acceptance --snapshot recette-base-3`), the archive to a
-  session, then read and merge pull request 18. After the merge, a small
-  lot of Emporium for "Did not receive a reply" (not in this pull request).
-  The CI of the last commit: the description of pull request 18. The
-  checks of `Main` at `c805c3c85` are green (`gh api
-  …/commits/c805c3c85…/check-runs`, 17 Dec. 20:17 UTC: `test`, `real`,
-  `sanitizers`, `coverage` success).
-- **Hygiene: last point done: 4, the last one; no point in progress.**
-  Pull request 17. The civil name is in no tracked file any more (128
-  files before, 0 after); `tools/check-copyright.sh`, the first step of
-  `tools/check.sh`, keeps it so. What is left to the owner: the
-  "Hygiene acceptance test" below (one look at the About page), then read
-  and merge pull request 17. "Found, not fixed" of "End of the hygiene
-  lot": the history of git, the 8 pictures `tasks-*`, the red `test` of
-  `Main` (scenario `preferred-source` under the sanitizers).
-  Branch `claude/hygiene-vertours`, from `origin/Main` at `778ca77b9`
-  (17 Dec., lot 14 and its fixes merged as pull request 16), pull request
-  into `Main`, "chore: name VertOurs as the author of Emporium
-  everywhere", never merged by an agent, no rebase, no force push.
-  Owner's rule: the owner signs VertOurs, never with the civil name,
-  which is not written anywhere in this lot. Four points (the guard, the
-  replacement, the screenshots of the About page, the rules); inventory
-  and one section per point under "Hygiene (VertOurs)" below.
-- **Lot 14 fixes: last point done: 4, the last one; no point in
-  progress.** Same branch (`claude/lot14-finitions`) and same pull request
-  (16, into `Main`, never merged by an agent, no rebase, no force push).
-  The owner ran the acceptance test of lot 14 on 17 Dec. (Mageia 10 VM,
-  Plasma, `0df57d828`); "Lot 14 fixes (acceptance test of 17 Dec.)" below
-  has its result and one section per point:
-  1. Flathub Beta in the menu of the sources: not reproduced. The new
-     scenario `source-menu-flathub-beta` passes on the branch and on a
-     build of `Main`; it stays, as the test that was missing. No code
-     changed.
-  2. The buttons of the application page: back at the right of the banner,
-     one under the other, on the right edge of the tiles (keyboard path,
-     six pictures).
-  3. The percentage during an update of RPMs: V2 (`ROADMAP.md`), a known
-     limit of lot 14. No code.
-  4. The binding loop of the Updates page in the log: `Main` prints the
-     same line from the file of KDE; known, nothing to fix.
-- Lot 14 fixes, what is left to the owner: the list "Lot 14 acceptance
-  test, second pass" below (four gestures: the buttons at the right, window
-  maximised then narrow; the menu of the sources of GIMP and of Firefox
-  with Flathub Beta added from the simple page), then read and merge pull
-  request 16. To decide: the page of GIMP opens on Flathub Beta when
-  Flathub Beta was added after Flathub, on `Main` too ("Found, not fixed"
-  of point 1). Checks of the end: "End of the lot 14 fixes" below.
-- At the start of the session of the fixes (`git fetch origin`, `gh api
-  repos/VertOurs/Emporium/pulls/16`, `gh api
-  repos/VertOurs/Emporium/commits/0df57d828…/check-runs`, 17 Dec. 11:43
-  UTC): head `0df57d828`, pull request 16 open and not merged, `test` and
-  every job green, `origin/Main` at `3f1aae1d3`.
-- **Lot 14: last point done: 11, the last one; no point in progress.** Branch `claude/lot14-finitions`, from
-  `origin/Main` at `3f1aae1d3` (16 Dec., lot 13 merged as pull request 15),
-  pull request into `Main`, "fix: correct the defects of the 16 Dec.
-  acceptance test and finish the pages (lot 14)", never merged by an agent.
-  Eleven points: six defects (A, 1 to 6) from the owner's acceptance test of
-  16 Dec. and the end of lot 13, then five finishing points (B, 7 to 11).
-  One section per point under "Lot 14" below; every point has a test that
-  failed first (rule 19).
-- Lot 14, what is left to the owner: the list "Lot 14 acceptance test"
-  below (what no CI can see: the look of the Updates, Installed,
-  application and shortcuts pages on a real screen, the source added from
-  the simple Sources page, the button of the source, the line of the tasks
-  during a real update of RPMs); then read and merge the pull request.
-  Known limits of the lot: the defect of point 1 was not reproduced on the
-  bench, the page now says that the source is being added (to confirm in
-  the VM); point 11 only helps an installed application whose desktop file
-  has a comment in the language of the session (on the bench: Firefox).
-  The full run of the real scenarios and the jobs that failed in CI during
-  the lot: "End of lot 14" below.
-- Lot 13 is merged (`Main` at `3f1aae1d3`, "fix: correct the defects found
-  in the 15 Dec. acceptance test (lot 13) (#15)"); the owner ran its
-  acceptance test on 16 Dec.: "Lot 13 acceptance test" below.
-- **Lot 13: last point done: 10, the last one; no point in progress.**
-  Branch `claude/lot13-recette`, from `origin/Main` at `c2ee35e7b` (15 Dec.
-  evening), pull request 15 into `Main`, "fix: correct the defects found in
-  the 15 Dec. acceptance test (lot 13)", never merged by an agent. One
-  section per point under "Lot 13 (defects of the acceptance test of
-  15 Dec.)" below; every defect has a test that failed first (rule 19).
-  Checked at the start (`git fetch origin`, then `grep -n '^20\.' CLAUDE.md`
-  and `ls tools/check-real.sh` on `c2ee35e7b`): `Main` has rule 20 and
-  `tools/check-real.sh`.
-- Lot 13, what is left to the owner: read and merge pull request 15, after
-  the list "Lot 13 acceptance test" below (what no CI can see, D4
-  included); decide how the RPM of V1 offers the one-hour authorisation
-  (point 10, a proposal). Known limits of the lot: Firefox is one entry
-  only once Emporium was started again after Flathub was added (point 3);
-  the binding loops of two unchanged files of KDE stay (point 9). Found at
-  the end of the lot, not fixed: the Updates page can say "Up to date"
-  although an update is known, when it is opened while the backend still
-  adds applications; "Refresh" (F5) then lists it (point 2, "Found, not
-  fixed").
-- Next after the merge: lot 14 (`ROADMAP.md`), from `Main`.
-- **Quality lot: last point done: 8, the last one; no point in progress.**
-  Next: lot 13 (`ROADMAP.md`), from `Main`, once pull request 13 is merged.
-  Left to the owner: merge pull request 13 ("Lot qualité : CI obligatoire,
-  recette automatique, sanitizers", branch `claude/lot-qualite`, never
-  merged by an agent), close pull request 8 without merging it (it is
-  inside 13), make the check `test` required in the ruleset of `Main`, and
-  run once the manual acceptance test of a version ("Point 8" below).
-- The quality lot, 15 Dec., started from `origin/Main` (`6e0ceff6a`) with
-  `origin/chore/github-quality` (pull request 8) merged in: `git merge`,
-  one conflict, in `README.md` (kept the structure of pull request 8; the
-  status paragraph and the "Explore" line now say what `Main` says: the
-  owner's tests in a VM, categories above the selection). Points done:
-  1 (CI green on the unchanged code), 2 (the acceptance test on the real
-  backends, `tools/check-real.sh`, job `real`), 3 (rule 19), 4 (sanitizers,
-  `tools/check.sh --sanitizers`, job `sanitizers`; leaks not detected yet),
-  5 (`tools/check-cpp.sh`: clang-format, compiler warnings, clang-tidy),
-  6 (line coverage of the C++ files, `tools/coverage.sh`, reference 93.0),
-  7 (the CI renders the screenshots and writes a before and after report),
-  8 (the manual acceptance test of a version, a proposal). One pass of the
-  CI: 5 jobs and `test`, 3 compilations, 36 minutes from the push to `test`
-  (on `1ddcb6169`, every job green: `check` 18 min, then `real` 18 min;
-  `sanitizers` 21 min and `coverage` 23 min beside them). Details: "Quality lot
-  (15 Dec.)" below.
-- 15 Dec. 2026: lots 7 to 12 are in `Main`. Proof: on GitHub, pull
-  requests #11 (into `claude/lot11-finishing`), #10 and #2 (into `Main`)
-  merged by the owner with "Squash and merge" on 15 Dec.; `Main` at
-  `4ed713e` "Lot 7 à 12 (#2)". #1 ("Lots 7 à 10") was closed without a
-  merge: all its commits were in #2. The branches `claude/lot10-finishing`,
-  `claude/lot11-finishing` and `claude/lot12-recette` are deleted.
-- `Main` at `4ed713e` is the commit the owner tested in the VM on 15 Dec.
-  (`356df49`) plus rule 18 in `CLAUDE.md`: `git diff --stat 356df49
-  4ed713e` lists `CLAUDE.md` only (4 insertions).
-- Start every session from `Main`, on a new branch, and open a pull
-  request. `Main` only takes "Squash and merge" of signed commits (ruleset
-  "default-branch": pull request, linear history, signed commits): never
-  push to `Main`. Never work on `master` or `Plasma/6.5`: they are KDE's
-  branches.
-- Acceptance test of 15 Dec. (owner, fresh Mageia 10 VM, `356df49`): the 13
-  points of "Recette du 15 déc." below pass, and the build passes. What it
-  found is lot 13 in `ROADMAP.md`. The owner chose option 3 of
-  `docs/POLKIT.md` (keep the authorisation for 1 hour); how to offer it is
-  open.
-- Next: the quality lot, then lot 13 (`ROADMAP.md`), each in an
-  autonomous session; the owner is mostly away until the weekend of
-  19 Dec. and merges each pull request as time allows.
-- urpmi is banned (owner's rule, 12 Dec.): dnf (dnf5) only, in the code, the
-  scripts, the documentation and the test commands.
-- To check a change: `tools/check.sh` (add `--screenshots` when the interface
-  changed on purpose), inside the `mageia:10` container described under
-  "Session of 14 Dec.", "Bench". Since the quality lot, also, in that
-  container: `tools/check-real.sh` as root (the real backends, 21
-  scenarios since lot 13), `tools/check-cpp.sh` after a change of C++, and, as the CI
-  does, `tools/check.sh --sanitizers` and `--coverage` (`CONTRIBUTING.md`,
-  "Checks before a pull request").
+## Lot 18 (closing of V1, 1.0.0)
+
+Brief of 23 Dec. 2026, for an autonomous session (nobody answers before the
+end). This lot changes no behaviour of the program: it changes the version,
+the documents, the texts the user reads (metainfo, description of the
+package, `--help`), the trigger of the workflow, and pictures. The source of
+the points is the V1 audit: the public reports on the branches
+`claude/audit-v1-<N>-<slug>`, above all "Closure list for 1.0.0" of
+`7-docs.md`. Its line numbers are those of `da3ac06`; only what is still true
+after lots 16 and 17 was kept.
+
+### Guards at the start of lot 18 (23 Dec., 13:44 UTC)
+
+- `git fetch origin`, then `gh api
+  "repos/VertOurs/Emporium/pulls?state=open&base=Main&per_page=100"`: an
+  empty list.
+- `origin/Main` at `fa3c883`: `tools/tests/vm/polkit-keep.qml` is there, and
+  `tools/vm-acceptance-guest.sh` line 405 is
+  `KEEP_STATE=$RUN/polkit-keep.state`.
+- `origin/VertOurs-patch-1` (`49e2c8d`): `git ls-tree --name-only … | grep
+  -c '^[0-9][0-9]-.*\.png$'`: 11.
+- The check `test` of `fa3c883` (`gh api …/commits/fa3c883…/check-runs`,
+  13:44 UTC): not there yet, the job `sanitizers` still in progress; `lint`,
+  `check`, `rpm`, `real`, `vm`, `coverage` and CodeQL success.
+
+### The points of lot 18
+
+| Point | What |
+|---|---|
+| 1 | The version 1.0.0 in its 12 places |
+| 2 | The CHANGELOG as the description of 1.0.0 against KDE Discover 6.5.6 |
+| 3 | The procedure of a version, the tags in the CI, a rehearsal |
+| 4 | The documents: ROADMAP, DESIGN, TESTING, STATE, SECURITY, the bug report, the README, the name of the program |
+| 5 | What the package says to its user: PRIVACY, the password kept one hour, POLKIT |
+| 6 | The pictures of the bench and of the README |
+
+### Lot 18, point 1: the version 1.0.0
+
+- `EmporiumVersion.cmake` (1.0.0, new comment), `packaging/rpm/emporium.spec`
+  (`Version:` and the first entry of `%changelog`), the title of
+  `CHANGELOG.md`, the `<release>` of the metainfo, the README, the example of
+  `tools/build-rpm.sh`, "Identity" above, the About pictures (point 6). One
+  date everywhere: 2026-12-23.
+- The metainfo is generated: `tools/sync-upstream-l10n.py` reads the dated
+  titles of `CHANGELOG.md` (`## [x.y.z] - YYYY-MM-DD`) and writes one
+  `<release>` for each. So a title without its `<release>` fails
+  `tools/check.sh`. `appstreamcli validate --no-net --pedantic` (bench, 23
+  Dec.): "Validation was successful: pedantic: 1" (the upper-case letter of the
+  id; the note about the missing release list is gone).
+- Proof: `tools/check.sh` in `mageia:10` (table "Checks of the end" below), and
+  `git grep -n "0\.11\.0" -- ':!docs/internal' ':!po'` (23 Dec.): the old entry
+  of `%changelog`, and `shellcheck-py==0.11.0.1`, which is another program.
+
+### Lot 18, point 2: the CHANGELOG
+
+- One section, `[1.0.0] - 2026-12-23`, for someone who installs Emporium:
+  what it is, Added, Changed, Removed, Known limits, the files of Discover
+  that are modified; an empty `[Unreleased]` above. The log of the lots is in
+  git and in this file (`git show fa3c883:CHANGELOG.md`).
+- Gone because false: pages "unchanged" that changed, the banner, "not yet
+  seen on Mageia", "No valid full run in a VM yet". Added: the file types (the
+  launcher of the package has no `MimeType`: an `.rpm` file or a Flatpak link
+  still opens Discover; `tools/check-rpm.sh`, "the RPM and Flatpak files are
+  opened by the same programs as before").
+- The link `[1.0.0]` and the one of the metainfo name the tag
+  `emporium-v1.0.0`: they answer 404 until the owner pushes it.
+
+### Lot 18, point 3: the procedure of a version
+
+- `CONTRIBUTING.md`, "Versions" (the 12 places and what checks each) and
+  "Releases" (five steps with their commands).
+- Decisions. The tag is a plain one made by the owner with `git tag` and `git
+  push`: the shortest way that creates no Release page (the page "Releases" of
+  github.com makes both), and a plain tag holds no name and no address. The
+  next version is 1.0.1.
+- Read, not changed: `gh api repos/VertOurs/Emporium/rulesets` (23 Dec.): one
+  ruleset, `default-branch`; none on tags. `git ls-remote --tags origin
+  'emporium-v*'`: nothing.
+- `.github/workflows/ci.yml` also runs on the tags `emporium-v*`. Nothing else
+  changes for `Main` and the pull requests: no job has a condition on the kind
+  of event or on the ref (`grep -n 'if:\|github\.'`), and the concurrency group
+  is per ref. Not verified: the run on a real tag (no tag was pushed).
+- Two defects that a tag would have met, found by the rehearsal and by
+  reading, fixed (tools and CI only):
+  - `tools/tests/build-rpm-mock.sh` (run by `tools/check.sh`) made the tag of
+    the version in a clone of the repository; with that tag already there:
+    "fatal: tag 'emporium-v0.11.0' already exists", exit 128. The CI of the
+    tag would have failed, and so would every commit of `Main` until the next
+    version. The clone is made with `--no-tags`: all its checks pass, with the
+    tag and without it (25 on the bench, 22 where `rpmdev-vercmp` is missing).
+  - The job `rpm` cloned the last commit alone, without `fetch-depth: 0`: not
+    sure to know the tag, on which the release `1` depends. It now has the
+    line of the other jobs (`lint` reads the tag `v6.5.6` thanks to it).
+- dnf and the order of the builds (`rpmdev-vercmp`, bench, 23 Dec.):
+  `1.0.1-0.20261224101500.git1a2b3c4 > 1.0.0-1` and
+  `1.0.0-0.20261224101500.git1a2b3c4 < 1.0.0-1`: why the version goes up right
+  after the tag. The three `sed` lines of step 5 were run in a scratch clone:
+  the diff is the two versions and one entry of `%changelog`.
+
+Rehearsal (V1-TST-08), 23 Dec., in the bench, in a clone of the branch; the tag
+stayed in that clone:
+
+```text
+$ git status --short
+$ git log -1 --format=%h %cd --date=iso
+6d924fc 2026-12-23 14:12:57 +0000
+$ tools/build-rpm.sh --print-release
+0.20261223141257.git6d924fc
+$ git tag emporium-v1.0.0
+$ tools/build-rpm.sh --print-release
+1
+
+tools/build-rpm.sh against a fake rpmbuild: 25 checks, all passed
+# EMPORIUM_REAL_USER=ci tools/check-rpm.sh
+  ok: two packages: emporium-1.0.0-1.mga10.x86_64.rpm, emporium-polkit-keep-1.0.0-1.mga10.noarch.rpm
+  ok: HEAD is the tag emporium-v1.0.0: release 1
+  … 90 lines "ok", 0 "MISMATCH"
+RESULT: PASS
+exit code 0
+$ ls build-rpm/RPMS/*
+build-rpm/RPMS/noarch:
+emporium-polkit-keep-1.0.0-1.mga10.noarch.rpm
+
+build-rpm/RPMS/x86_64:
+emporium-1.0.0-1.mga10.x86_64.rpm
+$ git tag -d emporium-v1.0.0
+Deleted tag 'emporium-v1.0.0' (was 6d924fc)
+$ git tag -l emporium-v*
+```
+
+The names are those of the README. `6d924fc` is the last commit before the one
+that writes this transcript. Two earlier passes ended with one mismatch each,
+both because the container was shared, which the CI never does:
+
+- "no file named after Emporium is left outside /home": the three files listed
+  were written at that moment by a `tools/check.sh` running in another folder;
+- "dnf install failed": dnf itself, after the package was in place, "filesystem
+  error: cannot copy: No such file or directory
+  [/usr/lib/sysimage/libdnf5/packages.toml.new]". The `packagekitd` of the pass
+  before was still running. The pass above started without it; that it is the
+  cause is not verified.
+
+### Lot 18, point 4: the documents
+
+- `ROADMAP.md` (French): rewritten. The V1 closed; a part "V1.x" with the
+  findings "after" of the public reviews 2 to 8, one line each; the V2 and the
+  V3 as the owner decided them. The findings of the security review are
+  private: the pull request says so, and nothing here lists them.
+- `DESIGN.md`: base `v6.5.6`, the pages of today, the nine edited QML files of
+  KDE, "Left for later" without what is done.
+- `docs/TESTING.md`: the VM tool instead of the manual list nobody played; what
+  is left to judge on the pictures; numbers of the last full runs (23 Dec.:
+  `tools/check-real.sh --vm`, 14 passed; the run of the owner
+  `20261223-130225`); troubleshooting without `dnf5 config-manager` or urpmi.
+  Played on the bench: `pkgcli repo-enable updates-x86_64` (it works without a
+  proxy variable: with `https_proxy` set and no session, "setting the proxy
+  failed: failed to get the session").
+- `SECURITY.md`: 1.0.0 and `Main` are followed; the scope names `packaging/`
+  and the scriptlets of `emporium-polkit-keep`. The bug report asks for `rpm -q
+  emporium` first.
+- `README.md`: "version 1.0.0, not announced"; the tag to build; no
+  repository, so an update is a build by hand; x86_64 only; what `dnf remove
+  emporium` takes away. That last one was run in a new `mageia:10` container
+  with `discover` alone (23 Dec.): `dnf install ./emporium-1.0.0-1….rpm`, then
+  `dnf remove emporium` lists "Removing unused dependencies", among them
+  `libdnf5-plugin-appstream`. After `dnf mark user libdnf5-plugin-appstream` it
+  stays: 46 packages removed, `rpm -V discover` says nothing. Installed by
+  `tools/build-mageia.sh deps` its reason is "User" (`dnf repoquery
+  --installed --qf '%{name} %{reason}'`), so it stays too.
+- "software center" everywhere in English (D16): lot 16 had changed the
+  program and the package; `git grep -n -i "application explorer" --
+  ':!docs/internal' ':!po'` finds nothing.
+- This file: "Reprise" is one page; "Test bench", "Review findings", "What
+  exists", "Not tested", "Identity" and "Known limits" say what is true today.
+
+### Lot 18, point 5: what the package says to its user
+
+- `docs/PRIVACY.md`: at every start, the add-ons plugin asks
+  `autoconfig.kde.org` (8 of the 9 `.knsrc` files) and `cdn.kde.org` (the
+  ninth), and the fwupd plugin asks `cdn.fwupd.org`, updatable firmware or not
+  (owner's brief: seen on 22 Dec. on the installed package, with a DNS server
+  that writes the names down; read again in `KNSBackend.cpp` and
+  `FwupdBackend.cpp` on 23 Dec.).
+- How to avoid it: `emporium --backends packagekit,flatpak`. Checked in
+  `libdiscover/DiscoverBackendsFactory.cpp`, then on the bench, in
+  `/proc/<pid>/maps` of the running program: `flatpak-backend.so` and
+  `packagekit-backend.so`; without the option, `fwupd-backend.so` and
+  `kns-backend.so` too. The names asked with the option were not captured again
+  (not verified).
+- The password kept one hour: the three points (which actions, who can use the
+  hour, removing opens installing) are in `docs/POLKIT.md`, in the description
+  of `emporium-polkit-keep` and in its `polkitd.conf`. Read on the bench in
+  `/usr/share/polkit-1/actions` (23 Dec.): `auth_admin_keep` for
+  `package-install`, `package-remove` (which implies `package-install`),
+  `system-sources-configure`, the three actions of Flatpak and those of fwupd.
+- `docs/POLKIT.md`: the result of the owner's run `20261223-130225` on
+  `11de1eb` (scenario `polkit-keep`, PASS, 9 checks) replaces the "non
+  vérifié" of the hour; the false sentences are corrected.
+
+### Lot 18, point 6: the pictures
+
+- Bench: `tools/check.sh --no-build --screenshots` at 1.0.0. The ten expected
+  pictures changed, each looked at: `about-light` and `about-dark` say
+  "Emporium 1.0.0"; the eight `tasks-*` have all their rows closed
+  (`setFirstUpdateOpen()` of `tools/screenshots.qml`; they had the details of
+  the first row open since `updates-details`). Ten others came out different
+  and were not taken: `category-*`, `search-*`, `sources-busy-*` and
+  `sources-narrow-*`, 174 to 1 744 pixels, under the limits of
+  `tools/screenshot-variation.txt` (random order of the dummy backend, turning
+  sign). No other picture changed.
+- README: the nine pictures come from `origin/VertOurs-patch-1` (`49e2c8d`, 23
+  Dec., the whole screen of the VM, 1920 x 1080). Each was looked at before and
+  after: cropped on the window with its title bar (`magick … -crop
+  938x732+171+255 +repage -strip`), then `optipng -o7 -strip all`; no change of
+  the pixels (`magick compare -metric AE` against the crop: 0 for each), 24 to
+  91 KB. Light and dark have the same size.
+- All nine are finished states: Installed with its 80 applications and their
+  sizes, Sources with the Mageia cards, Explore without a card in lower case.
+  Nothing else than Emporium is inside the frame, and no name of a person.
+  None of the old ones was kept.
+- Not used: `05-about-light.png` and `05-about-dark.png` (the README has no
+  picture of that page, and they show 0.11.0), `logo.png`.
+
+### Found, not fixed (lot 18)
+
+1. The template of the pull requests has no section for rule 18 (what is reused
+   from outside); each pull request writes it by hand.
+2. The CI gives no build of a tag to download: the owner builds 1.0.0 from the
+   tag (a Release with the package is V2, decision of 23 Dec.).
+
+### Checks of the end (lot 18)
+
+In the bench (`mageia:10`, as "Test bench" says), 23 Dec.:
+
+| Command | Tree | Result |
+|---|---|---|
+| `tools/check.sh --no-build --screenshots`, as `ci`, after a full build of the same sources | `e89fdb8` | "All checks passed.", exit code 0 |
+| `tools/check.sh`, as `ci` | the last commit | "All checks passed.", exit code 0 |
+| `tools/check-rpm.sh`, as root, with the local tag | `6d924fc` | "RESULT: PASS", 90 lines "ok" |
+| `shellcheck tools/*.sh tools/tests/*.sh` (`.github/requirements-ci.txt`) | the last commit | nothing to say |
+
+`tools/check-real.sh`, the sanitizers and the coverage were not run again
+here: no code of the program changes; the CI of the pull request runs them.
+
+- `test` of `Main` at `fa3c883` (`gh api …/check-runs`, 23 Dec., 14:35 UTC):
+  not there yet. The first pass of the job `sanitizers` failed on the real
+  scenario `busy-at-start` (owner's brief: the slow download of the bench's
+  repository was cut by the client, the 15 checks of the scenario passed);
+  the job is running a second time (attempt 2), every other job is green.
+  Known instability, V1-TST-02, planned after the tag; the scenario is not
+  changed here.
+
+### Lot 18 acceptance test
+
+No VM. On github.com, branch `claude/lot18-closing-v1`:
+
+1. The README: the nine pictures and "Install".
+2. `CHANGELOG.md`: the section 1.0.0.
+3. `ROADMAP.md`.
+
+Then merge pull request 25 (squash) and wait until `test` is green on `Main`.
+
+The tag, in a clone of Emporium, one command after the other:
+
+```sh
+git fetch origin
+git log -1 origin/Main        # must be the commit of pull request 25
+git tag emporium-v1.0.0 origin/Main
+git push origin emporium-v1.0.0
+```
+
+Right after, the pull request that raises the version:
+
+```sh
+git switch -c chore/version-1.0.1 origin/Main
+sed -i 's/^set(EMPORIUM_VERSION "1\.0\.0")$/set(EMPORIUM_VERSION "1.0.1")/' EmporiumVersion.cmake
+sed -i 's/^\(Version: *\)1\.0\.0$/\11.0.1/' packaging/rpm/emporium.spec
+sed -i "s/^%changelog\$/&\n* $(LC_ALL=C date -u '+%a %b %d %Y') VertOurs <VertOurs@users.noreply.github.com> 1.0.1-1.mga10\n- In preparation (Main after emporium-v1.0.0)\n/" packaging/rpm/emporium.spec
+git diff                      # the two versions and one entry of %changelog
+git commit -a -m "chore(release): prepare Emporium 1.0.1"
+git push -u origin chore/version-1.0.1
+```
+
+Then open it on github.com ("Compare & pull request"). Not verified: these two
+pushes (no agent creates a tag).
 
 ## Lot 17 (test gaps, VM scenarios in the CI)
 
@@ -9546,31 +9521,31 @@ back.
 
 ## Test bench
 
-Everything marked "container" below was run in a `mageia:10` Docker container
-(packagekit 1.3.5 with the dnf5 backend, appstream 1.1.1, Qt 6.10, KF 6.22;
-`rpm -q packagekit appstream`), set up like this:
+A throw-away `mageia:10` container, the image the CI pins by its digest
+(`.github/workflows/ci.yml`). Set up on 23 Dec. 2026 for lot 18, as the CI does:
 
-- `tools/build-mageia.sh deps`, plus `x11-server-xvfb imagemagick xdotool
-  openbox flatpak` for the runs with a display. The image has no usable
-  UTF-8 locale until `urpmi --replacepkgs locales locales-fr locales-en`.
-- `dbus-daemon --system --fork`, then `/usr/lib/polkit-1/polkitd --no-debug`.
-  `packagekitd` is left to D-Bus activation: started by hand it crashed at
-  its first transaction (seen 3 times on 2026-12-08, `g_dbus_proxy_new`
-  assertions in its output; a container artefact, not verified on a real
-  machine).
-- An unprivileged user. There is no logind session in a container, so polkit
-  sees that user as "any" and wants a password nobody can type: a rule in
-  `/etc/polkit-1/rules.d/` answers yes for the test user. Password prompts
-  are therefore never exercised in the container.
-- `tools/check.sh` must run as that unprivileged user, not as root: as root
-  7 of the 14 keyboard paths fail, all those that use a shortcut (Alt+I,
-  Alt+P, Ctrl+F, F5), and the same build passes all 14 as the test user
-  (second session of 2026-12-08, both runs with `--no-build` on one build).
-  Why root loses the shortcuts was not looked for.
-- The program under `Xvfb` with `QT_QPA_PLATFORM=xcb`, a screenshot with
-  ImageMagick's `import -window root`, clicks and keys with `xdotool`.
-- Mageia has no `pkcon`: the command line of PackageKit 1.3 is `pkgcli`
-  (`rpm -ql packagekit | grep bin/` gives `/usr/bin/pkgcli`).
+- `docker run -d --name bench --network host --privileged <image> sleep
+  infinity`, this repository copied into it, then as root, in the copy,
+  `tools/ci-setup.sh <packages>`: it installs the build dependencies
+  (`tools/build-mageia.sh deps`) and the packages named, and makes the
+  unprivileged user `ci`, the owner of the copy. The packages of each job are
+  in `ci.yml`; for all of them at once: `clang clang-tools-extra
+  plasma-integration imagemagick flatpak polkit dbus curl procps-ng
+  locales-fr locales-en sudo python3 createrepo_c rpm-build rpmlint
+  rpmdevtools xdg-utils x11-server-xvfb which diffutils`.
+- `tools/check.sh` as that user: `runuser -u ci -- env HOME=/home/ci
+  EMPORIUM_LOCALE=en_US.UTF-8 tools/check.sh`. As root, the keyboard paths
+  that use a shortcut fail (Alt+I, Alt+P, Ctrl+F, F5: 8 Dec.; why was not
+  looked for). Without `plasma-integration` the screenshots have another font
+  and dark icons.
+- `tools/check-real.sh` and `tools/check-rpm.sh` as root: they start the
+  system bus, `polkitd` with a rule that logs every request and answers for
+  the test user (a container has no session, so no password window), and let
+  D-Bus start `packagekitd` (started by hand it crashed, 8 Dec.).
+- `pkgcli` is the command line of PackageKit 1.3 (`rpm -ql packagekit | grep
+  bin/`); Mageia has no `pkcon`.
+
+Older sections below say "container" for this same image, set up by hand.
 
 ## Why Explore and Installed were empty on Mageia 10
 
@@ -9847,7 +9822,10 @@ application page, Plasma, Updates, Installed and Settings with
 
 ## Review findings (7 Dec.)
 
-The four reports are in `docs/internal/review/`. Status after lot 1:
+The four reports are in `docs/internal/review/`. The table is the status after
+the first lots, brought up to date on 23 Dec. for the rows that were no longer
+true. The V1 audit of 22 Dec. replaces these reviews: what it left open is in
+`ROADMAP.md`, V1.x.
 
 | Finding | Status |
 |---|---|
@@ -9856,7 +9834,7 @@ The four reports are in `docs/internal/review/`. Status after lot 1:
 | RUN-01 | fixed, see "First start" |
 | REPO-02, REPO-03 | done, see "Moving to a newer Discover" |
 | REPO-07 | done: the Updates tab was checked with a pending update, see "Updates tab" |
-| REPO-14 | partly: `CLAUDE.md` exists; the integration branch is the owner's decision |
+| REPO-14 | done: `CLAUDE.md`; the integration branch is `Main`, through squashed pull requests (`CONTRIBUTING.md`) |
 | REPO-17 | done: `breeze` is in `TOOLS` of `tools/build-mageia.sh` |
 | REPO-20 | partly: `tools/check.sh` runs `CategoriesTest`, `listbackends`, `listmodes` |
 | CODE-35 | comment reworded; not sent upstream |
@@ -9865,7 +9843,7 @@ The four reports are in `docs/internal/review/`. Status after lot 1:
 | SEC-10 | done: `docs/PRIVACY.md` |
 | SEC-09 | partly: notifyrc changed, fwupd user agent kept |
 | SEC-05, SEC-12 | open: documented under "Known limits"; the trailers of the commits are the owner's decision |
-| REPO-01 | partly: README of Emporium; the default branch and the description of the GitHub repository are settings the owner has to change |
+| REPO-01 | partly: README of Emporium, default branch `Main`; the description and the topics of the GitHub repository are settings the owner has to change (V1-DOC-23) |
 | REPO-09 | done: `tools/sync-upstream-l10n.py` |
 | REPO-10, REPO-15, REPO-16 | done, see "Identity" |
 | REPO-11 | done: own icon, no `plasmadiscover` icon installed |
@@ -9880,32 +9858,37 @@ The four reports are in `docs/internal/review/`. Status after lot 1:
 | CODE-22, REPO-08, REPO-18, RUN-13 | done: CHANGELOG, DESIGN and TESTING corrected |
 | SEC-11 | done: the check takes its selection from a local file and, reviews being off by default, asks nothing to odrs.gnome.org (the dummy applications still name screenshots on the web) |
 | RUN-12 | half done: the "Only binding to one of multiple key bindings" warning is gone (single key sequences for Settings and About; `tools/check.sh` opens the menu and would fail on it); the tooltip that stays was not looked at |
-| RUN-09 to RUN-11, RUN-14, RUN-15, CODE-23 to CODE-25, CODE-27 to CODE-32 | open (not in the lots of the night) |
-| REPO-06, REPO-12 | open: no CI, no RPM |
-| everything else | open, see the lots above |
+| RUN-09 to RUN-11, RUN-14, RUN-15, CODE-23 to CODE-25, CODE-27 to CODE-32 | open on 7 Dec.; RUN-10, CODE-25, CODE-27 and CODE-28 still are (V1-UI-18), the others were not looked at one by one |
+| REPO-06, REPO-12 | done: the CI (quality lot, required check `test`), the RPM package in a prefix of its own (lot 15) |
+| everything else | not followed one by one; the V1 audit looked at the whole again (22 Dec.) |
 
 ## What exists
 
 | Part | Files |
 |---|---|
-| Tools | `tools/check.sh`, `tools/screenshots.qml`, `tools/icon-compare.sh`, `tools/build-mageia.sh`, `tools/sync-upstream-l10n.py`, `tools/check-po.py`, `tools/tests/interactions.qml`, `tools/qmllint-baseline.txt` |
+| Build | `tools/build-mageia.sh` (a working prefix), `tools/build-rpm.sh` and `packaging/rpm/` (the packages), `tools/ci-setup.sh` |
+| Checks | `tools/check.sh` with `tools/tests/interactions.qml`, `tools/screenshots.qml`, `tools/check-po.py`, `tools/check-copyright.sh`, `tools/sync-upstream-l10n.py` and `tools/qmllint-baseline.txt`; `tools/check-cpp.sh`; `tools/coverage.sh`; `tools/check-real.sh` with `tools/tests/real/`; `tools/check-rpm.sh`; `tools/vm-acceptance.sh` with `tools/vm-acceptance-guest.sh` and `tools/tests/vm/`; `tools/screenshot-report.sh`; `.github/workflows/ci.yml` |
 | Window | `SoukWindow`, `SoukHeader`, `SoukFooter`, `SoukDrawerStub` |
 | Explore | `SoukBrowsingPage`, `SoukSelection`, `SoukSectionHeading`, `SoukTileGrid`, `SoukCategoryTile`, `SoukAppRow`, `SoukAppCard`, `SoukCategoryPage`, `SoukCategories`; data: `discover/data/selection-mageia.txt` |
-| Plasma, Installed | `SoukPlasmaPage`, `SoukInstalledPage`, `SoukInstalledDelegate`, `SoukSourceBadge` |
-| Application page | `SoukApplicationPage`, `SoukInfoTile`; packages without AppStream metadata: `PackageAliases.h`, lines `package:` of `libdiscover/data/emporium-same-applications.txt` |
-| About, settings | `SoukAboutPage`, `SoukSourcesPage` (Preferences and Sources), `SoukSourcesAdvancedPage`, `SoukSourceDelegate`, `SoukSourceLabels` (the table of names) |
+| Plasma, Installed, Updates | `SoukPlasmaPage`, `SoukInstalledPage`, `SoukInstalledDelegate`, `SoukInstalledTile`, `SoukSourceBadge`, `SoukUpdatesPage` |
+| Application page | `SoukApplicationPage`, `SoukInfoTile`, `SoukDescription`, `SoukMarkup`, `SoukText`; packages without AppStream metadata: `PackageAliases.h`, lines `package:` of `libdiscover/data/emporium-same-applications.txt` |
+| About, settings | `SoukAboutPage`, `SoukPreferencesPage`, `SoukShortcutsPage`, `SoukKeys`, `SoukSourcesPage`, `SoukSourcesAdvancedPage`, `SoukSourceDelegate`, `SoukAddFlatpakRepoDialog`, `SoukAddingSourceRow`, `SoukSwitchRow`, `SoukSourceLabels` (the table of names) |
 | Translations | `po/fr/emporium.po`, checked by `tools/check-po.py` |
 | Documents | `README.md`, `ROADMAP.md` (French), `COPYING`, `docs/PRIVACY.md`, `docs/POLKIT.md` (French), `DESIGN.md`, `CHANGELOG.md`, `docs/TESTING.md`, `docs/screenshots/`; optional polkit files: `packaging/polkit/` |
 
 ## Not tested
 
-- Install, remove and update on the real machine; firmware updates.
-- Flatpak with a real remote.
-- Plasma add-ons with real data (the KNewStuff host is not reachable from
-  the container).
-- Touch input, right-to-left languages, colour schemes other than Breeze and
-  Breeze Dark, screen readers.
-- Languages other than French and English: the new strings are English there.
+Installing, removing and updating RPM packages and Flatpak applications are
+tested, on the bench and in the VM (`docs/TESTING.md`). Not tested by anything:
+
+- firmware updates (no machine with a firmware to update);
+- installing, updating and removing a Plasma add-on with the real servers;
+- the packaged program in the VM: the VM tool builds the development tree
+  (V1-RPM-03); `tools/check-rpm.sh` runs the package in a container;
+- touch input, right-to-left languages, colour schemes other than Breeze and
+  Breeze Dark, screen readers;
+- languages other than French and English: the new strings are English there;
+- an architecture other than x86_64.
 
 ## Identity
 
@@ -9941,7 +9924,7 @@ Files a user or packager sees, and where they come from:
 | `share/icons/hicolor/scalable/apps/io.github.vertours.Emporium.svg` | `branding/emporium.svg`. Redrawn in lot 11 (owner's request of 10 Dec.): the drawing fills the square, the bubbles are gone, the post sits on the left edge, the blue panel and its cube are as large as the square allows; same colours. Old and new at 16, 22, 32, 48 and 256 px, light and dark background: `docs/screenshots/icon-compare.png`, made by `tools/icon-compare.sh` (run in the Ubuntu bench, and again in `mageia:10` on 11 Dec.: same picture). Only the scalable size is installed. Not seen in a title bar or a panel |
 | The RPM package `emporium` (lot 15): everything under `/usr/lib64/emporium`, but four files: `/usr/bin/emporium` (a link to the program), `/usr/share/applications/io.github.vertours.Emporium.desktop` (the launcher, without the `MimeType` line of the source file), `/usr/share/metainfo/io.github.vertours.Emporium.metainfo.xml`, `/usr/share/icons/hicolor/scalable/apps/io.github.vertours.Emporium.svg` | `packaging/rpm/emporium.spec`, built by `tools/build-rpm.sh`; the closed list is `OUTSIDE` in `tools/check-rpm.sh`. The two other desktop files, the licences (`rpm -qL emporium`) and the documents (`README.md`, `CHANGELOG.md`, `PRIVACY.md`, `POLKIT.md`) are in the prefix |
 | The optional RPM package `emporium-polkit-keep` (lot 15): `/usr/share/emporium-polkit-keep/polkitd.conf`, `/usr/lib/tmpfiles.d/emporium-polkit-keep.conf`, and at run time the link `/run/polkit-1/polkitd.conf` | `packaging/rpm/polkit-keep/`; describes itself in the comment of its `polkitd.conf` and in `docs/POLKIT.md`, "Avec le paquet RPM" |
-| About page | `discover/qml/SoukAboutPage.qml` and the `KAboutData` of `discover/main.cpp`: "Emporium 0.11.0", author "VertOurs", "Author and maintainer"; credits to the three authors Discover names, each "Based on KDE Discover 6.5.6"; "© 2026 VertOurs" and "© 2010-2025 KDE Discover"; homepage and bugs on github.com/VertOurs/Emporium. Seen on the screenshots `about-*.png`, rendered again in the hygiene lot (point 3 of "Hygiene (VertOurs)") |
+| About page | `discover/qml/SoukAboutPage.qml` and the `KAboutData` of `discover/main.cpp`: "Emporium 1.0.0", author "VertOurs", "Author and maintainer"; credits to the three authors Discover names, each "Based on KDE Discover 6.5.6"; "© 2026 VertOurs" and "© 2010-2025 the KDE Discover authors"; homepage and bugs on github.com/VertOurs/Emporium. Seen on the screenshots `about-*.png`, rendered again in lot 18 (point 6) |
 
 Outward effects of the names, with the decision taken (rule 6 of
 `CLAUDE.md`; found with `git grep -n -i -E "souk|plasmadiscover|org.kde.discover"`):
@@ -9955,7 +9938,7 @@ Outward effects of the names, with the decision taken (rule 6 of
 | `discoverabstractnotifier.notifyrc` | notifications of the backends are filed under Emporium's desktop entry; in `/usr` the file would collide with the one of Discover | changed; private prefix only (REPO-12) |
 | fwupd backend | asks LVFS with the user agent `plasma-discover/<version>` (`libdiscover/backends/FwupdBackend/FwupdBackend.cpp`) | kept (SEC-09 open): changing it is one more modified upstream file |
 | Mageia's notifier | looks for `org.kde.discover` on the bus, not for Emporium (SEC-05) | kept, documented under "Known limits" |
-| Version | Emporium has its own version since lot 11: `EMPORIUM_VERSION` in `EmporiumVersion.cmake`, the only place (0.11.0: before V1, lot 11). `discover/CMakeLists.txt` turns it into `EmporiumVersion.h`; `main.cpp` gives it to `KAboutData`, so the About page, `emporium --version` and the crash handler say 0.11.0. `PROJECT_VERSION` stays the version of Discover (6.5.6): it names the plugin identifiers (`DISCOVER_PLUGIN_IID`), the user agent of the firmware backend and the "Based on KDE Discover 6.5.6" credit (`git grep -n -E "PROJECT_VERSION|DiscoverVersion"`). The metainfo file has no `<release>` entry, as before | owner's decision of 10 Dec.; it replaces "the version is the one of Discover" |
+| Version | Emporium has its own version since lot 11: `EMPORIUM_VERSION` in `EmporiumVersion.cmake`, the only place of the code (1.0.0 since lot 18; 0.11.0 from lot 11 to lot 17; the other places that repeat it: `CONTRIBUTING.md`, "Versions"). `discover/CMakeLists.txt` turns it into `EmporiumVersion.h`; `main.cpp` gives it to `KAboutData`, so the About page, `emporium --version` and the crash handler say 1.0.0. `PROJECT_VERSION` stays the version of Discover (6.5.6): it names the plugin identifiers (`DISCOVER_PLUGIN_IID`), the user agent of the firmware backend and the "Based on KDE Discover 6.5.6" credit (`git grep -n -E "PROJECT_VERSION|DiscoverVersion"`). The metainfo file has one `<release>` per dated version of `CHANGELOG.md` since lot 18 (`tools/sync-upstream-l10n.py`) | owner's decision of 10 Dec.; it replaces "the version is the one of Discover" |
 
 Kept on purpose (internal names): the CMake targets, plugins, libraries, QML
 modules (`org.kde.discover*`), the `Souk*.qml` file names, the translation
@@ -9973,8 +9956,9 @@ carry the licence of `DiscoverDrawer.qml`, which they copy from;
 `SoukWindow.qml` names the authors of `DiscoverWindow.qml` and the project
 licence of Discover, because that file has no header upstream; modified
 upstream files carry a 2026 copyright line or an "Emporium (2026)" comment at
-each change; `COPYING` and `REUSE.toml` exist. `reuse lint` was not run
-(not installed in the container). The licence of the logo is the owner's
+each change; `COPYING` and `REUSE.toml` exist. `reuse lint-file` runs on every
+file Emporium adds (job `lint` of the CI); `reuse lint` on the whole tree
+fails on inherited files (V1-LIC-07). The licence of the logo is the owner's
 decision; it was set to the most conservative choice. The owner signs as
 VertOurs everywhere (hygiene lot): every copyright line that Emporium
 writes names VertOurs, and only that name; `tools/check-copyright.sh`
@@ -9982,10 +9966,10 @@ checks it.
 
 ## Known limits
 
-- `emporium --test` always loads the dummy backend alone
-  (`DiscoverBackendsFactory::processCommandLine`): anything that needs two
-  sources (preferred source, merged entries) is checked on the real backends
-  under Xvfb with `xdotool`, not by `tools/check.sh`.
+- `emporium --test SCRIPT` loads the dummy backend alone, unless `--backends`
+  names others (`DiscoverBackendsFactory::processCommandLine`): anything that
+  needs two sources (preferred source, merged entries) is checked by
+  `tools/check-real.sh`, not by `tools/check.sh`.
 - The label "Updates (Fetching…)" never shows, in Discover either: the QML
   reads `Discover.ResourcesModel.isFetching`, a property that does not exist
   (`grep Q_PROPERTY libdiscover/resources/ResourcesModel.h`; it evaluates to
@@ -9995,8 +9979,10 @@ checks it.
   chips are above the list on screen but after it for the Tab key.
 - `appiumtests/` and `discover/autotests/toplevels.qml` are the upstream
   tests; they look for the sidebar and were not adapted.
-- `DiscoverWindow.qml`, `DiscoverDrawer.qml`, `BrowsingPage.qml` and
-  `ApplicationPage.qml` are still shipped but no longer used.
+- Ten QML files of KDE are compiled into the program and loaded by nothing
+  (V1-MNT-13), among them `DiscoverWindow.qml`, `DiscoverDrawer.qml`,
+  `BrowsingPage.qml` and `ApplicationPage.qml`: kept so that a merge of a newer
+  Discover shows what KDE changed there.
 - Emporium cannot be installed into `/usr` next to Discover: the internal
   files keep their upstream names and paths (254 of the 263 installed files
   would have the path of a file of `discover`, REPO-12). Since lot 15 the

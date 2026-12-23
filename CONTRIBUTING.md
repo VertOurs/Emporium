@@ -32,9 +32,10 @@ Open an issue before a large change, so that it can be discussed first.
 
 ## Relationship with KDE Discover
 
-- The branches `master` and `Plasma/6.5` are KDE's. Never commit to them
-  (rule 16).
-- The tags `v5.*` and `v6.*` are KDE's releases of Discover. Emporium's
+- `master` and `Plasma/6.5` are the names of KDE's branches (rule 16). This
+  repository has neither: the code of KDE comes in through the tags of its
+  releases.
+- The tags `v5.*` and `v6.*` are those releases of Discover. Emporium's
   own tags use another prefix (see "Versions").
 - Moving to a newer Discover follows "Moving to a newer Discover" in
   `docs/internal/STATE.md`. Every upstream file that Emporium modifies or
@@ -48,7 +49,7 @@ On Mageia 10:
 ```sh
 git clone https://github.com/VertOurs/Emporium.git
 cd Emporium
-tools/build-mageia.sh deps    # once, asks for the root password
+tools/build-mageia.sh deps    # once, asks for a password (sudo, or the one of root)
 systemctl restart packagekit  # once, as root, after the line above
 tools/build-mageia.sh build   # configure, build, install into build-mageia/prefix
 tools/build-mageia.sh run     # start Emporium
@@ -156,7 +157,7 @@ that fails (a unit test, a keyboard path or a scenario of
 the owner merges (rule 1).
 
 The continuous integration (`.github/workflows/ci.yml`) runs on every pull
-request and on `Main`:
+request, on `Main`, and on the tags `emporium-v*`:
 
 | Job | What it runs |
 |---|---|
@@ -169,8 +170,8 @@ request and on `Main`:
 | `rpm` | `tools/check-rpm.sh` in the same container image: the RPM package built from the commit (`tools/build-rpm.sh`, a fourth compilation), installed with dnf next to the package `discover`, started next to Discover, removed |
 | `test` | passes only when every job above passed: the one check for the ruleset of `Main` to require |
 
-What stays manual is listed in `docs/TESTING.md` ("Acceptance test: what is
-automatic").
+What a person still looks at, before a version, is listed in
+`docs/TESTING.md` ("The acceptance test in a VM").
 
 ## Commits
 
@@ -229,40 +230,93 @@ in English.
 
 ## Versions
 
-**Proposal, not applied yet**: the owner decides.
-
 - Emporium has a version number of its own, separate from the one of
-  Discover. [Pull request 2](https://github.com/VertOurs/Emporium/pull/2)
-  (lot 11, not merged when this was written) brings it: `EMPORIUM_VERSION` in `EmporiumVersion.cmake`, `0.11.0`.
-  Until it is merged, the program shows the version of Discover (6.5.6).
+  Discover: `EMPORIUM_VERSION` in `EmporiumVersion.cmake`. The Discover it
+  is based on is named next to it ("based on KDE Discover 6.5.6").
 - [Semantic Versioning](https://semver.org/spec/v2.0.0.html): `fix` alone
   is a patch, `feat` a minor version, a break (a setting or file that
   moves without migration, a command line option that goes away) a major
-  version. Before 1.0, a break is a minor version. `1.0.0` is the "V1" of
-  the roadmap.
-- Tags: `emporium-v<version>`, for example `emporium-v0.11.0`. The prefix
-  never collides with the `v5.*` and `v6.*` tags of KDE, and
+  version. `1.0.0` is the V1 of `ROADMAP.md`.
+- Tags: `emporium-v<version>`, for example `emporium-v1.0.0`. The prefix
+  never collides with the `v5.*` and `v6.*` tags, which are KDE's, and
   `git tag -l 'emporium-v*'` lists only Emporium's.
-- The notes of a release name the Discover base, for example "based on KDE
-  Discover 6.5.6".
+- A version is a tag alone, without a GitHub Release page, as long as
+  nothing is announced: the project is announced at the end of its second
+  version (`ROADMAP.md`).
+- On `Main`, `EMPORIUM_VERSION` is the version being prepared: it is raised
+  right after each tag (step 5 of "Releases").
+
+The version is written in twelve places. "Nothing" in the table means that
+only the person who prepares the version checks the place (`git grep -n -F
+'<old version>'` finds them).
+
+| # | Place | What checks it |
+|---|---|---|
+| 1 | `EmporiumVersion.cmake`: `EMPORIUM_VERSION` | the reference: the About page and `--version` read it, the lines below are compared with it |
+| 2 | `packaging/rpm/emporium.spec`: `Version:` | `tools/check.sh`, and `tools/build-rpm.sh`, which refuses to build |
+| 3 | `packaging/rpm/emporium.spec`: an entry of `%changelog` for the version | `tools/check.sh` |
+| 4 | `CHANGELOG.md`: the title `## [<version>] - <date>` | `tools/check.sh`, through the next line: the metainfo is made from these titles. That the version has its title: nothing, on purpose (`Main` has none between two versions) |
+| 5 | `discover/io.github.vertours.Emporium.metainfo.xml`: one `<release>` per version | `tools/sync-upstream-l10n.py` writes it; `tools/check.sh` runs it with `--check`, then `appstreamcli validate` |
+| 6 | the tag `emporium-v<version>` | `tools/build-rpm.sh` gives the release `1` only to the tag of the version of the tree; `tools/check-rpm.sh` checks it on the package |
+| 7 | `CHANGELOG.md`: the two links at the bottom | nothing |
+| 8 | `README.md`: the status, and "Install" (the tag to build, the names of the packages) | nothing |
+| 9 | `SECURITY.md`: the supported version | nothing |
+| 10 | `ROADMAP.md`: "Où on en est" | nothing |
+| 11 | `docs/screenshots/about-light.png` and `about-dark.png` | `tools/check.sh --screenshots` renders them; the report of the CI shows a difference |
+| 12 | `docs/internal/STATE.md`: "Identity" | nothing |
+
+Places 1, 2 and 3 are the only ones raised right after a tag. The others
+describe a version that exists: they change when it is prepared.
 
 ## Releases
 
-**Proposal, never run** (rule 3: a procedure is documented as done only
-after it was run once).
+Run once, for 1.0.0, up to step 2, and with a tag that stayed local for
+step 4 (`docs/internal/STATE.md`, "Lot 18"); **pushing the tag was not run
+yet** when this was written.
 
-1. On `Main`: the CI is green, `tools/check.sh --screenshots` passes in
-   `mageia:10`, and the checklist of `docs/TESTING.md` was run on a real
-   Mageia 10 machine.
-2. On a `release/<version>` branch: set `EMPORIUM_VERSION`; in
-   `CHANGELOG.md`, rename `[Unreleased]` to `[<version>] - <date>`, add an
-   empty `[Unreleased]` above it and update the links at the bottom.
-   Commit `release: emporium <version>`, open a pull request, squash merge.
-3. Tag the merge commit on `Main` and push the tag:
-   `git tag -a emporium-v<version> -m "Emporium <version>"`, then
-   `git push origin emporium-v<version>`.
-4. Create the GitHub release from that tag; its notes are the section of
-   `CHANGELOG.md`.
+1. On `Main`: the check `test` is green, and the last run of
+   `tools/vm-acceptance.sh` in the VM of the owner passed
+   (`docs/TESTING.md`).
+2. On a branch: write the section of the version in `CHANGELOG.md`, with
+   one date, the one of the day in UTC, for that title and for the entry of
+   `%changelog`; an empty `[Unreleased]` stays above it. Go through the
+   table above, run `tools/sync-upstream-l10n.py`, then
+   `tools/check.sh --screenshots`. Open a pull request.
+3. The owner merges it (squash) and waits for `test` on `Main`.
+4. The owner tags the squash commit, in a clone of the repository:
+
+   ```sh
+   git fetch origin
+   git log -1 origin/Main        # the squash commit of step 3, nothing newer
+   git tag emporium-v1.0.0 origin/Main
+   git push origin emporium-v1.0.0
+   ```
+
+   A plain tag, without `-a`: it holds nothing but the commit, so it
+   records no name and no address. The CI runs on the tag
+   (`.github/workflows/ci.yml`) and its job `rpm` builds and checks the
+   package with the release `1`. The ruleset of the repository protects the
+   default branch only, no tag (read on 23 Dec. 2026: `gh api
+   repos/VertOurs/Emporium/rulesets`): the push needs no change of settings.
+   A tag that was pushed is never moved: a mistake is a new version.
+5. Right after, in a pull request of its own, raise the version (places 1, 2
+   and 3) to the next patch, `1.0.1` after `1.0.0`; it becomes `1.1.0` if a
+   `feat` comes before the next tag. Without it, a build of `Main` would be
+   `1.0.0-0.<date>.git<sha>`, which dnf takes for older than the `1.0.0-1` of
+   the tag, and would not install as an update:
+
+   ```sh
+   git switch -c chore/version-1.0.1 origin/Main
+   sed -i 's/^set(EMPORIUM_VERSION "1\.0\.0")$/set(EMPORIUM_VERSION "1.0.1")/' EmporiumVersion.cmake
+   sed -i 's/^\(Version: *\)1\.0\.0$/\11.0.1/' packaging/rpm/emporium.spec
+   sed -i "s/^%changelog\$/&\n* $(LC_ALL=C date -u '+%a %b %d %Y') VertOurs <VertOurs@users.noreply.github.com> 1.0.1-1.mga10\n- In preparation (Main after emporium-v1.0.0)\n/" packaging/rpm/emporium.spec
+   git diff                      # the two versions and one entry of %changelog
+   git commit -a -m "chore(release): prepare Emporium 1.0.1"
+   git push -u origin chore/version-1.0.1
+   ```
+
+   The entry of `%changelog` gets its real date and text when the version is
+   prepared (step 2).
 
 ## Translations
 
@@ -280,8 +334,9 @@ new file carries `SPDX-FileCopyrightText` and `SPDX-License-Identifier`
 lines, with the licence of the files around it: `LGPL-2.0-or-later` for
 the QML of the interface, `GPL-2.0-only OR GPL-3.0-only OR
 LicenseRef-KDE-Accepted-GPL` for C++, `BSD-3-Clause` for the scripts of
-`tools/` and the `.spec` of the package, `CC0-1.0` for short documents. Code copied from KDE keeps its
-licence and copyright lines and names its source file and tag (rule 9).
+`tools/` and the `.spec` of the package, `CC0-1.0` for short documents. Code
+copied from KDE keeps its licence and copyright lines and names its source file
+and tag (rule 9).
 See [`COPYING`](COPYING).
 
 The copyright lines that Emporium writes name VertOurs, and only that

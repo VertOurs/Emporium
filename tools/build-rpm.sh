@@ -20,7 +20,7 @@
 #   - HEAD is the tag emporium-v<version>: release 1, as before
 #     (emporium-1.0.0-1.mga10);
 #   - any other commit: 0.<date of the commit, UTC, YYYYMMDDhhmmss>.git<short
-#     sha> (emporium-0.11.0-0.20261222101500.git1a2b3c4.mga10). It grows from
+#     sha> (emporium-1.0.1-0.20261224101500.git1a2b3c4.mga10). It grows from
 #     one commit to the next and is always below 1, so "dnf install" of a
 #     newer build replaces an older one, and the build of the tag replaces
 #     them all. To go back to an older build: "dnf downgrade <file>" (dnf 5

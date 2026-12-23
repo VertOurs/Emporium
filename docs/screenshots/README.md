@@ -22,8 +22,8 @@ pointed at the dummy backend, and `sources-busy` and `sources-narrow` show a
 group while its second repository is being changed (a state set by the
 script: the dummy backend changes a source at once). `installed-tiles` shows the Installed page with its choice set to
 tiles (the other pictures show the list). `updates-details` shows the Updates page with
-the details of its first row open. `tasks-unknown` and
-`tasks-progress` show the line of the tasks at the bottom of the window, under
+the details of its first row open; they are closed again before the pictures
+that follow. `tasks-unknown` and `tasks-progress` show the line of the tasks at the bottom of the window, under
 the Updates page, while the percentage is not known and at 40 % (set by the
 script: no task runs; the colour of the window is put under the line, which
 paints no background of its own). `icon-compare.png` is made by `tools/icon-compare.sh`.
@@ -38,10 +38,11 @@ that two runs give the same pictures; the few that still vary by nature
 listed, with the reason, in `tools/screenshot-variation.txt`.
 
 The pictures of `readme/` are not rendered by `tools/check.sh`: they are
-the screenshots of `README.md`, taken on 19 Dec. 2026 in the owner's
-Mageia 10 VM (Plasma 6.5.5 on Wayland) by `tools/vm-acceptance.sh`
-(scenarios `pages-light`, `pages-dark` and `updates-applet`), then cropped
-on the window of Emporium and compressed without loss
-(`docs/internal/STATE.md`, "README lot"). `tools/check.sh` never writes
+the screenshots of `README.md`, taken on 23 Dec. 2026 in the owner's
+Mageia 10 VM (Plasma 6.5.5 on Wayland, in French, without Flathub) by
+`tools/vm-acceptance.sh` (scenarios `pages-light`, `pages-dark` and
+`updates-applet`), then cropped on the window of Emporium (938 x 732 pixels,
+title bar included, never enlarged) and compressed without loss
+(`docs/internal/STATE.md`, "Lot 18", point 6). `tools/check.sh` never writes
 there, and `tools/screenshot-report.sh` only compares the pictures at the
 top of this folder.

@@ -5,16 +5,33 @@ SPDX-License-Identifier: CC0-1.0
 
 # Le mot de passe demandé trop souvent : options
 
-Document de décision pour le propriétaire (11 déc. 2026, complété le 14 déc.
-par les mesures de la recette du 12 déc.). Rien de ce qui est
-décrit ici n'est installé par Emporium : les deux fichiers proposés sont dans
-`packaging/polkit/` et ne sont copiés nulle part par la construction.
+Document de décision pour le propriétaire (11 déc. 2026, complété jusqu'au
+23 déc.). Le paquet `emporium` n'installe rien de ce qui est décrit ici. Un
+seul réglage existe en paquet, facultatif et à demander :
+`emporium-polkit-keep`, qui garde le mot de passe une heure (« Avec le paquet
+RPM »). Les deux fichiers de `packaging/polkit/` sont des exemples : la
+construction ne les copie nulle part.
 
 **Décision du propriétaire (15 déc. 2026) : l'option 3**, c'est-à-dire
 garder l'autorisation une heure (option A), sans rien partager entre
 installer et supprimer. C'est un choix par machine, jamais livré par
 défaut. Comment l'appliquer, le vérifier et revenir en arrière : voir
 « Choix retenu : garder l'autorisation une heure » plus bas.
+
+## L'heure gardée : à savoir avant de l'installer
+
+- (a) L'heure vaut pour toute action que polkit garde (`auth_admin_keep`), de
+  tout programme et pas seulement d'Emporium. Sur Mageia 10 : installer et
+  supprimer un RPM, changer les dépôts, Flatpak pour tout l'ordinateur, les
+  mises à jour de micrologiciel (fwupd).
+- (b) Pendant l'heure, quiconque est devant la session ouverte, ou tout
+  programme qui peut agir sur ses fenêtres, installe et supprime sans
+  question.
+- (c) Après un mot de passe tapé pour supprimer, installer est libre aussi
+  (`package-remove` implique `package-install`, voir « Installer puis
+  supprimer »).
+
+## Lire ce document
 
 Chaque affirmation cite sa source. « Non vérifié » veut dire : pas lu ni
 mesuré. La première version de ce document (nuit du 11 déc.) reposait sur le
@@ -23,7 +40,9 @@ matin, tout ce qui concerne Mageia a été relu et mesuré dans un conteneur
 `mageia:10` (packagekit 1.3.5-1.1.mga10, polkit 127-3.1.mga10, flatpak
 1.16.6-1.3.mga10, fwupd 2.1.1-1.mga10 : `rpm -q`) ; ces passages disent
 « mesuré dans mageia:10 ». Un conteneur n'a pas de session graphique : les
-fenêtres de mot de passe elles-mêmes n'ont pas pu être comptées.
+fenêtres de mot de passe ont été comptées plus tard, dans la VM du
+propriétaire (« Mesures de la recette », et le scénario `polkit-keep` à la fin
+de « Avec le paquet RPM »).
 
 ## Pourquoi le mot de passe revient
 
@@ -99,9 +118,8 @@ Conséquences (déduites de ces fichiers, non mesurées sur un écran) :
   toutes pour la même action (`system-sources-configure`) et le même
   processus (Emporium), en moins de 20 secondes. Polkit garde une autorisation par
   action et par processus pendant 5 minutes : la première demande ouvre la
-  fenêtre, les trois suivantes passent sans rien afficher. La fenêtre
-  elle-même n'a pas pu être comptée dans un conteneur : à confirmer sur la
-  vraie machine.
+  fenêtre, les trois suivantes passent sans rien afficher. Confirmé
+  dans la VM le 12 déc. : une seule fenêtre (« Mesures de la recette »).
 - Un refus (fenêtre fermée, mauvais mot de passe) arrête l'enchaînement tout
   de suite : une seule demande, pas quatre (mesuré dans mageia:10 avec une
   règle qui refuse `system-sources-configure`).
@@ -130,7 +148,7 @@ du groupe sur la machine du propriétaire : non vérifiée (`id -nG` le dit).
 | Ubuntu et Kubuntu 26.04 | Plus strict que l'amont : suppression en `auth_admin` (jamais gardée), mises à jour en `auth_admin_keep` mais libres pour le groupe `sudo` par la règle amont. Flatpak : installation et suppression libres pour le groupe `sudo`. | fichiers installés dans un conteneur `ubuntu:26.04` (`pkaction --verbose`, `/usr/share/polkit-1/rules.d/`) |
 | Debian | Même choix qu'Ubuntu depuis 2013 : « Always ask for password when installing packages […] since apparently software on servers started using PackageKit too ». | `debian/changelog` de packagekit, lu dans une copie sur GitHub (deepin-community) ; le dépôt de Debian lui-même : non vérifié |
 | KDE neon | Non vérifié. | |
-| dnf5 (hors PackageKit) | Le paquet `dnf5daemon-server-polkit` laisse `wheel` installer depuis les dépôts de confiance sans mot de passe. Il existe dans Mageia 10 (`urpmq -r dnf5daemon-server-polkit`) ; Emporium ne passe pas par dnf5daemon. | `dnf5daemon-server/polkit/org.rpm.dnf.v0.rules`, github.com/rpm-software-management/dnf5 |
+| dnf5 (hors PackageKit) | Le paquet `dnf5daemon-server-polkit` laisse `wheel` installer depuis les dépôts de confiance sans mot de passe. Il existe dans Mageia 10 (`dnf repoquery dnf5daemon-server-polkit`) ; Emporium ne passe pas par dnf5daemon. | `dnf5daemon-server/polkit/org.rpm.dnf.v0.rules`, github.com/rpm-software-management/dnf5 |
 
 En résumé : laisser les administrateurs installer sans mot de passe a été le
 réglage amont pendant douze ans et reste celui de Fedora et de CentOS Stream ;
@@ -160,11 +178,12 @@ ExpirationSeconds=3600
   `#ExpirationSeconds=300` en commentaire, son binaire contient la clé et le
   chemin `/etc/polkit-1/polkitd.conf` (`strings /usr/lib/polkit-1/polkitd`),
   et `polkitd` démarre sans message d'erreur avec le fichier proposé.
-  L'effet lui-même n'a pas été mesuré : il faut une vraie session.
-- Risque : faible. Le réglage vaut pour tous les programmes qui passent par
-  polkit, pas seulement Emporium : pendant une heure après un mot de passe,
-  le même programme refait la même action sans redemander. Personne de plus
-  n'obtient de droit.
+  L'effet a été mesuré dans la VM du propriétaire, les 16 et 23 déc. (« Avec
+  le paquet RPM »).
+- Risque : celui d'une session laissée ouverte (« L'heure gardée : à savoir
+  avant de l'installer »). Le réglage vaut pour tous les programmes qui
+  passent par polkit, pas seulement Emporium : pendant une heure après un mot
+  de passe, le même programme refait la même action sans redemander.
 - Pour revenir en arrière : supprimer le fichier, `systemctl restart polkit`.
 
 ### B. Laisser le groupe wheel installer sans mot de passe
@@ -299,7 +318,7 @@ Quatre façons de traiter ces deux demandes à la suite :
    Effet : toujours 2 demandes la première fois (une pour installer, une
    pour supprimer), puis plus aucune pendant une heure dans le même
    lancement d'Emporium.
-   Risque : faible, celui de l'option A.
+   Risque : celui de l'option A.
 
 4. **Rien.**
    Effet : 2 demandes pour installer puis supprimer à la suite, comme
@@ -319,10 +338,12 @@ ou 4).
 Décision du propriétaire, 15 déc. 2026 : l'option 3 ci-dessus. Le mot de
 passe reste demandé une fois pour installer et une fois pour supprimer,
 puis plus pendant une heure dans le même lancement d'Emporium. Rien n'est
-partagé entre les deux actions et personne de plus n'obtient de droit.
+ajouté à ce que polkit partage déjà : supprimer donne aussi le droit
+d'installer, pas l'inverse.
 
-Ce réglage se fait machine par machine, par son administrateur. Emporium
-ne l'installe pas, et un paquet d'Emporium ne doit pas l'activer par défaut
+Ce réglage se fait machine par machine, par son administrateur : avec le
+paquet facultatif `emporium-polkit-keep` (« Avec le paquet RPM »), ou à la
+main (« Appliquer sur une machine »). Le paquet `emporium` ne l'amène jamais
 (voir « Recommandation », point 3) : il vaut pour tous les programmes qui
 passent par polkit, pas seulement pour Emporium.
 
@@ -366,7 +387,8 @@ Lu le 15 déc. dans le code de polkit 127 tel que Mageia 10 le livre
 Rien à installer : polkit 127 fait partie de Mageia 10 (`rpm -q polkit`
 répond `polkit-127-…`). S'il manquait, `dnf install polkit`.
 
-En root (`su -`), depuis le dossier des sources d'Emporium :
+En root, depuis le dossier des sources d'Emporium (`su`, sans tiret : `su -`
+change de dossier, et le chemin de l'exemple ne serait plus trouvé) :
 
 ```sh
 # 1. Le fichier existe-t-il déjà ? Sur une Mageia 10 neuve : non.
@@ -409,9 +431,9 @@ La commande liste les autorisations gardées, avec pour chacune une ligne
 qui compte : attendre 6 minutes, installer une autre application RPM sans
 fermer Emporium ; aucun mot de passe ne doit être demandé.
 
-Non vérifié le 15 déc. : tout ce paragraphe demande une vraie session (un
-conteneur n'a ni systemd ni fenêtre de mot de passe). Il est dans la
-recette du lot 13 (`docs/internal/STATE.md`).
+Vérifié par le propriétaire dans la VM, le 16 déc. : `pkcheck --list-temp`
+annonce l'heure, et une seconde installation 6 minutes plus tard ne demande
+rien (`docs/internal/STATE.md`, « Lot 13 »).
 
 ### Revenir en arrière
 
@@ -444,7 +466,8 @@ Ce qu'il installe (`rpm -ql emporium-polkit-keep`) :
   la machine, systemd refait le lien `/run/polkit-1/polkitd.conf` vers le
   fichier ci-dessus (`/run` est vide à chaque démarrage).
 
-Installer. Aucun dépôt ne propose encore ce paquet : il se construit avec
+Installer, après avoir lu « L'heure gardée : à savoir avant de l'installer ».
+Aucun dépôt ne propose ce paquet : il se construit avec
 `tools/build-rpm.sh`, qui écrit son chemin à la fin. Depuis le dossier des
 sources d'Emporium :
 
@@ -492,25 +515,31 @@ Le réglage se vérifie sans geste dans la VM : le scénario `polkit-keep` de
 `tools/vm-acceptance.sh` pose le même lien, installe KMines (une fenêtre),
 lit `pkcheck --list-temp`, attend plus de 5 minutes, installe KLines
 (aucune fenêtre), puis retire le lien et vérifie que `/etc/polkit-1/` n'a
-pas changé.
+pas changé. Résultat dans la VM du propriétaire, le 23 déc. (passage
+`20261223-130225`, sur `11de1eb`) : « RESULT: PASS (9 checks) ».
+
+- « expires in 59 min » après le mot de passe de KMines ;
+- KLines installé plus de 5 minutes après ce mot de passe, sans fenêtre ;
+- réglage retiré proprement : « as at the start: no
+  /run/polkit-1/polkitd.conf, no /etc/polkit-1/polkitd.conf, /etc/polkit-1
+  unchanged, 300 s read, polkitd not restarted ».
 
 Vérifié le 21 déc. dans un conteneur mageia:10 par `tools/check-rpm.sh` :
 après l'installation le lien existe et donne `ExpirationSeconds=3600`,
 l'utilisateur `polkitd` peut le lire, aucun `/etc/polkit-1/polkitd.conf`
 n'est créé, un fichier de l'administrateur (dans `/etc` ou dans `/run`)
-n'est pas touché, et après la suppression le lien a disparu. Non vérifié :
-que polkitd applique vraiment une heure, et que le redémarrage de polkit
-se passe bien dans une session ouverte. Un conteneur n'a ni systemd ni
-fenêtre de mot de passe : c'est dans la recette du lot 15
-(`docs/internal/STATE.md`).
+n'est pas touché, et après la suppression le lien a disparu. L'heure
+elle-même est vérifiée par le scénario ci-dessus, qui pose le lien sans
+installer le paquet. Non vérifié : le redémarrage de polkit que fait `dnf
+remove emporium-polkit-keep`, dans une session ouverte.
 
 `packaging/polkit/polkitd.conf.example` reste pour qui compile Emporium
 sans le paquet (« Appliquer sur une machine » ci-dessus).
 
 ## Recommandation
 
-1. D'abord l'option A. Elle répond au reproche (« toutes les 5 minutes »),
-   ne donne de droit à personne et se retire en une commande.
+1. D'abord l'option A. Elle répond au reproche (« toutes les 5 minutes ») et
+   se retire en une commande. Verrouiller la session en partant.
 2. Si le propriétaire est seul sur sa machine et veut zéro demande pour
    installer : ajouter l'option B, de préférence avec un groupe à part
    plutôt que `wheel`, et sans les deux lignes commentées.

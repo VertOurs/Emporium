@@ -165,8 +165,8 @@ msgfmt --check -o /dev/null "$ROOT/po/fr/emporium.po" || fail "po/fr/emporium.po
 for desktop in "$PREFIX"/share/applications/*.desktop; do
     desktop-file-validate "$desktop" || fail "$desktop is not a valid desktop file"
 done
-# "pedantic" notes do not fail the validation; the two known ones are the
-# upper-case letter of the id and the missing release list.
+# "pedantic" notes do not fail the validation; the known one is the
+# upper-case letter of the id.
 appstreamcli validate --no-net "$PREFIX/share/metainfo/io.github.vertours.Emporium.metainfo.xml" > "$LOG_DIR/metainfo.log" 2>&1 \
     || { cat "$LOG_DIR/metainfo.log"; fail "the metainfo file is not valid"; }
 echo "OK"

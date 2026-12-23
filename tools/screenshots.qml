@@ -64,14 +64,15 @@ Item {
         // Lot 14: the Updates page on a narrow window (the versions go under the name), and with
         // the details of a row open
         { name: "updates-narrow", width: 480, run: () => app.openMode("Update") },
-        { name: "updates-details", width: 1280, run: () => app.openMode("Update"), then: () => root.openFirstUpdate() },
+        { name: "updates-details", width: 1280, run: () => app.openMode("Update"), then: () => root.setFirstUpdateOpen(true) },
         // Lot 14: the line of the tasks at the bottom of the window, while the percentage is not
         // known, then at 40 %, under the Updates page (the page of an application and the lists
-        // show the progress themselves). Last: the footer keeps what is set here.
-        { name: "tasks-unknown", width: 1280, run: () => app.openMode("Update"), then: () => root.showTasks(0) },
-        { name: "tasks-progress", width: 1280, run: () => app.openMode("Update"), then: () => root.showTasks(40) },
-        { name: "tasks-unknown-narrow", width: 480, run: () => app.openMode("Update"), then: () => root.showTasks(0) },
-        { name: "tasks-progress-narrow", width: 480, run: () => app.openMode("Update"), then: () => root.showTasks(40) },
+        // show the progress themselves). Last: the footer keeps what is set here. The details
+        // opened for updates-details are closed first: the model of the updates keeps them open.
+        { name: "tasks-unknown", width: 1280, run: () => app.openMode("Update"), then: () => { root.setFirstUpdateOpen(false); root.showTasks(0); } },
+        { name: "tasks-progress", width: 1280, run: () => app.openMode("Update"), then: () => { root.setFirstUpdateOpen(false); root.showTasks(40); } },
+        { name: "tasks-unknown-narrow", width: 480, run: () => app.openMode("Update"), then: () => { root.setFirstUpdateOpen(false); root.showTasks(0); } },
+        { name: "tasks-progress-narrow", width: 480, run: () => app.openMode("Update"), then: () => { root.setFirstUpdateOpen(false); root.showTasks(40); } },
     ]
     property int currentStep: -1
 
@@ -128,11 +129,16 @@ Item {
         page.chainGroup = "nonfree";
     }
 
-    // The details of the first update of the list, as Return or a click opens them
-    function openFirstUpdate(): void {
+    // The details of the first update of the list, open as Return or a click opens them, or
+    // closed again: the list is then as it was before
+    function setFirstUpdateOpen(open: bool): void {
         const view = appRoot.pageStack.currentItem.updatesView;
+        const chosen = view.currentIndex;
         view.currentIndex = 0;
-        view.currentItem.model.extended = true;
+        view.currentItem.model.extended = open;
+        if (!open) {
+            view.currentIndex = chosen;
+        }
     }
 
     // The line of the tasks as it is while one task runs; no task runs

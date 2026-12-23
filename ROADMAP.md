@@ -5,272 +5,231 @@ SPDX-License-Identifier: CC0-1.0
 
 # Feuille de route d'Emporium
 
-Mise à jour le 17 déc. 2026, après la recette du lot 14 par le
-propriétaire et les correctifs qui en découlent. Le périmètre de la V1
-reprend les choix du propriétaire du 13, du 15, du 16 et du 17 déc. Ce qui
-n'est pas écrit ici n'est pas décidé.
+Mise à jour le 23 déc. 2026, à la clôture de la V1 (lot 18). Elle reprend les
+choix du propriétaire du 13 au 23 déc. Ce qui n'est pas écrit ici n'est pas
+décidé.
 
-**Où on en est.** Les lots 7 à 13 et le lot qualité sont dans `Main` (le
-lot 13 par la demande de fusion 15, le 16 déc.). Le lot 14 (défauts de la
-recette du 16 déc., puis finitions) est fait sur la branche
-`claude/lot14-finitions`, dans la demande de fusion 16. Le propriétaire en
-a fait la recette le 17 déc. ; les correctifs sont sur la même branche,
-dans la même demande de fusion, à relire et à fusionner par le
-propriétaire : voir « Lot 14 » plus bas. Les sessions partent de `Main`.
+## Où on en est
 
-**Visibilité du projet (choix du propriétaire, 15 déc., repris dans la
-consigne du lot 14).** Le projet n'est
-rendu visible (testeurs, annonces) qu'à la fin de la V2. Pas de bêta
-publique après la V1.
+**La V1 est close : version 1.0.0, 23 déc. 2026.** C'est un tag,
+`emporium-v1.0.0`, que le propriétaire pose après la fusion du lot 18. Il n'y
+a ni page « Release » sur GitHub ni dépôt de paquets, et rien n'est annoncé.
 
-## Fait et vu par le propriétaire
+- Ce que la version contient : `CHANGELOG.md`, section 1.0.0.
+- Les derniers lots, tous dans `Main` : 15 (paquet RPM, demande de fusion
+  22), 16 (correctifs de l'audit V1, 23), 17 (trous des tests, scénarios de la
+  VM dans la CI, 24), puis 18 (version, documents et images, 25).
+- La recette est automatique : `tools/vm-acceptance.sh` joue les gestes dans
+  la VM Mageia 10 du propriétaire, avec la vraie fenêtre de mot de passe, et
+  rend un rapport (`docs/TESTING.md`). Passages complets les 19, 22 et 23 déc.
+- L'histoire des lots, avec les preuves : `docs/internal/STATE.md` et git.
 
-Recettes des 12, 15 et 16 déc. dans une VM Mageia 10 neuve (Plasma).
+**Visibilité du projet (choix du propriétaire, 15 déc.).** Le projet n'est
+rendu visible (testeurs, annonces) qu'à la fin de la V2. Pas de bêta publique
+après la V1.
 
-- À propos : « Emporium 0.11.0 », « Basé sur KDE Discover 6.5.6 ». Icône
-  qui remplit son cadre.
-- Page Sources en langage simple, avec « Paramètres avancés » : un seul mot
-  de passe pour les quatre dépôts non libres ; Flathub en un seul
-  interrupteur, qui suit aussi les changements faits dans un terminal.
-- Explorer : catégories en haut ; les cartes de la sélection ont leur nom
-  et leur icône.
-- Flatpak : « Pour moi seulement » (sans mot de passe) ou « Pour tout
-  l'ordinateur » ; ajout d'une source Flatpak par adresse ou par fichier.
-- Une seule fiche pour une appli installée en RPM et présente sur Flathub
-  (KColorChooser), avec le choix de la source.
-- D5 (question avant une suppression) et D6 (en-tête compact).
-- Mot de passe : option 3 de `docs/POLKIT.md` retenue (autorisation gardée
-  1 heure), appliquée et vérifiée dans la VM le 16 déc.
-- Recette du 16 déc. (lot 13) : Annuler grisé pendant le mot de passe,
-  Firefox en une seule fiche, « Pour moi seulement » présélectionné,
-  bandeau « réglages et données » sous la bannière, lignes de la recherche
-  centrées, icône de KColorChooser, fenêtre maximisée conservée (D4).
+**Procédure d'une version** : `CONTRIBUTING.md`, « Versions » et « Releases ».
 
-## V1 : ce qui reste
+## V1.x : après le tag
 
-### Lot qualité (avant le lot 13)
+Rien ici n'empêche de se servir de la 1.0.0. Les identifiants sont ceux de
+l'audit V1 du 22 déc. ; chaque ligne se comprend sans le rapport.
 
-**État au 15 déc.** : fait dans la demande de fusion 13 (« Lot qualité : CI
-obligatoire, recette automatique, sanitizers »), à fusionner par le
-propriétaire. Détail et preuves : `docs/internal/STATE.md`, « Quality lot
-(15 Dec.) ». Reste au propriétaire : rendre le contrôle « test »
-obligatoire dans le ruleset de `Main`, puis faire une fois la recette
-manuelle de version proposée dans `STATE.md` (elle entrera ensuite dans
-`docs/TESTING.md`).
+### D'abord : suivre Discover 6.6
 
-But : qu'un changement ne puisse plus casser l'existant sans que la CI le
-dise, et réduire la recette manuelle à un contrôle court par version.
-Choix du propriétaire, 15 déc.
+- Porter Emporium sur Discover 6.6, juste après le tag. Essayé pendant
+  l'audit : la 6.6.7 se construit sur Mageia 10, 5 fichiers en conflit, une
+  vraie régression à corriger (MNT-05).
+- L'apporter dans `Main` par une demande de fusion squash, comme les autres :
+  l'étape « rebase » de la procédure actuelle ne passe pas les règles du
+  dépôt. Écrire aussi d'où viennent les tags de KDE (MNT-03).
 
-1. CI sur chaque demande de fusion : la CI de la PR 8 (lint, puis
-   `tools/check.sh` dans `mageia:10`), reprise dans ce lot. Le contrôle
-   « test » devient obligatoire dans le ruleset de `Main`.
-2. Recette automatique : les scénarios de `tools/tests/real` tournent dans
-   la CI, avec le vrai PackageKit et un polkit qui journalise chaque
-   demande. Chaque point automatisable des recettes des 12 et 15 déc. a son
-   scénario.
-3. Règle de non-régression dans `CLAUDE.md` : un défaut trouvé en recette
-   devient d'abord un test qui échoue, puis il est corrigé.
-4. Au-dessus du standard, sur les seuls fichiers d'Emporium : détecteurs
-   d'erreurs mémoire (ASan, UBSan) pendant les tests, analyse statique
-   (clang-tidy) bloquante, couverture de code qui ne peut pas baisser.
-5. Captures : la CI produit un rapport avant/après des captures.
-6. Recette manuelle de version : la liste courte de ce qu'une CI ne peut
-   pas voir (vraie fenêtre de mot de passe, rendu sur un vrai écran), dans
-   `docs/TESTING.md`.
+### Pour l'utilisateur
 
-### Lot 13 : corrections de la recette du 15 déc.
+- « Changements récents » (« What's New ») ne s'affiche jamais sur la fiche
+  d'une application, comme dans Discover : à corriger en V1.x et à signaler à
+  KDE (décision du propriétaire, 23 déc.).
+- Correctifs génériques à proposer à KDE : fenêtre maximisée, barre de
+  progression Flatpak, fusion des doublons.
+- La touche Entrée n'appuie pas sur le bouton d'une boîte de dialogue qui a le
+  focus ; Espace le fait (lot 16).
+- L'état « Recherche des mises à jour… » ne s'affiche jamais pendant un
+  rafraîchissement de PackageKit, comme dans Discover (lot 16).
+- Sans dépôt Flatpak, la progression de la recherche des mises à jour reste
+  sous 100 % (lot 16).
+- L'icône de Cantarell est noire sur la carte sombre (UI-15).
+- Page Installé : le titre et l'onglet n'ont pas le même mot, le texte du
+  champ de recherche est coupé, la première ligne est teintée à l'ouverture
+  (UI-16).
+- Échap sur la fenêtre des licences rend le focus à la page et non à la
+  tuile ; une adresse refusée devient rouge sans explication (UI-17).
+- Quatre petits restes de la revue du 7 déc. dans l'en-tête, les tuiles et la
+  fenêtre (UI-18).
+- Contraste de quelques textes secondaires sous 4,5 pour 1 (UI-19).
+- Quelques mots français diffèrent d'une page à l'autre (UI-21).
 
-**Fait et fusionné le 16 déc.** (demande de fusion 15, « fix: correct the
-defects found in the 15 Dec. acceptance test (lot 13) »). Le détail est dans
-`docs/internal/STATE.md` (« Lot 13 »).
+### Le code
 
-Recette du propriétaire, le 16 déc., dans la VM Mageia 10 (Plasma) :
+- Un rafraîchissement lancé par Emporium qui ne finit jamais fait attendre
+  tous les appels à PackageKit, sans message (CPP-01).
+- Un appel qui attend peut faire disparaître un appel plus récent de même nom
+  (CPP-02).
+- 827 lignes d'Emporium sont écrites dans des fichiers de KDE, où
+  `tools/check-cpp.sh` ne regarde pas (CPP-03), dont 450 dans trois fichiers
+  (MNT-06).
+- Après une attente, les appels sont remis en file et non lancés ; le journal
+  dit le contraire (CPP-04).
+- La date du dernier rafraîchissement forcé est écrite avant son résultat
+  (CPP-05).
+- `PKResolveTransaction::start()` peut passer deux fois (CPP-06).
+- Un signal trop large, `backendsChanged`, sert à relancer les listes
+  (CPP-07).
+- L'avertissement sur les dépôts Tainted et Nonfree : un nouvel objet à chaque
+  comparaison, et une comparaison en échec le cache (CPP-08).
+- `featuredurlrc` n'est pas cherché dans le préfixe du paquet (CPP-09).
+- Compléter les tests demandés par la règle 12 de `CLAUDE.md` (CPP-10).
+- Deux fonctions ne servent qu'à leurs tests (CPP-11).
+- Trois pages sont des copies de pages de KDE : un outil doit dire ce que KDE
+  y a changé (MNT-04).
+- Une liste des contournements liés à une version de PackageKit, d'AppStream
+  ou de Qt, avec le moyen de savoir quand les retirer (MNT-07).
+- La page Sources pilote les dépôts depuis le QML : à sortir de la page, avec
+  la règle 21 de la V2 (MNT-11).
+- Cinq fichiers `.h` contiennent des méthodes de classes de KDE (MNT-12).
+- Dix fichiers QML de KDE sont compilés et jamais chargés (MNT-13).
 
-- Bons : points 1, 3, 4, 5, 7, 8 et 10, et D4 (la fenêtre reste
-  maximisée). Point 10 : l'autorisation est gardée une heure
-  (`pkcheck --list-temp`), une seconde installation 6 minutes plus tard ne
-  demande pas de mot de passe.
-- Point 1, page Mises à jour : sans objet, « Tout mettre à jour » ne
-  demande jamais de mot de passe.
-- Point 2 : le texte « Tâches » sans pourcentage n'a pas été observé, et
-  la barre sans valeur a toujours l'air pleine. Repris au lot 14, point 4.
-- Point 6 : défaut. La source ajoutée depuis la page simple n'apparaît
-  dans la liste qu'après une relance. Repris au lot 14, point 1.
-- Point 9 : plus de boucle de liaison ; défaut : 24 lignes « qt.svg:
-  Cannot open file » pour le logo de Flathub sur le bouton de la source.
-  Repris au lot 14, point 2.
-- Trouvé en plus : Solarus Launcher, Solitaire (Aisleriot) et 0 A.D.
-  proposent Mageia d'abord alors qu'ils existent aussi en Flatpak. Repris
-  au lot 14, point 3.
+### Les tests et la CI
 
-### Lot 14 : défauts de la recette du 16 déc., puis finitions
+- Dans plusieurs scénarios réels, le seul échec possible est un délai dépassé :
+  une machine lente et un programme cassé se ressemblent (TST-02 ; cas connu :
+  `busy-at-start`, dépôt lent coupé, 23 déc.).
+- Les scénarios réels passent trois fois par demande de fusion, sur Flathub et
+  les miroirs de Mageia du jour (TST-04).
+- La couverture affichée ne compte qu'une ligne d'Emporium sur huit (TST-06).
+- Le compte d'un groupe et le bouton Annuler sont lus toutes les 50 ms au lieu
+  de suivre leur signal (TST-09).
+- Le test de l'outil VM (environ 3 min) tourne dans trois tâches (TST-10).
+- Un test unitaire absent de la liste est ignoré en silence (TST-11).
+- La référence de qmllint accepte 1 435 remarques, dont 961 sans raison
+  (TST-12, MNT-14).
+- Rien ne vérifie le workflow, les trois outils Python et `tools/tests/*.sh`
+  (TST-13).
+- `cancel-in-progress` vaut aussi pour `Main` ; `sanitizers` frôle sa limite
+  de 90 minutes (TST-14).
+- Le script joué dans la VM n'est essayé qu'en partie par la CI (TST-15).
+- Trois chemins clavier échouent en français (UI-07) ; ceux des lots 16 et 17
+  n'ont été joués qu'en anglais.
+- Un push coûte environ 70 minutes d'attente (MNT-09).
+- 6 300 lignes de bash, avec des fonctions copiées d'un script à l'autre
+  (MNT-10).
+- Le contrôle de la table A accepte un fichier nommé n'importe où dans STATE
+  (MNT-15).
 
-**État au 16 déc. au soir : fait, en attente de relecture.** Branche
-`claude/lot14-finitions`, demande de fusion 16 (« fix: correct the defects
-of the 16 Dec. acceptance test and finish the pages (lot 14) »). Chaque
-point a d'abord eu son test qui échoue. Le détail, avec les commandes qui
-prouvent, est dans `docs/internal/STATE.md` (« Lot 14 ») ; ce que seul le
-propriétaire peut vérifier est dans « Lot 14 acceptance test » du même
-fichier.
+### Le paquet
 
-Défauts :
+- L'outil VM essaie la construction de développement, pas le paquet (RPM-03).
+- La CI installe le paquet sur une machine qui a déjà toutes les dépendances
+  de construction : un `Requires` oublié ne se voit pas (RPM-04).
+- « systemctl restart packagekit » après la première installation semble
+  inutile (RPM-08).
+- 557 ko du préfixe ne servent jamais (RPM-09).
+- Deux machines ne font le même paquet que si le chemin de construction est le
+  même (RPM-13).
+- `emporium-polkit-keep` ne contient pas le texte de sa licence (LIC-11).
 
-1. Source ajoutée depuis la page simple : **fait, à confirmer dans la VM.**
-   Le défaut n'a pas été reproduit dans le conteneur (la source arrive dans
-   la liste 1 à 3 secondes après « Ajouter », une fois son catalogue
-   téléchargé). Pendant cette attente, la page affiche maintenant une ligne
-   « Ajout de … » avec un indicateur d'activité, sur la page simple et dans
-   les paramètres avancés.
-2. Logo de Flathub sur le bouton de la source : **fait.** Le bouton prend
-   une icône du thème ; plus aucune ligne « qt.svg: Cannot open file ».
-3. « Flatpak d'abord » inégal : **fait.** Cause : un code lu de travers dans
-   les métadonnées AppStream (les noms sous lesquels une appli est aussi
-   connue). Solarus Launcher, Aisleriot et 0 A.D. suivent maintenant la
-   règle, comme 55 applications liées seulement par ces noms.
-4. Progression sans pourcentage : **fait.** Tant qu'aucun pourcentage n'est
-   connu : le texte « Tâches », un indicateur d'activité, pas de barre.
-   Ensuite « Tâches (n %) » et la barre. À la recette du 17 déc., pendant
-   une vraie mise à jour de RPM, le pourcentage n'est jamais apparu :
-   reporté en V2.
-5. Page Mises à jour qui disait « À jour » : **fait.** La page relit la
-   liste quand la logithèque annonce des mises à jour ; le scénario exige
-   zéro appui sur « Rafraîchir ».
-6. Firefox en une seule fiche sans relancer Emporium après l'ajout de
-   Flathub : **fait.**
+### Les documents et les licences
 
-Finitions :
-
-7. Page Mises à jour : **fait.** Lignes centrées (50 unités de grille au
-   plus), colonne des versions, badge RPM ou Flatpak ; en fenêtre étroite,
-   les versions passent sous le nom.
-8. Page Installé : **fait.** Contenu centré, bascule « Liste » ou
-   « Tuiles » gardée d'une session à l'autre ; tuiles dans le style des
-   cartes d'Explorer, avec le badge de la source et le bouton Supprimer.
-9. Fiche d'une appli : **fait.** Bannière teintée à la couleur de l'icône,
-   logo centré, description mise en forme. Les boutons, d'abord en bas à
-   gauche (demande du 10 déc.), sont revenus à droite après la recette du
-   17 déc. : voir plus bas.
-10. Page Raccourcis clavier : **fait.** Une page dans le style des
-    Préférences, par groupes, touches dessinées ; l'entrée du menu et
-    Ctrl+Alt+, sont gardées ; Ctrl+Q, jamais listé, a été ajouté.
-11. Description en français : **fait, avec une limite.** Ce n'était pas une
-    erreur de choix de langue : Firefox n'a pas de description française
-    (ni chez Flathub, ni chez Mageia). Pour une appli installée dont la
-    description est en anglais, la fiche affiche en tête le commentaire
-    traduit de son fichier `.desktop` (« Navigue sur Internet »), et le
-    texte de l'éditeur reste dessous. Rien n'est traduit par Emporium.
-    Limite : rien pour une appli qui n'est pas installée ; la table de
-    résumés pour la sélection n'a pas été faite.
-
-**Recette du propriétaire du 17 déc.** (VM Mageia 10, Plasma, commit
-`0df57d8`) :
-
-- Conformes : les points 1, 2, 7, 8, 10 et 11 ; au point 9, la bannière,
-  l'icône centrée, la description, le thème sombre et la fenêtre étroite.
-- Point 9, défaut : les boutons (Supprimer, Lancer, « De Mageia ») étaient
-  en bas à gauche de la colonne centrale ; le propriétaire les veut à
-  droite, comme sur `Main`.
-- Point 2, constat : « Flathub Beta a disparu de la fiche alors qu'il était
-  présent avant » (fiche non nommée).
-- Point 4 : l'indicateur tourne puis la mise à jour finit ; le pourcentage
-  n'apparaît jamais. Décision du propriétaire : correctif en V2.
-
-**Correctifs après la recette du 17 déc. : faits, en attente de
-relecture.** Même branche, même demande de fusion. Le détail est dans
-`docs/internal/STATE.md` (« Lot 14 fixes »).
-
-1. Flathub Beta dans le menu de source : **non reproduit.** Un nouveau
-   scénario automatique refait l'état de la VM (Flathub ajouté « Pour moi
-   seulement », Flathub Beta ajouté depuis la page Sources simple,
-   Emporium relancé) puis lit le menu de source des fiches de Firefox, de
-   GIMP et de KMines. Il passe sur la branche et sur `Main` : Flathub Beta
-   est dans le menu de Firefox et de GIMP, et pas dans celui de KMines,
-   que Flathub Beta ne contient pas. Aucun code n'a changé ; le scénario
-   reste, c'est le test qui manquait. Deux commandes à lancer dans la VM
-   pour comparer sont dans STATE.
-2. Boutons de la fiche à droite : **fait.** Installer ou Supprimer, Lancer
-   et le bouton de source sont l'un sous l'autre à droite de la bannière,
-   alignés sur le bord droit des tuiles d'information ; en fenêtre
-   étroite, sous le nom, sur toute la largeur. L'icône et le nom restent
-   centrés.
-3. Pourcentage pendant une mise à jour RPM : **reporté en V2** (décision du
-   propriétaire, voir « V2 »).
-4. Ligne « Binding loop » de la page Mises à jour dans le journal :
-   **connue, rien à corriger.** `Main` écrit la même ligne depuis le
-   fichier de KDE.
-
-Reste au propriétaire : la seconde passe de recette (« Lot 14 acceptance
-test, second pass » dans STATE : les boutons de la fiche à droite, le menu
-de source de GIMP et de Firefox avec Flathub Beta) ; puis la fusion.
-
-### Recette automatique en VM
-
-Recette automatique en VM : outil fait, demande de fusion 18, à mettre au
-point avec le propriétaire (2 ou 3 passages). Une commande sur le PC du
-propriétaire (`tools/vm-acceptance.sh`) joue dans la VM Mageia 10 les
-gestes de la recette manuelle de version (point 6 du lot qualité) et la
-seconde passe du lot 14, avec la vraie fenêtre de mot de passe, et rend un
-rapport HTML. Détail : `docs/internal/STATE.md`, « VM acceptance tool ».
-
-### Dépôt et publication
-
-- Hygiène du dépôt : faite, demande de fusion 17, à relire et à fusionner
-  par le propriétaire.
-- README avec de vraies captures : fait, demande de fusion 20, à relire et
-  à fusionner par le propriétaire.
-- Préfixe privé et paquet RPM : fait, demande de fusion 22, à relire et à
-  fusionner par le propriétaire.
-
-## Après la V1
-
-- Correctifs génériques proposés à KDE (fenêtre maximisée, barre Flatpak,
-  fusion des doublons).
+- `reuse lint` sur tout le dépôt échoue sur des fichiers hérités (LIC-07).
+- Dix fichiers de KDE modifiés n'ont pas de note de changement datée (LIC-08).
+- Une section « règle 18 » dans le modèle de demande de fusion (LIC-10,
+  DOC-22).
+- Licence des captures, qui montrent les icônes d'autres projets (LIC-12).
+- GitHub affiche « Other » comme licence (LIC-13).
+- La règle 16 nomme deux branches qui n'existent plus, et des règles du
+  propriétaire ne sont écrites que dans STATE (DOC-12).
+- Le README livré dans le paquet a des liens et des images qui n'y mènent
+  nulle part (DOC-17).
+- La phrase du README sur les licences oublie deux licences (DOC-18).
+- `su` dans un document, `sudo` dans un autre (DOC-21).
+- La description et les sujets du dépôt sur GitHub (DOC-23).
+- Le tag de base de Discover est écrit dans quatre scripts (MNT-16) ; douze
+  fichiers dérivés ne le nomment pas (MNT-17).
 
 ## V2
 
-Contenu fixé par le propriétaire le 16 déc., complété le 17 déc. (dernière
-ligne de la liste). Le projet est rendu visible à la fin de cette version.
+Contenu fixé par le propriétaire du 16 au 23 déc. Le projet est rendu visible
+à la fin de cette version.
+
+### Au début
+
+- Découper `docs/internal/STATE.md` (MNT-08, DOC-11).
+- La règle 21, « Mageia stays at the edges », dans `CLAUDE.md` : ce qui est
+  propre à Mageia reste au bord du code (18 déc.).
+- Avec elle : le badge « RPM » de `SoukSourceBadge.qml` vient du backend, et la
+  table de `SoukSourceLabels.qml` sort dans un fichier de données (18 déc.).
+
+### L'interface
 
 - Fenêtre d'accueil pour les débutants (Flatpak ou RPM), case « ne plus
   afficher », réactivable dans les Préférences.
-- Réglages dnf dans les Préférences, après vérification que PackageKit les
-  respecte.
 - Explorer par catégories : bandeaux par catégorie à partir des listes de
   Flathub (populaires, tendances).
+- Flèches du clavier sur Explorer : passer d'une tuile ou d'une carte à sa
+  voisine, comme sur la page Installé (22 déc., UI-06).
 - Panier.
 - Permissions Flatpak expliquées : flatpak-kcm, réglages proposés par la
   communauté, profils « verrouillé » et « pratique ».
-- Nouveau logo, lisible en petit et simple.
-- Robot de suivi de KDE (GitHub Actions) : à chaque nouvelle version de
-  Discover, il tente la fusion, lance les tests et ouvre une demande de
-  fusion, ou un ticket en cas de conflit.
-- Pourcentage pendant une mise à jour RPM : la recette du 17 déc. n'a vu
-  que l'indicateur qui tourne, jamais "Tâches (n %)".
-- Flèches du clavier sur la page Explorer : passer d'une tuile de catégorie
-  ou d'une carte de la sélection à sa voisine, comme entre les tuiles de la
-  page Installé. En V1, Tab est le seul chemin (audit V1, V1-UI-06 ;
-  décision du propriétaire du 22 déc.).
-
-Idées du 16 déc. pour la V2 (à préciser) :
-
-- Un « Paramètres avancés » par bloc (Flatpak, RPM…) au lieu d'une seule
-  page, lente à s'ouvrir.
+- Réglages dnf dans les Préférences, après vérification que PackageKit les
+  respecte.
+- Un « Paramètres avancés » par bloc (Flatpak, RPM…) au lieu d'une seule page,
+  lente à s'ouvrir (16 déc.).
 - « Voir les applications » d'une source : seulement dans les paramètres
-  avancés.
-- Page Installé : tri par « installé par l'utilisateur » et par ordre
-  d'installation.
+  avancés (16 déc.).
+- Page Installé : tri par « installé par moi » et par date d'installation
+  (16 déc.).
+- Pourcentage pendant une mise à jour RPM : la recette du 17 déc. n'a vu que
+  l'indicateur qui tourne.
+- Nouveau logo, lisible en petit et simple.
+
+### Le chargement et le réseau
+
+- Étudier une mise en cache du chargement, jugé trop long (21 déc.).
+- Les extensions de Plasma chargées seulement à l'ouverture de leur onglet :
+  aujourd'hui, chaque démarrage contacte les serveurs de KDE
+  (`docs/PRIVACY.md` ; 22 déc.).
+
+### Autour du programme
+
+- Un notificateur de mises à jour qui connaît Emporium (piste :
+  DiscoverNotifier).
+- Le paquet RPM construit depuis un tag et publié dans une Release GitHub
+  (23 déc.). La 1.0.0 reste un tag sans page Release.
+- Robot de suivi de KDE (GitHub Actions) : à chaque nouvelle version de
+  Discover, il tente la fusion, lance les tests et ouvre une demande de fusion,
+  ou un ticket en cas de conflit.
+- Des bulles « Pourquoi ? » sur les choix d'outils, dans un petit module à
+  part, chargé seulement s'il est installé, jamais dans le produit final
+  (18 déc.).
+
+## V3
+
+- Les retours de la V2.
+- Un module Nix, désactivé par défaut (18 déc.).
+- Un dépôt Copr, pour que dnf mette Emporium à jour tout seul (23 déc.). Lu le
+  23 déc. : Copr propose une cible `mageia-10-x86_64`, ses dépôts sont signés
+  et un tag GitHub peut lancer une construction. La construction d'Emporium sur
+  Copr n'est pas testée.
 
 ## Plus tard
 
-- Notifications de mises à jour cohérentes avec Emporium (piste :
-  DiscoverNotifier).
-- Interface pour défaire le réglage de l'option 3 du mot de passe.
+- Interface pour défaire l'heure gardée du mot de passe (option 3 de
+  `docs/POLKIT.md`).
 - Plan B d'hébergement si GitHub Actions devient payant.
 
 ## Retiré (choix du propriétaire, 13 déc.)
 
-- Multi-distribution : trop gros. Ce qui est propre à Mageia reste isolé
-  dans le code.
-- « Sélection Mageia » et bannière d'Explorer : trop de travail éditorial.
-  Si un jour, avec un contenu automatique venu de Flathub.
+- Multi-distribution : trop gros. Ce qui est propre à Mageia reste isolé dans
+  le code.
+- La sélection éditoriale d'Explorer (bannière, applications mises en avant à
+  la main) : trop de travail. Si un jour, avec un contenu automatique venu de
+  Flathub. La liste fixe « Sélection Mageia » reste (précisé le 22 déc.).

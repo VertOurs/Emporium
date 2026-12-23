@@ -3,153 +3,72 @@ SPDX-FileCopyrightText: 2026 VertOurs
 SPDX-License-Identifier: CC0-1.0
 -->
 
-# Manual tests on Mageia 10
+# How Emporium is tested
 
-The automatic check (`tools/check.sh`) proves that the interface loads
-without QML errors on a fake catalogue, and runs the keyboard paths of
-`tools/tests/interactions.qml` on it. `tools/check-real.sh` then plays the
-owner's acceptance test on the real PackageKit and Flatpak, in a throw-away
-container: see "Scripts on the real backends" and the table "Acceptance
-test: what is automatic" at the end of this file. The checklist below needs
-a real Plasma session and has to be done by hand. Lines marked (s) were
-run by a script on the fake catalogue; the others were not run by the author
-of this file and describe what is expected.
+Nothing is tested by a list of gestures done by hand. Four tools check the
+program; a person only looks at the pictures of the last one.
 
-## Setup
+| Tool | What it checks | Where it runs |
+|---|---|---|
+| `tools/check.sh` | the build, the unit tests, a start of every page, the keyboard paths of `tools/tests/interactions.qml`, the catalogues, the identity: on a fake catalogue (the dummy backend) | `mageia:10` container or a Mageia 10 machine, as an unprivileged user; every pull request |
+| `tools/check-real.sh` | the scenarios of "Scripts on the real backends": the real PackageKit and the real Flatpak | throw-away `mageia:10` container, as root; every pull request |
+| `tools/check-rpm.sh` | "The RPM package": built, installed next to Discover, started, removed | the same; every pull request |
+| `tools/vm-acceptance.sh` | "The acceptance test in a VM": the gestures of a user in a real Plasma session, with the real password window | the computer of the owner, before a version |
+
+## The acceptance test in a VM
+
+`tools/vm-acceptance.sh` runs on the computer that hosts a Mageia 10 VM
+(VirtualBox). It restores a snapshot, starts the VM, builds the commit in it,
+plays the scenarios of `tools/tests/vm/` in the Plasma session, and types the
+password in the real window of polkit, or closes that window, when a scenario
+asks for it. After each scenario it checks the system (packages, repositories,
+Flatpak remotes, crashes, number of password windows) and puts back what
+changed. At the end it powers the VM off and writes one HTML report, in French,
+with the pictures. It never takes, changes or deletes a snapshot.
 
 ```sh
-tools/build-mageia.sh deps    # once, asks for the root password
-tools/build-mageia.sh         # build, then start Emporium
+bash tools/vm-acceptance.sh --branch Main --snapshot recette-base-4   # everything, about 45 minutes to 1 hour
+bash tools/vm-acceptance.sh --list                                    # the names of the scenarios
+bash tools/vm-acceptance.sh --branch Main --snapshot recette-base-4 pages-light pages-dark   # only these
 ```
 
-Emporium is installed in `build-mageia/prefix`; the Discover of Mageia is left
-untouched, and both can run at the same time. To see QML
-warnings, start it from a terminal with `QT_FORCE_STDERR_LOGGING=1
-tools/build-mageia.sh run`.
+What the snapshot needs, the file of the password and the other options are in
+the header of the script (`--help`). The snapshot must be up to date: with
+updates waiting in it, `updates-applet` fails by construction. Do not use the
+keyboard or the mouse of the VM while it runs.
 
-## Checklist
+| Scenario | What it plays |
+|---|---|
+| `pages-light`, `pages-dark` | Explore, the page of KMines, Installed, Sources and About, one picture each, in Breeze and in Breeze Dark |
+| `updates-applet` | one update waiting (rootcerts): the panel of Plasma, the Updates page, F5, "Update All" |
+| `password-install-remove` | KMines installed, then removed: 1 or 2 password windows |
+| `password-cancel` | Cancel is grey while the password is asked; the window is closed: nothing is installed |
+| `group-nonfree` | "Non-free software and codecs" on, then off: one password window per click at most |
+| `maximized-remove` | a removal with the window maximised: it stays maximised |
+| `lot14-buttons` | the buttons of the page of an application, on a wide then a narrow window; "Launch" starts it |
+| `flathub-scope` | Flathub "for me only" without a password, then "for the whole computer" with one |
+| `lot14-add-beta`, `lot14-source-menu` | Flathub and Flathub Beta added; the menu of the sources of GIMP, Firefox and KMines |
+| `polkit-keep` | the password kept for one hour: two installations more than 5 minutes apart, one window; the setting taken away |
 
-Do it once in Breeze and once in Breeze Dark (System Settings, Colors).
+What a person still judges, on the pictures of the report:
 
-Window
+- `pages-light` and `pages-dark`: every icon shows, no text is cut or overlaps
+  another;
+- picture "panel" of `updates-applet`: the update applet of Mageia shows the
+  update that waits;
+- picture "updates-progress" of the same scenario: no percentage before it is
+  known;
+- `lot14-buttons`: the three buttons at the right, then under the name.
 
-- [ ] The title bar and the About page say Emporium; starting Emporium while Discover
-      is open gives a second window, not the one of Discover.
-- [ ] Four tabs at the top: Explore, Installed, Updates, Plasma. No sidebar.
-- [ ] (s) Narrow the window: the tabs move to the bottom, the search field stays.
-- [ ] Menu button (top right): Settings and About both work.
-- [ ] (s) Ctrl+F focuses the search field; typing on a page starts a search.
+What no tool sees: the file chooser of "Choose a File…", and a real click of
+the mouse (the scenarios press the buttons from inside the program).
 
-Explore
-
-- [ ] (s) "Mageia Selection" shows well-known applications (20 with Flathub
-      added) and a card opens its application.
-- [ ] "Categories" tiles appear. If the page
-      says "Unable to load applications", run `rpm -q libdnf5-plugin-appstream`
-      (it must be installed, `tools/build-mageia.sh deps` does it) and
-      `appstreamcli status`: `Catalog XML: 0` means the catalog is not there
-      yet; `systemctl restart packagekit`, then press F5 and wait a minute.
-- [ ] A category tile opens the category; sub-category chips filter further.
-- [ ] (s) The Plasma tab shows the kinds of Plasma add-ons (see below).
-- [ ] (s) Menu, "Show Reviews": off at first (no stars, no reviews on an
-      application page); on, the reviews of an application appear, and the
-      stars after the next start.
-
-Search
-
-- [ ] Search "firefox" from Explore: results appear. The results page has no
-      back button; the Explore tab goes back.
-- [ ] (s) Empty the search field and press Enter: back to Explore.
-- [ ] (s) Open a result, type another search in the header: the new results
-      appear (the text is not lost).
-- [ ] (s) In a category, search, then click a sub-category chip: the search is
-      kept in the sub-category.
-- [ ] Search inside Installed only filters the installed applications.
-
-Install, remove (pick a small application, e.g. `kcalc`)
-
-- [ ] The application page shows the header, the Install button, the tiles
-      (version, size, license, age rating), screenshots and reviews.
-- [ ] Install: password prompt, progress shown, the button becomes Remove,
-      Launch appears and starts the application.
-- [ ] The application is listed in Installed, next to the RPM applications
-      that were already there (the page must not be empty).
-- [ ] Remove: the button comes back to Install.
-- [ ] (s) While a task runs, Tab reaches Cancel (it takes the place and the
-      keyboard focus of the Install or Remove button) and Space cancels.
-- [ ] Mageia 10: Cancel is grey while the password window is open, and as
-      soon as the download or the removal of an RPM has started
-      (PackageKit's dnf5 backend cannot stop there); the task ends as
-      installed or removed, never as "cancelled".
-- [ ] `dnf install kcolorchooser`, with Flathub added: a search for
-      kcolorchooser gives one entry, marked as installed; its page says
-      "From Mageia" and offers Remove; it is listed in Installed.
-- [ ] Firefox installed as an RPM, with Flathub added (start Emporium again
-      after adding Flathub): a search for firefox gives one "Firefox",
-      marked as installed; its page says "From Mageia", offers Remove and
-      Launch, and its source button lists Flathub too.
-- [ ] An application available as RPM and as Flatpak (Pinta, Shotwell, with
-      Flathub added): one entry in the search results; on its page the source
-      button under Install lists both, and switching changes the page.
-- [ ] Menu, Settings, "Preferred Source": Flatpak is selected on a new
-      installation; select Mageia, search the same application again: the
-      entry is the Mageia one. `grep currentApplicationBackend
-      ~/.config/emporiumrc` shows the choice.
-- [ ] (s) License tile: a click lists the licenses with links to their texts,
-      and explains the ones that are not free. Age rating tile: a click
-      shows the details when there are some, and does nothing otherwise.
-
-Updates
-
-- [ ] The tab shows the number of updates; the page lists them.
-- [ ] Untick one update, "Update Selected" only installs the others.
-- [ ] "Update All" runs to the end; progress is visible on every tab. While
-      the package manager gives no percentage, the line at the bottom says
-      "Tasks" without a number and its bar moves without a value.
-- [ ] Firmware updates (if the machine has any) are listed here too.
-- [ ] (s) F5, or "Refresh" on the Updates page, downloads the lists again (there
-      is no "Refresh" entry in the menu any more).
-
-Plasma add-ons (KNewStuff)
-
-- [ ] Plasma tab: open "Plasma Widgets" (or another kind).
-- [ ] Install one widget, check that it shows up in "Add Widgets…" on the
-      desktop, then remove it from Emporium.
-
-Sources
-
-- [ ] Menu, Settings: the dnf repositories of Mageia (not the urpmi media:
-      they are configured separately) and the Flatpak remotes are listed.
-- [ ] (s) Switch a source off then on again.
-- [ ] (s) Flathub is one switch with the Flatpak logo: on adds the remote
-      (a sign of work shows while the list of its applications is
-      downloaded), off removes it, on adds it again. `flatpak remotes` in a
-      terminal agrees each time.
-- [ ] (s) Turning Flathub on asks "Where to Install Flatpak Applications":
-      "For me only (recommended)" adds it without a password (`flatpak
-      remotes --user`), and applications installed from it ask no password.
-- [ ] (s) Advanced Settings, Flatpak, "Add Source…": an address ending in
-      `.flatpakrepo`, or a file chosen with "Choose a File…", adds the
-      repository.
-- [ ] `flatpak remote-delete flathub`, then `flatpak remote-add flathub
-      https://dl.flathub.org/repo/flathub.flatpakrepo` in a terminal while
-      Emporium runs: the switch follows within a few seconds, and the
-      applications of Flathub are found again without a restart.
-- [ ] (s) "Non-free software and codecs": at the click a sign of work shows
-      next to the switch with "1 of 4", then "2 of 4"…; the switch moves
-      once, at the end, when turning on and when turning off.
-
-Command line (same options as Discover)
-
-- [ ] `tools/build-mageia.sh run --mode update` opens Updates.
-- [ ] `tools/build-mageia.sh run --search kate` opens the results.
-- [ ] `tools/build-mageia.sh run --application appstream://org.kde.kate.desktop`
-      opens the page of Kate (the identifiers of Mageia's catalog end in
-      `.desktop`).
-- [ ] (s) `tools/build-mageia.sh run --category Games` opens Games with its
-      sub-category chips, on top of Explore.
-
-Report each failure with the page, the steps and the terminal output.
+Last runs: full runs in the VM of the owner on 19, 22 and 23 Dec. 2026; on 23
+Dec., run `20261223-130225` on `11de1eb`, scenario `polkit-keep` alone:
+"RESULT: PASS (9 checks)" (`docs/internal/STATE.md`, "Lot 17, fix of
+polkit-keep"). The same scenarios on the bench, a polkit rule in place of the
+password window: `tools/check-real.sh --vm`, job `vm` of the continuous
+integration, 14 passed, 0 failed on 23 Dec.
 
 ## Scripts on the real backends (test bench only)
 
@@ -167,9 +86,8 @@ tools/check-real.sh --list       # the names of the scenarios
 tools/check-real.sh rpm-install  # one scenario; it prepares its own state
 ```
 
-What it does (run on 15 Dec. 2026 in the bench of
-`docs/internal/STATE.md`, "Bench of the quality lot": 17 scenarios passed;
-on 19 Dec., "First-launch refresh lot": 32 scenarios passed in 29 minutes):
+What it does (last full run in a bench written in `docs/internal/STATE.md`: 22
+Dec. 2026, "Lot 17", 37 passed, 0 failed):
 
 - The bench: the system bus, `polkitd` with a rule that logs every request
   and answers yes to the test user (a container has no session, so no
@@ -247,9 +165,8 @@ program the package installed, with no variable of an install prefix.
 | `emporium-polkit-keep` | after `dnf install`, `/run/polkit-1/polkitd.conf` is a link to `/usr/share/emporium-polkit-keep/polkitd.conf`, which gives `ExpirationSeconds=3600` and which the user `polkitd` can read; nothing is created in `/etc`; `systemd-tmpfiles --create` makes the link again in an empty `/run`; after `dnf remove` the link is gone. A file of the administrator, in `/etc/polkit-1/` or at the place of the link, is the same before and after both |
 | `dnf remove emporium` | `rpm -V discover` says nothing; Discover still answers and keeps its links and file types; `/usr/lib64/emporium` is gone; no file named after Emporium is left outside `/home`, and nothing in `/usr/share/applications` names it |
 
-Not seen by it: the application menu, the real password window, and that
-polkitd applies the hour ("Lot 15 acceptance test" in
-`docs/internal/STATE.md`).
+Not seen by it: the application menu of Plasma and the real password window.
+That polkitd applies the hour is checked by the VM scenario `polkit-keep`.
 
 ## Acceptance test: what is automatic
 
@@ -289,7 +206,7 @@ The points of lot 13, found in the acceptance test of 15 Dec. ("Lot 13" in
 | 7. Rows of a list of applications | keyboard path "Search: on a wide window the rows…"; pictures `search-*` and `search-narrow-*` | nothing |
 | 8. The icon of an installed RPM application | `DuplicateKeyTest`; scenario `installed-icon` | which picture shows: a script reads the decision in the log |
 | 9. Icon address, binding loop of the links | keyboard path "Application page: an icon given as an address…"; `tools/check.sh` fails on a new binding loop | the lines of the log on a real screen |
-| 10. The password kept for one hour | nothing: documentation (`docs/POLKIT.md`) | everything: it needs a real session |
+| 10. The password kept for one hour | VM scenario `polkit-keep` (lot 17) | nothing |
 
 The points of lot 14, from the acceptance test of 16 Dec. and the finishing
 list ("Lot 14" in `docs/internal/STATE.md`):
@@ -321,7 +238,7 @@ Lot 15, the RPM package and Flathub before Flathub Beta ("Lot 15 (RPM)" in
 
 | Point | Covered by | Still manual, and why |
 |---|---|---|
-| The package installs next to Discover and changes nothing in it | `tools/check-rpm.sh` (below) | the application menu of Plasma, the two programs side by side on a real screen |
+| The package installs next to Discover and changes nothing in it | `tools/check-rpm.sh` (above) | the application menu of Plasma, the two programs side by side on a real screen |
 | The installed program runs its own parts, in French | `tools/check-rpm.sh`; `EmporiumPrefixTest` | nothing |
 | The password kept for one hour, as an optional package | `tools/check-rpm.sh`: the link, its content, nothing in `/etc`, the removal; VM scenario `polkit-keep`: `pkcheck --list-temp`, then an installation more than 5 minutes after the password without a window | nothing |
 | Flathub before Flathub Beta | `FlatpakBetaOrderTest`; scenario `source-menu-flathub-beta`; VM scenario `lot14-source-menu` | nothing |
@@ -338,11 +255,9 @@ job `vm` of the continuous integration runs it on every pull request:
 | One password window per click for the four non-free repositories, a second one only when the first password is more than 300 s old | VM scenario `group-nonfree`; on the bench `vm-group-nonfree-late` | nothing |
 | The list of changes of an update: no image is asked from the network | keyboard path "The changelog of an update…" | nothing |
 
-What no script sees, on any point: the real password window and how many
-times it shows, the look on a real screen in the light and the dark theme,
-and the other programs of a real session (Mageia's own update applet).
-"Manual acceptance test of a version" in `docs/internal/STATE.md` is the
-short list for that.
+"Still manual" is what these two tools leave. The real password window, how
+many times it shows, and the look on a real screen in the light and the dark
+theme are for "The acceptance test in a VM", above.
 
 ## When Mageia's applet shows updates and Emporium says "Up to date"
 
@@ -353,7 +268,7 @@ reproduced on 2026-12-08 in a `mageia:10` container with a local test
 repository (a package installed in version 1, then version 2 published).
 
 First press F5 in Emporium, or "Refresh" on the Updates page, and wait for
-the end of "Fetching updates…". If the updates appear, the cause was the age
+the lists to be downloaded (up to a minute). If the updates appear, the cause was the age
 of the lists (see the last paragraph). If they do not, run these commands in
 a terminal and keep their output for the bug report:
 
@@ -370,24 +285,24 @@ How to read them:
 
 - `dnf5 repolist` lists the repositories dnf, and therefore Emporium, uses.
   It must contain `updates-x86_64` ("Mageia 10 - x86_64 - Updates"). If it
-  is missing, the updates repository is enabled for urpmi only: tick
-  "Mageia 10 - x86_64 - Updates" in the settings of Emporium, or run
-  `su -c 'dnf5 config-manager setopt updates-x86_64.enabled=1'` (that command
-  was not run here). Nonfree and Tainted have their own updates
-  repositories (`updates-x86_64-nonfree`, `updates-x86_64-tainted`).
+  is missing, the updates repository is off for dnf: turn on "Updates"
+  (`updates-x86_64`) in Emporium, menu "Sources", "Advanced Settings…", or run
+  `pkgcli repo-enable updates-x86_64`. Nonfree and Tainted have their own
+  updates repositories (`updates-x86_64-nonfree`, `updates-x86_64-tainted`),
+  behind the switch "Non-free software and codecs" of the same page.
 - `dnf5 check-upgrade --refresh` downloads the lists again and prints one
   line per pending update (name, new version, repository), or nothing when
   the system is up to date. If it prints updates, dnf sees them.
   If it prints nothing while MageiaUpdate lists updates, the mirror dnf uses
-  is behind the one urpmi uses (dnf takes a mirror from Mageia's mirror
-  list, urpmi has its own): wait, or compare with `urpmq --list-url`.
+  is behind the one MageiaUpdate uses (dnf takes a mirror from Mageia's mirror
+  list, MageiaUpdate has its own): wait, then run the command again.
 - `pkgcli list-updates` prints what PackageKit, and therefore Emporium,
   knows, without downloading anything. If `dnf5 check-upgrade --refresh`
   printed updates and this prints none, PackageKit's lists are old:
   `pkgcli refresh force`, then run it again.
 - If `pkgcli list-updates` prints updates and Emporium still says "Up to
   date" after F5, it is a bug of Emporium: report it with the three outputs
-  and the output of `QT_FORCE_STDERR_LOGGING=1 tools/build-mageia.sh run`.
+  and the output of `QT_FORCE_STDERR_LOGGING=1 emporium`.
 
 Why the lists can be old: PackageKit only downloads the lists of a
 repository again when they are older than dnf's `metadata_expire`, 48 hours

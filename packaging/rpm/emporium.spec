@@ -32,7 +32,7 @@
 
 Name:           emporium
 # The same number as EMPORIUM_VERSION in EmporiumVersion.cmake (tools/check.sh compares them)
-Version:        0.11.0
+Version:        1.0.0
 # 1 for a build of the tag emporium-v<version>. tools/build-rpm.sh gives any
 # other commit a release that carries its date and its short sha and stays
 # below 1 (emporium_release, see the header of that script).
@@ -138,8 +138,15 @@ Requires(postun): systemd
 %description polkit-keep
 Optional, and never installed with Emporium unless asked for. polkit
 forgets after 5 minutes the password typed to install or remove software;
-with this package it remembers it for one hour. The setting applies to
-every program that uses polkit, not only to Emporium.
+with this package it remembers it for one hour.
+
+To know before installing it:
+- the hour holds for every action polkit keeps, from any program: on
+  Mageia 10, installing and removing an RPM, changing the repositories,
+  Flatpak for the whole computer, firmware updates;
+- during that hour, whoever sits at the open session, or any program that
+  can act on its windows, installs and removes without a question;
+- after a password typed to remove, installing is free too.
 
 Nothing is written to /etc: at each start of the system a link is made,
 /run/polkit-1/polkitd.conf, to the file of this package,
@@ -244,6 +251,10 @@ fi
 %{_tmpfilesdir}/emporium-polkit-keep.conf
 
 %changelog
+* Wed Dec 23 2026 VertOurs <VertOurs@users.noreply.github.com> 1.0.0-1.mga10
+- Version 1.0.0, the first with a tag (emporium-v1.0.0); what it is and what
+  it changes: CHANGELOG.md, in the documents of the package
+
 * Mon Dec 21 2026 VertOurs <VertOurs@users.noreply.github.com> 0.11.0-1.mga10
 - First package: Emporium in a prefix of its own, next to the Discover of
   Mageia; emporium-polkit-keep, optional

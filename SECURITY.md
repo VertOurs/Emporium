@@ -7,16 +7,25 @@ SPDX-License-Identifier: CC0-1.0
 
 ## Supported versions
 
-Emporium has no release yet. Only the latest commit of the `Main` branch
-receives security fixes.
+| Version | Security fixes |
+|---|---|
+| 1.0.0 (tag `emporium-v1.0.0`), the latest version | yes, as a new version (`1.0.1`, and so on) |
+| the latest commit of the `Main` branch | yes |
+| any older version or commit | no |
+
+There is no package repository: a fix reaches a machine when the package is
+built again from the sources and installed (`README.md`, "Install"). Nothing
+announces it on the machine; the versions are in
+[`CHANGELOG.md`](CHANGELOG.md).
 
 ## Reporting a vulnerability
 
 Please do not open a public issue. Report it privately through GitHub:
 **Security** tab of this repository, then **Report a vulnerability**.
 
-Include what you found, how to reproduce it, the commit you built
-(`git rev-parse --short HEAD` in your clone) and your Mageia version
+Include what you found, how to reproduce it, the version of the package
+(`rpm -q emporium emporium-polkit-keep`; for a development build, the commit:
+`git rev-parse --short HEAD` in your clone) and your Mageia version
 (`cat /etc/os-release`).
 
 ## What to expect
@@ -36,6 +45,11 @@ In scope:
   applications, the vendor file `emporium/featuredurlrc`);
 - the servers it contacts and what it sends them
   ([`docs/PRIVACY.md`](docs/PRIVACY.md));
+- the packages: `packaging/`, that is the `.spec`, what it installs and
+  where, the scriptlets that `emporium-polkit-keep` runs as root when it is
+  installed or removed, and the setting of polkit it brings
+  ([`docs/POLKIT.md`](docs/POLKIT.md), in French, says what that setting
+  gives and to whom); the optional files of `packaging/polkit/`;
 - the scripts of `tools/`.
 
 Out of scope: the code of KDE Discover that Emporium did not change, and

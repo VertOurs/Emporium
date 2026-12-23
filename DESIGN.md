@@ -5,12 +5,14 @@ SPDX-License-Identifier: CC0-1.0
 
 # Emporium: design
 
-Emporium is a fork of KDE Discover (base: tag `v6.5.5`) that only replaces the QML
-interface. The layout follows GNOME Software; the look stays 100 % KDE
+Emporium is a software center: a fork of KDE Discover (base: tag `v6.5.6`)
+with another QML interface. The layout follows GNOME Software; the look stays 100 % KDE
 (Kirigami, Breeze, `Kirigami.Theme` and `Kirigami.Units` only, no hard-coded
-colour or size). `libdiscover/`, the backends and the C++ are left alone,
-with the few exceptions listed in `docs/internal/STATE.md` ("Moving to a
-newer Discover").
+colour or size). The engine (`libdiscover/`, the backends) and the C++ of the
+application are the ones of Discover, changed where Mageia or the interface
+needs it: every changed file is in `docs/internal/STATE.md` ("Moving to a
+newer Discover", table A), with the reason. What Emporium adds to the engine is
+in files of its own, called from one line in the file of KDE.
 
 ## Pages
 
@@ -19,12 +21,13 @@ newer Discover").
 | Window | `SoukWindow.qml` (new) | Header: search, tabs Explore / Installed / Updates / Plasma, menu. On a window that is not wide enough for the search field and the tabs, the search field folds into a button (Ctrl+F or the button shows it in place of the tabs, Escape brings them back); the tabs move to the footer only when the window is narrow. Tasks progress in the footer. |
 | Explore | `SoukBrowsingPage.qml` (new) | Category tiles, then the selection of the distribution (`SoukSelection.qml`, data in `discover/data/selection-mageia.txt`), and two rated rows while reviews are shown. |
 | Plasma | `SoukPlasmaPage.qml` (new) | Tiles of the add-on categories (KNewStuff). |
-| Application | `SoukApplicationPage.qml` (new) | Large header with Install, Launch and the source, info tiles, screenshots, description, what's new, reviews, links. |
-| Category | `SoukCategoryPage.qml` (new) | Upstream `ApplicationsListPage.qml` plus sub-category chips. |
-| Search | `ApplicationsListPage.qml` (upstream) | Reused as is. |
-| Installed | `SoukInstalledPage.qml` (new) | Upstream `ApplicationsListPage.qml` with `SoukInstalledDelegate.qml`: badge RPM or Flatpak, large Remove button. |
-| Updates | `UpdatesPage.qml` (upstream) | Reused as is. Firmware (fwupd) updates show up here. |
+| Application | `SoukApplicationPage.qml` (new) | A banner tinted with the colour of the icon: icon, name and author in the middle; Install or Remove, Launch and the source at the right (under the name on a narrow window). Then info tiles, screenshots, the formatted description (`SoukDescription.qml`), reviews while they are shown, links. "What's New" is in the page and never shows, as in Discover (`ROADMAP.md`, V1.x). |
+| Category | `SoukCategoryPage.qml` (new) | `ApplicationsListPage.qml` plus sub-category chips. |
+| Search | `ApplicationsListPage.qml` (upstream, modified) | Rows at most 50 grid units wide, in the middle; no Install button on a row (`ApplicationDelegate.qml`, modified). |
+| Installed | `SoukInstalledPage.qml` (new) | `ApplicationsListPage.qml` in sections by type, as a list (`SoukInstalledDelegate.qml`) or as tiles (`SoukInstalledTile.qml`): badge RPM or Flatpak, Remove button. |
+| Updates | `SoukUpdatesPage.qml` (new, from `UpdatesPage.qml`) | Rows in the middle, with the badge of the source and the versions in a column. Firmware (fwupd) updates show up here. |
 | Preferences | `SoukPreferencesPage.qml` (new) | Preferred source, reviews, updates. Opened from the menu. |
+| Keyboard Shortcuts | `SoukShortcutsPage.qml` (new) | Cards by group, the keys drawn as keys (`SoukKeys.qml`). Ctrl+Alt+, or the menu; `--mode shortcuts`. |
 | Sources | `SoukSourcesPage.qml`, `SoukSourcesAdvancedPage.qml` (new) | See "Sources" below. Same models as the upstream `SourcesPage.qml`. Opened from the menu. |
 | About | `SoukAboutPage.qml` (new) | The `KAboutData` of the application, without the list of libraries. Opened from the menu. |
 
@@ -52,10 +55,13 @@ wide window and below it on a narrow one, and for a hamburger menu
 | Reviews | upstream `ReviewsStats`, `ReviewsPage` | `ReviewsModel` |
 | Progress | upstream `ProgressView` in the window footer | `TransactionModel` |
 
-Differences from the brief, imposed by the sources:
+Choices imposed by the sources:
 
 - `Kirigami.CardsGridView` does not exist in Kirigami 6; `CardsLayout` and
   `AbstractCard` are used instead (as upstream Discover does).
+- Text that comes from a catalogue or a repository is plain text
+  (`SoukText.qml`); the long description and the list of changes keep a list of
+  allowed tags (`SoukMarkup.qml`), without images.
 - Permissions are not a property of `AbstractResource`. The Flatpak backend
   provides them as a QML block (`bottomObjects`), shown at the end of the
   page, after "External Links", as in Discover.
@@ -82,18 +88,18 @@ else is one click away, in "Advanced Settings…".
 - A group is applied one repository at a time, so that polkit asks once
   (`docs/POLKIT.md`).
 
-Left for later (it did not fit in the night of 11 Dec.):
+- A group that stops before its end (password refused, an error of
+  PackageKit) says how far it went on its own line, and the next click goes on.
+- Flathub is one line of its own, a switch that adds or removes the remote;
+  "Add Source…" adds any other Flatpak repository.
 
-- the check on the real PackageKit of Mageia, and the count of password
-  dialogs for one group (`docs/internal/STATE.md`, "Point 4");
-- a sign on the main page when a change was refused (today the switch just
-  stays where it was);
+Left for later:
+
 - a refresh of the lists after a group is turned off;
-- names for the sources of other distributions, and for the 32-bit
-  repositories of other architectures;
+- names for the 32-bit repositories of other architectures;
 - the table read from a data file at run time, as the selection and the
   list of applications known under two names are, instead of a QML file
-  compiled into the program.
+  compiled into the program (`ROADMAP.md`, V2).
 
 ## Look
 
@@ -104,16 +110,19 @@ from the page by their fill only, with corners of twice
 - Category tiles: the page background tinted with one of five colours of the
   colour scheme (highlight, positive, neutral, visited link, negative), in
   turn, and the symbolic Breeze icon of the category drawn in that colour.
-- Application cards and banner: the background of views (white in Breeze),
-  tinted with the main colour of the icon for the banner.
+- Application cards: the background of views (white in Breeze).
+- The banner of the page of an application: the same background tinted with the
+  main colour of the icon, as much as a text contrast of 4.5 to 1 allows.
 - Hover and press strengthen the tint; keyboard focus draws a ring in
   `Kirigami.Theme.focusColor`.
 - Grids take the whole content width. Category tiles are spread over
   balanced rows; application cards use the same number of columns in every
   group, so that the columns line up down the page, and only full rows are
   shown.
-- The window header keeps the colour of toolbars: the upstream pages
-  (Installed, Updates) draw their own toolbar right under it, in that colour.
+- The window header keeps the colour of toolbars: the pages made from upstream
+  lists (Installed, Updates) draw their own toolbar right under it, in that
+  colour.
+- Lists and pages of text are in the middle, at most 50 grid units wide.
 
 Every colour comes from `Kirigami.Theme`, mixed with
 `Kirigami.ColorUtils.tintWithAlpha`: other colour schemes keep working.
@@ -121,9 +130,15 @@ Every colour comes from `Kirigami.Theme`, mixed with
 ## Rules that keep upstream merges cheap
 
 - New files are named `Souk*.qml` and live next to the upstream ones.
-- For the interface, only four upstream files are edited, a few lines each: `resources.qrc`,
-  `qml/qmldir`, `DiscoverObject.cpp` (window type name) and
-  `qml/Navigation.qml` (window type, application page URL).
+- An upstream file is edited only when a new file cannot do it, a few lines
+  each. In `discover/qml` nine of them are: `AddonsView.qml`,
+  `ApplicationDelegate.qml`, `ApplicationsListPage.qml`,
+  `DiscoverInlineMessage.qml`, `InstallApplicationButton.qml`,
+  `Navigation.qml`, `ProgressView.qml`, `ReviewDialog.qml` and
+  `TransactionProgressIndicator.qml` (`git diff --name-only --diff-filter=M
+  v6.5.6 -- 'discover/qml/*.qml'`, 23 Dec. 2026).
+- No new logic in a file of KDE under `libdiscover/`: it goes into a new file
+  (rule 17 of `CLAUDE.md`).
 - `SoukWindow.qml` keeps the contract the C++ side expects from
   `DiscoverWindow.qml`: `currentTopLevel`, the `top…Comp` properties (the
   `--mode` values), `leftPage`, `describeSources`, the ids used by upstream
