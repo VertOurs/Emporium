@@ -9,6 +9,10 @@ translated in discover/org.kde.discover.desktop.cmake and
 discover/org.kde.discover.appdata.xml. This script copies those translations
 into the files Emporium installs, so that they follow each upstream release.
 
+The <releases> of the metainfo are the versions of CHANGELOG.md: one entry per
+title "## [x.y.z] - YYYY-MM-DD", with its date. "Unreleased" has no date and
+makes no entry.
+
 Usage: tools/sync-upstream-l10n.py          rewrite the two files
        tools/sync-upstream-l10n.py --check  exit 1 if they are out of date
 """
@@ -95,8 +99,22 @@ come from org.kde.discover.appdata.xml. Do not edit by hand.
     <binary>emporium</binary>
   </provides>
   <content_rating type="oars-1.1"/>
+  <releases>
+{releases}
+  </releases>
 </component>
 """
+
+
+def releases() -> str:
+    titles = re.findall(r"^## \[(\d+(?:\.\d+)+)\] - (\d{4}-\d{2}-\d{2})$", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), re.MULTILINE)
+    if not titles:
+        sys.exit("no version with a date (## [x.y.z] - YYYY-MM-DD) found in CHANGELOG.md")
+    page = "https://github.com/VertOurs/Emporium/blob/emporium-v{0}/CHANGELOG.md"
+    return "\n".join(
+        f'    <release version="{version}" date="{date}" type="stable">\n      <url type="details">{page.format(version)}</url>\n    </release>'
+        for version, date in titles
+    )
 
 
 def metainfo() -> str:
@@ -104,7 +122,7 @@ def metainfo() -> str:
     summaries = [line for line in upstream.splitlines() if line.strip().startswith("<summary")]
     if not summaries:
         sys.exit("no <summary> found in org.kde.discover.appdata.xml")
-    return METAINFO.format(app_id=APP_ID, summaries="\n".join(summaries))
+    return METAINFO.format(app_id=APP_ID, summaries="\n".join(summaries), releases=releases())
 
 
 def main() -> int:
