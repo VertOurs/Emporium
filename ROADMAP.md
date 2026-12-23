@@ -5,15 +5,16 @@ SPDX-License-Identifier: CC0-1.0
 
 # Feuille de route d'Emporium
 
-Mise à jour le 23 déc. 2026, à la clôture de la V1 (lot 18). Elle reprend les
-choix du propriétaire du 13 au 23 déc. Ce qui n'est pas écrit ici n'est pas
+Mise à jour le 23 déc. 2026, après le tag de la 1.0.0. Elle reprend les choix
+du propriétaire du 13 au 23 déc., dont le nouveau découpage du 23 déc. : une V2
+plus légère, et une V3 après l'annonce. Ce qui n'est pas écrit ici n'est pas
 décidé.
 
 ## Où on en est
 
-**La V1 est close : version 1.0.0, 23 déc. 2026.** C'est un tag,
-`emporium-v1.0.0`, que le propriétaire pose après la fusion du lot 18. Il n'y
-a ni page « Release » sur GitHub ni dépôt de paquets, et rien n'est annoncé.
+**La V1 est close : version 1.0.0, 23 déc. 2026.** Le tag `emporium-v1.0.0` est
+posé sur le commit de la demande de fusion 25. Il n'y a ni page « Release » sur
+GitHub ni dépôt de paquets, et rien n'est annoncé. `Main` prépare la 1.0.1.
 
 - Ce que la version contient : `CHANGELOG.md`, section 1.0.0.
 - Les derniers lots, tous dans `Main` : 15 (paquet RPM, demande de fusion
@@ -24,18 +25,23 @@ a ni page « Release » sur GitHub ni dépôt de paquets, et rien n'est annoncé
   rend un rapport (`docs/TESTING.md`). Passages complets les 19, 22 et 23 déc.
 - L'histoire des lots, avec les preuves : `docs/internal/STATE.md` et git.
 
+**Rythme (choix du propriétaire, 23 déc.).** Environ 3 sessions par semaine.
+
+**Tailles : des estimations, pas des engagements.** V1.x : 3 à 4 lots. V2 : 10
+à 14 lots.
+
 **Visibilité du projet (choix du propriétaire, 15 déc.).** Le projet n'est
 rendu visible (testeurs, annonces) qu'à la fin de la V2. Pas de bêta publique
 après la V1.
 
 **Procédure d'une version** : `CONTRIBUTING.md`, « Versions » et « Releases ».
 
-## V1.x : après le tag
+## V1.x : l'indispensable
 
-Rien ici n'empêche de se servir de la 1.0.0. Les identifiants sont ceux de
-l'audit V1 du 22 déc. ; chaque ligne se comprend sans le rapport.
+Rien ici n'empêche de se servir de la 1.0.0. Les identifiants, ici et plus bas,
+sont ceux de l'audit V1 du 22 déc. ; chaque ligne se comprend sans le rapport.
 
-### D'abord : suivre Discover 6.6
+### Passage à Discover 6.6
 
 - Porter Emporium sur Discover 6.6, juste après le tag. Essayé pendant
   l'audit : la 6.6.7 se construit sur Mageia 10, 5 fichiers en conflit, une
@@ -44,13 +50,25 @@ l'audit V1 du 22 déc. ; chaque ligne se comprend sans le rapport.
   l'étape « rebase » de la procédure actuelle ne passe pas les règles du
   dépôt. Écrire aussi d'où viennent les tags de KDE (MNT-03).
 
-### Pour l'utilisateur
+### « Changements récents » réparé
 
 - « Changements récents » (« What's New ») ne s'affiche jamais sur la fiche
   d'une application, comme dans Discover : à corriger en V1.x et à signaler à
   KDE (décision du propriétaire, 23 déc.).
-- Correctifs génériques à proposer à KDE : fenêtre maximisée, barre de
-  progression Flatpak, fusion des doublons.
+
+### Les défauts de l'audit qui se voient ou qui bloquent
+
+Reste ici ce que l'utilisateur voit, et ce qui peut bloquer ou figer Emporium.
+Les autres lignes sont en V3, « Reste de l'audit ».
+
+- Un rafraîchissement lancé par Emporium qui ne finit jamais fait attendre
+  tous les appels à PackageKit, sans message (CPP-01).
+- Un appel qui attend peut faire disparaître un appel plus récent de même nom
+  (CPP-02).
+- La date du dernier rafraîchissement forcé est écrite avant son résultat
+  (CPP-05).
+- L'avertissement sur les dépôts Tainted et Nonfree : un nouvel objet à chaque
+  comparaison, et une comparaison en échec le cache (CPP-08).
 - La touche Entrée n'appuie pas sur le bouton d'une boîte de dialogue qui a le
   focus ; Espace le fait (lot 16).
 - L'état « Recherche des mises à jour… » ne s'affiche jamais pendant un
@@ -68,24 +86,96 @@ l'audit V1 du 22 déc. ; chaque ligne se comprend sans le rapport.
 - Contraste de quelques textes secondaires sous 4,5 pour 1 (UI-19).
 - Quelques mots français diffèrent d'une page à l'autre (UI-21).
 
-### Le code
+## V2 : « prête à être montrée »
 
-- Un rafraîchissement lancé par Emporium qui ne finit jamais fait attendre
-  tous les appels à PackageKit, sans message (CPP-01).
-- Un appel qui attend peut faire disparaître un appel plus récent de même nom
-  (CPP-02).
+Contenu fixé par le propriétaire du 16 au 23 déc. Le projet est rendu visible
+à la fin de cette version.
+
+### Préparer le code
+
+- Découper `docs/internal/STATE.md` (MNT-08, DOC-11).
+- La règle 21, « Mageia stays at the edges », dans `CLAUDE.md` : ce qui est
+  propre à Mageia reste au bord du code (18 déc.).
+- Avec elle : le badge « RPM » de `SoukSourceBadge.qml` vient du backend, et la
+  table de `SoukSourceLabels.qml` sort dans un fichier de données (18 déc.).
+
+### Rapide et agréable
+
+- Étudier une mise en cache du chargement, jugé trop long (21 déc.).
+- Les extensions de Plasma chargées seulement à l'ouverture de leur onglet :
+  aujourd'hui, chaque démarrage contacte les serveurs de KDE
+  (`docs/PRIVACY.md` ; 22 déc.).
+- Fenêtre d'accueil pour les débutants (Flatpak ou RPM), case « ne plus
+  afficher », réactivable dans les Préférences.
+- Pourcentage pendant une mise à jour RPM : la recette du 17 déc. n'a vu que
+  l'indicateur qui tourne.
+- Page Installé : tri par « installé par moi » et par date d'installation
+  (16 déc.).
+- Flèches du clavier sur Explorer : passer d'une tuile ou d'une carte à sa
+  voisine, comme sur la page Installé (22 déc., UI-06).
+- Un « Paramètres avancés » par bloc (Flatpak, RPM…) au lieu d'une seule page,
+  lente à s'ouvrir (16 déc.).
+- « Voir les applications » d'une source : seulement dans les paramètres
+  avancés (16 déc.).
+- Un interrupteur « MLO » dans la page Sources : le dépôt RPM de Mageia Linux
+  Online, non officiel. Éteint par défaut, avec un avertissement « non
+  officiel » (23 déc.).
+  - Lu dans le code de `Main` le 23 déc. : `PackageKitSourcesBackend` ne sait
+    pas ajouter un dépôt RPM, seulement activer, couper ou retirer un dépôt que
+    dnf connaît déjà. Parmi les sources d'Emporium, seul Flatpak sait en
+    ajouter un.
+  - Écrire la configuration de dnf demandera donc une étape polkit (la fenêtre
+    du mot de passe) : ses fichiers appartiennent à root.
+  - Les adresses des dépôts de MLO pour Mageia 10 sont à demander à MLO.
+- Ouvrir les fichiers `.rpm` et les liens Flatpak par double-clic dans
+  Emporium, au choix de l'utilisateur, sans gêner Discover (23 déc.). En 1.0.0,
+  le lanceur du paquet ne déclare aucun type de fichier (`CHANGELOG.md`,
+  section 1.0.0) : ils s'ouvrent dans Discover.
+- Nouveau logo, lisible en petit et simple.
+
+### Diffuser
+
+- Un notificateur de mises à jour qui connaît Emporium (piste :
+  DiscoverNotifier).
+- Le paquet RPM construit depuis un tag et publié dans une Release GitHub
+  (23 déc.). La 1.0.0 reste un tag sans page Release.
+- Un dépôt Copr, pour que dnf mette Emporium à jour tout seul : après la
+  Release GitHub, juste avant l'annonce (23 déc.). Lu le 23 déc. : Copr propose
+  une cible `mageia-10-x86_64`, ses dépôts sont signés et un tag GitHub peut
+  lancer une construction. La construction d'Emporium sur Copr n'est pas testée.
+- Un essai sur de vrais PC, d'abord le PC HP du propriétaire, puis 2 ou 3
+  testeurs (23 déc.).
+- Un audit final, puis l'annonce.
+
+## V3 : « plus riche », après l'annonce
+
+- Les retours des utilisateurs, en premier.
+- Explorer par catégories : bandeaux par catégorie à partir des listes de
+  Flathub (populaires, tendances).
+- Panier.
+- Permissions Flatpak expliquées : flatpak-kcm, réglages proposés par la
+  communauté, profils « verrouillé » et « pratique ».
+- Réglages dnf dans les Préférences, après vérification que PackageKit les
+  respecte.
+- Un module Nix, désactivé par défaut (18 déc.).
+- Des bulles « Pourquoi ? » sur les choix d'outils, dans un petit module à
+  part, chargé seulement s'il est installé, jamais dans le produit final
+  (18 déc.).
+- Robot de suivi de KDE (GitHub Actions) : à chaque nouvelle version de
+  Discover, il tente la fusion, lance les tests et ouvre une demande de fusion,
+  ou un ticket en cas de conflit.
+- Le reste de l'audit, au fil de l'eau : les listes ci-dessous.
+
+### Reste de l'audit : le code
+
 - 827 lignes d'Emporium sont écrites dans des fichiers de KDE, où
   `tools/check-cpp.sh` ne regarde pas (CPP-03), dont 450 dans trois fichiers
   (MNT-06).
 - Après une attente, les appels sont remis en file et non lancés ; le journal
   dit le contraire (CPP-04).
-- La date du dernier rafraîchissement forcé est écrite avant son résultat
-  (CPP-05).
 - `PKResolveTransaction::start()` peut passer deux fois (CPP-06).
 - Un signal trop large, `backendsChanged`, sert à relancer les listes
   (CPP-07).
-- L'avertissement sur les dépôts Tainted et Nonfree : un nouvel objet à chaque
-  comparaison, et une comparaison en échec le cache (CPP-08).
 - `featuredurlrc` n'est pas cherché dans le préfixe du paquet (CPP-09).
 - Compléter les tests demandés par la règle 12 de `CLAUDE.md` (CPP-10).
 - Deux fonctions ne servent qu'à leurs tests (CPP-11).
@@ -97,8 +187,10 @@ l'audit V1 du 22 déc. ; chaque ligne se comprend sans le rapport.
   la règle 21 de la V2 (MNT-11).
 - Cinq fichiers `.h` contiennent des méthodes de classes de KDE (MNT-12).
 - Dix fichiers QML de KDE sont compilés et jamais chargés (MNT-13).
+- Correctifs génériques à proposer à KDE : fenêtre maximisée, barre de
+  progression Flatpak, fusion des doublons.
 
-### Les tests et la CI
+### Reste de l'audit : les tests et la CI
 
 - Dans plusieurs scénarios réels, le seul échec possible est un délai dépassé :
   une machine lente et un programme cassé se ressemblent (TST-02 ; cas connu :
@@ -125,7 +217,7 @@ l'audit V1 du 22 déc. ; chaque ligne se comprend sans le rapport.
 - Le contrôle de la table A accepte un fichier nommé n'importe où dans STATE
   (MNT-15).
 
-### Le paquet
+### Reste de l'audit : le paquet
 
 - L'outil VM essaie la construction de développement, pas le paquet (RPM-03).
 - La CI installe le paquet sur une machine qui a déjà toutes les dépendances
@@ -137,7 +229,7 @@ l'audit V1 du 22 déc. ; chaque ligne se comprend sans le rapport.
   même (RPM-13).
 - `emporium-polkit-keep` ne contient pas le texte de sa licence (LIC-11).
 
-### Les documents et les licences
+### Reste de l'audit : les documents et les licences
 
 - `reuse lint` sur tout le dépôt échoue sur des fichiers hérités (LIC-07).
 - Dix fichiers de KDE modifiés n'ont pas de note de changement datée (LIC-08).
@@ -154,71 +246,6 @@ l'audit V1 du 22 déc. ; chaque ligne se comprend sans le rapport.
 - La description et les sujets du dépôt sur GitHub (DOC-23).
 - Le tag de base de Discover est écrit dans quatre scripts (MNT-16) ; douze
   fichiers dérivés ne le nomment pas (MNT-17).
-
-## V2
-
-Contenu fixé par le propriétaire du 16 au 23 déc. Le projet est rendu visible
-à la fin de cette version.
-
-### Au début
-
-- Découper `docs/internal/STATE.md` (MNT-08, DOC-11).
-- La règle 21, « Mageia stays at the edges », dans `CLAUDE.md` : ce qui est
-  propre à Mageia reste au bord du code (18 déc.).
-- Avec elle : le badge « RPM » de `SoukSourceBadge.qml` vient du backend, et la
-  table de `SoukSourceLabels.qml` sort dans un fichier de données (18 déc.).
-
-### L'interface
-
-- Fenêtre d'accueil pour les débutants (Flatpak ou RPM), case « ne plus
-  afficher », réactivable dans les Préférences.
-- Explorer par catégories : bandeaux par catégorie à partir des listes de
-  Flathub (populaires, tendances).
-- Flèches du clavier sur Explorer : passer d'une tuile ou d'une carte à sa
-  voisine, comme sur la page Installé (22 déc., UI-06).
-- Panier.
-- Permissions Flatpak expliquées : flatpak-kcm, réglages proposés par la
-  communauté, profils « verrouillé » et « pratique ».
-- Réglages dnf dans les Préférences, après vérification que PackageKit les
-  respecte.
-- Un « Paramètres avancés » par bloc (Flatpak, RPM…) au lieu d'une seule page,
-  lente à s'ouvrir (16 déc.).
-- « Voir les applications » d'une source : seulement dans les paramètres
-  avancés (16 déc.).
-- Page Installé : tri par « installé par moi » et par date d'installation
-  (16 déc.).
-- Pourcentage pendant une mise à jour RPM : la recette du 17 déc. n'a vu que
-  l'indicateur qui tourne.
-- Nouveau logo, lisible en petit et simple.
-
-### Le chargement et le réseau
-
-- Étudier une mise en cache du chargement, jugé trop long (21 déc.).
-- Les extensions de Plasma chargées seulement à l'ouverture de leur onglet :
-  aujourd'hui, chaque démarrage contacte les serveurs de KDE
-  (`docs/PRIVACY.md` ; 22 déc.).
-
-### Autour du programme
-
-- Un notificateur de mises à jour qui connaît Emporium (piste :
-  DiscoverNotifier).
-- Le paquet RPM construit depuis un tag et publié dans une Release GitHub
-  (23 déc.). La 1.0.0 reste un tag sans page Release.
-- Robot de suivi de KDE (GitHub Actions) : à chaque nouvelle version de
-  Discover, il tente la fusion, lance les tests et ouvre une demande de fusion,
-  ou un ticket en cas de conflit.
-- Des bulles « Pourquoi ? » sur les choix d'outils, dans un petit module à
-  part, chargé seulement s'il est installé, jamais dans le produit final
-  (18 déc.).
-
-## V3
-
-- Les retours de la V2.
-- Un module Nix, désactivé par défaut (18 déc.).
-- Un dépôt Copr, pour que dnf mette Emporium à jour tout seul (23 déc.). Lu le
-  23 déc. : Copr propose une cible `mageia-10-x86_64`, ses dépôts sont signés
-  et un tag GitHub peut lancer une construction. La construction d'Emporium sur
-  Copr n'est pas testée.
 
 ## Plus tard
 
