@@ -12,4 +12,4 @@
 # On Main it is the version being prepared: it is raised right after the tag
 # emporium-v<version> (CONTRIBUTING.md, "Versions" and "Releases", which also
 # list the other places that carry the number).
-set(EMPORIUM_VERSION "1.0.0")
+set(EMPORIUM_VERSION "1.0.1")
