@@ -132,10 +132,11 @@ VmScenario {
             return;
         }
         // The button carries the action of the page: what a click does
-        root.say(`pressing "${launcher.text}"`);
+        const text = launcher.text;
+        root.say(`pressing "${text}"`);
         launcher.action.trigger();
         root.hostCheck("kmines-running", word => {
-            root.check(word === "yes", `"${launcher.text}" starts KMines: ${word}`);
+            root.check(word === "yes", `"${text}" starts KMines: ${word}`);
             root.end();
         });
     }

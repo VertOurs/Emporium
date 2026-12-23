@@ -69,7 +69,13 @@ Item {
     signal lineClicked(int number)
 
     readonly property Item page: appRoot?.pageStack.currentItem ?? null
+    // The line, looked up again at each tick (lot 17, point 5): a page made again while the
+    // script waits destroys it, and the next line would read null
     property Item row: null
+    property bool rowSeen: false
+    function currentRow(): Item {
+        return root.findItem(root.page, item => item.objectName === root.line && item.visible);
+    }
     property double startedAt: Date.now()
     property string lastLine: ""
     property int done: 0
@@ -241,11 +247,12 @@ Item {
                 verdict.end();
                 return;
             }
+            root.row = root.currentRow();
             if (!root.row) {
-                root.row = root.findItem(root.page, item => item.objectName === root.line && item.visible);
-                if (!root.row) {
-                    return;
-                }
+                return;
+            }
+            if (!root.rowSeen) {
+                root.rowSeen = true;
                 root.idleSince = Date.now();
                 root.sourcesAtStart = root.sources();
                 if (root.expectedStart.length > 0) {

@@ -19,9 +19,16 @@ import org.kde.discover as Discover
  *                                    open, type the password, or press Escape
  *   vm: HOST: <check>                a check only the host can make
  *
- * Three lines tell the host something, without an answer:
+ * Four lines tell the host something, without an answer:
  *
  *   vm: WINDOWS: <min>-<max>         password windows of the gesture
+ *   vm: LATE-PASSWORD: <seconds>     a window that opens this long after the
+ *                                    last password typed is right too: polkit
+ *                                    no longer keeps the answer
+ *                                    (auth_admin_keep, docs/POLKIT.md). The
+ *                                    host types the password in it and
+ *                                    expects one window more. One that opens
+ *                                    earlier is not asked for: closed, KO
  *   vm: JUDGE: <text>                what a person judges on the pictures
  *   vm: ERROR: <text>                an error message Emporium showed
  *
@@ -266,6 +273,10 @@ Item {
 
     function windows(minimum: int, maximum: int): void {
         console.log("vm:", "WINDOWS:", `${minimum}-${maximum}`);
+    }
+
+    function latePassword(seconds: int): void {
+        console.log("vm:", "LATE-PASSWORD:", seconds);
     }
 
     function judge(text: string): void {

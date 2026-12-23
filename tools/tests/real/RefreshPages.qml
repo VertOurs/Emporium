@@ -178,17 +178,25 @@ Item {
         });
     }
 
+    // Looked up at each use, never kept across a wait (lot 17, point 5)
+    function groupRow(): Item {
+        return root.findItem(root.page, item => item.objectName === "group-nonfree" && item.visible);
+    }
+
     // Click number "click" (1: on, 2: off) on the switch of the non-free repositories
     function group(click: int): void {
-        const row = root.findItem(root.page, item => item.objectName === "group-nonfree" && item.visible);
+        const row = root.groupRow();
+        if (!verdict.check(row !== null, `click ${click}: the page shows the switch`)) {
+            root.nextStep();
+            return;
+        }
         const wanted = click === 1;
         verdict.check(row.checked === !wanted, `click ${click}: before it the switch is ${row.checked ? "ON" : "off"}`);
-        groupWatch.row = row;
         groupWatch.counts = [];
         groupWatch.start();
         root.say(`step 4: click ${click} on "${row.text}"`);
         row.clicked();
-        root.waitFor(() => !row.busy && row.checked === wanted, root.groupClickSeconds, `the switch is ${wanted ? "ON" : "off"} and idle`, ok => {
+        root.waitFor(() => root.groupRow()?.busy === false && root.groupRow()?.checked === wanted, root.groupClickSeconds, `the switch is ${wanted ? "ON" : "off"} and idle`, ok => {
             groupWatch.stop();
             const numbers = groupWatch.counts.map(text => parseInt(text.match(/\d+/)?.[0] ?? "0"));
             verdict.check(ok, `click ${click}: the switch moved to ${wanted ? "ON" : "off"} once the work was over`);
@@ -323,13 +331,13 @@ Item {
     Timer {
         id: groupWatch
 
-        property Item row
         property var counts: []
 
         interval: 50
         repeat: true
         onTriggered: {
-            const text = groupWatch.row?.busy ? groupWatch.row.busyText : "";
+            const row = root.groupRow();
+            const text = row?.busy ? row.busyText : "";
             if (text && groupWatch.counts[groupWatch.counts.length - 1] !== text) {
                 groupWatch.counts = groupWatch.counts.concat([text]);
                 root.say(`the switch says "${text}"`);

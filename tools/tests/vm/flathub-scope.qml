@@ -22,11 +22,11 @@ import QtQuick
 VmScenario {
     id: root
 
-    property Item row: null
     property bool answered: false
 
     maximumMinutes: 25
 
+    // The line of Flathub, looked up at each use: never kept across a wait (VmScenario.qml)
     function line(): Item {
         return root.findItem(root.page, item => item.objectName === "flathub" && item.visible);
     }
@@ -35,8 +35,9 @@ VmScenario {
     // the answer is the choice named (objectName in SoukSourcesPage.qml)
     function click(choice: string): void {
         root.answered = false;
-        root.say(`click on "${root.row.text}" (${root.row.checked ? "on" : "off"})`);
-        root.row.clicked();
+        const row = root.line();
+        root.say(`click on "${row.text}" (${row.checked ? "on" : "off"})`);
+        row.clicked();
         if (choice.length > 0) {
             root.waitFor(() => root.page.flathubScopeDialog?.visible ?? false, 30, "the page asks where to install", asked => {
                 if (!root.check(asked, "the page asks where Flatpak applications go")) {
@@ -55,7 +56,8 @@ VmScenario {
     function settled(on: bool, seconds: real, what: string, then: var): void {
         let since = 0;
         root.waitFor(() => {
-            const done = root.row.checked === on && !root.row.busy;
+            const row = root.line();
+            const done = row !== null && row.checked === on && !row.busy;
             since = done ? (since || Date.now()) : 0;
             return done && Date.now() - since > 3000;
         }, seconds, what, then);
@@ -64,11 +66,8 @@ VmScenario {
     onBegin: {
         root.windows(1, 1);
         root.appRoot.currentTopLevel = root.appRoot.topSourcesComp;
-        root.waitFor(() => {
-            root.row = root.line();
-            return root.row !== null;
-        }, 60, "the line of Flathub shows", ok => {
-            if (!root.check(ok, "the Sources page shows the line of Flathub") || !root.check(!root.row.checked, "Flathub is off at the start")) {
+        root.waitFor(() => root.line() !== null, 60, "the line of Flathub shows", ok => {
+            if (!root.check(ok, "the Sources page shows the line of Flathub") || !root.check(!root.line().checked, "Flathub is off at the start")) {
                 root.end();
                 return;
             }

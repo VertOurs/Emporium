@@ -145,7 +145,9 @@ int main(int argc, char **argv)
                      // files of KDE offer version 2 or version 3, so the built program is under version 3
                      // (COPYING). Discover says KAboutLicense::GPL, "GPL v2".
                      KAboutLicense::GPL_V3,
-                     QStringLiteral("© 2026 VertOurs\n© 2010-2025 the KDE Discover authors"));
+                     // Emporium (lot 17): the second line can be translated
+                     QStringLiteral("© 2026 VertOurs\n")
+                         + i18ndc("emporium", "@info:credit second copyright line of the About page", "© 2010-2025 the KDE Discover authors"));
     about.setOrganizationDomain("vertours.github.io");
     about.setDesktopFileName(QStringLiteral("io.github.vertours.Emporium"));
     about.setHomepage(QStringLiteral("https://github.com/VertOurs/Emporium"));

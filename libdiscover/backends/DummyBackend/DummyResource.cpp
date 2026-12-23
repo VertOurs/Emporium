@@ -5,6 +5,8 @@
  */
 
 #include "DummyResource.h"
+#include "DummyLaunch.h"
+#include "DummyMarkup.h"
 #include <KRandom>
 #include <QDesktopServices>
 #include <QStringList>
@@ -178,6 +180,7 @@ void DummyResource::fetchChangelog()
 {
     QString log = longDescription();
     log.replace(QLatin1Char('\n'), QLatin1String("<br />"));
+    DummyMarkup::addToChangelog(log, m_name); // Emporium (lot 17), keyboard tests only: see DummyMarkup.h
 
     Q_EMIT changelogFetched(log);
 }
@@ -216,6 +219,8 @@ void DummyResource::setAddonInstalled(const QString &addon, bool installed)
 
 void DummyResource::invokeApplication() const
 {
+    if (DummyLaunch::takesOver(this)) // Emporium (lot 17), keyboard tests only: see DummyLaunch.h
+        return;
     QDesktopServices d;
     d.openUrl(QUrl(QStringLiteral("https://projects.kde.org/projects/extragear/sysadmin/muon")));
 }

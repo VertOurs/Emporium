@@ -436,7 +436,9 @@ rc=0
 # a web server of this machine, which writes down what it is asked
 # (tools/tests/markup-listener.py). The name starts with "A": first in the
 # lists sorted by name. A label that reads the name as rich text asks for
-# the image; after the run, nothing must have been asked.
+# the image; after the run, nothing must have been asked. The list of
+# changes of its update names another image of that server,
+# emporium-changelog.png (lot 17, point 7).
 MARKUP_DIR=$RUN_HOME/markup
 mkdir -p "$MARKUP_DIR"
 python3 "$ROOT/tools/tests/markup-listener.py" "$MARKUP_DIR/port" "$MARKUP_DIR/requests" &
@@ -449,7 +451,9 @@ done
 MARKUP_NAME="A name <img src=\"http://127.0.0.1:$(cat "$MARKUP_DIR/port")/emporium-markup.png\"> with a tag"
 # EMPORIUM_DUMMY_PHASE_MS: the transactions of the dummy backend last long
 # enough for the path of the Cancel button (DummyHold.h)
-EMPORIUM_DUMMY_MARKUP=$MARKUP_NAME EMPORIUM_DUMMY_PHASE_MS=2800 timeout "$PATHS_TIMEOUT" dbus-run-session -- bash -c "$SESSION_SHELL" "$log" \
+# EMPORIUM_DUMMY_LAUNCHES (lot 17): "Launch" is written down by the dummy
+# backend, where the path of that button reads it (DummyLaunch.h)
+EMPORIUM_DUMMY_MARKUP=$MARKUP_NAME EMPORIUM_DUMMY_PHASE_MS=2800 EMPORIUM_DUMMY_LAUNCHES=1 timeout "$PATHS_TIMEOUT" dbus-run-session -- bash -c "$SESSION_SHELL" "$log" \
     "$PREFIX/bin/emporium" --test "$ROOT/tools/tests/interactions.qml" > "$log.session" 2>&1 || rc=$?
 kill "$MARKUP_PID" 2> /dev/null || true
 wait "$MARKUP_PID" 2> /dev/null || true
@@ -461,9 +465,9 @@ grep -E 'interactions: (PASS|FAIL)' "$log" | sed 's/^qml: interactions: /  /'
 grep -q -E 'interactions: [0-9]+ passed, 0 failed' "$log" || { tail -n 15 "$log"; fail "keyboard paths (exit code $rc, log: $log)"; }
 if [ -s "$LOG_DIR/markup-requests.log" ]; then
     sort "$LOG_DIR/markup-requests.log" | uniq -c
-    fail "a label read the name of an application as rich text: the image its tag names was asked from the network $(wc -l < "$LOG_DIR/markup-requests.log") times (lot 16, point 2)"
+    fail "an image named by a tag was asked from the network $(wc -l < "$LOG_DIR/markup-requests.log") times: emporium-markup.png is in the name of an application (lot 16, point 2), emporium-changelog.png in the changes of its update (lot 17, point 7)"
 fi
-echo "  no image named by a tag in the name of an application was asked from the network"
+echo "  no image named by a tag in the name of an application, or in the changes of its update, was asked from the network"
 
 # --- Documented upstream changes ----------------------------------------------
 

@@ -121,8 +121,9 @@ LOCK_PAUSE=${EMPORIUM_VM_LOCK_PAUSE:-2}
 # 2 since the first full run (18 Dec.): the helper counts the pending updates
 # and lists the crashes with the time they happened; 3 since the second full
 # run (19 Dec.): the helper keeps the repositories of dnf of the start and
-# puts them back after a scenario ("repos check")
-PROTOCOL=3
+# puts them back after a scenario ("repos check"); 4 since lot 17: the line
+# LATE-PASSWORD, and the checks polkit-keep-one-hour and polkit-keep-off
+PROTOCOL=4
 
 VM=Mageia-kde
 SNAPSHOT=recette-base-2
@@ -136,9 +137,11 @@ KEEP=0
 
 # The order of a full run: the pages first (they change nothing), the
 # update while it is pending, then the gestures that install and remove,
-# Flathub last (its catalog is long to download)
+# Flathub (its catalog is long to download), and last the one that changes a
+# setting of polkit and waits for 5 minutes
 SCENARIOS=(pages-light pages-dark updates-applet password-install-remove password-cancel
-    group-nonfree maximized-remove lot14-buttons flathub-scope lot14-add-beta lot14-source-menu)
+    group-nonfree maximized-remove lot14-buttons flathub-scope lot14-add-beta lot14-source-menu
+    polkit-keep)
 # The points of the report: title, then the scenarios that stand for it
 POINTS=(
     "Geste 1 : installer un RPM (KMines), puis le supprimer : fenêtres de mot de passe|password-install-remove"
@@ -150,6 +153,7 @@ POINTS=(
     "Geste 7 : l'applet de mises à jour de Mageia et l'onglet Mises à jour|updates-applet"
     "Lot 14, seconde passe, 1 et 2 : les boutons de la fiche, fenêtre maximisée puis étroite|lot14-buttons"
     "Lot 14, seconde passe, 3 et 4 : le menu des sources de GIMP et de Firefox avec Flathub Beta|lot14-add-beta lot14-source-menu"
+    "Lot 15, geste 10 : le mot de passe gardé 1 heure (réglage du paquet emporium-polkit-keep) : une seule fenêtre pour deux installations à plus de 5 minutes d'intervalle|polkit-keep"
 )
 
 usage() { sed -n '4,/^$/{/^$/!p}' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
@@ -447,8 +451,13 @@ screen_call() {
 #   PASSWORD: wait|type|cancel   the password window: wait for it and leave
 #                                it open, type the password, or press Escape
 #   HOST: <check>                a check of the host: kmines-running,
-#                                flathub-system, rootcerts-up-to-date
+#                                flathub-system, rootcerts-up-to-date,
+#                                polkit-keep-one-hour, polkit-keep-off
 #   WINDOWS: <min>-<max>         the password windows the gesture expects
+#   LATE-PASSWORD: <seconds>     a window nobody asked for that opens this
+#                                long or longer after the last password typed
+#                                is right too, polkit no longer keeps the
+#                                answer (late_window())
 #   JUDGE: <text>                a point a person judges on a picture
 #   ERROR: <text>                an error message Emporium showed (its
 #                                window "Update Issue", or the one of the
@@ -459,7 +468,7 @@ screen_call() {
 # "SHOT: <name> sheet"; the report marks it (not for the README).
 # Every request (SHOT, PASSWORD, HOST) is answered with one word in the file
 # build-vm-acceptance/ack/<number> of the tree, that the scenario waits for.
-PROTOCOL_LINE='^qml: vm: (SHOT|PASSWORD|HOST|WINDOWS|JUDGE|ERROR): (.{1,2000})$'
+PROTOCOL_LINE='^qml: vm: (SHOT|PASSWORD|HOST|WINDOWS|LATE-PASSWORD|JUDGE|ERROR): (.{1,2000})$'
 MAX_REQUESTS=100
 
 note() {
@@ -499,6 +508,45 @@ poll_state() {
         state_of "$TMP/state" || log "  poll: not a state line: $(escaped "$TMP/state")"
     fi
 }
+# type_password: the password of the file, typed in the window SEEN
+type_password() {
+    # Never into the lock screen: stops the run when the screen is locked
+    guard_unlocked "before the password of window $SEEN of $SCENARIO" "avant de taper le mot de passe (fenêtre $SEEN de $SCENARIO)"
+    # Read before the keys: polkit keeps the answer from a moment that comes after
+    TYPED_AT=$SECONDS
+    if "$VBOXMANAGE" controlvm "$VM" keyboardputfile "$PASSWORD_FILE" < /dev/null > "$TMP/type" 2>&1; then
+        if [ "$PASSWORD_ENTER" = 1 ]; then
+            "$VBOXMANAGE" controlvm "$VM" keyboardputscancode 1c 9c < /dev/null > /dev/null 2>&1 || note "KO: Enter could not be pressed"
+        fi
+        TYPED=$((TYPED + 1))
+        log "  password typed in window $SEEN"
+    else
+        note "KO: the password could not be typed: $(last_error "$TMP/type")"
+    fi
+    HANDLED=$((HANDLED + 1))
+}
+# late_window: a window has just opened that no request waits for. Status 0
+# when it is right and was answered: the scenario said LATE-PASSWORD, and at
+# least that many seconds went by since the last password typed, so polkit
+# asks again (auth_admin_keep: 300 s, docs/POLKIT.md). On 22 Dec. the second
+# click of group-nonfree came 5 min 24 s after the password: its window was
+# closed with Escape and the scenario was KO, although polkit and Emporium
+# did what they must (lot 17, point 4). The password is typed, one window
+# more is expected, and the delay starts again: never two windows in a row.
+late_window() {
+    local since
+    [ -n "$LATE_AFTER" ] && [ -n "$TYPED_AT" ] || return 1
+    since=$((SECONDS - TYPED_AT))
+    [ "$since" -ge "$LATE_AFTER" ] || return 1
+    SEEN=$((SEEN + 1))
+    sleep "$WINDOW_PAUSE"
+    screenshot "password-late-$SEEN"
+    log "  window $SEEN opened $since s after the last password: polkit keeps it $LATE_AFTER s, it asks again"
+    printf 'ok: window %s opened %s s after the last password typed; polkit keeps it %s s, so it asks again: password typed, one window more expected\n' \
+        "$SEEN" "$since" "$LATE_AFTER" >> "$SDIR/host-checks.txt"
+    type_password
+    [ -z "$WINDOWS_MAX" ] || WINDOWS_MAX=$((WINDOWS_MAX + 1))
+}
 password() {
     local verb=$1 waited=0
     if [ "$verb" = wait ] || [ "$SEEN" -le "$HANDLED" ]; then
@@ -528,18 +576,7 @@ password() {
             ack "$REQUESTS" open
             ;;
         type)
-            # Never into the lock screen: stops the run when the screen is locked
-            guard_unlocked "before the password of window $SEEN of $SCENARIO" "avant de taper le mot de passe (fenêtre $SEEN de $SCENARIO)"
-            if "$VBOXMANAGE" controlvm "$VM" keyboardputfile "$PASSWORD_FILE" < /dev/null > "$TMP/type" 2>&1; then
-                if [ "$PASSWORD_ENTER" = 1 ]; then
-                    "$VBOXMANAGE" controlvm "$VM" keyboardputscancode 1c 9c < /dev/null > /dev/null 2>&1 || note "KO: Enter could not be pressed"
-                fi
-                TYPED=$((TYPED + 1))
-                log "  password typed in window $SEEN"
-            else
-                note "KO: the password could not be typed: $(last_error "$TMP/type")"
-            fi
-            HANDLED=$((HANDLED + 1))
+            type_password
             ack "$REQUESTS" typed
             ;;
         cancel)
@@ -552,9 +589,10 @@ password() {
     esac
 }
 # answer_of OUTPUT: the answer of a check of the helper, one line "yes",
-# "yes (after N s)" or "no"; "unreadable" for anything else
+# "yes (after N s)", "yes (expires in N min)" or "no"; "unreadable" for
+# anything else
 answer_of() {
-    one_line "$1" '^(yes|no)( \(after [0-9]{1,3} s\))?$' || echo unreadable
+    one_line "$1" '^(yes|no)( \((after [0-9]{1,3} s|expires in [0-9]{1,3} min)\))?$' || echo unreadable
 }
 host_check() {
     local answer
@@ -577,11 +615,11 @@ host_check() {
                 ack "$REQUESTS" no
             fi
             ;;
-        flathub-system | rootcerts-up-to-date)
+        flathub-system | rootcerts-up-to-date | polkit-keep-one-hour | polkit-keep-off)
             guest "$TMP/check" 300 host-check "$SCENARIO" "$1" || true
             answer=$(answer_of "$TMP/check")
             if [[ $answer == yes* ]]; then
-                printf 'ok: %s\n' "$1" >> "$SDIR/host-checks.txt"
+                printf 'ok: %s%s\n' "$1" "${answer#yes}" >> "$SDIR/host-checks.txt"
                 ack "$REQUESTS" yes
             elif [ "$answer" = no ]; then
                 printf 'MISMATCH: %s\n' "$1" >> "$SDIR/host-checks.txt"
@@ -647,6 +685,9 @@ handle_line() {
                 WINDOWS_MIN=${BASH_REMATCH[1]}
                 WINDOWS_MAX=${BASH_REMATCH[2]}
             fi
+            ;;
+        LATE-PASSWORD)
+            if [[ $argument =~ ^[1-9][0-9]{0,3}$ ]]; then LATE_AFTER=$argument; fi
             ;;
         JUDGE) [ "$(wc -l < "$SDIR/judge.txt")" -ge 20 ] || printf '%s\n' "${argument:0:400}" >> "$SDIR/judge.txt" ;;
         ERROR)
@@ -787,6 +828,7 @@ play_scenario() {
     : > "$SDIR/sheet-shots.txt"
     : > "$SDIR/emporium.log"
     SHOTS=0 REQUESTS=0 SEEN=0 HANDLED=0 TYPED=0 CANCELLED=0 BEGUN=0
+    TYPED_AT='' LATE_AFTER=''
     WINDOWS_MIN='' WINDOWS_MAX='' RESULT_LINE='' RUN_STATE=running RUN_CODE=-
     stage "Scenario $SCENARIO ($number of ${#WANTED[@]})"
     guard_unlocked "before the scenario $SCENARIO" "avant le scénario $SCENARIO"
@@ -835,6 +877,11 @@ play_scenario() {
         fi
         [ "$RUN_STATE" = running ] || break
         if [ "${BEGUN:-0}" -gt "$SEEN" ]; then
+            # Judged once, when it is first seen: one that opened too early
+            # does not become right by staying open
+            if [ "$unasked_since" = 0 ] && late_window; then
+                continue
+            fi
             [ "$unasked_since" -gt 0 ] || unasked_since=$SECONDS
             if [ $((SECONDS - unasked_since)) -ge "$UNEXPECTED_WAIT" ]; then
                 close_unasked "a password window that the scenario did not ask for, open for $UNEXPECTED_WAIT s"

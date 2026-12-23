@@ -26,7 +26,8 @@
 #                                <windows>", then the log from byte OFFSET
 #   ack SCENARIO NUMBER WORD     the answer to the request NUMBER of the scenario
 #   host-check SCENARIO CHECK    kmines-running, kmines-stop, flathub-system,
-#                                rootcerts-up-to-date
+#                                rootcerts-up-to-date, polkit-keep-one-hour,
+#                                polkit-keep-off
 #   stop SCENARIO                stops Emporium and the recorder
 #   after SCENARIO               what the system says after the scenario
 #   crashes                      the crashes of the boot, with their time
@@ -40,12 +41,13 @@
 # Everything it writes goes to <tree>/build-vm-acceptance/. Only the user of
 # the tree can write there. Root (sudo -n) is used for: dnf, flatpak
 # --system, journalctl, the level of polkitd, the recorder of the password
-# windows (busctl monitor of the system bus), and the files of
-# /etc/yum.repos.d put back after a scenario that changed them.
+# windows (busctl monitor of the system bus), the files of
+# /etc/yum.repos.d put back after a scenario that changed them, and the
+# setting of polkitd that polkit-keep turns on in /run and takes away.
 
 set -euo pipefail
 
-PROTOCOL=3
+PROTOCOL=4
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 RUN=$ROOT/build-vm-acceptance
 FLATHUB=https://dl.flathub.org/repo/flathub.flatpakrepo
@@ -385,10 +387,105 @@ cmd_repos() {
     fi
 }
 
+# --- The password kept for one hour (scenario polkit-keep) --------------------
+
+# What the package emporium-polkit-keep does (packaging/rpm/polkit-keep/): the
+# link /run/polkit-1/polkitd.conf to a file with ExpirationSeconds=3600, then
+# polkitd reads its files again. A reload, never a restart: polkitd keeps its
+# process, its agent and what it has authorised. The file of the tree is
+# copied to /run first: polkitd is not root, and may not enter the home of
+# the user. Nothing is written in /etc.
+KEEP_DIR=/run/emporium-polkit-keep
+KEEP_LINK=/run/polkit-1/polkitd.conf
+KEEP_ETC=/etc/polkit-1
+# What "prepare" keeps for the end. Never $RUN/<name of a scenario>: "start"
+# erases that directory after "prepare" (run of 23 Dec. in the owner's VM: it
+# was $RUN/polkit-keep, and the setting was never taken away). No scenario can
+# have this name: scenario_name() allows no dot.
+KEEP_STATE=$RUN/polkit-keep.state
+
+polkitd_pid() { systemctl show polkit.service --property=MainPID --value; }
+# Every file under /etc/polkit-1, its size and its date (rules.d is closed to the user)
+polkit_etc() { sudo -n find "$KEEP_ETC" -printf '%P %y %s %T@\n' | LC_ALL=C sort; }
+# Whether the link in place is the one polkit_keep_on makes, not the one of
+# the package emporium-polkit-keep
+polkit_keep_ours() { [ "$(readlink "$KEEP_LINK")" = "$KEEP_DIR/polkitd.conf" ]; }
+
+polkit_keep_on() {
+    rm -rf "$KEEP_STATE"
+    mkdir -p "$KEEP_STATE"
+    if sudo -n test -e "$KEEP_ETC/polkitd.conf"; then
+        fail "$KEEP_ETC/polkitd.conf exists: it is read before the file of /run, the scenario cannot show anything"
+    fi
+    if [ -e "$KEEP_LINK" ] || [ -L "$KEEP_LINK" ]; then
+        fail "$KEEP_LINK exists already (emporium-polkit-keep installed?): the snapshot must not have it"
+    fi
+    polkit_etc > "$KEEP_STATE/etc-start"
+    polkitd_pid > "$KEEP_STATE/pid-start"
+    [ -d "$(dirname "$KEEP_LINK")" ] || : > "$KEEP_STATE/made-directory"
+    # From here on, polkit_keep_off has something to undo
+    : > "$KEEP_STATE/on"
+    sudo -n install -d -m 755 "$KEEP_DIR" "$(dirname "$KEEP_LINK")"
+    sudo -n install -m 644 "$ROOT/packaging/rpm/polkit-keep/polkitd.conf" "$KEEP_DIR/polkitd.conf"
+    sudo -n ln -s "$KEEP_DIR/polkitd.conf" "$KEEP_LINK"
+    sudo -n systemctl reload polkit.service || fail "systemctl reload polkit.service failed"
+    [ "$(polkitd_pid)" = "$(cat "$KEEP_STATE/pid-start")" ] || fail "polkitd was restarted by the reload"
+    say "polkit: $KEEP_LINK links to a copy of packaging/rpm/polkit-keep/polkitd.conf ($(grep -x 'ExpirationSeconds=[0-9]*' "$KEEP_LINK")), read by a reload (polkitd $(polkitd_pid), not restarted), nothing written in $KEEP_ETC"
+}
+# polkit_keep_off: as at the start. Without a file that has the key, polkitd
+# keeps the last value it read (parse_expiration_seconds() and on_sighup(),
+# polkitd.c of polkit 127; measured, docs/internal/STATE.md, lot 17, point 6):
+# removing the link and reloading would leave one hour. So polkitd first
+# reads 300, its own default, then the link goes. The link of polkit_keep_on
+# is enough to do it, even when what it kept of the start is gone. Status 1
+# when something is not as at the start, or cannot be compared with it, said
+# in $KEEP_STATE/off.txt.
+polkit_keep_off() {
+    local wrong=0 kept=1
+    if [ ! -e "$KEEP_STATE/on" ]; then
+        polkit_keep_ours || return 0
+        kept=0
+        mkdir -p "$KEEP_STATE"
+    fi
+    {
+        sudo -n install -d -m 755 "$KEEP_DIR"
+        printf '[Polkitd]\nExpirationSeconds=300\n' | sudo -n tee "$KEEP_DIR/polkitd.conf" > /dev/null
+        sudo -n systemctl reload polkit.service || { echo "the reload failed"; wrong=1; }
+        if polkit_keep_ours; then sudo -n rm -f "$KEEP_LINK"; fi
+        sudo -n rm -rf "$KEEP_DIR"
+        if [ "$kept" = 1 ] && [ -e "$KEEP_STATE/made-directory" ]; then sudo -n rmdir "$(dirname "$KEEP_LINK")" || wrong=1; fi
+        sudo -n systemctl reload polkit.service || { echo "the reload failed"; wrong=1; }
+        if [ -e "$KEEP_LINK" ] || [ -L "$KEEP_LINK" ]; then echo "$KEEP_LINK is still there"; wrong=1; fi
+        if sudo -n test -e "$KEEP_ETC/polkitd.conf"; then echo "$KEEP_ETC/polkitd.conf exists"; wrong=1; fi
+        if [ "$kept" = 1 ]; then
+            polkit_etc > "$KEEP_STATE/etc-end"
+            [ "$(cat "$KEEP_STATE/etc-start")" = "$(cat "$KEEP_STATE/etc-end")" ] || { echo "$KEEP_ETC is not as at the start"; wrong=1; }
+            [ "$(polkitd_pid)" = "$(cat "$KEEP_STATE/pid-start")" ] || { echo "polkitd was restarted"; wrong=1; }
+        else
+            echo "$KEEP_LINK was left behind, without what was kept at the start: taken away, 300 s read; $KEEP_ETC and polkitd not compared with the start"
+            wrong=1
+        fi
+        [ "$wrong" = 1 ] || echo "as at the start: no $KEEP_LINK, no $KEEP_ETC/polkitd.conf, $KEEP_ETC unchanged, 300 s read, polkitd not restarted"
+    } > "$KEEP_STATE/off.txt" 2>&1
+    rm -f "$KEEP_STATE/on"
+    return "$wrong"
+}
+# polkit_keep_minutes: in how many minutes the authorisation kept for
+# package-install expires, by "pkcheck --list-temp" ("action:", then
+# "expires: N min N sec from now", pkcheck.c of polkit 127). It lists those of
+# the session of its caller: guestcontrol has none, a service of the user has
+# the one of the screen, as Emporium (cmd_start).
+polkit_keep_minutes() {
+    systemd-run --user --wait --pipe --quiet --setenv=LC_ALL=C /usr/bin/pkcheck --list-temp < /dev/null > "$KEEP_STATE/list-temp.txt" 2>&1 || true
+    awk '/^action:/ { action = $2 }
+         /^expires:/ && action == "org.freedesktop.packagekit.package-install" && $3 == "min" && $2 ~ /^[0-9]+$/ && $0 ~ /from now/ { if ($2 + 0 > best) best = $2 + 0 }
+         END { print best + 0 }' "$KEEP_STATE/list-temp.txt"
+}
+
 cmd_state() {
     mkdir -p "$RUN"
     PACKAGES_CHANGED=0
-    rpm_absent kmines
+    rpm_absent kmines klines
     flatpak_app_absent org.kde.kmines
     remote_absent flathub
     remote_absent flathub-beta
@@ -416,6 +513,8 @@ cmd_prepare() {
     name=$(scenario_name "${1:-}")
     mkdir -p "$RUN"
     PACKAGES_CHANGED=0
+    # Left by a scenario that stopped half way in its starting state
+    polkit_keep_off || say "WARNING: polkit is not as at the start, or not compared with it: $(head -c 300 "$KEEP_STATE/off.txt" | tr '\n' ' ')"
     case $name in
         pages-light)
             theme_save
@@ -457,6 +556,12 @@ cmd_prepare() {
             ;;
         lot14-source-menu)
             say "remotes of the user: $(flatpak --user remotes --columns=name 2> /dev/null | tr '\n' ' ')"
+            ;;
+        polkit-keep)
+            rpm_absent kmines klines
+            remote_absent flathub
+            remote_absent flathub-beta
+            polkit_keep_on
             ;;
         *)
             say "nothing to prepare"
@@ -662,7 +767,7 @@ cmd_ack() {
 }
 
 cmd_host_check() {
-    local waited
+    local waited kept=0
     scenario_name "${1:-}" > /dev/null
     case ${2:-} in
         kmines-running)
@@ -690,6 +795,16 @@ cmd_host_check() {
         rootcerts-up-to-date)
             if update_pending rootcerts; then say "no"; else say "yes"; fi
             ;;
+        polkit-keep-one-hour)
+            # More than 55 minutes left: 300 s, the default, never gives that
+            waited=$(polkit_keep_minutes)
+            if [ "$waited" -gt 55 ]; then say "yes (expires in $waited min)"; else say "no"; fi
+            ;;
+        polkit-keep-off)
+            # "no" too when nothing was kept, but the link goes all the same
+            if [ -e "$KEEP_STATE/on" ]; then kept=1; fi
+            if polkit_keep_off && [ "$kept" = 1 ]; then say "yes"; else say "no"; fi
+            ;;
         *) fail "not a check: ${2:-}" ;;
     esac
 }
@@ -700,6 +815,8 @@ cmd_stop() {
     systemctl --user stop "$(unit_of "$name").service" > /dev/null 2>&1 || true
     sudo -n systemctl stop "$MONITOR_UNIT.service" > /dev/null 2>&1 || true
     pkill -u "$USER_ID" -x kmines 2> /dev/null || true
+    # Also when polkit-keep did not reach its end
+    polkit_keep_off || say "WARNING: polkit is not as at the start, or not compared with it: $(head -c 300 "$KEEP_STATE/off.txt" | tr '\n' ' ')"
     say "stopped: $name"
 }
 
@@ -710,7 +827,7 @@ cmd_after() {
     start=$(cat "$dir/start-time" 2> /dev/null || date +%s)
     {
         echo "== rpm -q"
-        rpm -q kmines gimp firefox rootcerts 2>&1 || true
+        rpm -q kmines klines gimp firefox rootcerts 2>&1 || true
         echo "== update of rootcerts pending (dnf check-upgrade)"
         if update_pending rootcerts; then echo yes; else echo no; fi
         echo "== flatpak list --app (user, then system)"
@@ -725,6 +842,10 @@ cmd_after() {
         fi
         echo "== polkitd since the start of the scenario"
         sudo -n journalctl -b --since "@$start" -u polkit.service -o short-iso --no-pager 2>&1 | grep -E 'successfully authenticated|FAILED to authenticate' || true
+        if [ "$name" = polkit-keep ]; then
+            echo "== polkit: pkcheck --list-temp during the scenario, then what was put back"
+            cat "$KEEP_STATE/list-temp.txt" "$KEEP_STATE/off.txt" 2>&1 || true
+        fi
         echo "== packagekitd: assertion emitted_finished since the start of the boot"
         sudo -n journalctl -b -o cat --no-pager 2>/dev/null | grep -c 'emitted_finished' || true
         echo "== packagekit.service"

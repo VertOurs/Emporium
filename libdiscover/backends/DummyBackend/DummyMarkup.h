@@ -24,6 +24,10 @@
  * (lot 16, point 2). The keyboard path that looks at this application checks
  * it.
  *
+ * The list of changes of its update holds the same tag, with "changelog" in
+ * place of "markup" (the address of the image then says which text asked for
+ * it), under a heading, and a sentence after it (lot 17, point 7).
+ *
  * Without the variable nothing changes. The variable is read from the
  * environment of the user who starts the program; its text is cut to
  * maxLength characters. The application is installed and has an update, so
@@ -34,9 +38,23 @@ namespace DummyMarkup
 {
 constexpr int maxLength = 200;
 
+inline QString markupName()
+{
+    return qEnvironmentVariable("EMPORIUM_DUMMY_MARKUP").left(maxLength);
+}
+
+inline void addToChangelog(QString &changelog, const QString &name)
+{
+    if (name.isEmpty() || name != markupName()) {
+        return;
+    }
+    changelog.prepend(QLatin1String("<h3>3.0</h3><p>") + QString(name).replace(QLatin1String("markup"), QLatin1String("changelog"))
+                      + QLatin1String("</p><p>What the publisher says of this version.</p>"));
+}
+
 inline void addTo(QHash<QString, DummyResource *> &resources, AbstractResourcesBackend *backend)
 {
-    const QString name = qEnvironmentVariable("EMPORIUM_DUMMY_MARKUP").left(maxLength);
+    const QString name = markupName();
     if (name.isEmpty()) {
         return;
     }

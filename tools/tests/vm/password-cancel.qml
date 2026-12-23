@@ -27,8 +27,6 @@ import QtTest
 VmScenario {
     id: root
 
-    property Item control
-
     Item {
         // Inside the window, so that the events go to it
         parent: root.appRoot?.contentItem ?? null
@@ -43,9 +41,9 @@ VmScenario {
             root.end();
             return;
         }
-        root.check(!root.control.application.isInstalled, "KMines is absent at the start");
-        root.say(`pressing "${root.control.action.text}"`);
-        root.control.click();
+        root.check(!root.installControl().application.isInstalled, "KMines is absent at the start");
+        root.say(`pressing "${root.installControl().action.text}"`);
+        root.installControl().click();
         root.password("wait", word => root.whileOpen(word));
     }
 
@@ -54,21 +52,21 @@ VmScenario {
             root.end();
             return;
         }
-        const cancel = root.findItem(root.control, item => item.objectName === "cancelTransactionButton");
-        root.check(root.control.isActive, "the installation is waiting for the password");
-        root.check(!root.control.cancelAction.enabled, "while the window is open, Cancel of Emporium is grey (off)");
+        const cancel = root.findItem(root.installControl(), item => item.objectName === "cancelTransactionButton");
+        root.check(root.installControl()?.isActive === true, "the installation is waiting for the password");
+        root.check(root.installControl()?.cancelAction.enabled === false, "while the window is open, Cancel of Emporium is grey (off)");
         if (root.check(cancel !== null && cancel.visible, "the Cancel button of Emporium shows")) {
             root.check(!cancel.enabled, "the Cancel button itself is off");
             const ok = events.mouseClick(cancel, cancel.width / 2, cancel.height / 2, Qt.LeftButton, Qt.NoModifier, -1);
             root.say(`a click in the middle of Cancel: ${ok ? "sent" : "NOT sent"}`);
         }
         // A click that does nothing: the installation still waits, and Cancel was not asked
-        root.waitFor(() => !root.control.isActive || root.control.cancelAction.asked, 2, "something happened after the click on Cancel", happened => {
-            root.check(!happened && root.control.isActive, "the click on the grey Cancel did nothing: the installation still waits for the password");
+        root.waitFor(() => root.installControl()?.isActive === false || root.installControl()?.cancelAction.asked === true, 2, "something happened after the click on Cancel", happened => {
+            root.check(!happened && root.installControl()?.isActive === true, "the click on the grey Cancel did nothing: the installation still waits for the password");
             root.shot("cancel-grey", () => {
                 root.password("cancel", closed => {
                     root.check(closed === "cancelled", `the password window was closed with Escape: ${closed}`);
-                    root.waitFor(() => !root.control.isActive, 120, "the installation is over", over => root.after(over));
+                    root.waitFor(() => root.installControl()?.isActive === false, 120, "the installation is over", over => root.after(over));
                 });
             });
         });
@@ -78,7 +76,7 @@ VmScenario {
         root.check(over, "the installation stops once the password window is closed");
         root.waitFor(() => {
             const button = root.findItem(root.page, item => item.objectName === "installOrRemoveButton" && item.visible && item.enabled);
-            return button !== null && !root.control.application.isInstalled;
+            return button !== null && root.installControl()?.application.isInstalled === false;
         }, 30, "the Install button is back", back => {
             root.check(back, "nothing is installed and the Install button is back");
             root.shot("after-cancel", () => root.end());
@@ -90,8 +88,7 @@ VmScenario {
         app.openApplication("appstream://org.kde.kmines");
         root.waitFor(() => {
             const button = root.findItem(root.page, item => item.objectName === "installOrRemoveButton" && item.visible && item.enabled);
-            root.control = button ? button.parent : null;
-            return root.control !== null;
+            return button !== null && root.installControl() !== null;
         }, 120, "the page of KMines has its Install button", ok => root.start(ok));
     }
 }

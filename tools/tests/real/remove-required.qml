@@ -34,7 +34,11 @@ Item {
     property QtObject appRoot
 
     readonly property Item page: appRoot?.pageStack.currentItem ?? null
+    // Looked up again at each tick, never kept (lot 17, point 5)
     property Item control: null
+    function currentControl(): Item {
+        return root.findItem(root.page, item => item.cancelAction !== undefined && item.listener !== undefined && item.application);
+    }
     property int stage: 0
     property int waited: 0
     property double startedAt: 0
@@ -100,6 +104,12 @@ Item {
                 stop();
                 verdict.end();
                 return;
+            }
+            if (root.stage > 0) {
+                root.control = root.currentControl();
+                if (!root.control) {
+                    return;
+                }
             }
             switch (root.stage) {
             case 0: {

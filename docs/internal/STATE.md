@@ -10,6 +10,26 @@ proves it, or says "not verified".
 
 ## Reprise (resume here)
 
+- **Lot 17: last point done: 8, the last one; no point in progress.**
+  Branch `claude/lot17-tests-ci`, from `origin/Main` at `57aac1e` (22 Dec.,
+  pull request 23, lot 16, merged), pull request 24 into `Main`, "test: close
+  the test gaps of the V1 audit and run the VM scenarios in the CI (lot 17)",
+  never merged by an agent, no rebase, no force push. Eight points, all
+  done: 1, "Launch"; 2, typing on a page; 3, the VM scenarios in the CI (job
+  `vm`); 4, `group-nonfree`; 5, `maximized-remove`; 6, the password kept one
+  hour, as the VM scenario `polkit-keep`; 7, the changelog of an update
+  without pictures; 8, the copyright line in French. **The host part of the
+  VM tool changed: the owner's archive is to be made again.** The owner's
+  run of 23 Dec. (`20261223-104524`) failed in one check, the end of
+  `polkit-keep`: fixed the same day on the same branch, in the guest part
+  only, "Lot 17, fix of polkit-keep (23 Dec.)"; **the host part did not
+  change since that run, the archive is not to be made again for it.** Next
+  step: the owner plays that scenario alone (the command is there, no
+  gesture by hand), then the merge. Details and proofs: "Lot 17 (test gaps,
+  VM scenarios in the CI)".
+- Next after the merge: lot 18, the closing of V1 (what the lines of lot 16
+  below still call "lot 17, the closing"), then the tag.
+
 - **Lot 16: last point done: 17, the last one; no point in progress.**
   Branch `claude/lot16-audit-fixes`, from `origin/Main` at `da3ac06af` (22
   Dec., pull request 22, lot 15, merged), pull request 23 into `Main`,
@@ -353,6 +373,422 @@ proves it, or says "not verified".
   scenarios since lot 13), `tools/check-cpp.sh` after a change of C++, and, as the CI
   does, `tools/check.sh --sanitizers` and `--coverage` (`CONTRIBUTING.md`,
   "Checks before a pull request").
+
+## Lot 17 (test gaps, VM scenarios in the CI)
+
+Brief of 22 Dec. 2026, for an autonomous session (nobody answers before the
+end). The rest of the tests of the V1 audit (V1-TST-05, V1-SEC-06,
+V1-RPM-06), two scenarios of the VM tool that failed for a reason of their
+own in the owner's run of 22 Dec. (`20261222-184445`), and two remains of
+lot 16 (its "Found, not fixed" 1 and 9).
+
+The owner's rule of 22 Dec.: "la recette automatique est là pour éviter que
+je fasse des gestes" (the automatic acceptance test is there so that the
+owner does no gesture). The acceptance test of a lot is the full run of the
+VM tool (`tools/vm-acceptance.sh`), plus what is to be looked at in its
+report. What only the VM shows becomes a scenario of the tool
+(`tools/tests/vm/`), not a gesture by hand.
+
+The other rules of the lot: a lot starts only once the one before is
+merged; dnf only, never urpmi; the user of the owner's VM is `vertours`;
+pushes are grouped (one push starts more than an hour of CI and cancels the
+run in progress); rule 19 for each point, the test first.
+
+Out of scope (the brief): lot 18, the closing (the CHANGELOG rewritten as
+the description of 1.0.0, `EMPORIUM_VERSION`, `%changelog`, `<release>` of
+the metainfo, the procedure of a version, ROADMAP, DESIGN, TESTING,
+CONTRIBUTING, PRIVACY, POLKIT, SECURITY, the reference sections of this
+file, the pictures); the other remains of lot 16 (the reviews of ODRS, the
+dialog of the dependencies, `isFetching`); the findings marked "after" in
+the audit.
+
+### Guards at the start of lot 17 (22 Dec., 19:26 UTC)
+
+- `git fetch origin`, then `gh api
+  "repos/VertOurs/Emporium/pulls?state=open&base=Main&per_page=100"`: an
+  empty list, no pull request open into `Main`.
+- `git ls-tree -r origin/Main --name-only`: `tools/tests/real/refresh-offline.qml`
+  is there (pull request 23). `origin/Main` at `57aac1e`.
+- The check `test` of `57aac1e` (`gh api
+  repos/VertOurs/Emporium/commits/57aac1e…/check-runs`, 19:26 UTC): not there
+  yet, `check`, `sanitizers` and `coverage` still running (started 19:10
+  UTC); `lint`, `rpm` and CodeQL success. Read again later: `test`
+  success at 20:15 UTC.
+
+### The points of lot 17
+
+| Point | Source | What |
+|---|---|---|
+| 1 | V1-TST-05 (a) | A keyboard path presses "Launch" and checks that the backend was asked |
+| 2 | V1-TST-05 (b) | A keyboard path types a letter on Explore, without Ctrl+F, and reads the search field |
+| 3 | V1-TST-05 (c) | `tools/check-real.sh --vm` in the CI, waited for by `test`; the time it adds |
+| 4 | run of 22 Dec. | `group-nonfree`: one password window per click at most, the second only when the first password is more than 300 s old |
+| 5 | run of 22 Dec. | `maximized-remove`: the button is found again right before it is pressed; the same defect looked for in every scenario |
+| 6 | lot 15, gesture 10; V1-SEC-06, V1-RPM-06 | The password kept one hour, a new VM scenario; `%post` and `%postun` of `emporium-polkit-keep`: reload or restart |
+| 7 | lot 16, found 1 | The changelog of an update without pictures |
+| 8 | lot 16, found 9 | "the KDE Discover authors" in French |
+
+### Point 1: "Launch" is pressed and the backend is asked
+
+- `libdiscover/backends/DummyBackend/DummyLaunch.h` (new): the dummy
+  backend writes down the launch it is asked for instead of opening a
+  message box, when `EMPORIUM_DUMMY_LAUNCHES` is set (`tools/check.sh` sets
+  it). `DummyResource.cpp`: one line.
+- Keyboard path "Launch: on the page of an installed application, Tab
+  reaches the button and Space asks the backend to start that application".
+  It presses the button, it does not read `canExecute`. Return is not
+  tried: it does not press a button of Qt Quick Controls ("Found, not
+  fixed (lot 16)", 6).
+- Proof by mutation (22 Dec., bench, dummy backend, `tools/check.sh
+  --no-build` on a copy of the tree without the step of the VM tool,
+  qmllint and the start of each page): `onTriggered:
+  application.invokeApplication()` of `SoukApplicationPage.qml` made empty:
+  this path FAILS ("what the backend was asked by Space"). The same run
+  held the mutations of points 2 and 7: 44 passed, 3 failed, these three
+  and no other. The lines put back: 47 passed, 0 failed.
+
+### Point 2: typing on a page starts a search
+
+- Keyboard path "Typing on Explore, without Ctrl+F, starts a search with
+  what was typed": the focus is on the page, letters are typed, the search
+  field is read.
+- Mutation (same run): `searchField.text = text` taken out of
+  `SoukHeader.qml`: the path FAILS ("after one letter typed on the page: got
+  "", expected "d"").
+
+### Point 3: the VM scenarios in the CI
+
+- New job `vm` of `.github/workflows/ci.yml`: `tools/check-real.sh --vm` on
+  the build of `check`; the required check `test` waits for it too. A job of
+  its own, not a step of `real`: that job took 41 min 7 s on `Main`
+  (`57aac1e`, 22 Dec.), its limit is 60 min, and the scenarios add 9. It
+  runs next to `real`, `sanitizers` and `coverage`, so it makes the wait
+  longer only if it ends after them.
+- Time on the bench (`time tools/check-real.sh --vm`, 22 Dec.): on `Main`,
+  11 scenarios in 7 min 49 s; on this branch, 13 in 8 min 56 s, "13 passed, 0
+  failed" (while other checks ran on the same machine).
+- Time in the CI (`gh api …/commits/<sha>/check-runs` and `…/actions/jobs/<id>`,
+  22 Dec., one run of each). Before, on `Main` (`57aac1e`): `test` ended 1 h
+  4 min 47 s after the start. After, on this branch (`ee27964`, all green): 1 h
+  16 min 26 s. The job `vm` took 14 min 8 s of machine and ended 27 min
+  before `real` (41 min 14 s; 41 min 7 s on `Main`), which starts at the same
+  moment: it adds nothing to the wait. The 11 min 39 s more: `check`, which
+  `real` waits for, took 34 min 40 s instead of 23 min 22 s. In it, installing
+  the packages took 11 min 12 s instead of 2 min 29 s (this branch does not
+  change that step); `tools/check.sh` 17 min 5 s instead of 15 min 2 s, which
+  holds the new keyboard paths; the share of the paths and that of the
+  machine: not verified.
+- Found by the first run on `Main`'s code: `vm-lot14-buttons` FAILED,
+  "Cannot launch KMines", the failure called intermittent since the VM lot.
+  Its cause: `/etc/xdg/menus/applications.menu` is in
+  `desktop-common-data`, which nothing installed on the bench before a
+  scenario brought Firefox; without it KService knows no desktop file. The
+  package is now in `BENCH_PACKAGES` (`tools/check-real.sh`). The VM has it
+  with Plasma.
+
+### Point 4: `group-nonfree`, the second window
+
+- The rule (decision): one window per click at most, and never two for the
+  four repositories of a click. A window that no request waits for is right
+  only when at least 300 s went by since the last password typed: polkit
+  keeps an answer 300 s by default (`auth_admin_keep`, `docs/POLKIT.md`).
+  The tool then types the password, expects one window more, and the count
+  of 300 s starts again. Any other window is closed with Escape and the
+  scenario is KO, as before.
+- New line of the protocol between Emporium and the host, `vm:
+  LATE-PASSWORD: <seconds>`, said by `group-nonfree.qml`
+  (`tools/tests/vm/VmHost.qml`, `latePassword(300)`); the host judges the
+  window once, when it first sees it (`late_window()` of
+  `tools/vm-acceptance.sh`). The time is read before the password is typed,
+  so the host never believes the answer older than polkit does by more than
+  the typing.
+- `PROTOCOL` is 4 (host, guest, mock): an older host says that the archive
+  must be made again.
+- Test first: bench scenario `vm-group-nonfree-late` (the authorisation is
+  taken away and the password made 300 s older after the first click). With
+  the scenario of `Main` (its build and scripts, the new bench): FAIL,
+  "password windows: 2, expected 1 to 1". With this branch: PASS, 2 windows,
+  "window 2 opened 302 s after the last password (kept 300 s)". And
+  `tools/tests/vm-acceptance-mock.sh`: a window after the delay is
+  answered; one that comes before it is closed and the scenario is KO; "all
+  cases passed" (3 min 5 s).
+- Not verified: the 324 s of the run of 22 Dec. in the VM itself. If both
+  clicks are close, one window; both are OK.
+
+### Point 5: an item kept while the lists are made again
+
+- `maximized-remove.qml` kept the Remove button of KMines while the picture
+  was taken. Test first: the bench scenario now makes the lists again during
+  the picture (a slow repository, then a new AppStream catalog that the
+  PackageKit backend sees change). With the scenario of `Main`: "TypeError: Cannot read
+  property 'action' of null", the message of the VM. With this branch: PASS
+  (9 checks), "the lists were made again while the picture was taken".
+- The rule, now in the comment of `installControl()` of `VmScenario.qml`: an
+  item of a page is looked up at each use, never kept across a wait.
+- The others read for the same defect. Fixed the same way: in
+  `tools/tests/vm/`, `password-install-remove`, `password-cancel`,
+  `flathub-scope`, `lot14-add-beta`, `lot14-source-menu`, `lot14-buttons`;
+  in `tools/tests/real/`, `CancelTask.qml`, `SwitchWatch.qml`,
+  `RefreshPages.qml`, `group-refused.qml`, `remove-required.qml`,
+  `remove-flatpak-data.qml`. None of them had failed for that reason. They
+  still pass, in the full run of `tools/check-real.sh` (its 37 scenarios,
+  in two halves in two containers, 22 Dec.): 37 passed, 0 failed.
+
+### Point 6: the password kept one hour
+
+- New VM scenario `polkit-keep` (`tools/tests/vm/polkit-keep.qml`), the last
+  of the tool, one more point of its report ("Lot 15, geste 10"). The guest
+  (`tools/vm-acceptance-guest.sh`) makes the link
+  `/run/polkit-1/polkitd.conf` to `packaging/rpm/polkit-keep/polkitd.conf`
+  of the tree and reloads polkit; KMines is installed (one window); `pkcheck
+  --list-temp` must show an authorisation of `package-install` with more
+  than 55 minutes left; 310 s after the password, KLines is installed: no
+  window. The end is undone even when the scenario stops before it.
+- `pkcheck --list-temp` lists the authorisations of the session of its
+  caller only; the commands of the host have no session. The guest runs it
+  with `systemd-run --user`, as the user of the screen.
+- **The end cannot be a reload alone.** Measured on 22 Dec. in a `mageia:10`
+  container with systemd 258.7 and polkit 127, a real authentication agent,
+  `pkcheck --list-temp` after each password:
+
+  | Steps | Kept | polkitd |
+  |---|---|---|
+  | no file | 4 min 59 s | |
+  | link, `systemctl reload` | 59 min 59 s | same process |
+  | link removed, `reload` | 59 min 59 s | same process |
+  | a file with 300, `reload`, file removed | 4 min 59 s | same process |
+  | link, `try-reload-or-restart` | 59 min 59 s | same process |
+  | link removed, `try-restart` | 4 min 59 s | new process |
+
+  Without a file that has the key, polkitd keeps the last value it read. So
+  the scenario ends with a file that says 300 (in `/run`), a reload, the
+  file removed, a reload, and reads that nothing in `/etc/polkit-1/`
+  changed. No restart: what other sessions were given is kept.
+- `packaging/rpm/emporium.spec`, decision: `%post` of `emporium-polkit-keep` is now
+  `systemctl try-reload-or-restart polkit.service` (a reload is enough, and
+  a stopped polkit stays stopped: exit code 0, inactive); `%postun` keeps
+  `try-restart`, because a reload would leave one hour until the next start.
+  The brief asked for both; the measure above is the reason.
+- `tools/check-rpm.sh` reads the two scriptlets: with this branch,
+  RESULT: PASS; with the `.spec` of `Main`, 1 mismatch, "the installation
+  makes polkitd read its files again, without a restart" (22 Dec., two
+  throw-away `mageia:10` containers).
+- The guest part, run for real in that container: the link is made and
+  readable by polkitd, "no" before a password, "yes (expires in 59 min)"
+  after it, then "4 min 57 sec" for a new password after the end; a file of
+  the administrator in `/etc/polkit-1` makes the preparation stop and is not
+  touched.
+- On the bench (`tools/check-real.sh vm-polkit-keep`): PASS (7 checks), it
+  says "not seen on the bench, a polkit rule stands for the password" and
+  does not wait. In the VM, the owner's run of 23 Dec.: 8 checks of 9; the
+  end was not undone, "Lot 17, fix of polkit-keep (23 Dec.)" below.
+
+### Point 7: the changelog of an update without pictures
+
+- `discover/qml/SoukMarkup.qml` (new, a singleton): the white list of tags
+  of `SoukDescription.qml`, moved there; the description, the list of
+  changes of the Updates page and "What's New" on the page of an
+  application (the same defect, found on the way) go through it.
+- Test first: the dummy application whose name holds an image also has it in
+  the changes of its update (`DummyMarkup.h`), and
+  `tools/tests/markup-listener.py` writes down what it is asked. With the
+  labels of `Main` (the mutation run of point 1): the path "The changelog
+  of an update…" FAILS and the server got 4 requests, `GET
+  /emporium-changelog.png`. With the label of "What's New" alone as on
+  `Main`: the path FAILS at the page of the application, 4 requests too,
+  although that section is never seen ("Found, not fixed (lot 17)", 1).
+  With the fix: 47 passed, 0 failed, no request.
+- Outward effect: one less. Whoever publishes a package writes that text;
+  the program no longer contacts a host it names.
+
+### Point 8: "les auteurs de KDE Discover"
+
+- No string of KDE says it (`grep -rn "KDE Discover authors"
+  po/fr/*.po`: nothing), so the string is of the domain `emporium`
+  (`discover/main.cpp`, `po/fr/emporium.po`).
+- Test: scenario `pages` of `tools/check-real.sh`, in French, reads the
+  copyright lines of the About page: "© 2026 VertOurs | © 2010-2025 les auteurs de
+  KDE Discover". With
+  `discover/main.cpp` of `Main`: FAIL, "MISMATCH: About names the authors
+  of Discover in French"; with this branch: PASS.
+
+### Host part of the tool: changed
+
+`tools/vm-acceptance.sh` changed (points 4 and 6); `tools/qml-log.sh` did
+not. **The owner's archive of these two files is to be made again from this
+branch** before the run.
+
+### Found, not fixed (lot 17)
+
+1. "What's New" is never seen on the page of an application, as in Discover
+   6.5.6 (`ApplicationPage.qml:710`): the section is visible when its label
+   is, and an item in a hidden section is not visible, so once hidden it
+   stays hidden (seen in the keyboard path "The changelog of an update…",
+   dummy backend: the label has its text, `visible` is false). One line to
+   change; a section more on that page is a choice for the owner.
+2. Everything lot 16 left aside stays as it was ("Found, not fixed (lot
+   16)"), but its numbers 1 and 9, done here.
+
+### Lot 17 acceptance test
+
+No gesture by hand: the full run of the tool, then its report.
+
+- Snapshot: `recette-base-4`, the VM up to date, that the owner takes before
+  the run. Not `recette-base-3`: 14 updates wait in it since 22 Dec., so
+  `updates-applet` is KO there by construction.
+- The archive of `tools/vm-acceptance.sh` and `tools/qml-log.sh`, made again
+  from this branch.
+- The command:
+
+      bash tools/vm-acceptance.sh --branch claude/lot17-tests-ci --snapshot recette-base-4
+
+- Time: the second full run (19 Dec., 11 scenarios) took 31 minutes, the first
+  46; `polkit-keep` adds about 10 (it waits 310 s on purpose, and installs two
+  packages). Expect 45 minutes to 1 hour; not measured.
+
+| Line of the report | Expected |
+|---|---|
+| Geste 1, install and remove KMines (`password-install-remove`) | OK, 1 or 2 windows |
+| Geste 2, Cancel is grey during the password (`password-cancel`) | OK, 1 window |
+| Geste 3, the four non-free repositories (`group-nonfree`, point 4) | OK, with 1 window, or 2 when the second click came more than 300 s after the password: `host-checks.txt` of the scenario then says "ok: window 2 opened … s after the last password typed" |
+| Geste 4, Flathub for me, then for everyone (`flathub-scope`) | OK |
+| Geste 5, the pages, light and dark (`pages-light`, `pages-dark`) | to look at on the pictures: every icon shows, no text is cut or overlaps |
+| Geste 6, maximized window during a removal (`maximized-remove`, point 5) | OK; no "TypeError" |
+| Geste 7, Mageia's applet and the Updates tab (`updates-applet`) | to look at: picture "panel" (the applet shows the waiting update), "updates-progress" (no percentage before it is known). KO on `recette-base-3` |
+| Lot 14, 1 and 2, the buttons of the page (`lot14-buttons`, points 1 and 3) | "Launch" starts KMines: no KO; to look at: the three buttons at the right when maximized, under the name when narrow |
+| Lot 14, 3 and 4, the menu of the sources (`lot14-add-beta`, `lot14-source-menu`) | to look at: GIMP and Firefox offer Flathub Beta, Flathub and Mageia |
+| Lot 15, geste 10, the password kept one hour (`polkit-keep`, point 6) | OK, 1 window for two installations; `host-checks.txt` says "polkit-keep-one-hour (expires in 5x min)" and "polkit-keep-off" |
+
+Points 2, 7 and 8 have nothing to look at in the VM: a keyboard path or a
+bench scenario covers each one (`tools/check.sh`, `tools/check-real.sh pages`).
+
+## Lot 17, fix of polkit-keep (23 Dec.)
+
+Brief of 23 Dec. 2026, for an autonomous session, on the same branch and the
+same pull request (24). Out of scope: everything else (lot 18, the CHANGELOG
+of 1.0.0, the documents, the pictures).
+
+Guards (23 Dec., 10:20 UTC): `gh api repos/VertOurs/Emporium/pulls/24`: open,
+not merged, head `22e0a1f`; `gh api
+"repos/VertOurs/Emporium/pulls?state=open&base=Main&per_page=100"`: that one
+alone.
+
+### The defect and its cause
+
+- The owner's run `20261223-104524` in the VM (report read by the owner,
+  quoted in the brief): `polkit-keep`, 8 checks of 9. One window,
+  "polkit-keep-one-hour (expires in 59 min)", KLines installed 350 s after
+  the password without a window; then "MISMATCH: polkit-keep-off", the host
+  answered "no".
+- The cause (`tools/vm-acceptance-guest.sh` at `22e0a1f`): what `prepare`
+  keeps for the end was in `$RUN/polkit-keep`, which is also the directory of
+  the scenario of that name. `start`, called right after, erases it (`rm -rf
+  "$dir"`). Without the file `on`, `polkit_keep_off` returned 0 and did
+  nothing: the check said "no", `stop` and the next `prepare` said nothing.
+- The effect: `/run/polkit-1/polkitd.conf` and `/run/emporium-polkit-keep`
+  stayed until the VM was powered off. Nothing left (`/run` is in memory, the
+  snapshot is restored at each run, the scenario is the last one). Played
+  before another scenario, it would have changed the count of its windows.
+- Why the bench passed: `tools/check-real.sh vm-polkit-keep` answered "none"
+  to that check and never ran the guest part of the tool.
+
+### The test first (rule 19)
+
+- Where, decision: `tools/check-real.sh --vm` (job `vm` of the CI, which
+  `test` waits for), not `tools/tests/vm-acceptance-mock.sh`. The guest works
+  on fixed paths of `/run` and `/etc`, as root: the mock, run by
+  `tools/check.sh` as a plain user, could only play a changed copy of it. On
+  the bench the script, `sudo`, polkitd and `/run` are the real ones. No
+  systemd there: two stand-ins in `/usr/local/bin`, for the time of the
+  scenario, take the place of `systemctl` (a reload is the SIGHUP that
+  systemd sends to `polkit.service`, `Type=notify-reload`; the value polkitd
+  is about to read is written down) and of `systemd-run` (starts nothing).
+- `vm-polkit-keep` now follows the order of the host: guest `prepare`, guest
+  `start`, Emporium, guest `host-check polkit-keep-off`, guest `stop`.
+- `vm-polkit-keep-left` (new, 4 to 13 s, without Emporium): `prepare polkit-keep`,
+  the start of every scenario of `tools/tests/vm/`, then the end must still
+  say "yes"; the setting left without what was kept must be taken away by the
+  `prepare` of the next scenario, which says so; a link to another file (the
+  package `emporium-polkit-keep`) is left alone.
+- Proof (23 Dec., `mageia:10` container, user `ci`, PackageKit, KMines and
+  KLines absent, no Flathub): `tools/check-real.sh vm-polkit-keep` and
+  `… vm-polkit-keep-left`, same tests, only the guest differs.
+
+  | Guest | `vm-polkit-keep` | `vm-polkit-keep-left` |
+  |---|---|---|
+  | of `22e0a1f` | FAIL: the host answered "no" to "HOST: polkit-keep-off", the message of the VM; the link and the directory still there; polkitd read 3600 and nothing after | FAIL, 6 mismatches |
+  | of this fix | PASS (8 checks); no link, no directory; polkitd read 3600, 300, then no file | PASS |
+
+- The same order played by hand once, without any stand-in, in a `mageia:10`
+  container started with its systemd (258.7, polkit 127, 23 Dec.): `prepare`,
+  `start`, `host-check polkit-keep-off`, `stop`, `after`. Guest of `22e0a1f`:
+  "no", the link and the directory left. This guest: its `prepare
+  lot14-source-menu` takes away what the other one left and says so; then
+  its own run: "yes", nothing left, "as at the start…" in `after`, the same
+  process of polkitd all along. How long a password is then kept was not
+  measured again: the steps are those of point 6, measured on 22 Dec.
+
+### The fix (guest part only)
+
+- What is kept is in `$RUN/polkit-keep.state`. Decision: a dot in the name
+  rather than `polkit-keep-state`, because the name of a scenario cannot hold
+  one (`scenario_name()`), so no scenario to come can erase it.
+- `polkit_keep_off` also works when the file `on` is missing: the link to its
+  own copy is enough. It then cannot compare with the start (`/etc/polkit-1`,
+  the process of polkitd), says so, and the check stays "no": never an OK for
+  what was not compared.
+- `tools/vm-acceptance.sh`, `tools/qml-log.sh` and `PROTOCOL` (4): not
+  changed.
+
+### The same defect elsewhere: none
+
+- Read: `start` erases `$RUN/<scenario>` and `$RUN/ack`; `stop` and `after`
+  erase nothing, except through `polkit_keep_off`. What is kept from one
+  command to another is in `$RUN/repos-start`, `$RUN/theme-start`,
+  `$RUN/pending-ours` and `$RUN/polkit-keep.state`; none is the name of a
+  scenario.
+- Played once (23 Dec., same container, a throw-away copy of
+  `tools/check-real.sh`): guest `state`, `prepare pages-light`, `prepare
+  polkit-keep`, then `start` of the 12 scenarios: the 20 files kept are all
+  still there; then `after` and `stop` of the 12: only
+  `polkit-keep.state` changed, as it should. `prepare pages-light` fails
+  there after it kept `theme-start` (no `plasma-apply-colorscheme` on the
+  bench).
+
+### Checks of this fix
+
+23 Dec., `mageia:10` containers (the digest of the CI), user `ci`:
+
+- `tools/check-real.sh --vm`: "14 passed, 0 failed" (the 13 of before and
+  `vm-polkit-keep-left`), while `tools/check.sh` ran on the same machine.
+- `tools/check.sh` (dummy backend): "All checks passed", 47 keyboard paths;
+  then again with `--no-build` on the final tree: the same.
+- `shellcheck tools/*.sh` (0.11.0) and `reuse lint-file` on the three changed
+  scripts: no finding.
+- The CI of the last commit: the description of pull request 24.
+
+### Found, not fixed (fix of polkit-keep)
+
+1. When `prepare` fails, `tools/vm-acceptance.sh` (`play_scenario`) does not
+   call `stop`: what a `prepare polkit-keep` that fails half way did stays
+   until the next `prepare`, which takes it away, or the end of the run, which
+   powers the VM off. Harmless, and in the host part, which this fix leaves as
+   it is.
+
+### Acceptance test of this fix
+
+No gesture by hand. The archive of the run of 23 Dec. is still the right one.
+The command that plays this scenario alone:
+
+    bash tools/vm-acceptance.sh --branch claude/lot17-tests-ci --snapshot recette-base-4 polkit-keep
+
+- Time: 15 to 25 minutes expected (the build in the VM, two installations, 310 s
+  waited on purpose); not measured.
+- In the report, "Lot 15, geste 10" is OK, with 1 window. In
+  `host-checks.txt`: "ok: polkit-keep-one-hour (expires in 5x min)" and "ok:
+  polkit-keep-off". In `after.txt`, the line "as at the start: no
+  /run/polkit-1/polkitd.conf…" in place of "No such file or directory".
+- Not verified until that run: the fix in the VM, with the window of Plasma.
 
 ## Lot 16 (V1 audit fixes)
 
@@ -9801,6 +10237,7 @@ scratch tree; the other steps were never run as a whole.
 | `discover/DiscoverObject.h` | `installedDesktopComment()` declared (lot 14); `backendNames()`, the property `updatesCheckFailed` and its signal declared (lot 16) |
 | `libdiscover/backends/PackageKitBackend/PKTransaction.cpp` | removal asks for confirmation only when other applications go too, with a text for beginners; raw status logged at debug level; four one-line calls into `CancelOutcome.h` (when Cancel is allowed, what a "cancelled" transaction really did); two calls into `ProgressPolicy.h` in place of the made-up 50 % (lot 13); `trigger()` waits for packagekitd (`PackageKitBusy::later()`) and `cancel()` drops a call that waits (`PackageKitBusy::forget()`), one line each (first-launch refresh lot); lot 16: one call into `RemovalBlockers.h` where the simulated removal ended well (it replaces the five lines that went on with the removal) |
 | `libdiscover/DiscoverBackendsFactory.cpp` | `--test` with `--backends` uses the backends named instead of the dummy one (one condition) |
+| `libdiscover/backends/DummyBackend/DummyResource.cpp` | one-line calls into `DummyMarkup.h` (lots 16 and 17: a name and a list of changes that hold a tag, when `EMPORIUM_DUMMY_MARKUP` is set) and into `DummyLaunch.h` (lot 17: the launch asked for is written down, when `EMPORIUM_DUMMY_LAUNCHES` is set) |
 | `libdiscover/backends/DummyBackend/DummyTransaction.cpp` | one call into `DummyHold.h`: transactions paced for the keyboard paths when `EMPORIUM_DUMMY_PHASE_MS` is set |
 | `libdiscover/backends/PackageKitBackend/PackageKitUpdater.cpp` | progress per package logged at debug level; four one-line calls into `CancelOutcome.h` (when the Cancel of the Updates page is allowed, lot 13); one call into `ProgressPolicy.h` (lot 13); `setupTransaction()` and `fetchChangelog()` wait for packagekitd and `cancel()` drops a call that waits, one line each into `PackageKitBusy.h` (first-launch refresh lot) |
 | `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.h` | overall progress weighted by download size (`FlatpakProgress.h`); operations logged at debug level |
@@ -9855,7 +10292,7 @@ untouched: upstream changes them at every translation sync.
 | File | Upstream source | Synced with |
 |---|---|---|
 | `SoukWindow.qml` | `DiscoverWindow.qml` | v6.5.6 (no upstream change since v6.5.5: `git diff v6.5.5 v6.5.6 -- discover/qml` is empty) |
-| `SoukApplicationPage.qml`, `SoukDescription.qml` | `ApplicationPage.qml` (the description is the rich text of that page, formatted) | v6.5.6 |
+| `SoukApplicationPage.qml`, `SoukDescription.qml`, `SoukMarkup.qml` | `ApplicationPage.qml` (the description is the rich text of that page, formatted; since lot 17 the white list of tags is in `SoukMarkup.qml`, for the list of changes too) | v6.5.6 |
 | `SoukBrowsingPage.qml` | `BrowsingPage.qml` (placeholder, the two rated rows) | v6.5.6 |
 | `SoukInstalledPage.qml`, `SoukInstalledDelegate.qml`, `SoukInstalledTile.qml` | `InstalledPage.qml`, `ApplicationDelegate.qml`; the tile also follows `SoukAppCard.qml` | v6.5.6 |
 | `SoukUpdatesPage.qml` | `UpdatesPage.qml` (the whole file; only the section header and the row differ: `diff discover/qml/UpdatesPage.qml discover/qml/SoukUpdatesPage.qml`; since lot 16 also the state "check-failed", its message and the plain text of the rows); its authors and its licence, GPL-2.0-or-later, in the header | v6.5.6 |

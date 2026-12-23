@@ -28,7 +28,6 @@ VmScenario {
     id: root
 
     readonly property string address: "https://dl.flathub.org/beta-repo/flathub-beta.flatpakrepo"
-    property Item flathub: null
     property bool answered: false
 
     maximumMinutes: 20
@@ -46,6 +45,11 @@ VmScenario {
             }
         }
         return rows;
+    }
+
+    // The lines of the page, looked up at each use: never kept across a wait (VmScenario.qml)
+    function flathubLine(): Item {
+        return root.findItem(root.page, item => item.objectName === "flathub" && item.visible);
     }
 
     function betaLine(): Item {
@@ -69,7 +73,7 @@ VmScenario {
             field.text = root.address;
             root.shot("add-source-dialog", () => {
                 root.say("typing " + root.address);
-                field.accepted();
+                root.findItem(root.appRoot.overlay, item => item.objectName === "flatpakRepoAddress" && item.visible).accepted();
                 root.waitFor(() => root.remotes().includes("flathub-beta") && root.betaLine() !== null, 180, "the line of Flathub Beta shows", shown => {
                     root.check(shown, `the backend lists flathub-beta and the page shows its line, without a restart: ${root.remotes().join(", ")}`);
                     root.shot("sources-with-beta", () => root.end());
@@ -81,15 +85,12 @@ VmScenario {
     onBegin: {
         root.windows(0, 0);
         root.appRoot.currentTopLevel = root.appRoot.topSourcesComp;
-        root.waitFor(() => {
-            root.flathub = root.findItem(root.page, item => item.objectName === "flathub" && item.visible);
-            return root.flathub !== null;
-        }, 60, "the line of Flathub shows", ok => {
-            if (!root.check(ok && root.typeName(root.page) === "SoukSourcesPage", "the simple Sources page shows the line of Flathub") || !root.check(!root.flathub.checked, "Flathub is off at the start")) {
+        root.waitFor(() => root.flathubLine() !== null, 60, "the line of Flathub shows", ok => {
+            if (!root.check(ok && root.typeName(root.page) === "SoukSourcesPage", "the simple Sources page shows the line of Flathub") || !root.check(!root.flathubLine().checked, "Flathub is off at the start")) {
                 root.end();
                 return;
             }
-            root.flathub.clicked();
+            root.flathubLine().clicked();
             root.waitFor(() => root.page.flathubScopeDialog?.visible ?? false, 30, "the page asks where to install", asked => {
                 if (root.check(asked, "the page asks where Flatpak applications go")) {
                     const choice = root.findItem(root.appRoot.overlay, item => item.objectName === "flatpakForMeOnly");
@@ -100,7 +101,8 @@ VmScenario {
                 }
                 let since = 0;
                 root.waitFor(() => {
-                    const done = root.flathub.checked && !root.flathub.busy;
+                    const line = root.flathubLine();
+                    const done = line !== null && line.checked && !line.busy;
                     since = done ? (since || Date.now()) : 0;
                     return done && Date.now() - since > 3000;
                 }, 400, "Flathub is on", on => {

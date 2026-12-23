@@ -122,6 +122,10 @@ Item {
                 const top = basedOn.mapToItem(root.page, 0, 0).y;
                 verdict.check(top > 0 && top < root.page.height / 2, `it is in the upper half of the page, without scrolling: y = ${Math.round(top)} of ${Math.round(root.page.height)}`);
             }
+            // Lot 17, point 8: the line of the authors of Discover was in English in every language
+            console.log("pages: About copyright:", root.page.aboutData.copyrightStatement.replace(/\n/g, " | "));
+            const copyright = root.findItem(root.page, item => item.visible && typeof item.text === "string" && item.text.includes("2010-2025"));
+            verdict.check(copyright !== null, "the copyright lines show: " + (copyright?.text ?? "nothing").replace(/\n/g, " | "));
             verdict.end();
         }
     }

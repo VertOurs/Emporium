@@ -99,6 +99,11 @@ msgctxt "@info:credit %1 is a version number such as 6.5.6"
 msgid "Based on KDE Discover %1"
 msgstr "Basé sur KDE Discover %1"
 
+#: discover/main.cpp
+msgctxt "@info:credit second copyright line of the About page"
+msgid "© 2010-2025 the KDE Discover authors"
+msgstr "© 2010-2025 les auteurs de KDE Discover"
+
 #: discover/DiscoverObject.cpp
 msgctxt "@info:tooltip %1 is the name of this application"
 msgid "%1 was closed before certain tasks were done, waiting for it to finish."

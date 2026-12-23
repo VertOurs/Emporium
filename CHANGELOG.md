@@ -46,6 +46,10 @@ Base: KDE Discover `v6.5.6`.
   start a link, `/run/polkit-1/polkitd.conf`, is made to its file; a file
   of the administrator wins and is never touched; `dnf remove
   emporium-polkit-keep` undoes it. `docs/POLKIT.md`, "Avec le paquet RPM".
+- `emporium-polkit-keep`: installing or updating it makes polkit read the
+  setting again without a restart, which made it forget the passwords kept
+  in every session; its removal still restarts polkit, a reload would leave
+  one hour (lot 17).
 - `tools/check-rpm.sh`, and the job `rpm` of the continuous integration,
   which the required check `test` waits for: the package is built,
   installed with dnf next to `discover`, started under Xvfb on the real
@@ -208,6 +212,12 @@ Base: KDE Discover `v6.5.6`.
   written, on the cards, the lists, the page of an application and its
   dialogs, the Updates page and the Sources page (`SoukText.qml`). The long
   description keeps its list of allowed tags (`SoukDescription.qml`).
+- Privacy: the list of changes of an update, on the Updates page and under
+  "What's New" on the page of an application, is filtered like the long
+  description (`SoukMarkup.qml`): an image its publisher names in it was
+  fetched from the network when the line was opened (lot 17).
+- About page in French: "les auteurs de KDE Discover" on the second copyright
+  line, which stayed in English (lot 17).
 - Removing an RPM that another installed package requires (Konsole, which
   `plasma-workspace` requires) asked the password, then failed with
   "Transaction failed:" and no reason: PackageKit 1.3.5 (dnf5) never removes

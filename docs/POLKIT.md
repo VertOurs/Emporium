@@ -350,7 +350,16 @@ Lu le 15 déc. dans le code de polkit 127 tel que Mageia 10 le livre
   (mesuré dans mageia:10 : `/etc/polkit-1/` ne contient que `rules.d`), et
   le fichier de `/usr/share` a la clé en commentaire : la valeur est celle
   du programme, 300 secondes.
-- La valeur est lue au démarrage de polkitd : il faut le redémarrer.
+- La valeur est lue au démarrage de polkitd et à chaque rechargement
+  (`systemctl reload polkit.service`). Mesuré le 22 déc. dans un conteneur
+  mageia:10 avec systemd (`pkcheck --list-temp` après un mot de passe) :
+  - lien créé puis rechargement : « 59 min 59 sec », polkitd n'a pas
+    redémarré, ce qu'il avait autorisé est gardé ;
+  - lien retiré puis rechargement : encore « 59 min 59 sec ». Sans fichier
+    qui contient la clé, polkitd garde la dernière valeur lue ;
+  - lien retiré puis redémarrage : « 4 min 59 sec ».
+  Pour appliquer, un rechargement suffit ; pour revenir en arrière, il faut
+  un redémarrage.
 
 ### Appliquer sur une machine
 
@@ -444,10 +453,11 @@ tools/build-rpm.sh
 sudo dnf install ./build-rpm/RPMS/noarch/emporium-polkit-keep-*.noarch.rpm
 ```
 
-À l'installation, le paquet crée le lien tout de suite, puis fait relire
-le réglage à polkit s'il tourne (`systemctl try-restart polkit`). Comme
-plus haut, cela fait oublier les autorisations en cours : le prochain mot
-de passe sera redemandé une fois.
+À l'installation et à chaque mise à jour, le paquet crée le lien tout de
+suite, puis fait relire le réglage à polkit s'il tourne (`systemctl
+try-reload-or-restart polkit.service`, depuis le lot 17). Les
+autorisations en cours sont gardées, avec leur durée d'origine : l'heure
+vaut à partir du prochain mot de passe.
 
 Vérifier :
 
@@ -472,8 +482,17 @@ Revenir en arrière :
 sudo dnf remove emporium-polkit-keep
 ```
 
-Le paquet retire le lien (seulement si c'est le sien) et fait relire le
-réglage à polkit : la durée revient à 5 minutes.
+Le paquet retire le lien (seulement si c'est le sien) et redémarre polkit
+(`systemctl try-restart polkit.service`) : la durée revient à 5 minutes.
+Un rechargement ne suffirait pas (« Où polkit lit ce réglage ») ; les
+autorisations en cours sont oubliées, le prochain mot de passe sera
+redemandé une fois.
+
+Le réglage se vérifie sans geste dans la VM : le scénario `polkit-keep` de
+`tools/vm-acceptance.sh` pose le même lien, installe KMines (une fenêtre),
+lit `pkcheck --list-temp`, attend plus de 5 minutes, installe KLines
+(aucune fenêtre), puis retire le lien et vérifie que `/etc/polkit-1/` n'a
+pas changé.
 
 Vérifié le 21 déc. dans un conteneur mageia:10 par `tools/check-rpm.sh` :
 après l'installation le lien existe et donne `ExpirationSeconds=3600`,

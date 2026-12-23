@@ -24,14 +24,11 @@ import QtQuick
 VmScenario {
     id: root
 
-    property Item control
-
     function openKMines(then: var): void {
         app.openApplication("appstream://org.kde.kmines");
         root.waitFor(() => {
             const button = root.findItem(root.page, item => item.objectName === "installOrRemoveButton" && item.visible && item.enabled);
-            root.control = button ? button.parent : null;
-            return root.control !== null && root.control.application.state !== undefined;
+            return button !== null && root.installControl()?.application.state !== undefined;
         }, 120, "the page of KMines has its Install or Remove button", then);
     }
 
@@ -40,25 +37,35 @@ VmScenario {
             root.end();
             return;
         }
-        root.check(!root.control.application.isInstalled, "KMines is absent at the start");
-        root.check(/mageia/i.test(root.control.application.displayOrigin), `the page offers the package of Mageia: "${root.control.application.displayOrigin}"`);
-        root.shot("kmines-before", () => {
-            root.say(`pressing "${root.control.action.text}"`);
-            root.control.click();
+        root.check(!root.installControl().application.isInstalled, "KMines is absent at the start");
+        root.check(/mageia/i.test(root.installControl().application.displayOrigin), `the page offers the package of Mageia: "${root.installControl().application.displayOrigin}"`);
+        root.shot("kmines-before", () => root.pressButton(() => {
             root.password("type", word => root.check(word === "typed", `the installation opened a password window and the password was typed: ${word}`));
-            root.waitFor(() => root.control.application.isInstalled && !root.control.isActive, 600, "KMines is installed", installed => {
+            root.waitFor(() => root.installControl()?.application.isInstalled === true && root.installControl()?.isActive === false, 600, "KMines is installed", installed => {
                 root.check(installed, "KMines is installed, by what the backend says");
-                root.shot("kmines-installed", () => root.remove());
+                root.shot("kmines-installed", () => root.pressButton(() => root.remove()));
             });
+        }));
+    }
+
+    // The button looked up after the picture, not before it: a page made again meanwhile has
+    // another one, or none for a moment (lot 17, point 5)
+    function pressButton(then: var): void {
+        root.waitFor(() => root.installControl()?.enabled === true, 120, "the page still shows the button of KMines, after the picture", still => {
+            if (!root.check(still, "the page still shows the button of KMines, after the picture")) {
+                root.end();
+                return;
+            }
+            root.say(`pressing "${root.installControl().action.text}"`);
+            root.installControl().click();
+            then();
         });
     }
 
     function remove(): void {
-        root.say(`pressing "${root.control.action.text}"`);
-        root.control.click();
         // A second window, or none with the option of docs/POLKIT.md: both are right
         root.password("type", word => root.check(word === "typed" || word === "none", `the removal: password window ${word === "typed" ? "opened, the password was typed" : "not asked"}`));
-        root.waitFor(() => !root.control.application.isInstalled && !root.control.isActive, 600, "KMines is removed", removed => {
+        root.waitFor(() => root.installControl()?.application.isInstalled === false && root.installControl()?.isActive === false, 600, "KMines is removed", removed => {
             root.check(removed, "KMines is removed, by what the backend says");
             root.shot("kmines-removed", () => root.end());
         });

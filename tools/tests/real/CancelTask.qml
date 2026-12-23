@@ -46,8 +46,13 @@ Item {
     property string expectedOrigin: ""
 
     readonly property Item page: appRoot?.pageStack.currentItem ?? null
-    // The InstallApplicationButton of the page: a loader, with "listener" and "cancelAction"
+    // The InstallApplicationButton of the page: a loader, with "listener" and "cancelAction".
+    // Looked up again at each tick (lot 17, point 5): an item kept while the page is made again
+    // is destroyed, and the next line reads null (vm/maximized-remove.qml, 22 Dec.)
     property Item control: null
+    function currentControl(): Item {
+        return root.findItem(root.page, item => item.cancelAction !== undefined && item.listener !== undefined && item.application);
+    }
     property int stage: 0
     property double startedAt: 0
     property bool pressed: false
@@ -110,7 +115,7 @@ Item {
     }
 
     function pressAtOnce(): void {
-        if (root.stage !== 1 || root.pressed || !root.cancelAtOnce || !root.control.listener.isActive || !root.control.cancelAction.enabled) {
+        if (root.stage !== 1 || root.pressed || !root.cancelAtOnce || !root.control || !root.control.listener.isActive || !root.control.cancelAction.enabled) {
             return;
         }
         root.pressed = true;
@@ -142,6 +147,12 @@ Item {
                 tick.stop();
                 verdict.end();
                 return;
+            }
+            if (root.stage > 0) {
+                root.control = root.currentControl();
+                if (!root.control) {
+                    return;
+                }
             }
             switch (root.stage) {
             case 0: {
@@ -217,6 +228,12 @@ Item {
         // The state of the package is asked again to PackageKit after the task
         interval: 5000
         onTriggered: {
+            root.control = root.currentControl();
+            if (!root.control) {
+                // The page is being made again; "tick" still runs and gives up after 4 minutes
+                end.start();
+                return;
+            }
             tick.stop();
             const installed = root.control.application.isInstalled;
             root.say(`END: installed: ${installed}, reported as cancelled: ${root.cancelledSeen}`);
