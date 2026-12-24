@@ -69,6 +69,10 @@ Les autres lignes sont en V3, « Reste de l'audit ».
   (CPP-05).
 - L'avertissement sur les dépôts Tainted et Nonfree : un nouvel objet à chaque
   comparaison, et une comparaison en échec le cache (CPP-08).
+- À l'ouverture, le bandeau « dépôts activés pour urpmi, éteints pour
+  Emporium » disparaît en moins de 5 secondes, avant qu'on puisse le lire : il
+  doit rester affiché (24 déc.). Piste lue dans le code, non reproduite :
+  `refreshCache()` appelle `clearDistroUpgrade()`, qui émet un message vide.
 - La touche Entrée n'appuie pas sur le bouton d'une boîte de dialogue qui a le
   focus ; Espace le fait (lot 16).
 - L'état « Recherche des mises à jour… » ne s'affiche jamais pendant un
@@ -111,6 +115,9 @@ Contenu fixé par le propriétaire du 16 au 23 déc. Le projet est rendu visible
   l'indicateur qui tourne.
 - Page Installé : tri par « installé par moi » et par date d'installation
   (16 déc.).
+- Moderniser la page Mises à jour, surtout la présentation des lignes, jugée
+  vieillotte : commencer par deux maquettes, au choix du propriétaire
+  (24 déc.).
 - Flèches du clavier sur Explorer : passer d'une tuile ou d'une carte à sa
   voisine, comme sur la page Installé (22 déc., UI-06).
 - Un « Paramètres avancés » par bloc (Flatpak, RPM…) au lieu d'une seule page,
@@ -137,6 +144,9 @@ Contenu fixé par le propriétaire du 16 au 23 déc. Le projet est rendu visible
 
 - Un notificateur de mises à jour qui connaît Emporium (piste :
   DiscoverNotifier).
+- Avec lui, régler la fréquence des mises à jour dans Emporium : aujourd'hui,
+  « Configurer les mises à jour… » ouvre les Paramètres système de Plasma
+  (24 déc.).
 - Le paquet RPM construit depuis un tag et publié dans une Release GitHub
   (23 déc.). La 1.0.0 reste un tag sans page Release.
 - Un dépôt Copr, pour que dnf mette Emporium à jour tout seul : après la
