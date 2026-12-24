@@ -10,7 +10,7 @@
 // for SoukWindow.qml.
 //
 // The Updates page of Emporium (lot 14). Derived from
-// discover/qml/UpdatesPage.qml of KDE Discover, tag v6.5.6, written by the
+// discover/qml/UpdatesPage.qml of KDE Discover, tag v6.6.7, written by the
 // authors of Discover (652 of its 660 lines are kept). Only the
 // rows of the list change: everything else (the models, the actions, the
 // states, the error sheet, the footer) is kept line for line, so that a
@@ -716,6 +716,7 @@ DiscoverPage {
             PropertyChanges { page.footerProgress: Discover.ResourcesModel.fetchingUpdatesProgress }
             PropertyChanges { page.actions: [ updateAction, refreshAction ] }
             PropertyChanges { page.busy: true }
+            PropertyChanges { statusLabel.progressBar.visible: true }
             PropertyChanges { updatesView.opacity: 0 }
         },
         State {
@@ -735,6 +736,7 @@ DiscoverPage {
         },
         State {
             name: "reboot"
+            PropertyChanges { page.actions: [refreshAction] }
             PropertyChanges { page.footerLabel: i18nc("@info", "Updates will be installed after the system is restarted") }
             PropertyChanges { statusLabel.helpfulAction: promptRestartAction }
             PropertyChanges { statusLabel.explanation: i18nc("@info", "You can keep using the system if you're not ready to restart yet.") }

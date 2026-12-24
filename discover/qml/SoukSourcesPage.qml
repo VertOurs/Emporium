@@ -6,7 +6,7 @@
  */
 
 // Some of its lines come from discover/qml/SourcesPage.qml of KDE Discover,
-// tag v6.5.6: the sheet that asks before a source is changed
+// tag v6.6.7: the sheet that asks before a source is changed
 // (sourceProceedDialog), the messages and the actions of the backends.
 // SourcesPage.qml has no licence header upstream: the licence above is the
 // project licence that org.kde.discover.appdata.xml declares (GPL-2.0+), as

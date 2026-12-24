@@ -6,7 +6,7 @@
  */
 
 // A few of its lines come from discover/qml/SourcesPage.qml of KDE Discover,
-// tag v6.5.6 (the card of a backend and its actions). SourcesPage.qml has no
+// tag v6.6.7 (the card of a backend and its actions). SourcesPage.qml has no
 // licence header upstream: the licence above is the project licence that
 // org.kde.discover.appdata.xml declares (GPL-2.0+), as for SoukWindow.qml.
 

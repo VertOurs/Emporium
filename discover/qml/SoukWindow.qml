@@ -8,7 +8,7 @@
 // DiscoverWindow.qml has no licence header upstream: the licence above is the
 // project licence that org.kde.discover.appdata.xml declares (GPL-2.0+).
 //
-// Emporium main window. Derived from DiscoverWindow.qml (Discover v6.5.6): the
+// Emporium main window. Derived from DiscoverWindow.qml (Discover v6.6.7): the
 // sidebar is replaced by a header with tabs, a search field and a menu.
 // Everything else (dialogs, connections to the C++ side) is kept identical so
 // that upstream changes to DiscoverWindow.qml can be ported with a plain diff.
@@ -122,14 +122,14 @@ Kirigami.ApplicationWindow {
             ? "update-none"
             : (Discover.ResourcesModel.hasSecurityUpdates ? "update-high" : "update-low")
 
-        text: Discover.ResourcesModel.isFetching
-            ? i18n("&Updates (Fetching…)")
-            : (Discover.ResourcesModel.updatesCount > 0
-                ? window.ownOrUpstream(i18ndc("emporium", "@title:tab %1 is the number of available updates", "&Updates (%1)", Discover.ResourcesModel.updatesCount),
-                                       "&Updates (" + Discover.ResourcesModel.updatesCount + ")",
-                                       i18n("&Updates (%1)", Discover.ResourcesModel.updatesCount))
-                // Discover has no label without a number: take its label and drop the number
-                : window.ownOrUpstream(i18ndc("emporium", "@title:tab", "&Updates"), "&Updates", i18n("&Updates (%1)", 0).replace(/\s*[(（][^)）]*[)）]\s*$/, "")))
+        // Discover says "Updates (Fetching…)" here while it looks for updates, and shows the number
+        // in a badge of its sidebar. Neither here: the tabs are as wide as their texts and would
+        // move at each refresh, and the number is in the text of the tab.
+        text: Discover.ResourcesModel.updatesCount > 0
+            ? window.ownOrUpstream(i18ndc("emporium", "@title:tab %1 is the number of available updates", "&Updates (%1)", Discover.ResourcesModel.updatesCount),
+                                   "&Updates (" + Discover.ResourcesModel.updatesCount + ")",
+                                   i18n("&Updates") + " (" + Discover.ResourcesModel.updatesCount + ")")
+            : window.ownOrUpstream(i18ndc("emporium", "@title:tab", "&Updates"), "&Updates", i18n("&Updates"))
 
         component: topUpdateComp
         objectName: "update"
@@ -254,7 +254,7 @@ Kirigami.ApplicationWindow {
             rows: [
                 // Lot 16 (V1-UI-10): the text of the action itself ("Refresh" is a string of
                 // libdiscover; asked from the catalogue of the program, it stayed in English)
-                { keys: refreshAction.shortcut.nativeText, what: window.plainText(refreshAction.text) },
+                { keys: refreshKey.nativeText, what: window.plainText(refreshAction.text) },
                 { keys: preferencesKeys.nativeText, what: window.plainText(preferencesAction.text) },
                 { keys: shortcutsKeys.nativeText, what: window.plainText(shortcutsAction.text) },
                 { keys: aboutKeys.nativeText, what: window.plainText(aboutAction.text) },
@@ -275,6 +275,17 @@ Kirigami.ApplicationWindow {
         },
     ]
 
+    // Outside of the action, as in Discover since 6.6.3: a Shortcut object given as the shortcut
+    // of the action broke its tooltip (KDE bug 516392). Discover also gives the action the text
+    // of the key; not here, so that the key has one owner.
+    Shortcut {
+        id: refreshKey
+        autoRepeat: false
+        // "sequences", not "sequence" as in Discover: Refresh has two keys on Plasma, and Qt says
+        // so in the log at each start when only one is taken
+        sequences: [StandardKey.Refresh]
+        onActivated: refreshAction.trigger()
+    }
     Kirigami.Action {
         id: refreshAction
         readonly property Discover.DiscoverAction action: Discover.ResourcesModel.updateAction
@@ -286,14 +297,7 @@ Kirigami.ApplicationWindow {
         // on the view to refresh, which is the common and expected behavior
         // on that platform - but is not possible on desktop
         visible: !Kirigami.Settings.isMobile
-        tooltip: shortcut.nativeText
-
-        // Need to define an explicit Shortcut object so we can get its text
-        // using shortcut.nativeText
-        shortcut: Shortcut {
-            sequences: [ StandardKey.Refresh ]
-            onActivated: refreshAction.trigger()
-        }
+        tooltip: refreshKey.nativeText
     }
 
     Connections {

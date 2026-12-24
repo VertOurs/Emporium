@@ -95,7 +95,7 @@ msgid "Author and maintainer"
 msgstr "Auteur et mainteneur"
 
 #: discover/main.cpp
-msgctxt "@info:credit %1 is a version number such as 6.5.6"
+msgctxt "@info:credit %1 is a version number"
 msgid "Based on KDE Discover %1"
 msgstr "Basé sur KDE Discover %1"
 

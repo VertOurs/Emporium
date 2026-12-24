@@ -6,7 +6,7 @@
  */
 
 // The progress view and the tab bar come from DiscoverDrawer.qml (Discover
-// v6.5.6), hence its licence.
+// v6.6.7), hence its licence.
 
 import QtQuick
 import QtQuick.Controls as QQC2

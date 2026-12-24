@@ -11,7 +11,7 @@
 # says which report it hides, where it was seen and why it is not fixed.
 
 # libdiscover/backends/FlatpakBackend/FlatpakJobTransaction.cpp:47 (KDE's
-# file, unchanged since v6.5.6): "member call on address … which does not
+# file, these lines are the same in v6.6.7): "member call on address … which does not
 # point to an object of type 'QThreadPool'", in
 # FlatpakTransactionsMerger::~FlatpakTransactionsMerger(), from exit(). Seen
 # on 2026-12-15 at the end of every run that started a Flatpak task

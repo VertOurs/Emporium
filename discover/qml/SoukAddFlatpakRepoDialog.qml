@@ -6,7 +6,7 @@
  */
 
 // A few of its lines come from discover/qml/AddSourceDialog.qml of KDE
-// Discover, tag v6.5.6, whose licence and copyright line are the ones above.
+// Discover, tag v6.6.7, whose licence and copyright line are the ones above.
 
 pragma ComponentBehavior: Bound
 

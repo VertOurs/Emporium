@@ -75,7 +75,7 @@ FormCard.FormCardPage {
                         wrapMode: Text.WordWrap
                     }
 
-                    // "Based on KDE Discover 6.5.6" (KAboutData::otherText, set in main.cpp): here,
+                    // "Based on KDE Discover" and its version (KAboutData::otherText, set in main.cpp): here,
                     // at the top of the page, and not only in the credits at its bottom, where the
                     // owner did not see it (2026-12-12)
                     QQC2.Label {

@@ -1041,7 +1041,7 @@ Item {
                 () => {
                     compare(typeName(page), "SoukApplicationPage", "page of the application");
                     const changelog = findItem(page, item => item.objectName === "applicationChangelog");
-                    // Not whether it is seen: the section stays hidden, as in Discover 6.5.6
+                    // Not whether it is seen: the section stays hidden, as in Discover
                     // (STATE.md, "Found, not fixed (lot 17)"), but its label holds the text
                     verify(changelog !== null, "it has the label of \"What's New\"");
                     verify(changelog.text.includes("What the publisher says of this version.") && !/<img/i.test(changelog.text), "with its text, without the image: " + changelog.text.slice(0, 400));
