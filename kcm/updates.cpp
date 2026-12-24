@@ -7,6 +7,7 @@
 #include "updates.h"
 
 #include <QFile>
+#include <qqml.h>
 
 #include <KAboutData>
 #include <KConfigGroup>
@@ -40,7 +41,8 @@ DiscoverSettings *Updates::discoverSettings() const
 
 bool Updates::mandatoryRebootAfterUpdate() const
 {
-#if defined WITH_SYSUPDATE_BACKEND
+#if defined(WITH_SYSUPDATE_BACKEND) || defined(WITH_STEAMOS_BACKEND)
+    return true;
     return true;
 #elif defined WITH_OSTREE_BACKEND
     return QFile::exists(QStringLiteral("/run/ostree-booted"));

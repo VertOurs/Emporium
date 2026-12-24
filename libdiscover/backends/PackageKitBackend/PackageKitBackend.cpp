@@ -523,6 +523,27 @@ PKResolveTransaction *PackageKitBackend::resolvePackages(const QStringList &pack
     return m_resolveTransaction;
 }
 
+void PackageKitBackend::setRefresher(PackageKit::Transaction *refresh)
+{
+    if (m_refresher) {
+        qCDebug(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "Refreshing where there already was a refresh";
+    }
+    if (m_refresher == refresh) {
+        qCDebug(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "Setting the same refresher twice, aborting. Should never happen!";
+        return;
+    }
+
+    m_refresher = refresh;
+    m_updater->setProgressing(true);
+    connect(refresh, &PackageKit::Transaction::percentageChanged, this, &PackageKitBackend::fetchingUpdatesProgressChanged);
+    connect(refresh, &PackageKit::Transaction::finished, this, [this] {
+        m_refresher = nullptr;
+        m_updater->setProgressing(false);
+        Q_EMIT fetchingUpdatesProgressChanged();
+    });
+    Q_EMIT fetchingUpdatesProgressChanged();
+}
+
 void PackageKitBackend::fetchUpdates()
 {
     if (m_updater->isProgressing()) {
@@ -531,16 +552,14 @@ void PackageKitBackend::fetchUpdates()
     if (PackageKitBusy::later(this, "getUpdates", [this] { fetchUpdates(); })) return; // Emporium: see PackageKitBusy.h
 
     PackageKit::Transaction *tUpdates = PackageKit::Daemon::getUpdates();
+    setRefresher(tUpdates); // Emporium (lot 19): here and not at the end, so that m_refresher is free again when getUpdatesFinished() starts the refresh of the start (RefreshOutcome::listed())
+    RefreshOutcome::listStarted(); // Emporium (lot 19): a refresh asked for meanwhile waits for the end of the list, see RefreshOutcome.h
     connect(tUpdates, &PackageKit::Transaction::finished, this, &PackageKitBackend::getUpdatesFinished);
     connect(tUpdates, &PackageKit::Transaction::package, this, &PackageKitBackend::addPackageToUpdate);
     // Emporium (lot 16): the window "Update Issue" only for a check the user asked for, see RefreshOutcome.h
     connect(tUpdates, &PackageKit::Transaction::errorCode, this, [this](PackageKit::Transaction::Error error, const QString &message) { if (RefreshOutcome::shows(this, false, message)) transactionError(error, message); });
     m_updatesPackageId.clear();
     m_hasSecurityUpdates = false;
-
-    m_updater->setProgressing(true);
-
-    Q_EMIT fetchingUpdatesProgressChanged();
 }
 
 void PackageKitBackend::addPackageArch(PackageKit::Transaction::Info info, const QString &packageId, const QString &summary)
@@ -690,38 +709,34 @@ void PackageKitBackend::refreshCache(bool force)
         return;
     }
 
+    if (RefreshOutcome::waitsForList([this, force] { refreshCache(force); })) return; // Emporium (lot 19): m_refresher is also the list of the updates, see RefreshOutcome.h
     if (!m_refresher) {
         if (PackageKitBusy::later(this, "refresh", [this, force] { refreshCache(force); })) return; // Emporium: see PackageKitBusy.h
         acquireFetching(true);
-        Q_EMIT m_updater->fetchingChanged();
         m_updater->clearDistroUpgrade();
         qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "Refreshing the package lists, forced:" << force;
         if (force) {
             refreshState().writeEntry("LastForcedRefresh", QDateTime::currentDateTimeUtc());
             refreshState().sync();
         }
-        m_refresher = PackageKit::Daemon::refreshCache(force);
-        PackageKitBusy::refreshing(m_refresher); // Emporium: the other calls wait for its end, see PackageKitBusy.h
+        auto refresh = PackageKit::Daemon::refreshCache(force);
+        PackageKitBusy::refreshing(refresh); // Emporium: the other calls wait for its end, see PackageKitBusy.h
         RefreshOutcome::refreshStarted(); // Emporium (lot 16), see RefreshOutcome.h
         // Limit the cache-age so that we actually download new caches if necessary
-        m_refresher->setHints(globalHints() << QStringLiteral("cache-age=300" /* 5 minutes */));
+        refresh->setHints(globalHints() << QStringLiteral("cache-age=300" /* 5 minutes */));
+        setRefresher(refresh);
 
         // Emporium (lot 16): the window "Update Issue" only for a check the user asked for, see RefreshOutcome.h
-        connect(m_refresher.data(), &PackageKit::Transaction::errorCode, this, [this](PackageKit::Transaction::Error error, const QString &message) { if (RefreshOutcome::shows(this, true, message)) transactionError(error, message); });
-        connect(m_refresher.data(), &PackageKit::Transaction::percentageChanged, this, &PackageKitBackend::fetchingUpdatesProgressChanged);
-        connect(m_refresher.data(), &PackageKit::Transaction::finished, this, [this]() {
-            m_refresher = nullptr;
+        connect(refresh, &PackageKit::Transaction::errorCode, this, [this](PackageKit::Transaction::Error error, const QString &message) { if (RefreshOutcome::shows(this, true, message)) transactionError(error, message); });
+        connect(refresh, &PackageKit::Transaction::finished, this, [this]() {
             reloadCatalogIfChanged();
             if (RefreshOutcome::refreshEnded(this)) // Emporium (lot 16): after a refresh that failed, the list that was known stays, see RefreshOutcome.h
                 fetchUpdates();
             acquireFetching(false);
-            Q_EMIT m_updater->fetchingChanged();
         });
     } else {
         qWarning() << "PackageKitBackend: Already resetting";
     }
-
-    Q_EMIT fetchingUpdatesProgressChanged();
 }
 
 AppStream::ComponentBox PackageKitBackend::componentsById(const QString &id) const
@@ -1121,8 +1136,6 @@ void PackageKitBackend::getUpdatesFinished(PackageKit::Transaction::Exit, uint)
         }));
     }
 
-    m_updater->setProgressing(false);
-
     includePackagesToAdd();
     if (!m_isFetching) {
         Q_EMIT updatesCountChanged();
@@ -1173,20 +1186,19 @@ void PackageKitBackend::foundNewMajorVersion(const AppStream::Release &release)
         }
 
         m_updatesPackageId.clear();
-        m_updater->setProgressing(true);
-        m_refresher = PackageKit::Daemon::upgradeSystem(upgradeVersion,
-                                                        PackageKit::Transaction::UpgradeKind::UpgradeKindComplete,
-                                                        PackageKit::Transaction::TransactionFlagSimulate);
-        m_refresher->setHints(globalHints() << QStringLiteral("cache-age=86400" /* 24*60*60 */));
-        connect(m_refresher, &PackageKit::Transaction::package, this, &PackageKitBackend::addPackageToUpdate);
-        connect(m_refresher, &PackageKit::Transaction::percentageChanged, this, &PackageKitBackend::fetchingUpdatesProgressChanged);
-        connect(m_refresher, &PackageKit::Transaction::errorCode, this, &PackageKitBackend::transactionError);
-        connect(m_refresher, &PackageKit::Transaction::finished, this, [this, release](PackageKit::Transaction::Exit e, uint x) {
+        auto upgrade = PackageKit::Daemon::upgradeSystem(upgradeVersion,
+                                                         PackageKit::Transaction::UpgradeKind::UpgradeKindComplete,
+                                                         PackageKit::Transaction::TransactionFlagSimulate);
+        upgrade->setHints(globalHints() << QStringLiteral("cache-age=86400" /* 24*60*60 */));
+        setRefresher(upgrade);
+        connect(upgrade, &PackageKit::Transaction::package, this, &PackageKitBackend::addPackageToUpdate);
+        connect(upgrade, &PackageKit::Transaction::errorCode, this, &PackageKitBackend::transactionError);
+        connect(upgrade, &PackageKit::Transaction::finished, this, [this, release](PackageKit::Transaction::Exit e, uint x) {
             m_updater->setDistroUpgrade(release);
             getUpdatesFinished(e, x);
         });
         Q_EMIT inlineMessageChanged({});
-        ResourcesModel::global()->switchToUpdates();
+        Q_EMIT ResourcesModel::global()->switchToUpdates();
     });
 
     info = i18nc("@info:status %1 is a new major version of the user's distro", "%1 is now available.", newDistroVersionText);
@@ -1199,7 +1211,7 @@ void PackageKitBackend::foundNewMajorVersion(const AppStream::Release &release)
         return;
     }
 
-    // No updates pending or avaiable. We are good to offer the upgrade to the
+    // No updates pending or available. We are good to offer the upgrade to the
     // next major version!
     Q_EMIT inlineMessageChanged(majorUpgradeAvailableMessage);
 }

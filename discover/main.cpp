@@ -13,22 +13,21 @@
 #include <DiscoverBackendsFactory.h>
 #include <EmporiumPrefix.h>
 #include <KAboutData>
-#include <KCrash>
+#include <KConfig>
 #include <KDBusService>
 #include <KLocalizedString>
 #include <KWindowSystem>
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QDir>
-#include <QQuickStyle>
 #include <QStandardPaths>
-#include <QSurfaceFormat>
 #include <QTextStream>
 #include <QWindow>
 #if WITH_QTWEBVIEW
-#include <QtWebView>
+#include <qtwebviewfunctions.h>
 #endif
 
+#include <KirigamiApp>
 #include <QProcessEnvironment>
 
 std::unique_ptr<QCommandLineParser> createParser()
@@ -114,21 +113,13 @@ int main(int argc, char **argv)
     QtWebView::initialize();
 #endif
 
-    auto format = QSurfaceFormat::defaultFormat();
-    format.setOption(QSurfaceFormat::ResetNotification);
-    QSurfaceFormat::setDefaultFormat(format);
-
-    // Default to org.kde.desktop style unless the user forces another style
-    if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
-        QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
-    }
-    QApplication app(argc, argv);
+    KirigamiApp::App app(argc, argv);
     // Emporium (lot 15): its plugins and catalogues, in the prefix it is installed in
     EmporiumPrefix::useOwnDirectories();
+    KirigamiApp kapp;
+
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral("io.github.vertours.Emporium")));
-    app.setAttribute(Qt::AA_DontCreateNativeWidgetSiblings);
     app.setQuitLockEnabled(false);
-    KCrash::initialize();
     KLocalizedString::setApplicationDomain("plasma-discover");
     // Emporium (2026): an identity of its own. The component name gives emporiumrc, ~/.cache/emporium
     // and so on; with the organisation domain it gives the unique D-Bus name
@@ -176,6 +167,12 @@ int main(int argc, char **argv)
     about.setTranslator(i18nc("NAME OF TRANSLATORS", "Your names"), i18nc("EMAIL OF TRANSLATORS", "Your emails"));
 
     KAboutData::setApplicationData(about);
+
+    {
+        // clean up old window geometry data
+        KConfig config;
+        config.deleteGroup(QStringLiteral("Window"));
+    }
 
     DiscoverObject *discoverObject = nullptr;
     {

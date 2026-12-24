@@ -40,6 +40,7 @@ QHash<int, QByteArray> TransactionModel::roleNames() const
     roles[StatusTextRole] = "statusText";
     roles[ResourceRole] = "resource";
     roles[TransactionRole] = "transaction";
+    roles[VisibleRole] = "visible";
     return roles;
 }
 
@@ -100,6 +101,8 @@ QVariant TransactionModel::data(const QModelIndex &index, int role) const
         return QVariant::fromValue<QObject *>(transaction);
     case ResourceRole:
         return QVariant::fromValue<QObject *>(transaction->resource());
+    case VisibleRole:
+        return transaction->isVisible();
     }
 
     return QVariant();
@@ -216,6 +219,15 @@ int TransactionModel::progress() const
 QString TransactionModel::mainTransactionText() const
 {
     return m_transactions.isEmpty() ? QString() : m_transactions.constFirst()->name();
+}
+
+int TransactionModel::visibleTransactionCount() const
+{
+    const auto iterator = std::count_if(m_transactions.constBegin(), m_transactions.constEnd(), [](const Transaction *transaction) {
+        return transaction->isVisible();
+    });
+
+    return iterator;
 }
 
 #include "moc_TransactionModel.cpp"

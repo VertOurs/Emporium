@@ -48,7 +48,7 @@ RpmOstreeBackend::RpmOstreeBackend(QObject *parent)
     // Setup watcher for rpm-ostree DBus service
     m_watcher->setConnection(QDBusConnection::systemBus());
     m_watcher->addWatchedService(DBusServiceName);
-    connect(m_watcher, &QDBusServiceWatcher::serviceOwnerChanged, [this](const QString &serviceName, const QString &oldOwner, const QString &newOwner) {
+    connect(m_watcher, &QDBusServiceWatcher::serviceOwnerChanged, this, [this](const QString &serviceName, const QString &oldOwner, const QString &newOwner) {
         qCDebug(RPMOSTREE_LOG) << "Acting on DBus service owner change";
         if (serviceName != DBusServiceName) {
             // This should never happen
@@ -69,7 +69,7 @@ RpmOstreeBackend::RpmOstreeBackend(QObject *parent)
     m_dbusActivationTimer = new QTimer(this);
     m_dbusActivationTimer->setSingleShot(true);
     m_dbusActivationTimer->setInterval(1000);
-    connect(m_dbusActivationTimer, &QTimer::timeout, [this]() {
+    connect(m_dbusActivationTimer, &QTimer::timeout, this, [this]() {
         QDBusConnection::systemBus().interface()->startService(DBusServiceName);
         qCDebug(RPMOSTREE_LOG) << "DBus activating rpm-ostree service";
     });
@@ -82,7 +82,7 @@ RpmOstreeBackend::RpmOstreeBackend(QObject *parent)
     }
     const auto registeredServices = reply.value();
     if (registeredServices.contains(DBusServiceName)) {
-        // rpm-ostree daemon is running, let's intialize the backend
+        // rpm-ostree daemon is running, let's initialize the backend
         initializeBackend();
     } else {
         // Activate the rpm-ostreed daemon via DBus service activation
@@ -114,7 +114,7 @@ void RpmOstreeBackend::initializeBackend()
         options[QLatin1String("id")] = QVariant{QStringLiteral("discover")};
         auto reply = m_interface->RegisterClient(options);
         QDBusPendingCallWatcher *callWatcher = new QDBusPendingCallWatcher(reply, this);
-        connect(callWatcher, &QDBusPendingCallWatcher::finished, [this, callWatcher]() {
+        connect(callWatcher, &QDBusPendingCallWatcher::finished, this, [this, callWatcher]() {
             QDBusPendingReply<> reply = *callWatcher;
             callWatcher->deleteLater();
             // Wait and retry if we encounter an error
@@ -153,7 +153,7 @@ void RpmOstreeBackend::initializeBackendFirstStart()
 
 void RpmOstreeBackend::refreshDeployments()
 {
-    // Get the path for the curently booted OS DBus interface.
+    // Get the path for the currently booted OS DBus interface.
     m_bootedObjectPath = m_interface->booted().path();
 
     // Reset the list of deployments
@@ -226,7 +226,7 @@ bool RpmOstreeBackend::hasExternalTransaction()
         return true;
     }
 
-    // Is there actualy a transaction in progress we don't know about yet?
+    // Is there actually a transaction in progress we don't know about yet?
     const QString transaction = m_interface->activeTransactionPath();
     if (!transaction.isEmpty()) {
         qCInfo(RPMOSTREE_LOG) << "Found a transaction in progress";
@@ -259,7 +259,7 @@ void RpmOstreeBackend::checkForUpdates()
         return;
     }
 
-    // Do not start a transaction if there is already one in-progress (likely externaly started)
+    // Do not start a transaction if there is already one in-progress (likely externally started)
     if (hasExternalTransaction()) {
         qCInfo(RPMOSTREE_LOG) << "Not checking for updates while a transaction is in progress";
         return;
@@ -268,7 +268,7 @@ void RpmOstreeBackend::checkForUpdates()
     // We're fetching updates
 
     setupTransaction(RpmOstreeTransaction::CheckForUpdate);
-    connect(m_transaction, &RpmOstreeTransaction::newVersionFound, [this](QString newVersion) {
+    connect(m_transaction, &RpmOstreeTransaction::newVersionFound, this, [this](QString newVersion) {
         // Mark that there is a newer version for the current deployment
         m_currentlyBootedDeployment->setNewVersion(newVersion);
 
@@ -392,7 +392,7 @@ void RpmOstreeBackend::foundNewMajorVersion(const AppStream::Release &release)
         }
     }
 
-    // Hidden environement variable to help debugging rebases, skipping the checks below
+    // Hidden environment variable to help debugging rebases, skipping the checks below
     if (qEnvironmentVariableIntValue("DISCOVER_RPM_OSTREE_DEVEL") != 0) {
         Q_EMIT inlineMessageChanged(m_rebaseAvailableMessage);
         return;
@@ -423,7 +423,7 @@ void RpmOstreeBackend::foundNewMajorVersion(const AppStream::Release &release)
         return;
     }
 
-    // No updates pending or avaiable. We are good to offer the rebase to the
+    // No updates pending or available. We are good to offer the rebase to the
     // next major version!
     Q_EMIT inlineMessageChanged(m_rebaseAvailableMessage);
 }
@@ -518,7 +518,7 @@ void RpmOstreeBackend::rebaseToNewVersion()
     }
 
     if (m_currentlyBootedDeployment->state() == AbstractResource::Upgradeable) {
-        // Hidden environement variable to help debugging this path
+        // Hidden environment variable to help debugging this path
         if (qEnvironmentVariableIntValue("DISCOVER_RPM_OSTREE_DEVEL") != 0) {
             qCInfo(RPMOSTREE_LOG) << "You have pending updates for current version. Proceeding anyway.";
             passiveMessage(i18n("You have pending updates for the current version. Proceeding anyway."));

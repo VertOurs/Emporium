@@ -25,7 +25,7 @@ Kirigami.ApplicationWindow {
     title: leftPage?.title ?? ""
 
     width: Kirigami.Units.gridUnit * 52
-    height: Math.max(Kirigami.Units.gridUnit * 39, window.globalDrawer.contentHeight)
+    height: Kirigami.Units.gridUnit * 39
 
     visible: true
 
@@ -92,7 +92,9 @@ Kirigami.ApplicationWindow {
             ? "update-none"
             : (Discover.ResourcesModel.hasSecurityUpdates ? "update-high" : "update-low")
 
-        text: Discover.ResourcesModel.isFetching ? i18n("&Updates (Fetching…)") : i18n("&Updates (%1)", Discover.ResourcesModel.updatesCount)
+        text: Discover.ResourcesModel.fetchingUpdatesProgress !== 100
+            ? i18n("&Updates (Fetching…)")
+            : i18n("&Updates")
 
         component: topUpdateComp
         objectName: "update"
@@ -114,6 +116,12 @@ Kirigami.ApplicationWindow {
         shortcut: StandardKey.Preferences
     }
 
+    Shortcut {
+        id: refreshKey
+        autoRepeat: false
+        sequence: StandardKey.Refresh
+        onActivated: refreshAction.trigger()
+    }
     Kirigami.Action {
         id: refreshAction
         readonly property Discover.DiscoverAction action: Discover.ResourcesModel.updateAction
@@ -125,14 +133,8 @@ Kirigami.ApplicationWindow {
         // on the view to refresh, which is the common and expected behavior
         // on that platform - but is not possible on desktop
         visible: !Kirigami.Settings.isMobile
-        tooltip: shortcut.nativeText
-
-        // Need to define an explicit Shortcut object so we can get its text
-        // using shortcut.nativeText
-        shortcut: Shortcut {
-            sequences: [ StandardKey.Refresh ]
-            onActivated: refreshAction.trigger()
-        }
+        tooltip: action.toolTip
+        shortcut: refreshKey.nativeText
     }
 
     Connections {

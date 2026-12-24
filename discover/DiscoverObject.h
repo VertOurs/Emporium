@@ -46,8 +46,9 @@ public:
     static bool isRoot();
     QQuickWindow *mainWindow() const;
     void showError(const QString &msg);
-    Q_INVOKABLE void copyTextToClipboard(const QString text);
-    Q_INVOKABLE QUrl searchUrl(const QString searchText);
+    Q_INVOKABLE void copyTextToClipboard(const QString &text);
+    Q_INVOKABLE QUrl searchUrl(const QString &searchText);
+    Q_INVOKABLE QString mimeTypeComment(const QString &mimeTypeName);
     Q_INVOKABLE QString installedDesktopComment(const QStringList &desktopIds) const; // Emporium (lot 14), see InstalledDesktopComment.h
     Q_INVOKABLE QStringList backendNames() const; // Emporium (lot 16): the backends that are loaded, see SoukSourcesPage.qml (repositoriesLoading)
     bool updatesCheckFailed() const; // Emporium (lot 16): the last check for updates could not be made, see UpdatesCheckWatch.h
@@ -94,8 +95,7 @@ private:
     void showLoadingPage();
     void initMainWindow(QQuickWindow *mainWindow);
     void reconsiderQuit();
-    void setAboutToReboot();
-    void setAboutToPowerOff();
+    void showKeepingMaximized(); // Emporium, see restore()
     QQmlApplicationEngine *engine() const
     {
         return m_engine.get();

@@ -5,8 +5,9 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.discover as Discover
 import org.kde.kirigami as Kirigami
+import org.kde.kitemmodels as KItemModels
 
-QQC2.ItemDelegate {
+QQC2.ToolButton {
     id: listItem
 
     // Emporium (lot 14): what the line shows. Properties, so that the keyboard paths and the
@@ -17,6 +18,7 @@ QQC2.ItemDelegate {
     // waits, and the dnf5 backend gives none for a small update
     readonly property bool progressKnown: tasks > 0 && progress > 0
 
+    padding: Kirigami.Units.largeSpacing
     contentItem: ColumnLayout {
         spacing: 0
 
@@ -44,7 +46,6 @@ QQC2.ItemDelegate {
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
                 elide: Text.ElideRight
-                color: listItem.pressed || listItem.down ? Kirigami.Theme.highlightedTextColor: Kirigami.Theme.textColor
             }
         }
 
@@ -97,7 +98,14 @@ QQC2.ItemDelegate {
                     id: listenerComp
                     Discover.TransactionListener {}
                 }
-                model: Discover.TransactionModel
+                model: KItemModels.KSortFilterProxyModel {
+                    sourceModel: Discover.TransactionModel
+                    filterRoleName: "visible"
+                    filterRowCallback: (sourceRow, sourceParent) => {
+                        const index = sourceModel.index(sourceRow, 0, sourceParent);
+                        return sourceModel.data(index, Discover.TransactionModel.VisibleRole) === true;
+                    }
+                }
 
                 Connections {
                     target: Discover.TransactionModel

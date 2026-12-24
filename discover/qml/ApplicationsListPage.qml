@@ -76,10 +76,6 @@ DiscoverPage {
         }
     }
 
-    // To let the content item touch the top and bottom
-    topPadding: 0
-    bottomPadding: 0
-
     signal clearSearch()
 
     Kirigami.Theme.colorSet: Kirigami.Theme.Window
@@ -133,7 +129,7 @@ DiscoverPage {
             }
             Kirigami.Action {
                 QQC2.ActionGroup.group: sortGroup
-                text: i18n("Rating")
+                text: i18n("Popularity")
                 icon.name: "rating"
                 onTriggered: {
                     DiscoverApp.DiscoverSettings[page.sortProperty] = Discover.ResourcesProxyModel.SortableRatingRole
@@ -167,7 +163,7 @@ DiscoverPage {
         }
     ]
 
-    flickable: Kirigami.CardsListView {
+    Kirigami.CardsListView {
         id: appsView
         footerPositioning: ListView.InlineFooter
         activeFocusOnTab: true

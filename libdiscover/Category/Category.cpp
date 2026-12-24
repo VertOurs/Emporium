@@ -81,7 +81,7 @@ Category::Category(const QString &name,
     , m_subCategories(subCategories)
     , m_plugins(pluginName)
     , m_type(type)
-    , m_priority(type == Type::Addon || type == Type::Driver ? 5 : 0)
+    , m_priority(type == Type::Addon || type == Type::Driver || type == Type::Font ? 5 : 0)
 {
     setObjectName(m_name);
 
@@ -124,6 +124,10 @@ void Category::parseData(const QString &path, QXmlStreamReader *xml, Localizatio
             m_visible = !m_hide && qEnvironmentVariable("XDG_CURRENT_DESKTOP") == xml->readElementText();
         } else if (xml->name() == QLatin1String("Drivers")) {
             m_type = Type::Driver;
+            m_priority = 5;
+            xml->readNext();
+        } else if (xml->name() == QLatin1String("Fonts")) {
+            m_type = Type::Font;
             m_priority = 5;
             xml->readNext();
         } else if (xml->name() == QLatin1String("Icon")) {
@@ -266,7 +270,7 @@ bool Category::categoryLessThan(const std::shared_ptr<Category> &c1, const std::
 static bool isSorted(const QList<std::shared_ptr<Category>> &vector)
 {
     std::shared_ptr<Category> last = nullptr;
-    for (auto a : vector) {
+    for (const auto &a : vector) {
         if (last && !Category::categoryLessThan(last, a))
             return false;
         last = a;
@@ -282,7 +286,7 @@ void Category::sortCategories(QList<std::shared_ptr<Category>> &cats)
     }
 #endif
     std::sort(cats.begin(), cats.end(), &categoryLessThan);
-    for (auto cat : cats) {
+    for (const auto &cat : cats) {
         sortCategories(cat->m_subCategories);
     }
     Q_ASSERT(isSorted(cats));
