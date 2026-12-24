@@ -16,6 +16,8 @@ proves it, or says "not verified".
 - **`Main` prepares 1.0.1**: branch `claude/version-1.0.1`, from `ff15a5e`,
   "chore(release): prepare Emporium 1.0.1". Proofs: "Version 1.0.1 in
   preparation" below.
+- **Roadmap lightened** (23 Dec., pull request 27, branch
+  `claude/roadmap-lighter`): "Roadmap lightened" below.
 - **Next, for the owner**: read that pull request and merge it (squash).
 - **Next, for a session**: V1.x of `ROADMAP.md`, first the move to Discover
   6.6 ("Moving to a newer Discover" below), from `Main`, on a new branch.
@@ -59,6 +61,33 @@ them until 23 Dec.: `git show fa3c883:docs/internal/STATE.md`):
 | 13 | 15 | "Lot 13 (defects of the acceptance test of 15 Dec.)" |
 | Quality | 13 (with 8 inside) | "Quality lot (15 Dec.)" |
 | 7 to 12 | 2, 10, 11 | "Session of 14 Dec.…", "Night of 11 Dec. (lot 11)" and the sections after them |
+
+## Roadmap lightened (23 Dec.)
+
+Documents only: `ROADMAP.md` follows the new split the owner validated on 23
+Dec. 2026 (V1.x the essential, V2 "ready to be shown", V3 "richer", after the
+announcement). No idea is added or removed, apart from the four points the
+owner gave the same day (MLO switch, opening files by double click, Copr in V2,
+real PCs then testers). The lines the sort hesitated on, and a table "old part,
+new part", are in the description of pull request 27.
+
+- Guards (22:55 UTC, after `git fetch origin --tags`): `git show
+  origin/Main:EmporiumVersion.cmake` says 1.0.1 (`b428cfd`, pull request 26);
+  `emporium-v1.0.0` is on `ff15a5e`; `gh api
+  "repos/VertOurs/Emporium/pulls?state=open&base=Main&per_page=100"`: empty.
+- Audit identifiers: `grep -o -E '\b(CPP|UI|TST|RPM|LIC|DOC|MNT)-[0-9]+'
+  ROADMAP.md | sort -u` gives the same 62 lines at `b428cfd` and after the
+  change (`cmp`); each one is there once (`sort | uniq -d`: empty).
+- Read in the code of `b428cfd`: `PackageKitSourcesBackend::supportsAdding()`
+  and `addSource()` return false; the backends of Flatpak, of tests (dummy) and
+  of Alpine say true, those of fwupd and Snap false. `daemon.h` of
+  PackageKit-Qt (branch `main` on GitHub, 23 Dec.) has `repoEnable`,
+  `repoRemove` and `repoSetData`, and nothing that adds a repository. In a
+  `mageia:10` container, `stat`: `/etc/yum.repos.d` and `/etc/dnf/dnf.conf` are
+  root's, not writable by others. So a switch that adds a repository needs a
+  step through polkit; which one is not decided.
+- Not verified: the addresses of the repositories of MLO for Mageia 10 (to be
+  asked to MLO), the build of Emporium on Copr.
 
 ## Version 1.0.1 in preparation
 
