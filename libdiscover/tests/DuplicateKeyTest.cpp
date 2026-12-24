@@ -252,6 +252,23 @@ private Q_SLOTS:
     // Lot 14, point 3: the answer of the preferred source is only taken when it is the same
     // application. The identifiers are those of the catalogs of Mageia 10 and of Flathub
     // (mageia:10 container, 2026-12-16).
+    // Lot 19: the page a link opens does not depend on which source answered first
+    void testPreferredSourceFirstWhateverTheOrder()
+    {
+        const auto fromFlathub = [](const QString &answer) {
+            return answer.startsWith("flathub"_L1);
+        };
+        const QStringList wanted{u"flathub user"_s, u"flathub system"_s, u"mageia"_s, u"firmware"_s};
+        // Flatpak answers first (Discover 6.5), last, or between two others (Discover 6.6)
+        QCOMPARE(PreferredDuplicate::firstWhere(QStringList{u"flathub user"_s, u"flathub system"_s, u"mageia"_s, u"firmware"_s}, fromFlathub), wanted);
+        QCOMPARE(PreferredDuplicate::firstWhere(QStringList{u"mageia"_s, u"firmware"_s, u"flathub user"_s, u"flathub system"_s}, fromFlathub), wanted);
+        QCOMPARE(PreferredDuplicate::firstWhere(QStringList{u"mageia"_s, u"flathub user"_s, u"firmware"_s, u"flathub system"_s}, fromFlathub), wanted);
+        // The preferred source has no answer, or there is none at all: nothing moves
+        QCOMPARE(PreferredDuplicate::firstWhere(QStringList{u"mageia"_s, u"firmware"_s}, fromFlathub), (QStringList{u"mageia"_s, u"firmware"_s}));
+        QVERIFY(PreferredDuplicate::firstWhere(QStringList(), fromFlathub).isEmpty());
+        QVERIFY(PreferredDuplicate::preferredFirst({}, nullptr).isEmpty());
+    }
+
     void testSameApplicationWithRealIdentifiers()
     {
         QFile file(QStringLiteral(SAME_APPLICATIONS_FILE));

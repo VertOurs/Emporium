@@ -56,6 +56,7 @@
 #include <Category/Category.h>
 #include <Category/CategoryModel.h>
 #include <resources/AbstractResource.h>
+#include <resources/PreferredDuplicate.h> // Emporium (lot 19)
 #include <resources/ResourcesModel.h>
 #include <resources/ResourcesProxyModel.h>
 
@@ -380,7 +381,9 @@ void DiscoverObject::openApplication(const QUrl &url)
             AbstractResourcesBackend::Filters f;
             f.resourceUrl = url;
             auto stream = new StoredResultsStream({ResourcesModel::global()->search(f)});
-            connect(stream, &StoredResultsStream::finishedResources, this, [this, url](const QVector<StreamResult> &res) {
+            connect(stream, &StoredResultsStream::finishedResources, this, [this, url](const QVector<StreamResult> &answers) {
+                // Emporium (lot 19): the preferred source first, whoever answered first
+                const auto res = PreferredDuplicate::preferredFirst(answers, ResourcesModel::global()->currentApplicationBackend());
                 if (res.count() >= 1) {
                     QPointer<QTimer> timeout = new QTimer(this);
                     timeout->setSingleShot(true);
