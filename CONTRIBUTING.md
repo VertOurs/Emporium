@@ -141,14 +141,14 @@ versions it pins:
 python3 -m venv .venv
 .venv/bin/pip install -r .github/requirements-ci.txt
 .venv/bin/shellcheck tools/*.sh
-git diff -z --name-only --no-renames --diff-filter=A v6.5.6 HEAD \
+git diff -z --name-only --no-renames --diff-filter=A "$(tools/upstream-base.sh --fetch)" HEAD \
   | xargs -0 .venv/bin/reuse lint-file
 ```
 
-The REUSE check covers the files Emporium adds since the upstream tag
-(`v6.5.6`, the default of `EMPORIUM_UPSTREAM_BASE` in `tools/check.sh`):
-many files inherited from KDE Discover carry no licence line, so
-`reuse lint` on the whole tree fails.
+The REUSE check covers the files Emporium adds since the upstream tag, the
+one of KDE Discover that `tools/upstream-base.sh` prints (`--fetch` gets it
+from KDE when the clone does not have it): many files inherited from KDE
+Discover carry no licence line, so `reuse lint` on the whole tree fails.
 
 A defect found in an acceptance test is first written as an automatic test
 that fails (a unit test, a keyboard path or a scenario of
@@ -218,21 +218,18 @@ in English.
   Merge commits and rebase merges are disabled in the repository settings,
   and the ruleset `default-branch` of `Main` requires a pull request, a
   linear history and signed commits (GitHub signs the squash commit).
-- One exception: a pull request that brings a newer Discover tag of the
-  same stable line (`git merge <tag>`, step 1a of "Moving to a newer
-  Discover") must keep the tag in the history of `Main`, or the next
-  upstream merge replays all of its commits. It needs a merge commit, so
-  for that merge only: allow merge commits (Settings, General, Pull
-  Requests), and in the ruleset allow the "Merge" method and turn off
-  "Require linear history"; merge, then restore both. This exception has
-  not been used yet.
+- A newer KDE Discover arrives the same way: one squashed pull request
+  whose first commit has the tree of the port, made on a local branch
+  ("Moving to a newer Discover" in `docs/internal/STATE.md`). The tag of KDE
+  is then not in the history of `Main`: `tools/upstream-base.sh --fetch`
+  gets it. No merge commit is needed, for a new line or for a fix release.
 - The branch is deleted after the merge (automatic).
 
 ## Versions
 
 - Emporium has a version number of its own, separate from the one of
   Discover: `EMPORIUM_VERSION` in `EmporiumVersion.cmake`. The Discover it
-  is based on is named next to it ("based on KDE Discover 6.5.6").
+  is based on is named next to it ("based on KDE Discover 6.6.7").
 - [Semantic Versioning](https://semver.org/spec/v2.0.0.html): `fix` alone
   is a patch, `feat` a minor version, a break (a setting or file that
   moves without migration, a command line option that goes away) a major

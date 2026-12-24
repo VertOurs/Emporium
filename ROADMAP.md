@@ -20,6 +20,8 @@ GitHub ni dépôt de paquets, et rien n'est annoncé. `Main` prépare la 1.0.1.
 - Les derniers lots, tous dans `Main` : 15 (paquet RPM, demande de fusion
   22), 16 (correctifs de l'audit V1, 23), 17 (trous des tests, scénarios de la
   VM dans la CI, 24), puis 18 (version, documents et images, 25).
+- Depuis la 1.0.0 : lot 19, Emporium repose sur KDE Discover 6.6.7 (MNT-05,
+  MNT-03, MNT-16).
 - La recette est automatique : `tools/vm-acceptance.sh` joue les gestes dans
   la VM Mageia 10 du propriétaire, avec la vraie fenêtre de mot de passe, et
   rend un rapport (`docs/TESTING.md`). Passages complets les 19, 22 et 23 déc.
@@ -40,15 +42,6 @@ après la V1.
 
 Rien ici n'empêche de se servir de la 1.0.0. Les identifiants, ici et plus bas,
 sont ceux de l'audit V1 du 22 déc. ; chaque ligne se comprend sans le rapport.
-
-### Passage à Discover 6.6
-
-- Porter Emporium sur Discover 6.6, juste après le tag. Essayé pendant
-  l'audit : la 6.6.7 se construit sur Mageia 10, 5 fichiers en conflit, une
-  vraie régression à corriger (MNT-05).
-- L'apporter dans `Main` par une demande de fusion squash, comme les autres :
-  l'étape « rebase » de la procédure actuelle ne passe pas les règles du
-  dépôt. Écrire aussi d'où viennent les tags de KDE (MNT-03).
 
 ### « Changements récents » réparé
 
@@ -75,8 +68,6 @@ Les autres lignes sont en V3, « Reste de l'audit ».
   `refreshCache()` appelle `clearDistroUpgrade()`, qui émet un message vide.
 - La touche Entrée n'appuie pas sur le bouton d'une boîte de dialogue qui a le
   focus ; Espace le fait (lot 16).
-- L'état « Recherche des mises à jour… » ne s'affiche jamais pendant un
-  rafraîchissement de PackageKit, comme dans Discover (lot 16).
 - Sans dépôt Flatpak, la progression de la recherche des mises à jour reste
   sous 100 % (lot 16).
 - L'icône de Cantarell est noire sur la carte sombre (UI-15).
@@ -254,8 +245,7 @@ Contenu fixé par le propriétaire du 16 au 23 déc. Le projet est rendu visible
 - La phrase du README sur les licences oublie deux licences (DOC-18).
 - `su` dans un document, `sudo` dans un autre (DOC-21).
 - La description et les sujets du dépôt sur GitHub (DOC-23).
-- Le tag de base de Discover est écrit dans quatre scripts (MNT-16) ; douze
-  fichiers dérivés ne le nomment pas (MNT-17).
+- Douze fichiers dérivés de Discover ne nomment pas leur tag de base (MNT-17).
 
 ## Plus tard
 
