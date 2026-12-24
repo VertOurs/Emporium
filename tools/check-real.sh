@@ -603,7 +603,10 @@ EOF
     RUN_LOCALE=fr_FR.UTF-8 RUN_LOCALE_LANGUAGE=fr run_script pages pages.qml packagekit-backend,flatpak-backend
     cp "$URPMI_BACKUP" "$URPMI_CFG"
     rm -f "$URPMI_BACKUP"
-    expect_log 'About says "Basé sur KDE Discover 6.5.6"' 'pages: About says: Basé sur KDE Discover 6.5.6'
+    # The version of Discover is written in one place (tools/upstream-base.sh)
+    local base
+    base=$("$ROOT/tools/upstream-base.sh")
+    expect_log "About says \"Basé sur KDE Discover ${base#v}\"" "pages: About says: Basé sur KDE Discover ${base#v}"
     expect_log 'About names the authors of Discover in French' 'pages: About copyright: © 2026 VertOurs | © 2010-2025 les auteurs de KDE Discover'
     expect_log 'the log names the medium of the installation disc that urpmi never updates' \
         'urpmi alignment: urpmi uses no online Tainted or Nonfree medium (left out: 1 medium/media of the installation disc, which urpmi never updates: Nonfree Release (Installer))'

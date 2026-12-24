@@ -24,7 +24,8 @@
 #
 # Environment:
 #   EMPORIUM_BUILD_DIR       build directory (default: <repo>/build-cov)
-#   EMPORIUM_UPSTREAM_BASE   upstream tag the fork is based on (default: v6.5.6)
+#   EMPORIUM_UPSTREAM_BASE   upstream tag the fork is based on (default: the
+#                            one tools/upstream-base.sh prints)
 #   EMPORIUM_COVERAGE_REF    where the reference must not be higher
 #                            (default: origin/Main, skipped when absent)
 
@@ -32,7 +33,7 @@ set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 BUILD_DIR=${EMPORIUM_BUILD_DIR:-$ROOT/build-cov}
-UPSTREAM_BASE=${EMPORIUM_UPSTREAM_BASE:-v6.5.6}
+UPSTREAM_BASE=${EMPORIUM_UPSTREAM_BASE:-$("$ROOT/tools/upstream-base.sh")}
 MAIN_REF=${EMPORIUM_COVERAGE_REF:-origin/Main}
 BASELINE=$ROOT/tools/coverage-baseline.txt
 LOG_DIR=$BUILD_DIR/coverage

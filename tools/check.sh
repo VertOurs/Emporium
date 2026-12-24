@@ -43,14 +43,15 @@
 #   EMPORIUM_BUILD_DIR      build directory (default: <repo>/build-check,
 #                           <repo>/build-asan with --sanitizers,
 #                           <repo>/build-cov with --coverage)
-#   EMPORIUM_UPSTREAM_BASE  upstream tag the fork is based on (default: v6.5.6)
+#   EMPORIUM_UPSTREAM_BASE  upstream tag the fork is based on (default: the
+#                           one tools/upstream-base.sh prints)
 #   EMPORIUM_RUN_SECONDS    how long each headless run lasts (default: 12)
 #   EMPORIUM_LOCALE         locale of the headless runs, e.g. fr_FR.UTF-8
 
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-UPSTREAM_BASE=${EMPORIUM_UPSTREAM_BASE:-v6.5.6}
+UPSTREAM_BASE=${EMPORIUM_UPSTREAM_BASE:-$("$ROOT/tools/upstream-base.sh")}
 RUN_SECONDS=${EMPORIUM_RUN_SECONDS:-12}
 
 DO_BUILD=1

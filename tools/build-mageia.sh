@@ -40,7 +40,7 @@ BUILD_REQUIRES=(
     'cmake(KF6Config)' 'cmake(KF6Crash)' 'cmake(KF6DBusAddons)'
     'cmake(KF6I18n)' 'cmake(KF6Archive)' 'cmake(KF6XmlGui)' 'cmake(KF6KIO)'
     'cmake(KF6KCMUtils)' 'cmake(KF6IdleTime)' 'cmake(KF6Notifications)'
-    'cmake(KF6Purpose)' 'cmake(KF6Auth)' 'cmake(KF6StatusNotifierItem)'
+    'cmake(KF6Purpose)' 'cmake(KF6StatusNotifierItem)'
     'cmake(KF6IconThemes)' 'cmake(KF6Attica)' 'cmake(KF6NewStuff)'
     'cmake(KF6KirigamiAddons)' 'cmake(KF6UserFeedback)' 'cmake(QCoro6)'
     'cmake(KF6ItemModels)' 'cmake(packagekitqt6)' 'cmake(AppStreamQt)'

@@ -22,13 +22,14 @@
 #
 # Environment:
 #   EMPORIUM_BUILD_DIR      build directory (default: <repo>/build-check)
-#   EMPORIUM_UPSTREAM_BASE  upstream tag the fork is based on (default: v6.5.6)
+#   EMPORIUM_UPSTREAM_BASE  upstream tag the fork is based on (default: the
+#                           one tools/upstream-base.sh prints)
 
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 BUILD_DIR=${EMPORIUM_BUILD_DIR:-$ROOT/build-check}
-UPSTREAM_BASE=${EMPORIUM_UPSTREAM_BASE:-v6.5.6}
+UPSTREAM_BASE=${EMPORIUM_UPSTREAM_BASE:-$("$ROOT/tools/upstream-base.sh")}
 LOG_DIR=$BUILD_DIR/cpp-logs
 # The style KDEClangFormat copies to .clang-format at configure time
 KDE_STYLE=/usr/share/ECM/kde-modules/clang-format.cmake
