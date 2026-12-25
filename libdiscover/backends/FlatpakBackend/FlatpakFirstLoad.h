@@ -16,8 +16,8 @@
  * (AbstractResourcesBackend::contentsChanged(), then initialized()). Before
  * that the page had no list from it and could say "Up to date". Without a
  * remote nothing is loaded: there is nothing to wait for, and the page says so
- * at once. The progress of the backend is not used: read once at its start, it
- * stays at 0 in ResourcesModel when there is no remote.
+ * at once. The progress of the backend is not used: without a remote it stays
+ * at 0 in ResourcesModel (measured, docs/internal/STATE.md, lot 19).
  *
  * The property is read by UpdatesCheckWatch.h; it is the one RefreshOutcome.h
  * writes for PackageKit.
