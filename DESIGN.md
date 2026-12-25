@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC0-1.0
 
 # Emporium: design
 
-Emporium is a software center: a fork of KDE Discover (base: tag `v6.5.6`)
+Emporium is a software center: a fork of KDE Discover (base: tag `v6.6.7`)
 with another QML interface. The layout follows GNOME Software; the look stays 100 % KDE
 (Kirigami, Breeze, `Kirigami.Theme` and `Kirigami.Units` only, no hard-coded
 colour or size). The engine (`libdiscover/`, the backends) and the C++ of the
@@ -136,7 +136,7 @@ Every colour comes from `Kirigami.Theme`, mixed with
   `DiscoverInlineMessage.qml`, `InstallApplicationButton.qml`,
   `Navigation.qml`, `ProgressView.qml`, `ReviewDialog.qml` and
   `TransactionProgressIndicator.qml` (`git diff --name-only --diff-filter=M
-  v6.5.6 -- 'discover/qml/*.qml'`, 23 Dec. 2026).
+  v6.6.7 -- 'discover/qml/*.qml'`, 24 Dec. 2026).
 - No new logic in a file of KDE under `libdiscover/`: it goes into a new file
   (rule 17 of `CLAUDE.md`).
 - `SoukWindow.qml` keeps the contract the C++ side expects from

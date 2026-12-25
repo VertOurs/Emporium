@@ -31,23 +31,16 @@
 #
 # Environment:
 #   EMPORIUM_UPSTREAM_BASE  upstream tag the fork is based on (default: the
-#                           default of tools/check.sh)
+#                           one tools/upstream-base.sh prints)
 
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$ROOT"
 
-if [ -n "${EMPORIUM_UPSTREAM_BASE:-}" ]; then
-    BASE=$EMPORIUM_UPSTREAM_BASE
-else
-    # One place for the default: the line UPSTREAM_BASE=… of tools/check.sh
-    # (the CI reads it the same way)
-    # shellcheck disable=SC2016  # the single quotes keep ${ literal
-    BASE=$(sed -n 's/^UPSTREAM_BASE=\${EMPORIUM_UPSTREAM_BASE:-\(.*\)}$/\1/p' tools/check.sh)
-fi
+BASE=${EMPORIUM_UPSTREAM_BASE:-$(tools/upstream-base.sh)}
 git rev-parse --verify --quiet "$BASE^{commit}" > /dev/null \
-    || { echo "tools/check-copyright.sh: upstream base '$BASE' not found (git fetch --tags?)" >&2; exit 2; }
+    || { echo "tools/check-copyright.sh: upstream base '$BASE' not found (tools/upstream-base.sh --fetch gets it)" >&2; exit 2; }
 
 AUTHOR=VertOurs
 CHANGES_SUFFIX='(changes for Emporium, see CHANGELOG.md)'

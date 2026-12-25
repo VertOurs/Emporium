@@ -7,7 +7,7 @@
  *   SPDX-License-Identifier: LGPL-2.0-or-later
  */
 
-// Souk application page. Derived from ApplicationPage.qml (Discover v6.5.6):
+// Souk application page. Derived from ApplicationPage.qml (Discover v6.6.7):
 // the header changes (a banner with the icon in the middle and, at its right,
 // the install button and the source selector; then information tiles),
 // the content is in the middle with a maximal width, and the description is
@@ -581,7 +581,7 @@ DiscoverPage {
                         visible: !appInfo.isTechnicalPackage && appInfo.showReviews
 
                         Rating {
-                            value: appInfo.application.rating.sortableRating
+                            value: appInfo.application.rating.rating
                             starSize: author.font.pointSize
                             precision: Rating.Precision.HalfStar
                         }

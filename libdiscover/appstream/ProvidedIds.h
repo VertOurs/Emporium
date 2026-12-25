@@ -22,7 +22,7 @@
  * application finds its other sources (the "alt" part of
  * AbstractResource::url()).
  *
- * Discover 6.5.6 asks AppStream for the provided items of kind "12", with
+ * Discover 6.6.7 asks AppStream for the provided items of kind "12", with
  * the comment "Should be AppStream::Provided::KindId when released". 12 was
  * the value of that kind in AppStream 0.x. In AppStream 1.x the kind for
  * Python 2 modules is gone and "id" is 11 (the enumeration Kind of

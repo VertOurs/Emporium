@@ -89,6 +89,35 @@ private Q_SLOTS:
         QVERIFY(!RefreshOutcome::shows(&backend, false, u"the list failed again"_s));
     }
 
+    void testRefreshDuringAList()
+    {
+        // Lot 19 (Discover 6.6.7): a refresh asked for while the updates are listed waits for the
+        // end of the list, once, instead of being dropped
+        QStringList done;
+        const auto refresh = [&done](const QString &name) {
+            return [&done, name] {
+                done << name;
+            };
+        };
+        QVERIFY(!RefreshOutcome::waitsForList(refresh(u"nothing is listed"_s)));
+
+        // The start: the refresh waits for the list; the user asks for a check meanwhile
+        RefreshOutcome::listThen(RefreshOutcome::listStarted, refresh(u"start"_s));
+        RefreshOutcome::asked();
+        QVERIFY(RefreshOutcome::waitsForList(refresh(u"asked"_s)));
+        QCOMPARE(done, QStringList());
+        RefreshOutcome::listed();
+        QCOMPARE(done, QStringList{u"asked"_s});
+        // Its errors are shown: the user asked for it
+        QObject backend;
+        QVERIFY(RefreshOutcome::shows(&backend, true, u"no network"_s));
+
+        // The list is over: the next refresh does not wait, and nothing runs twice
+        QVERIFY(!RefreshOutcome::waitsForList(refresh(u"later"_s)));
+        RefreshOutcome::listed();
+        QCOMPARE(done.size(), 1);
+    }
+
     void testBadMessage()
     {
         // The text of the error comes from packagekitd: only logged, and cut

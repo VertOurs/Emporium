@@ -70,7 +70,7 @@ Q_SIGNALS:
     void dependenciesChanged();
 
 private Q_SLOTS:
-    void onJobFinished(QList<PackageKitDependency> dependencies);
+    void onJobFinished(const QList<PackageKitDependency> &dependencies);
 
 private:
     using Job = QPointer<PackageKitFetchDependenciesJob>;
@@ -88,7 +88,7 @@ private:
 };
 
 // Wrapper which hides some complexity of PackageKit::Transaction management.
-// Self-destructs and emiting finished() signal or being cancelled.
+// Self-destructs and emitting finished() signal or being cancelled.
 class PackageKitFetchDependenciesJob : public QObject
 {
     Q_OBJECT

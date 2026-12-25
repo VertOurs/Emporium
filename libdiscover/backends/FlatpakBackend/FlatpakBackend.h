@@ -18,6 +18,7 @@
 
 #include <QCoroTask>
 
+#include "FlatpakRefreshAppstreamMetadataJob.h"
 #include "flatpak-helper.h"
 
 class FlatpakSourcesBackend;
@@ -34,6 +35,7 @@ namespace Utils
 {
 /// Useful for when libflatpak returns strings that need to be freed
 QString copyAndFree(char *str);
+class ProgressCollector;
 }
 
 class FlatpakBackend : public AbstractResourcesBackend
@@ -113,13 +115,14 @@ private:
         return preferredInstallationFor(m_installations); // Emporium (lot 12): the user's installation unless the setting says otherwise, see FlatpakScope.h
     }
     static FlatpakInstallation *preferredInstallationFor(const QVector<FlatpakInstallation *> &installations); // Emporium (lot 12), FlatpakScopeGlue.cpp
-    QSharedPointer<FlatpakSource> integrateRemote(FlatpakInstallation *flatpakInstallation, FlatpakRemote *remote);
+    QSharedPointer<FlatpakSource> integrateRemote(GLibHolder<FlatpakInstallation> flatpakInstallation, GLibHolder<FlatpakRemote> remote);
     FlatpakResource *getRuntimeForApp(FlatpakResource *resource) const;
     FlatpakResource *resourceForComponent(const AppStream::Component &component, const QSharedPointer<FlatpakSource> &source) const;
     void checkRepositories(const QMap<QString, QStringList> &repositories);
 
     void loadAppsFromAppstreamData();
     bool loadAppsFromAppstreamData(FlatpakInstallation *flatpakInstallation);
+    void loadLocalUpdates();
     void loadLocalUpdates(FlatpakInstallation *flatpakInstallation);
     bool setupFlatpakInstallations(GError **error);
     void updateAppInstalledMetadata(FlatpakInstalledRef *installedRef, FlatpakResource *resource);
@@ -155,4 +158,7 @@ private:
     QVector<QSharedPointer<FlatpakSource>> m_flatpakLoadingSources;
     QSharedPointer<FlatpakSource> m_localSource;
     QTimer *const m_checkForUpdatesTimer;
+
+    friend class Utils::ProgressCollector;
+    Utils::ProgressCollector *const m_collector;
 };

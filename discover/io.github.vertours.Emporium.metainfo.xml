@@ -24,6 +24,7 @@ come from org.kde.discover.appdata.xml. Do not edit by hand.
   <summary xml:lang="eo">Instalu kaj forigu apojn kaj kromaĵojn</summary>
   <summary xml:lang="es">Instalar y eliminar aplicaciones y complementos</summary>
   <summary xml:lang="eu">Aplikazioak eta gehigarriak instalatzea eta kentzea</summary>
+  <summary xml:lang="fa">نصب و حذف برنامه‌ها و افزونه‌ها</summary>
   <summary xml:lang="fi">Asenna ja poista sovelluksia ja lisäosia</summary>
   <summary xml:lang="fr">Installer et supprimer des applications et des modules complémentaires</summary>
   <summary xml:lang="gl">Instalar e desinstalar aplicacións e complementos</summary>
@@ -42,6 +43,7 @@ come from org.kde.discover.appdata.xml. Do not edit by hand.
   <summary xml:lang="ro">Instalează și elimină aplicații și suplimente</summary>
   <summary xml:lang="ru">Установка и удаление приложений и дополнений</summary>
   <summary xml:lang="sa">एप्स्, एड्-ऑन् च संस्थाप्य निष्कासयन्तु</summary>
+  <summary xml:lang="sk">Inštalovať a odstraňovať aplikácie a doplnky</summary>
   <summary xml:lang="sl">Namešča in odstranjuje aplikacije in dodatke</summary>
   <summary xml:lang="sv">Installera och ta bort program och tillägg</summary>
   <summary xml:lang="ta">செயலிகளையும் துணைநிரல்களையும் நிறுவி நீக்கலாம்</summary>

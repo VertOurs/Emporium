@@ -7,8 +7,10 @@
 #pragma once
 
 #include "AbstractResource.h"
+#include "AbstractResourcesBackend.h"
 #include <QSet>
 #include <QStringList>
+#include <algorithm>
 
 /**
  * Emporium (lot 12): which of two sources of the same application a list
@@ -107,6 +109,33 @@ private:
     QSet<const void *> m_asked;
     bool m_saidFull = false;
 };
+
+/**
+ * Emporium (lot 19): the answers of all the sources to one question, those
+ * of the preferred source first, the others after, each group in the order it
+ * came.
+ *
+ * A link (appstream://…) opens the first answer that fits. Up to Discover
+ * 6.5 Flatpak answered such a question before PackageKit; since 6.6 it looks
+ * in its catalogs in a thread (ConcurrentPool::componentsByNames()) and
+ * answers after it: the page of KMines opened on the package of Mageia
+ * although Flathub, the preferred source, has it (scenario
+ * source-button-logo of tools/check-real.sh). The order no longer depends on
+ * who answers first.
+ */
+template<typename Results, typename IsPreferred>
+Results firstWhere(Results results, IsPreferred isPreferred)
+{
+    std::stable_partition(results.begin(), results.end(), isPreferred);
+    return results;
+}
+
+inline QVector<StreamResult> preferredFirst(const QVector<StreamResult> &results, const AbstractResourcesBackend *preferred)
+{
+    return firstWhere(results, [preferred](const StreamResult &result) {
+        return result.resource->backend() == preferred;
+    });
+}
 
 /// Whether @p candidate takes the place of @p shown in a list
 inline bool replaces(AbstractResource *candidate, AbstractResource *shown, const AbstractResourcesBackend *preferred)

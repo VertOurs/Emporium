@@ -152,7 +152,7 @@ bool RpmOstreeResource::setNewMajorVersion(const QString &newMajorVersion)
         // the latest tag points to a version build with the new major release.
         if (m_ostreeFormat->tag() == QLatin1String("latest")) {
             qCWarning(RPMOSTREE_LOG) << "Ignoring major version rebase on container origin following the 'latest' tag.";
-            // Hidden environement variable to help debugging rebases, skipping this check
+            // Hidden environment variable to help debugging rebases, skipping this check
             if (qEnvironmentVariableIntValue("ORG_KDE_DISCOVER_DEVEL") != 0) {
                 return true;
             }
@@ -205,7 +205,7 @@ bool RpmOstreeResource::setNewMajorVersion(const QString &newMajorVersion)
     QString currentVersion = AppStreamIntegration::global()->osRelease()->versionId();
     QString newVersionBranch = m_ostreeFormat->ref().replace(currentVersion, newMajorVersion.toLower(), Qt::CaseInsensitive);
 
-    // Iterate over the remote refs to verify that the new verions has a branch available
+    // Iterate over the remote refs to verify that the new version has a branch available
     GHashTableIter iter;
     gpointer key, value;
     g_hash_table_iter_init(&iter, refs);
@@ -343,7 +343,7 @@ QString RpmOstreeResource::longDescription()
         QTextStream(&desc) << "</ul>\n";
     }
     if (m_pinned) {
-        desc += QStringLiteral("<br/>This version is pinned and won't be automatically removed on updates.");
+        desc += i18nc("@label OS updater message", "<br/>This version is pinned and won't be automatically removed on updates.");
     }
     return desc;
 }
@@ -357,7 +357,7 @@ QString RpmOstreeResource::origin() const
 {
     if (m_ostreeFormat->isClassic()) {
         if (m_ostreeFormat->remote() == QLatin1String("fedora")) {
-            return QStringLiteral("Fedora Project");
+            return i18nc("@label OS vendor", "Fedora Project");
         } else {
             return m_ostreeFormat->remote();
         }
@@ -370,7 +370,7 @@ QString RpmOstreeResource::origin() const
 QString RpmOstreeResource::packageName() const
 {
     if (m_osname == QLatin1String("fedora")) {
-        return QStringLiteral("Fedora Kinoite");
+        return i18nc("@label OS vendor", "Fedora Project");
     }
     return m_osname;
 }
@@ -388,7 +388,7 @@ AbstractResource::State RpmOstreeResource::state()
 QString RpmOstreeResource::author() const
 {
     if (m_osname == QLatin1String("fedora")) {
-        return QStringLiteral("Fedora Project");
+        return i18nc("@label OS vendor", "Fedora Project");
     }
     return i18n("Unknown");
 }
@@ -416,7 +416,7 @@ quint64 RpmOstreeResource::size()
 
 QString RpmOstreeResource::sizeDescription()
 {
-    return QStringLiteral("Unknown");
+    return i18nc("@label app size", "Unknown");
 }
 
 QDate RpmOstreeResource::releaseDate() const

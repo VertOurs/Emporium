@@ -8,7 +8,7 @@
  */
 
 // Some of its lines come from discover/qml/ApplicationDelegate.qml of KDE
-// Discover, tag v6.5.6, whose licence and copyright lines are the ones above.
+// Discover, tag v6.6.7, whose licence and copyright lines are the ones above.
 
 import QtQuick
 import QtQuick.Controls as QQC2

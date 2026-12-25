@@ -33,7 +33,12 @@
  *     was known stays;
  *   - at the start, listThen(): first the list of the updates as the lists
  *     on the disk have it, then the refresh, so that there is a known list;
- *   - the end of a list of updates: listed().
+ *   - the end of a list of updates: listed();
+ *   - since Discover 6.6.7 (lot 19), PackageKitBackend::m_refresher is also
+ *     the list of the updates while it runs, and refreshCache() does nothing
+ *     when m_refresher is set: a refresh asked for during a list (repositories
+ *     that were just enabled, the hourly check) would be lost without a word.
+ *     listStarted() and waitsForList() make it wait for the end of the list.
  * The Updates page reads failed() through DiscoverObject::updatesCheckFailed()
  * and says "Could not check for updates" instead of "Up to date".
  *
@@ -52,6 +57,8 @@ struct State {
     bool asked = false;
     /// The refresh that runs reported an error
     bool refreshError = false;
+    /// A list of the updates runs
+    bool listing = false;
     /// What to do once the list of updates that runs has ended
     std::function<void()> afterListed;
 };
@@ -112,10 +119,34 @@ inline bool refreshEnded(QObject *backend)
     return true;
 }
 
+/// A list of the updates starts
+inline void listStarted()
+{
+    state().listing = true;
+}
+
+/**
+ * Whether a refresh must wait for the list of the updates that runs; if so,
+ * @p refresh is called once that list has ended. It takes the place of a
+ * refresh that waits already: one is enough, and the last one asked for
+ * downloads at least as much (PackageKitBackend::forcedRefreshOlderThan()).
+ */
+inline bool waitsForList(std::function<void()> refresh)
+{
+    State &st = state();
+    if (!st.listing) {
+        return false;
+    }
+    qInfo() << "RefreshOutcome: the updates are being listed, the refresh waits for the end of the list";
+    st.afterListed = std::move(refresh);
+    return true;
+}
+
 /// The list of updates ended: what waited for it runs, and the check is over
 inline void listed()
 {
     State &st = state();
+    st.listing = false;
     if (st.afterListed) {
         const auto next = std::move(st.afterListed);
         st.afterListed = nullptr;

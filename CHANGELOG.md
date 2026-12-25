@@ -13,6 +13,26 @@ the work, lot by lot, is in git and in that file. The format follows
 
 ## [Unreleased]
 
+Emporium is now based on KDE Discover 6.6.7 (1.0.0: 6.5.6). It needs Qt 6.10
+and KDE Frameworks 6.22, which Mageia 10 has.
+
+### Added
+
+- Explore has a category "Fonts", from KDE.
+
+### Changed
+
+- While Emporium looks for updates, the Updates page says "Fetching
+  updates…" with a progress bar, and "Refresh" cannot be pressed again until
+  the search ends. With the packages of Mageia alone it used to keep its last
+  state, "Up to date" for example.
+- In the lists of applications, the order "Rating" is now called
+  "Popularity".
+- "See More", on Explore, has its arrow on the side it points to.
+- The stars of an application are the average of its ratings, no longer a
+  value lowered when there are few of them (reviews are off by default; not
+  verified on screen).
+
 ## [1.0.0] - 2026-12-23
 
 The first version. Emporium is a software center for Mageia 10 with Plasma

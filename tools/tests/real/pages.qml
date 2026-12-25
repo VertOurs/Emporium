@@ -22,8 +22,8 @@ import QtQuick
  *
  * The script checks both and ends with "RESULT: PASS" and code 0, or
  * "RESULT: FAIL" and code 1. It prints the line of the About page: in
- * French, tools/check-real.sh expects "Basé sur KDE Discover 6.5.6". Lines
- * start with "pages:".
+ * French, tools/check-real.sh expects "Basé sur KDE Discover" and the
+ * version tools/upstream-base.sh gives. Lines start with "pages:".
  */
 Item {
     id: root

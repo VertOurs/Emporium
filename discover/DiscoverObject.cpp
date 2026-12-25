@@ -56,6 +56,7 @@
 #include <Category/Category.h>
 #include <Category/CategoryModel.h>
 #include <resources/AbstractResource.h>
+#include <resources/PreferredDuplicate.h> // Emporium (lot 19)
 #include <resources/ResourcesModel.h>
 #include <resources/ResourcesProxyModel.h>
 
@@ -75,6 +76,20 @@
 #include <resources/ResourcesUpdatesModel.h>
 
 using namespace Qt::StringLiterals;
+
+namespace
+{
+template<typename Out, typename In>
+Out to_unsigned(In in)
+{
+    static_assert(std::is_signed_v<In>, "In must be signed");
+    static_assert(std::is_unsigned_v<Out>, "Out must be unsigned");
+    Q_ASSERT(in >= 0);
+    auto out = static_cast<Out>(in);
+    Q_ASSERT(std::cmp_equal(in, out));
+    return out;
+}
+} // namespace
 
 class CachedNetworkAccessManagerFactory : public QQmlNetworkAccessManagerFactory
 {
@@ -366,7 +381,9 @@ void DiscoverObject::openApplication(const QUrl &url)
             AbstractResourcesBackend::Filters f;
             f.resourceUrl = url;
             auto stream = new StoredResultsStream({ResourcesModel::global()->search(f)});
-            connect(stream, &StoredResultsStream::finishedResources, this, [this, url](const QVector<StreamResult> &res) {
+            connect(stream, &StoredResultsStream::finishedResources, this, [this, url](const QVector<StreamResult> &answers) {
+                // Emporium (lot 19): the preferred source first, whoever answered first
+                const auto res = PreferredDuplicate::preferredFirst(answers, ResourcesModel::global()->currentApplicationBackend());
                 if (res.count() >= 1) {
                     QPointer<QTimer> timeout = new QTimer(this);
                     timeout->setSingleShot(true);
@@ -448,25 +465,46 @@ public:
     {
         // no-op, this is just observing
 
-        setTotalAmount(Items, TransactionModel::global()->rowCount());
-        setPercent(TransactionModel::global()->progress());
+        setTotalAmount(Items, to_unsigned<qulonglong>(TransactionModel::global()->visibleTransactionCount()));
+        setPercent(to_unsigned<unsigned long>(TransactionModel::global()->progress()));
         connect(TransactionModel::global(), &TransactionModel::lastTransactionFinished, this, &TransactionsJob::emitResult);
-        connect(TransactionModel::global(), &TransactionModel::transactionRemoved, this, &TransactionsJob::refreshInfo);
+        connect(TransactionModel::global(), &TransactionModel::transactionAdded, this, &TransactionsJob::onTransactionAdded);
+        connect(TransactionModel::global(), &TransactionModel::transactionRemoved, this, &TransactionsJob::onTransactionRemoved);
         connect(TransactionModel::global(), &TransactionModel::progressChanged, this, [this] {
-            setPercent(TransactionModel::global()->progress());
+            setPercent(to_unsigned<unsigned long>(TransactionModel::global()->progress()));
         });
-        refreshInfo();
+        updateDescription();
     }
 
-    void refreshInfo()
+    void onTransactionAdded()
     {
-        if (TransactionModel::global()->rowCount() == 0) {
-            return;
-        }
+        const auto oldAmount = totalAmount(Items);
+        // Very unlikely to happen but let's be safe. We don't want to overflow.
+        Q_ASSERT(oldAmount < std::numeric_limits<qulonglong>::max());
+        const auto newAmount = oldAmount + 1;
+        setTotalAmount(Items, newAmount);
+    }
 
-        setProcessedAmount(Items, totalAmount(Items) - TransactionModel::global()->rowCount() + 1);
-        auto firstTransaction = TransactionModel::global()->transactions().constFirst();
-        Q_EMIT description(this, firstTransaction->name());
+    void onTransactionRemoved()
+    {
+        const auto oldAmount = totalAmount(Items);
+        // In an ideal world we'd not do subtractions on unsigned values as they could underflow. Unfortunately we deal
+        // with 64bit unsigned here, so doing a safe subtraction is difficult. Be assertive instead.
+        Q_ASSERT(oldAmount > 0);
+        // We get called with a single transaction. Subtract exactly one! Do not query the model again to avoid
+        // unexpectedly increasing the amount implicitly.
+        const auto newAmount = oldAmount - 1;
+        setProcessedAmount(Items, newAmount);
+
+        updateDescription();
+    }
+
+    void updateDescription()
+    {
+        if (TransactionModel::global()->rowCount() > 0) {
+            auto firstTransaction = TransactionModel::global()->transactions().constFirst();
+            Q_EMIT description(this, firstTransaction->name());
+        }
     }
 
     void cancel()
@@ -514,15 +552,30 @@ void DiscoverObject::restore()
         disconnect(TransactionModel::global(), &TransactionModel::countChanged, this, &DiscoverObject::reconsiderQuit);
         disconnect(m_sni.get(), &KStatusNotifierItem::activateRequested, this, &DiscoverObject::restore);
         m_sni.reset();
+        // Set window to topmost one when using SNI
+        if (m_mainWindow) {
+            showKeepingMaximized();
+            m_mainWindow->raise();
+            return;
+        }
     }
+    // Otherwise, just alert the user
     if (m_mainWindow) {
-        // Not show(): on a desktop it calls showNormal(), which takes the
-        // maximised state away (qtbase v6.10.0, qwindow.cpp, QWindow::show).
-        // restore() runs each time a dialog opens, so a maximised window
-        // shrank when a removal asked for confirmation.
-        m_mainWindow->setWindowStates(m_mainWindow->windowStates() & ~Qt::WindowMinimized);
-        m_mainWindow->setVisible(true);
+        // Emporium (lot 19): alert() shows nothing of a window that is hidden without the entry of
+        // the tray (--headless-update), and Emporium started again must show it
+        if (!m_mainWindow->isVisible()) {
+            showKeepingMaximized();
+        }
+        m_mainWindow->alert(0);
     }
+}
+
+// Emporium: not QWindow::show(): on a desktop it calls showNormal(), which takes the maximised state
+// away (qtbase v6.10.0, qwindow.cpp, QWindow::show)
+void DiscoverObject::showKeepingMaximized()
+{
+    m_mainWindow->setWindowStates(m_mainWindow->windowStates() & ~Qt::WindowMinimized);
+    m_mainWindow->setVisible(true);
 }
 
 bool DiscoverObject::isBusy() const
@@ -537,6 +590,7 @@ void DiscoverObject::reconsiderQuit()
     }
 
     m_sni.reset();
+    QCoreApplication::setQuitLockEnabled(true);
     // Let the job UI to finalise properly
     QTimer::singleShot(20, qGuiApp, &QCoreApplication::quit);
 }
@@ -575,6 +629,7 @@ bool DiscoverObject::eventFilter(QObject *object, QEvent *event)
         if (!quitWhenIdle()) {
             return true;
         }
+        QCoreApplication::setQuitLockEnabled(true);
     }
     // } else if (event->type() == QEvent::ShortcutOverride) {
     //     qCWarning(DISCOVER_LOG) << "Action conflict" << event;
@@ -658,7 +713,7 @@ void DiscoverObject::showError(const QString &msg)
     });
 }
 
-void DiscoverObject::copyTextToClipboard(const QString text)
+void DiscoverObject::copyTextToClipboard(const QString &text)
 {
     QClipboard *clipboard = QGuiApplication::clipboard();
     clipboard->setText(text);
@@ -686,7 +741,7 @@ bool DiscoverObject::updatesCheckFailed() const
     return UpdatesCheckWatch::failed();
 }
 
-QUrl DiscoverObject::searchUrl(const QString searchText)
+QUrl DiscoverObject::searchUrl(const QString &searchText)
 {
     KUriFilterData filterData(searchText);
     if (KUriFilter::self()->filterSearchUri(filterData, KUriFilter::NormalTextFilter)) {
@@ -695,18 +750,14 @@ QUrl DiscoverObject::searchUrl(const QString searchText)
     return {};
 }
 
-void DiscoverObject::setAboutToPowerOff()
+QString DiscoverObject::mimeTypeComment(const QString &mimeTypeName)
 {
-    for (auto backend : ResourcesModel::global()->backends()) {
-        backend->aboutTo(AbstractResourcesBackend::PowerOff);
+    QMimeDatabase db;
+    QMimeType mimeType = db.mimeTypeForName(mimeTypeName);
+    if (mimeType.isValid()) {
+        return mimeType.comment();
     }
-}
-
-void DiscoverObject::setAboutToReboot()
-{
-    for (auto backend : ResourcesModel::global()->backends()) {
-        backend->aboutTo(AbstractResourcesBackend::Reboot);
-    }
+    return mimeTypeName;
 }
 
 Q_GLOBAL_STATIC_WITH_ARGS(const bool, s_weAreOnPlasma, (qgetenv("XDG_CURRENT_DESKTOP") == "KDE"))
@@ -725,7 +776,10 @@ void DiscoverObject::promptReboot()
 
 void DiscoverObject::rebootNow()
 {
-    setAboutToReboot();
+    const auto backends = ResourcesModel::global()->backends();
+    for (auto backend : backends) {
+        backend->aboutTo(AbstractResourcesBackend::Reboot);
+    }
 
     QDBusMessage method;
     if (*s_weAreOnPlasma) {
@@ -746,13 +800,17 @@ void DiscoverObject::rebootNow()
 void DiscoverObject::shutdownNow()
 {
     bool shouldRebootFirst = false;
-    for (auto backend : ResourcesModel::global()->backends()) {
+    const auto backends = ResourcesModel::global()->backends();
+    for (auto backend : backends) {
         if (backend->needsRebootForPowerOffAction()) {
             shouldRebootFirst = true;
             break;
         }
     }
-    setAboutToPowerOff();
+
+    for (auto backend : backends) {
+        backend->aboutTo(AbstractResourcesBackend::PowerOff);
+    }
 
     QDBusMessage method;
     if (*s_weAreOnPlasma) {

@@ -44,7 +44,9 @@ ColumnLayout {
             visible: root.showMore
             flat: true
             text: i18nc("@action:button", "See More")
-            icon.name: "go-next-view"
+            // As in BrowsingPage.qml of Discover 6.6.7: the arrow points to the side it is on
+            icon.name: Qt.application.layoutDirection === Qt.LeftToRight ? "go-next-symbolic" : "go-next-rtl-symbolic"
+            LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.LeftToRight
             onClicked: root.moreClicked()
         }
     }

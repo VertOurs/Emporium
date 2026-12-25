@@ -78,7 +78,7 @@ private Q_SLOTS:
                            "<id>org.gnome.Aisleriot</id><name>Aisleriot Solitaire</name><summary>Solitaire</summary>"
                            "<provides><id>sol.desktop</id></provides>"
                            "</component>"_s));
-        // Discover 6.5.6 asks for the kind 12 ("Should be AppStream::Provided::KindId when
+        // Discover 6.6.7 asks for the kind 12 ("Should be AppStream::Provided::KindId when
         // released"): with the AppStream this is built against, that is not the kind of an
         // identifier, and the answer has none. clang-tidy says of this cast what the test is
         // about: 12 is not a value of Kind. It is made on purpose, as Discover made it.

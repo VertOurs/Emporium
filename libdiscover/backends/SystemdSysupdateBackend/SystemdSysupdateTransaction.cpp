@@ -12,8 +12,8 @@
 
 #define SYSTEMDSYSUPDATE_LOG LIBDISCOVER_BACKEND_SYSTEMDSYSUPDATE_LOG
 
-const auto PROGRESS_PROPERTY_NAME = QStringLiteral("Progress");
-const QString SYSUPDATE_JOB_INTERFACE_NAME = QLatin1String(org::freedesktop::sysupdate1::Job::staticInterfaceName());
+constexpr QLatin1StringView PROGRESS_PROPERTY_NAME("Progress");
+const QLatin1StringView SYSUPDATE_JOB_INTERFACE_NAME = QLatin1String(org::freedesktop::sysupdate1::Job::staticInterfaceName());
 
 SystemdSysupdateTransaction::SystemdSysupdateTransaction(AbstractResource *resource, SystemdSysupdateUpdateReply &updateCall)
     : Transaction(resource, resource, InstallRole)
@@ -28,13 +28,11 @@ SystemdSysupdateTransaction::SystemdSysupdateTransaction(AbstractResource *resou
         const SystemdSysupdateUpdateReply reply = *watcher;
 
         if (reply.isError()) {
-            qCCritical(SYSTEMDSYSUPDATE_LOG) << "Failed to create job:" << reply.error().message();
-            passiveMessage(reply.error().message());
+            Q_EMIT passiveMessage(reply.error().message());
             setStatus(DoneWithErrorStatus);
             return;
         }
 
-        auto version = reply.argumentAt<0>();
         auto id = reply.argumentAt<1>();
         auto path = reply.argumentAt<2>();
 
@@ -97,13 +95,15 @@ void SystemdSysupdateTransaction::cancel()
     }
 
     auto watcher = new QDBusPendingCallWatcher(m_job->Cancel(), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [](QDBusPendingCallWatcher *watcher) {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *watcher) {
         watcher->deleteLater();
         if (watcher->isError()) {
             qWarning(SYSTEMDSYSUPDATE_LOG) << "Failed to cancel job:" << watcher->error().message();
+            Q_EMIT passiveMessage(watcher->error().message());
             return;
         }
 
         qDebug(SYSTEMDSYSUPDATE_LOG) << "Job cancelled";
     });
+    setStatus(CancelledStatus);
 }

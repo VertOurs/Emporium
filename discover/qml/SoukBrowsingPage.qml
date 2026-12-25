@@ -20,7 +20,7 @@ import org.kde.discover.app as DiscoverApp
  * and, when reviews are shown, the best-rated applications of two
  * categories. It replaces BrowsingPage.qml.
  *
- * Compared to BrowsingPage.qml (Discover v6.5.6): "Most Popular" (the 25 most
+ * Compared to BrowsingPage.qml (Discover v6.6.7): "Most Popular" (the 25 most
  * reviewed applications of the ODRS server, 3 of which exist on Mageia), the
  * "Editor's Choice" list of autoconfig.kde.org and "Newly Published &
  * Recently Updated" are replaced by the selection, a list shipped with

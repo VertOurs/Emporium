@@ -79,9 +79,7 @@ Kirigami.GlobalDrawer {
 
             anchors {
                 left: parent.left
-                leftMargin: Kirigami.Units.smallSpacing
                 right: parent.right
-                rightMargin: Kirigami.Units.smallSpacing
             }
 
             // Give the search field keyboard focus by default, unless it would
@@ -132,7 +130,56 @@ Kirigami.GlobalDrawer {
             objectName: "updateButton"
             action: updateAction
             visible: enabled && drawer.wideScreen
-            stateIconName: Discover.ResourcesModel.fetchingUpdatesProgress < 100 ? "view-refresh" : Discover.ResourcesModel.updatesCount > 0 ? "emblem-important" : ""
+
+            stateObject: Discover.ResourcesModel.fetchingUpdatesProgress < 100 ? updatesIcon : updatesCountLabel
+
+            Component {
+                id: updatesIcon
+
+                Kirigami.Icon {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    source: "view-refresh"
+                    implicitWidth: Kirigami.Units.iconSizes.sizeForLabels
+                    implicitHeight: Kirigami.Units.iconSizes.sizeForLabels
+                }
+            }
+
+            Component {
+                id: updatesCountLabel
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    implicitWidth: Math.max(Kirigami.Units.gridUnit * 1.5, badgeLabel.implicitWidth + Kirigami.Units.smallSpacing * 1.5)
+                    implicitHeight: badgeLabel.implicitHeight
+                    visible: Discover.ResourcesModel.updatesCount > 0
+
+                    color: Kirigami.Theme.neutralTextColor
+
+                    radius: height / 4
+                    border.width: 1
+                    border.color: Kirigami.Theme.backgroundColor
+
+                    HoverHandler { id: hoverHandler }
+
+                    QQC2.ToolTip.text: Discover.ResourcesModel.hasSecurityUpdates
+                        ? i18n("Security updates available")
+                        : i18n("Updates available")
+
+                    QQC2.ToolTip.visible: hoverHandler.hovered
+
+                    QQC2.Label {
+                        id: badgeLabel
+                        anchors.fill: parent
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+
+                        text: Discover.ResourcesModel.updatesCount
+                        color: "black"
+                        font: Kirigami.Theme.defaultFont
+                    }
+                }
+            }
         },
         ActionListItem {
             action: sourcesAction
@@ -148,22 +195,26 @@ Kirigami.GlobalDrawer {
         }
     ]
 
-    footer: ColumnLayout {
+    footer: QQC2.Control {
         readonly property int transactions: Discover.TransactionModel.count
         readonly property bool currentPageShowsTransactionProgressInline:
                applicationWindow().pageStack.currentItem instanceof ApplicationPage
             || applicationWindow().pageStack.currentItem instanceof ApplicationsListPage
             || applicationWindow().pageStack.currentItem instanceof UpdatesPage
 
-        spacing: 0
         visible: transactions > 1 || (transactions === 1 && !currentPageShowsTransactionProgressInline)
-
+        padding: Kirigami.Units.largeSpacing
         Kirigami.Separator {
             Layout.fillWidth: true
         }
 
-        ProgressView {
-            Layout.fillWidth: true
+        contentItem: ProgressView {}
+        Kirigami.Separator {
+            anchors {
+                left:parent.left
+                top: parent.top
+                right:parent.right
+            }
         }
 
         states: [
@@ -185,8 +236,8 @@ Kirigami.GlobalDrawer {
         Kirigami.Action {
             required property Discover.Category category
             required property var categoryPtr
-
-            readonly property bool itsMe: window?.leftPage?.category === category
+            readonly property var windowCategory: window?.leftPage?.category
+            readonly property bool itsMe: (windowCategory && category) ? category.contains(windowCategory) : false
 
             text: category?.name ?? ""
             icon.name: category?.icon + "-symbolic" ?? ""

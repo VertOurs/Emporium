@@ -24,12 +24,10 @@ import org.kde.discover as Discover
  *    on the second full run (19 Dec.) the scenario read rootcerts in the
  *    list of before the refresh, 0.2 s after F5; the refresh then emptied
  *    the list (the page said "Up to date", only "Refresh" left), and the
- *    first action of the page, pressed as "Update All", was "Refresh". The
- *    page does not say "fetching" during that refresh: its state follows
- *    ResourcesUpdatesModel.isFetching, which does not change then
- *    (PackageKitBackend::refreshCache() emits fetchingChanged before the
- *    refresher exists, as in KDE v6.5.6; read in the source, not seen at
- *    run time), hence fetchingUpdatesProgress.
+ *    first action of the page, pressed as "Update All", was "Refresh". On
+ *    Discover 6.5 the page did not say "fetching" during that refresh
+ *    (ResourcesUpdatesModel.isFetching did not change then), hence
+ *    fetchingUpdatesProgress, which is right on Discover 6.6 too.
  *    When the page says that nothing is to update while rootcerts is
  *    pending (a state "now-uptodate", "uptodate", "medium", "low" or
  *    "unknown"), a picture and a point to judge, not a failure: the states

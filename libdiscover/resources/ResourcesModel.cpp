@@ -32,14 +32,27 @@
 using namespace Qt::StringLiterals;
 
 ResourcesModel *ResourcesModel::s_self = nullptr;
+bool ResourcesModel::s_quitting = false;
 
 ResourcesModel *ResourcesModel::global()
 {
     if (!s_self) {
         s_self = new ResourcesModel;
-        s_self->init(true);
+        Q_ASSERT(!s_quitting);
+        if (!s_quitting) {
+            s_self->init(true);
+        } else {
+            // Only should happen if the singleton is instantiated after aboutToQuit
+            QTimer::singleShot(0, s_self, &ResourcesModel::destroyObject);
+        }
     }
     return s_self;
+}
+
+void ResourcesModel::destroyObject()
+{
+    s_quitting = true;
+    deleteLater();
 }
 
 ResourcesModel::ResourcesModel(QObject *parent)
@@ -90,9 +103,8 @@ void ResourcesModel::init(bool load)
     m_updateAction = new DiscoverAction(this);
     m_updateAction->setIconName(QStringLiteral("system-software-update"));
     m_updateAction->setText(i18n("Refresh"));
-    connect(this, &ResourcesModel::fetchingChanged, m_updateAction, [this](bool fetching) {
-        m_updateAction->setEnabled(!fetching);
-        m_fetchingUpdatesProgress.reevaluate();
+    connect(this, &ResourcesModel::fetchingUpdatesProgressChanged, m_updateAction, [this](int fetchingProgress) {
+        m_updateAction->setEnabled(fetchingProgress == 100);
     });
     connect(m_updateAction, &DiscoverAction::triggered, this, &ResourcesModel::checkForUpdates);
 
@@ -278,13 +290,10 @@ void AggregatedResultsStream::emitResults()
 
 void AggregatedResultsStream::resourceDestruction(QObject *obj)
 {
-    for (auto it = m_results.begin(); it != m_results.end(); ++it) {
-        if (obj == it->resource) {
-            it = m_results.erase(it);
-        } else {
-            ++it;
-        }
-    }
+    auto f = [obj](const StreamResult &result) {
+        return obj == result.resource;
+    };
+    m_results.removeIf(f);
 }
 
 void AggregatedResultsStream::streamDestruction(QObject *obj)

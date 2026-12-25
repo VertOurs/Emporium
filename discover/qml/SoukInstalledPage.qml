@@ -12,7 +12,7 @@ import org.kde.discover as Discover
 import org.kde.discover.app as DiscoverApp
 
 /*
- * The "Installed" page: InstalledPage.qml (Discover v6.5.6) with another
+ * The "Installed" page: InstalledPage.qml (Discover v6.6.7) with another
  * delegate. The list, its sorting, the search and the messages are the ones
  * of ApplicationsListPage.qml.
  *

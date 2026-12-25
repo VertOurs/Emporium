@@ -18,9 +18,15 @@ proves it, or says "not verified".
   preparation" below.
 - **Roadmap lightened** (23 Dec., pull request 27, branch
   `claude/roadmap-lighter`): "Roadmap lightened" below.
-- **Next, for the owner**: read that pull request and merge it (squash).
-- **Next, for a session**: V1.x of `ROADMAP.md`, first the move to Discover
-  6.6 ("Moving to a newer Discover" below), from `Main`, on a new branch.
+  Both pull requests (26 and 27) are merged.
+- **Lot 19, Discover 6.6.7** (24 Dec., branch `claude/lot19-discover-6.6`,
+  from `cb6c3e1a6`): Emporium is based on KDE Discover 6.6.7. "Lot 19 (Discover
+  6.6.7)" below.
+- **Next, for the owner**: run the acceptance test in the VM on that branch
+  (`bash tools/vm-acceptance.sh --branch claude/lot19-discover-6.6 --snapshot
+  recette-base-4`), then merge the pull request (squash).
+- **Next, for a session**: the other points of the V1.x of `ROADMAP.md`, from
+  `Main`, on a new branch.
 
 Standing rules of the owner, beside `CLAUDE.md`:
 
@@ -35,7 +41,7 @@ Standing rules of the owner, beside `CLAUDE.md`:
   `vertours`.
 - The acceptance test is automatic, so that the owner does no gesture:
   `tools/vm-acceptance.sh` (`docs/TESTING.md`). A change of the host part of
-  that tool means the owner's copy of it is to be made again; lot 18 changes
+  that tool means the owner's copy of it is to be made again; lot 19 changes
   nothing in it.
 - Nothing is announced before the end of the V2, and a version is a tag
   without a GitHub Release page (D13, 22 Dec.).
@@ -48,6 +54,7 @@ them until 23 Dec.: `git show fa3c883:docs/internal/STATE.md`):
 
 | Lot | Pull request | Section |
 |---|---|---|
+| 19, Discover 6.6.7 | 28 | "Lot 19 (Discover 6.6.7)" |
 | 18, closing of V1 | 25 | "Lot 18 (closing of V1, 1.0.0)" |
 | 17, test gaps, VM scenarios in the CI | 24 | "Lot 17 (test gaps, VM scenarios in the CI)", "Lot 17, fix of polkit-keep (23 Dec.)" |
 | 16, fixes of the V1 audit | 23 | "Lot 16 (V1 audit fixes)" |
@@ -61,6 +68,215 @@ them until 23 Dec.: `git show fa3c883:docs/internal/STATE.md`):
 | 13 | 15 | "Lot 13 (defects of the acceptance test of 15 Dec.)" |
 | Quality | 13 (with 8 inside) | "Quality lot (15 Dec.)" |
 | 7 to 12 | 2, 10, 11 | "Session of 14 Dec.…", "Night of 11 Dec. (lot 11)" and the sections after them |
+
+## Lot 19 (Discover 6.6.7)
+
+Brief of 24 Dec. 2026, for an autonomous session (nobody answers before the
+end): move Emporium from KDE Discover `v6.5.6` to `v6.6.7`, lose nothing of
+what Emporium does, add no function. It is the first point of the V1.x of
+`ROADMAP.md` (MNT-05, MNT-03; MNT-16 on the way). The bench is a `mageia:10`
+container ("Test bench"), Qt 6.10.0, KDE Frameworks 6.22.0.
+
+### Guards at the start of lot 19 (24 Dec.)
+
+- `gh api "repos/VertOurs/Emporium/pulls?state=open&base=Main&per_page=100"`:
+  no pull request open into `Main`.
+- `git fetch origin --tags`: `emporium-v1.0.0` is on `ff15a5e01`;
+  `EmporiumVersion.cmake` of `origin/Main` says 1.0.1; `git log --oneline
+  origin/Main` has `cb6c3e1a6 docs(roadmap): lighten V2 and move features to
+  V3 (#27)`.
+- `git ls-remote --tags https://github.com/KDE/discover.git
+  'refs/tags/v6.6.*'`: the newest one below `.90` is `v6.6.7` (`39c35d4d7`).
+
+### The port, and its six conflicts
+
+`git diff v6.5.6 origin/Main` as one commit on `v6.5.6` (its tree is the one
+of `origin/Main`: `git rev-parse` gives the same `b07635d3…`), then `git rebase
+--onto v6.6.7 v6.5.6`: six files in conflict, as the audit had counted (the
+"one conflict for 6.6.7" this file said came from review 4, before most lots).
+The tree of the port is `8db2139f…`; the first commit of the branch, "build:
+port Emporium to KDE Discover 6.6.7", has the same one (`git rev-parse
+'<commit>^{tree}'` on both; `git diff <port> <commit>`: empty).
+
+| File | What KDE changed | What Emporium did | What is kept, and why |
+|---|---|---|---|
+| `discover/DiscoverObject.cpp`, `restore()` | a second start shows and raises the window only when there is a tray entry; otherwise `alert(0)` (bug 503801: the window was un-maximised, and it is not rude) | the window came back maximised if it was | the structure of KDE; `show()` is `showKeepingMaximized()`, and a window that is hidden without a tray entry (`--headless-update`, then a normal start) is shown before `alert(0)`: with the code of KDE alone it would stay invisible |
+| `discover/DiscoverObject.h` | `const QString &` arguments, `mimeTypeComment()` | three declarations | both |
+| `discover/main.cpp` | `KirigamiApp` in place of `QApplication`, the style, the surface format and `KCrash::initialize()` set by hand; the group "Window" of the settings file is deleted | own directories, own icon and `KAboutData` | `KirigamiApp::App`, then `EmporiumPrefix::useOwnDirectories()`, then `KirigamiApp`, then the icon and `KAboutData` of Emporium. `KirigamiAppDefaults::apply()` does what KDE dropped (read in `src/app/kirigamiappdefaults.cpp` of Kirigami Addons 1.11.0). The group "Window" of `emporiumrc` is not used by Emporium (it is "MainWindow") |
+| `discover/qml/ProgressView.qml` | a `ToolButton` with a padding, no inverted text colour, the sheet lists the visible transactions only | no percentage while it is not known, a sign that turns, the place of the bar kept | the component of KDE with the content of Emporium; the colour line is gone, as in KDE |
+| `libdiscover/backends/FlatpakBackend/FlatpakBackend.h` | `integrateRemote()` takes `GLibHolder` | `preferredInstallationFor()` declared | both |
+| `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp`, `refreshCache()` and `fetchUpdates()` | `setRefresher()`: `m_refresher` is the refresh and also the list of the updates | forced refresh, `PackageKitBusy.h`, `RefreshOutcome.h`, the catalog loaded again | `setRefresher()` of KDE, called earlier in `fetchUpdates()`, and the calls of Emporium; see below |
+
+What the last one hid, found by reading and not by a test: with the order of
+KDE, `m_refresher` is still the list of the updates when that list ends, which
+is when `RefreshOutcome::listed()` starts the refresh of the start:
+`refreshCache()` would have said "Already resetting" and the refresh would have
+been lost without a word. So `setRefresher()` comes right after `getUpdates()`
+(its `finished` handler, which frees `m_refresher`, then runs first), and a
+refresh asked for during a list waits for its end
+(`RefreshOutcome::waitsForList()`). Unit test:
+`RefreshOutcomeTest::testRefreshDuringAList`; on the real backends, the start of
+every scenario, and `refresh-offline`.
+
+### The regression: a link opened Mageia instead of Flathub
+
+- Seen by the audit, reproduced on the port without a fix: `tools/check-real.sh
+  flathub-for-me installed-source installed-firefox firefox-after-flathub
+  french-comment source-button-logo`, "5 passed, 1 failed", "the page shows the
+  source Flathub: "Mageia"" after 120 s and 11 openings of the page.
+- Cause. `DiscoverObject::openApplication()` opens the first answer that fits,
+  in the order the sources answered. Up to 6.5 Flatpak looked in its catalogs at
+  once and answered before PackageKit. Since 6.6
+  `FlatpakBackend::findResourceByPackageName()` looks in them in a thread
+  (`ConcurrentPool::componentsByNames()`, then `.then()`), and PackageKit
+  answers first. Nothing was wrong with the search: Flathub does answer, second.
+  Seen with a log line added
+  for the time of one run (scenario `source-button-logo`, with the fix): the
+  answer "Mageia" (`packagekit-backend`) comes first, "flathub"
+  (`flatpak-backend`) second, and the page shows Flathub.
+- Fix: the answers of the preferred source come first, whoever answered first
+  (`PreferredDuplicate::preferredFirst()`, one call in `openApplication()`). It
+  is the rule the lists follow since lot 14; an installed source still comes
+  before it. With PackageKit as the preferred source, a link now opens the
+  package of Mageia (not verified on the real backends).
+- Tests: the scenario above, which failed, and
+  `DuplicateKeyTest::testPreferredSourceFirstWhateverTheOrder`.
+- The sequence, twice on each side, bench, real backends: on
+  `origin/Main` (`cb6c3e1a6`) 6 passed, 0 failed, twice; on the branch 6 passed,
+  0 failed, twice.
+
+### Steps 2 and 3: Qt, KDE Frameworks, packages
+
+- `rpm -q` in the container: `lib64qt6core6-6.10.0-6.mga10`,
+  `lib64kf6coreaddons6-6.22.0-2.mga10`; `CMakeLists.txt` of `v6.6.7` asks for
+  6.10.0 and 6.22.0.
+- No package is added: `KirigamiApp` is in the development package of Kirigami
+  Addons that the list already had (1.11.0; 6.6.7 asks for 1.10.0). One is
+  removed, `cmake(KF6Auth)`: only the backends of Snap and of Alpine look for it
+  (`git grep -n KF6Auth v6.6.7 -- '*CMakeLists.txt'`), and Mageia builds neither.
+  Proof: `rpm -e lib64kf6auth-devel` in the
+  bench (nothing requires it), then `tools/check-rpm.sh`, which builds the
+  package from the `.spec`: passes.
+- So the acceptance test in the VM needs nothing more than its snapshot has.
+
+### Step 5: what is ported to the files of table B
+
+| Source | Change of KDE | In Emporium |
+|---|---|---|
+| `DiscoverWindow.qml` | the refresh key is a `Shortcut` outside of the action (bug 516392: broken tooltip) | ported to `SoukWindow.qml`, with two differences: `sequences`, because `sequence` makes Qt say at each start that it only binds one of the keys of "Refresh" (seen on the bench); and the action does not get the text of the key as a second shortcut, so that the key has one owner |
+| `DiscoverWindow.qml` | the tab says "Updates (Fetching…)" again (it read a property that does not exist) | not ported: the tabs of Emporium are as wide as their texts and sit in the middle of the header, they would move at each refresh. The dead condition is removed; the Updates page itself says "Fetching updates…" since 6.6 |
+| `DiscoverWindow.qml` | the height of the window is no longer bound to the sidebar | nothing to do, no sidebar |
+| `DiscoverDrawer.qml` | a badge with the number of updates, and its tooltip | not ported: the tab has the number in its text, and the look of the tabs belongs to the V2 |
+| `DiscoverDrawer.qml` | margins of the search field, padding and separator of the footer, selection of a category in the sidebar | nothing to do: the first and the last are of the sidebar; the padding comes with `ProgressView.qml` |
+| `UpdatesPage.qml` | the bar is shown while the updates are fetched; "Refresh" is the only action once a restart is needed | both ported to `SoukUpdatesPage.qml` |
+| `ApplicationPage.qml`, `ApplicationDelegate.qml` | the stars show the average, not the damped value used to sort | ported to `SoukApplicationPage.qml`; the other one merged by itself |
+| `BrowsingPage.qml` | the arrow of "See More" is on the side it points to, also from right to left | ported to `SoukSectionHeading.qml` |
+| `InstalledPage.qml`, `GridApplicationDelegate.qml`, `SourcesPage.qml`, `AddSourceDialog.qml` | none (`git diff --quiet v6.5.6 v6.6.7 --` each) | nothing to do |
+
+- `po/*/plasma-discover.po` of 6.6.7 no longer has "&Updates (%1)", which
+  `SoukWindow.qml` used in the languages Emporium is not translated into
+  (`tools/check-po.py` failed): the tab now takes "&Updates", which all 65
+  catalogues have, and writes the number itself.
+- KDE adds a category "Fonts" to PackageKit
+  (`packagekit-backend-categories.xml`). Read on the real backends (bench, Flathub added, a script
+  for the time of one run): Explore has the category, its page lists 26
+  items; its French name, "Polices", is in the catalogue of Discover. Kept: it
+  comes from the engine, and Emporium has no reason to hide it.
+- `ApplicationsListPage.qml`: the order "Rating" is now called "Popularity" by
+  KDE; it merged by itself.
+
+### Step 6: the known warnings
+
+A clean build of `v6.6.7` in the bench, dummy backend, English, six pages of 12
+seconds each (`--mode browsing`, `installed`, `update`, `sources`, `about`,
+`--application dummy://dummy.1`), and its logs read with `KNOWN_WARNINGS` of
+`tools/qml-log.sh` (the list is there, no longer in `tools/check.sh`):
+
+- the patterns that name files of KDE are all still met (9, 12, 10, 1 and 1
+  lines); the four that name `Souk*.qml` cannot be. The list does not change;
+- outside of the list, KDE has one new line at each start,
+  "DiscoverWindow.qml:119:5: QML Shortcut: Shortcut: Only binding to one of
+  multiple key bindings associated with 15": the reason of `sequences` in
+  `SoukWindow.qml`. The first run of `source-button-logo` with KDE's `sequence`
+  failed on that line.
+
+### Step 7: the base tag in one place
+
+- `tools/upstream-base.sh` prints `v` and the `PROJECT_VERSION` of
+  `CMakeLists.txt`, which KDE sets in the commit of each tag: nothing is to be
+  changed in the tools at the next move (MNT-16). `tools/check.sh`,
+  `tools/check-cpp.sh`, `tools/coverage.sh`, `tools/check-copyright.sh`,
+  `tools/check-real.sh` (the text of the About page) and the job `lint` use it.
+- `--fetch` gets the tag from `https://github.com/KDE/discover.git` when the
+  clone does not have it. In the CI: the jobs `lint`, `check`, `sanitizers` and
+  `coverage`, the ones that compare with the base (`real`, `vm` and `rpm` do
+  not). Found while doing it: the repository of Emporium on GitHub has the tags
+  of KDE today, `v6.6.7` too (`git ls-remote --tags origin v6.6.7`), so
+  `fetch-depth: 0` still brings it and the step has nothing to do; it is what
+  keeps the CI working for a tag KDE makes later. Run once in a clone
+  without any tag (`git clone --no-tags --depth 1`): it fetches `v6.6.7` in 20 s
+  and `git diff v6.6.7 HEAD` works.
+- `git grep -n -F '6.5.6'`: what is left is history: this file, the reports of
+  `docs/internal/review/`, the texts of 1.0.0 in `CHANGELOG.md` (and the link
+  that compares `v6.5.6` with `emporium-v1.0.0`), and the line of
+  `[Unreleased]` that says where 1.0.0 was.
+
+### Checks of lot 19
+
+Bench (`mageia:10`, Qt 6.10.0), 24 Dec., the tree of the branch:
+
+| Command | Backend, starting state | Result |
+|---|---|---|
+| `tools/check.sh --screenshots` as `ci` | dummy backend, new build after the change of base | "All checks passed.": 22 unit tests, "qmllint OK: 106 files, 1583 notes, none new", 47 keyboard paths, 0 failed |
+| `tools/check-cpp.sh` as `ci` | none | 54 C++ files; no compiler warning in 61 compilations; 40 files analysed by clang-tidy, no finding |
+| `tools/check-real.sh` (all) | PackageKit and Flatpak, each scenario sets its state | 37 passed, 0 failed (the audit had counted 32 of 34 at `v6.6.0`) |
+| `tools/check-real.sh --vm` | the same, the scenarios of the VM that run in a container | 14 passed, 0 failed |
+| `tools/check-rpm.sh` | `lib64kf6auth-devel` removed first | "RESULT: PASS", 93 checks |
+| `shellcheck tools/*.sh` (0.11.0), `reuse lint-file` on the files added since `v6.6.7` (6.3.0) | none | no message, exit code 0 |
+
+- The 14 notes of qmllint that are new are lines of KDE, or lines that replace
+  one that had the same note; each has its reason in
+  `tools/qmllint-baseline.txt`.
+- Pictures (`docs/screenshots/`), looked at. Kept: `category-*` (the order is
+  called "Popularity"; the order of the dummy applications is drawn anew at
+  each run, on `origin/Main` too), `installed-*` (the first row is no longer
+  tinted when the page opens, see "Found") and `tasks-*` (the line of the tasks
+  has the padding of a `ToolButton`: two to four pixels). Not kept: `about-*`
+  (they show the version and the base, and stay those of 1.0.0 until a version
+  is prepared, `CONTRIBUTING.md`, "Versions"); `search-*`, `sources-busy-*` and
+  `sources-narrow-*`, which change from one run to the next (`tools/check.sh
+  --no-build --screenshots` on `origin/Main` changes them too: the order of the
+  dummy applications, the turning sign).
+- Not verified: the program in a real Plasma session (the tooltip of
+  "Refresh", a second start with and without a tray entry, the window that
+  comes back maximised), right-to-left languages, the stars with reviews on.
+  The acceptance test in the VM is for the owner.
+
+### Found, not fixed (lot 19)
+
+1. `UpdateModel::setResources()` of 6.6 connects the end of each resource to a
+   lambda with `Qt::UniqueConnection`, which Qt refuses: one line
+   "QObject::connect(PackageKitResource, UpdateModel): unique connections
+   require a pointer to member function" per update in the log at each search,
+   and the resources that are destroyed are not taken out of the list, what the
+   change was for (6.5.6 did not do it either). Seen in the log of a run on the
+   real backends with 25 updates. A bug of KDE, to be reported there.
+2. The Updates page says "Up to date" for about two seconds when it is opened
+   right after the start, before the first list (bench, PackageKit and Flatpak
+   without a repository: from 1.1 s to 3.5 s). The same on `origin/Main`.
+3. Points 4 and 12 of "Found, not fixed (lot 16)" are over: with 6.6
+   `ResourcesUpdatesModel.isFetching` follows PackageKit, and the page says
+   "Fetching updates…"; the line of the tab that read a property that does not
+   exist is gone. Point 5 is as before: with the Flatpak
+   backend alone and no repository the progress never reaches 100 (measured
+   for 40 s). "Refresh" stays enabled then, and with PackageKit beside it, as
+   in every installation, the progress reaches 100.
+4. The first row of a list was tinted when the page opened (V1-UI-16). On the
+   pictures of this lot it no longer is (`installed-*`, `category-*`, dummy
+   backend; `origin/Main` rendered the same day still has it). Emporium
+   changed nothing there; the likely cause is `ApplicationsListPage.qml`, where
+   KDE no longer gives its list to the page through `flickable:` (not verified).
+   Not seen in a Plasma session: the line stays in `ROADMAP.md` until then.
 
 ## Roadmap lightened (23 Dec.)
 
@@ -9976,7 +10192,7 @@ Files a user or packager sees, and where they come from:
 | `share/icons/hicolor/scalable/apps/io.github.vertours.Emporium.svg` | `branding/emporium.svg`. Redrawn in lot 11 (owner's request of 10 Dec.): the drawing fills the square, the bubbles are gone, the post sits on the left edge, the blue panel and its cube are as large as the square allows; same colours. Old and new at 16, 22, 32, 48 and 256 px, light and dark background: `docs/screenshots/icon-compare.png`, made by `tools/icon-compare.sh` (run in the Ubuntu bench, and again in `mageia:10` on 11 Dec.: same picture). Only the scalable size is installed. Not seen in a title bar or a panel |
 | The RPM package `emporium` (lot 15): everything under `/usr/lib64/emporium`, but four files: `/usr/bin/emporium` (a link to the program), `/usr/share/applications/io.github.vertours.Emporium.desktop` (the launcher, without the `MimeType` line of the source file), `/usr/share/metainfo/io.github.vertours.Emporium.metainfo.xml`, `/usr/share/icons/hicolor/scalable/apps/io.github.vertours.Emporium.svg` | `packaging/rpm/emporium.spec`, built by `tools/build-rpm.sh`; the closed list is `OUTSIDE` in `tools/check-rpm.sh`. The two other desktop files, the licences (`rpm -qL emporium`) and the documents (`README.md`, `CHANGELOG.md`, `PRIVACY.md`, `POLKIT.md`) are in the prefix |
 | The optional RPM package `emporium-polkit-keep` (lot 15): `/usr/share/emporium-polkit-keep/polkitd.conf`, `/usr/lib/tmpfiles.d/emporium-polkit-keep.conf`, and at run time the link `/run/polkit-1/polkitd.conf` | `packaging/rpm/polkit-keep/`; describes itself in the comment of its `polkitd.conf` and in `docs/POLKIT.md`, "Avec le paquet RPM" |
-| About page | `discover/qml/SoukAboutPage.qml` and the `KAboutData` of `discover/main.cpp`: "Emporium 1.0.0", author "VertOurs", "Author and maintainer"; credits to the three authors Discover names, each "Based on KDE Discover 6.5.6"; "© 2026 VertOurs" and "© 2010-2025 the KDE Discover authors"; homepage and bugs on github.com/VertOurs/Emporium. Seen on the screenshots `about-*.png`, rendered again in lot 18 (point 6) |
+| About page | `discover/qml/SoukAboutPage.qml` and the `KAboutData` of `discover/main.cpp`: "Emporium 1.0.0", author "VertOurs", "Author and maintainer"; credits to the three authors Discover names, each "Based on KDE Discover 6.6.7" since lot 19; "© 2026 VertOurs" and "© 2010-2025 the KDE Discover authors"; homepage and bugs on github.com/VertOurs/Emporium. Seen on the screenshots `about-*.png`, rendered again in lot 18 (point 6) |
 
 Outward effects of the names, with the decision taken (rule 6 of
 `CLAUDE.md`; found with `git grep -n -i -E "souk|plasmadiscover|org.kde.discover"`):
@@ -9990,7 +10206,7 @@ Outward effects of the names, with the decision taken (rule 6 of
 | `discoverabstractnotifier.notifyrc` | notifications of the backends are filed under Emporium's desktop entry; in `/usr` the file would collide with the one of Discover | changed; private prefix only (REPO-12) |
 | fwupd backend | asks LVFS with the user agent `plasma-discover/<version>` (`libdiscover/backends/FwupdBackend/FwupdBackend.cpp`) | kept (SEC-09 open): changing it is one more modified upstream file |
 | Mageia's notifier | looks for `org.kde.discover` on the bus, not for Emporium (SEC-05) | kept, documented under "Known limits" |
-| Version | Emporium has its own version since lot 11: `EMPORIUM_VERSION` in `EmporiumVersion.cmake`, the only place of the code (1.0.0 since lot 18; 0.11.0 from lot 11 to lot 17; the other places that repeat it: `CONTRIBUTING.md`, "Versions"). `discover/CMakeLists.txt` turns it into `EmporiumVersion.h`; `main.cpp` gives it to `KAboutData`, so the About page, `emporium --version` and the crash handler say 1.0.0. `PROJECT_VERSION` stays the version of Discover (6.5.6): it names the plugin identifiers (`DISCOVER_PLUGIN_IID`), the user agent of the firmware backend and the "Based on KDE Discover 6.5.6" credit (`git grep -n -E "PROJECT_VERSION|DiscoverVersion"`). The metainfo file has one `<release>` per dated version of `CHANGELOG.md` since lot 18 (`tools/sync-upstream-l10n.py`) | owner's decision of 10 Dec.; it replaces "the version is the one of Discover" |
+| Version | Emporium has its own version since lot 11: `EMPORIUM_VERSION` in `EmporiumVersion.cmake`, the only place of the code (1.0.0 since lot 18; 0.11.0 from lot 11 to lot 17; the other places that repeat it: `CONTRIBUTING.md`, "Versions"). `discover/CMakeLists.txt` turns it into `EmporiumVersion.h`; `main.cpp` gives it to `KAboutData`, so the About page, `emporium --version` and the crash handler say 1.0.0. `PROJECT_VERSION` stays the version of Discover (6.6.7 since lot 19): it names the plugin identifiers (`DISCOVER_PLUGIN_IID`), the user agent of the firmware backend and the "Based on KDE Discover 6.6.7" credit (`git grep -n -E "PROJECT_VERSION|DiscoverVersion"`). The metainfo file has one `<release>` per dated version of `CHANGELOG.md` since lot 18 (`tools/sync-upstream-l10n.py`) | owner's decision of 10 Dec.; it replaces "the version is the one of Discover" |
 
 Kept on purpose (internal names): the CMake targets, plugins, libraries, QML
 modules (`org.kde.discover*`), the `Souk*.qml` file names, the translation
@@ -10022,10 +10238,8 @@ checks it.
   names others (`DiscoverBackendsFactory::processCommandLine`): anything that
   needs two sources (preferred source, merged entries) is checked by
   `tools/check-real.sh`, not by `tools/check.sh`.
-- The label "Updates (Fetching…)" never shows, in Discover either: the QML
-  reads `Discover.ResourcesModel.isFetching`, a property that does not exist
-  (`grep Q_PROPERTY libdiscover/resources/ResourcesModel.h`; it evaluates to
-  undefined in a `--test` script).
+- The tab never says "Updates (Fetching…)", as Discover 6.6 does: a choice
+  ("Lot 19 (Discover 6.6.7)", step 5). The Updates page says it.
 - Tab order of a category page: header, toolbar, list of applications, then
   the sub-category chips (traced with `tools/tests/interactions.qml`): the
   chips are above the list on screen but after it for the Tab key.
@@ -10099,6 +10313,7 @@ checks it.
   `ResourcesUpdatesModel.isFetching` never changes for a refresh of
   PackageKit; `Discover.ResourcesModel.fetchingUpdatesProgress` stays
   under 100 with the Flatpak backend alone ("Found, not fixed (lot 16)").
+  The last but one is over since Discover 6.6 (lot 19).
 - Lot 16: a label in a `Kirigami.Dialog` or a sheet is not under
   `appRoot.contentItem`: look in `appRoot.overlay` too. A `TextEdit`
   (`Kirigami.SelectableLabel`, the label of an inline message) loads the
@@ -10232,35 +10447,69 @@ checks it.
 
 ## Moving to a newer Discover
 
-Run on 2026-12-08: step 1a, for `v6.5.6` (`git merge v6.5.6`: no conflict,
-`tools/check.sh` green). Step 1b was run by review 4 only (REPO-02), on a
-scratch tree; the other steps were never run as a whole.
+The seven steps below are what lot 19 did on 24 Dec. 2026, from `v6.5.6` to
+`v6.6.7` (section "Lot 19 (Discover 6.6.7)"). One procedure for every new tag,
+a fix release of the same line (6.6.8) as well as another line (6.7): since
+lot 19 the tag of KDE is not in the history of `Main` (it only takes squashed
+pull requests), so `git merge <tag>` would replay the commits of KDE that
+`Main` already has as one. The former step 1a (a merge, for the same line) and
+its exception in `CONTRIBUTING.md` are gone.
+
+`NEW` is the new tag, `OLD` the one `tools/upstream-base.sh` prints.
 
 1. Bring the new upstream code.
-   - a. Same stable line (6.5.x): `git merge <tag>`.
-   - b. Another line (6.6, 6.7): stable tags live on separate `Plasma/x.y`
-     branches and a merge conflicts in about 250 files. Use
-     `git rebase --onto <new tag> <old tag>` on a new branch (history is
-     rewritten: one branch per base). Review 4 got one conflict for 6.6.7
-     and two for 6.7.6.
+   - The tags of KDE come from the mirror of KDE on GitHub:
+     `git ls-remote --tags https://github.com/KDE/discover.git 'refs/tags/v6.*'`
+     lists them (`.80`, `.90` and `.91` are pre-releases), and
+     `git fetch https://github.com/KDE/discover.git
+     'refs/tags/NEW:refs/tags/NEW'` gets one (`invent.kde.org` is not reachable
+     from a cloud session). Never push a tag of KDE.
+   - On a local branch that is never pushed, make the work of Emporium one
+     commit on the old tag, then move it:
+     `git worktree add -b local/port ../port OLD`, there
+     `git read-tree -u --reset origin/Main && git commit`, then
+     `git rebase --onto NEW OLD`. The tree of the first commit is the one of
+     `origin/Main` (`git rev-parse HEAD^{tree} origin/Main^{tree}`).
+   - Decide each conflict, and write it down: what KDE changed, what Emporium
+     did, what is kept and why. A file that merges without a conflict can
+     break as well: read `git diff OLD NEW` for every file of table A, and look
+     for code whose order or timing changed (lot 19: an answer that became
+     asynchronous, a member used for one more thing).
+   - Bring the result on the branch of the pull request, which starts from
+     `origin/Main`: `git read-tree -u --reset local/port && git commit`.
+     `git diff local/port HEAD` must be empty. The rest of the lot is made of
+     ordinary commits, and the pull request is squashed like any other.
 2. Check that Mageia can build it: `QT_MIN_VERSION` and `KF6_MIN_VERSION` in
-   `CMakeLists.txt` against `rpm -q lib64qt6core6 lib64kf6coreaddons6`.
-   Known: 6.6.7 needs Qt 6.10 and KF 6.22 (fine on Mageia 10), 6.7.6 needs
-   KF 6.26 (not buildable on Mageia 10); both read by review 4.
+   `CMakeLists.txt` against `rpm -q lib64qt6core6 lib64kf6coreaddons6` in a
+   `mageia:10` container. Read on 24 Dec. 2026: 6.6.7 needs Qt 6.10.0 and KF
+   6.22.0, Mageia 10 has Qt 6.10.0 and KF 6.22.0. Read by review 4: 6.7.6
+   needs KF 6.26, not buildable on Mageia 10.
 3. Refresh `BUILD_REQUIRES` in `tools/build-mageia.sh` and the
    `BuildRequires` of `packaging/rpm/emporium.spec` (`tools/check.sh`
    compares the two): the names are what the `CMakeLists.txt` files of the
-   new tag look for (`find_package()`, `pkg_check_modules()`). Mageia's
-   `discover.spec` of that version, if there is one, is a list to check
-   them against, not a file to copy (rule 18; lot 16, point 12).
-4. Resolve conflicts in the modified upstream files (table A).
+   new tag look for (`git grep -n 'find_package\|pkg_check_modules' NEW --
+   '*CMakeLists.txt'`). Mageia's `discover.spec` of that version, if there is
+   one, is a list to check them against, not a file to copy (rule 18; lot 16,
+   point 12). `tools/vm-acceptance.sh` builds in the VM and installs nothing:
+   the packages are those of the snapshot. A package that is added must come
+   with a change of the guest part that installs it (lot 19 adds none).
+4. Run `tools/sync-upstream-l10n.py`: the desktop file and the metainfo of
+   Emporium follow the translations of the new tag. Then `tools/check-po.py`:
+   a string of KDE that a `Souk*.qml` file asks for may be gone from the
+   catalogues (lot 19: "&Updates (%1)").
 5. Port the upstream changes of the files this program copies or builds on
-   (table B): `git diff <old tag> <new tag> -- <upstream file>` for each row,
-   then update the "synced with" column.
+   (table B): `git diff OLD NEW -- <upstream file>` for each row, then update
+   the column "Synced with" and the tag in the header of the file. A change
+   that is not ported is written down with the reason.
 6. Build a pristine copy of the new tag the same way and check that every
-   entry of `KNOWN_WARNINGS` in `tools/check.sh` still appears there.
-7. Set the default of `UPSTREAM_BASE` in `tools/check.sh` to the new tag and
-   run `tools/check.sh --screenshots`.
+   entry of `KNOWN_WARNINGS` in `tools/qml-log.sh` still appears there.
+7. The base tag is written nowhere in the tools: `tools/upstream-base.sh`
+   reads the `PROJECT_VERSION` of `CMakeLists.txt`, which KDE sets, and
+   `--fetch` gets the tag when the clone does not have it (the CI does that).
+   What is left is text: `git grep -n -F OLD` must only show history. Then run
+   `tools/check.sh --screenshots`, `tools/check-cpp.sh`, `tools/check-real.sh`
+   (every scenario: the regression of lot 19 was only seen there) and
+   `tools/check-rpm.sh`.
 
 ### A. Upstream files that are modified
 
@@ -10271,8 +10520,8 @@ scratch tree; the other steps were never run as a whole.
 |---|---|
 | `CMakeLists.txt` (root) | `WITH_KCM` and `WITH_NOTIFIER` off by default; one line includes `EmporiumPrefix.cmake`, which writes `EmporiumPrefixDirs.h` (the install directories) and gives the plugins an identifier of their own, `org.kde.discover.emporium.…` (lot 15) |
 | `discover/CMakeLists.txt` | program name, desktop and metainfo files, icon, no `snap:` and `apt:` handlers; includes `EmporiumVersion.cmake` |
-| `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews`, `flatpakForAllUsers` and `installedPageTiles` (lot 14) saved when changed; `restore()` keeps the maximised state; `openApplication()` does not open a plain package in place of the application; with `--test`, `Qt.exit(code)` of the script ends the program with that code (one `connect` in `DiscoverTestExecutor`, quality lot); `installedDesktopComment()`, one line that calls `InstalledDesktopComment.h` (lot 14); lot 16: `backendNames()` (the backends that are loaded, for the sign of loading of the Sources page) and the property `updatesCheckFailed` (one line creates `UpdatesCheckWatch`, `discover/UpdatesCheckWatch.h`) |
-| `discover/DiscoverObject.h` | `installedDesktopComment()` declared (lot 14); `backendNames()`, the property `updatesCheckFailed` and its signal declared (lot 16) |
+| `discover/DiscoverObject.cpp` | type of the main window; name and icon of the tray entry; `showReviews`, `flatpakForAllUsers` and `installedPageTiles` (lot 14) saved when changed; `restore()` keeps the maximised state (`showKeepingMaximized()`, lot 19: also when the window is hidden and there is no tray entry); `openApplication()` does not open a plain package in place of the application, and puts the answers of the preferred source first (one call into `PreferredDuplicate.h`, lot 19); with `--test`, `Qt.exit(code)` of the script ends the program with that code (one `connect` in `DiscoverTestExecutor`, quality lot); `installedDesktopComment()`, one line that calls `InstalledDesktopComment.h` (lot 14); lot 16: `backendNames()` (the backends that are loaded, for the sign of loading of the Sources page) and the property `updatesCheckFailed` (one line creates `UpdatesCheckWatch`, `discover/UpdatesCheckWatch.h`) |
+| `discover/DiscoverObject.h` | `installedDesktopComment()` declared (lot 14); `backendNames()`, the property `updatesCheckFailed` and its signal declared (lot 16); `showKeepingMaximized()` declared (lot 19) |
 | `libdiscover/backends/PackageKitBackend/PKTransaction.cpp` | removal asks for confirmation only when other applications go too, with a text for beginners; raw status logged at debug level; four one-line calls into `CancelOutcome.h` (when Cancel is allowed, what a "cancelled" transaction really did); two calls into `ProgressPolicy.h` in place of the made-up 50 % (lot 13); `trigger()` waits for packagekitd (`PackageKitBusy::later()`) and `cancel()` drops a call that waits (`PackageKitBusy::forget()`), one line each (first-launch refresh lot); lot 16: one call into `RemovalBlockers.h` where the simulated removal ended well (it replaces the five lines that went on with the removal) |
 | `libdiscover/DiscoverBackendsFactory.cpp` | `--test` with `--backends` uses the backends named instead of the dummy one (one condition) |
 | `libdiscover/backends/DummyBackend/DummyResource.cpp` | one-line calls into `DummyMarkup.h` (lots 16 and 17: a name and a list of changes that hold a tag, when `EMPORIUM_DUMMY_MARKUP` is set) and into `DummyLaunch.h` (lot 17: the launch asked for is written down, when `EMPORIUM_DUMMY_LAUNCHES` is set) |
@@ -10302,7 +10551,7 @@ scratch tree; the other steps were never run as a whole.
 | `discover/qml/Navigation.qml` | window type, application page, category page, no stars in lists while reviews are off |
 | `discover/qml/qmldir` | `SoukWindow`, `SoukCategories`, `SoukSourceLabels`, `SoukText` |
 | `discover/resources.qrc` | the `Souk*.qml` files |
-| `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists; one call into `PackageAliases.h` when an application is asked by its identifier; `InstalledMetainfo::packageNames(component)` in the five places that read `component.packageNames()`, and one call to `InstalledMetainfo::resolve()` once the pool is loaded; one call to `PackageAliases::adopt()` there too, and `ForeignCatalogs::stamp()` added to the stamp of the catalog (lot 13); `watchOtherBackends()` declared, its body in `ForeignCatalogsWatch.h` (included at the end of the `.cpp`), one call in the constructor: the catalogs are compared again when another backend says its contents changed (lot 14); `fetchUpdates()`, `refreshCache()`, `performDetailsFetch()` and the details of the updates wait for packagekitd, the refresh it starts makes every other call wait for its end, and the refresh of the start comes once the installed applications are known (`PackageKitBusy::afterFirstLoad()`), one line each into `PackageKitBusy.h` (first-launch refresh lot); lot 16: one-line calls into `RefreshOutcome.h` (a check that is asked for, the errors of the refresh and of the list of updates, the end of a refresh, the end of the list, and at the start the list before the refresh) |
+| `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists; one call into `PackageAliases.h` when an application is asked by its identifier; `InstalledMetainfo::packageNames(component)` in the five places that read `component.packageNames()`, and one call to `InstalledMetainfo::resolve()` once the pool is loaded; one call to `PackageAliases::adopt()` there too, and `ForeignCatalogs::stamp()` added to the stamp of the catalog (lot 13); `watchOtherBackends()` declared, its body in `ForeignCatalogsWatch.h` (included at the end of the `.cpp`), one call in the constructor: the catalogs are compared again when another backend says its contents changed (lot 14); `fetchUpdates()`, `refreshCache()`, `performDetailsFetch()` and the details of the updates wait for packagekitd, the refresh it starts makes every other call wait for its end, and the refresh of the start comes once the installed applications are known (`PackageKitBusy::afterFirstLoad()`), one line each into `PackageKitBusy.h` (first-launch refresh lot); lot 16: one-line calls into `RefreshOutcome.h` (a check that is asked for, the errors of the refresh and of the list of updates, the end of a refresh, the end of the list, and at the start the list before the refresh); lot 19: `setRefresher()` of Discover 6.6 is called right after `getUpdates()` in `fetchUpdates()`, and `refreshCache()` waits for a list that runs (two one-line calls into `RefreshOutcome.h`) |
 | `libdiscover/backends/PackageKitBackend/PackageKitBackend.h` | same |
 | `libdiscover/backends/PackageKitBackend/PKResolveTransaction.cpp` | `start()` waits for packagekitd, one line into `PackageKitBusy.h` (first-launch refresh lot) |
 | `libdiscover/backends/PackageKitBackend/PackageKitResource.cpp` | the icon of a package without AppStream metadata is the icon of the theme named like the package when there is one (one call into `PackageAliases.h`) |
@@ -10329,20 +10578,20 @@ untouched: upstream changes them at every translation sync.
 
 | File | Upstream source | Synced with |
 |---|---|---|
-| `SoukWindow.qml` | `DiscoverWindow.qml` | v6.5.6 (no upstream change since v6.5.5: `git diff v6.5.5 v6.5.6 -- discover/qml` is empty) |
-| `SoukApplicationPage.qml`, `SoukDescription.qml`, `SoukMarkup.qml` | `ApplicationPage.qml` (the description is the rich text of that page, formatted; since lot 17 the white list of tags is in `SoukMarkup.qml`, for the list of changes too) | v6.5.6 |
-| `SoukBrowsingPage.qml` | `BrowsingPage.qml` (placeholder, the two rated rows) | v6.5.6 |
-| `SoukInstalledPage.qml`, `SoukInstalledDelegate.qml`, `SoukInstalledTile.qml` | `InstalledPage.qml`, `ApplicationDelegate.qml`; the tile also follows `SoukAppCard.qml` | v6.5.6 |
-| `SoukUpdatesPage.qml` | `UpdatesPage.qml` (the whole file; only the section header and the row differ: `diff discover/qml/UpdatesPage.qml discover/qml/SoukUpdatesPage.qml`; since lot 16 also the state "check-failed", its message and the plain text of the rows); its authors and its licence, GPL-2.0-or-later, in the header | v6.5.6 |
-| `SoukPlasmaPage.qml`, `SoukCategories.qml` | no line of an upstream file (V1 audit, V1-LIC-09: they share no line with `DiscoverDrawer.qml`, LGPL-2.0-or-later, VertOurs); they show the add-on categories that `DiscoverDrawer.qml` lists: look at that file when it changes | v6.5.6 |
-| `SoukAppCard.qml` | `GridApplicationDelegate.qml` (keyboard navigation) | v6.5.6 |
-| `SoukHeader.qml` | `DiscoverDrawer.qml` (search field, top-level actions) | v6.5.6 |
-| `SoukFooter.qml` | `DiscoverDrawer.qml` (progress view, tab bar) | v6.5.6 |
-| `SoukDrawerStub.qml` | no line of an upstream file (V1-LIC-09): it has the names of the functions of `DiscoverDrawer.qml` that other files call | v6.5.6 |
-| `SoukCategoryPage.qml` | inherits `ApplicationsListPage.qml`, sets its page `header` | v6.5.6 |
-| `io.github.vertours.Emporium.desktop.cmake` | `org.kde.discover.desktop.cmake`, through `tools/sync-upstream-l10n.py` (`tools/check.sh` fails when it is out of date) | v6.5.6 |
-| `io.github.vertours.Emporium.metainfo.xml` | `org.kde.discover.appdata.xml`, same script | v6.5.6 |
-| `SoukSourcesPage.qml`, `SoukSourcesAdvancedPage.qml`, `SoukSourceDelegate.qml` | `SourcesPage.qml` (models, dialogs, per-source actions), replace it; the first two carry its authors and its licence, GPL-2.0-or-later (lot 16, point 12) | v6.5.6 |
-| `SoukAddFlatpakRepoDialog.qml` | `AddSourceDialog.qml` (a few lines; its author in the header), replaces it for the Flatpak backend | v6.5.6 |
+| `SoukWindow.qml` | `DiscoverWindow.qml` | v6.6.7 |
+| `SoukApplicationPage.qml`, `SoukDescription.qml`, `SoukMarkup.qml` | `ApplicationPage.qml` (the description is the rich text of that page, formatted; since lot 17 the white list of tags is in `SoukMarkup.qml`, for the list of changes too) | v6.6.7 |
+| `SoukBrowsingPage.qml` | `BrowsingPage.qml` (placeholder, the two rated rows) | v6.6.7 |
+| `SoukInstalledPage.qml`, `SoukInstalledDelegate.qml`, `SoukInstalledTile.qml` | `InstalledPage.qml`, `ApplicationDelegate.qml`; the tile also follows `SoukAppCard.qml` | v6.6.7 |
+| `SoukUpdatesPage.qml` | `UpdatesPage.qml` (the whole file; only the section header and the row differ: `diff discover/qml/UpdatesPage.qml discover/qml/SoukUpdatesPage.qml`; since lot 16 also the state "check-failed", its message and the plain text of the rows); its authors and its licence, GPL-2.0-or-later, in the header | v6.6.7 |
+| `SoukPlasmaPage.qml`, `SoukCategories.qml` | no line of an upstream file (V1 audit, V1-LIC-09: they share no line with `DiscoverDrawer.qml`, LGPL-2.0-or-later, VertOurs); they show the add-on categories that `DiscoverDrawer.qml` lists: look at that file when it changes | v6.6.7 |
+| `SoukAppCard.qml` | `GridApplicationDelegate.qml` (keyboard navigation) | v6.6.7 |
+| `SoukHeader.qml` | `DiscoverDrawer.qml` (search field, top-level actions) | v6.6.7 |
+| `SoukFooter.qml` | `DiscoverDrawer.qml` (progress view, tab bar) | v6.6.7 |
+| `SoukDrawerStub.qml` | no line of an upstream file (V1-LIC-09): it has the names of the functions of `DiscoverDrawer.qml` that other files call | v6.6.7 |
+| `SoukCategoryPage.qml` | inherits `ApplicationsListPage.qml`, sets its page `header` | v6.6.7 |
+| `io.github.vertours.Emporium.desktop.cmake` | `org.kde.discover.desktop.cmake`, through `tools/sync-upstream-l10n.py` (`tools/check.sh` fails when it is out of date) | v6.6.7 |
+| `io.github.vertours.Emporium.metainfo.xml` | `org.kde.discover.appdata.xml`, same script | v6.6.7 |
+| `SoukSourcesPage.qml`, `SoukSourcesAdvancedPage.qml`, `SoukSourceDelegate.qml` | `SourcesPage.qml` (models, dialogs, per-source actions), replace it; the first two carry its authors and its licence, GPL-2.0-or-later (lot 16, point 12) | v6.6.7 |
+| `SoukAddFlatpakRepoDialog.qml` | `AddSourceDialog.qml` (a few lines; its author in the header), replaces it for the Flatpak backend | v6.6.7 |
 | `SoukAboutPage.qml` | `src/formcard/AboutPage.qml` of Kirigami Addons (adapted: layout, delegates and strings; its two authors in the header), replaces `AboutPage.qml` | Kirigami Addons 1.11.0 (kirigami-addons-1.11.0-1.mga10) |
 | `SoukShortcutsPage.qml`, `SoukKeys.qml` | no upstream file: Discover has no list of its shortcuts; the page uses `FormCard` of Kirigami Addons, as `SoukAboutPage.qml` | Kirigami Addons of Mageia 10 |

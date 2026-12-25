@@ -35,12 +35,11 @@ jobs:
         with:
           python-version: '3.14'
       - run: pip install -r .github/requirements-ci.txt
-      # Same base as tools/check.sh (the default of EMPORIUM_UPSTREAM_BASE).
+      # Same base as tools/check.sh. The tag is one of KDE: it is not in the
+      # history of Emporium, and is fetched from KDE when the clone has not got it.
       - name: Find the upstream base
         run: |
-          # shellcheck disable=SC2016  # the single quotes keep ${ literal
-          base=$(sed -n 's/^UPSTREAM_BASE=\${EMPORIUM_UPSTREAM_BASE:-\(.*\)}$/\1/p' tools/check.sh)
-          git rev-parse --verify --quiet "refs/tags/$base" > /dev/null
+          base=$(tools/upstream-base.sh --fetch)
           echo "UPSTREAM_BASE=$base" >> "$GITHUB_ENV"
       # Only the files Emporium adds: many files inherited from KDE Discover
       # carry no licence line, so "reuse lint" on the whole tree fails.
@@ -73,6 +72,8 @@ jobs:
       # imagemagick: for the screenshots and their report.
       - name: Install the build dependencies
         run: tools/ci-setup.sh clang clang-tools-extra plasma-integration imagemagick
+      - name: Get the upstream tag from KDE if the clone has not got it
+        run: runuser -u ci -- env HOME=/home/ci tools/upstream-base.sh --fetch
       - name: Run tools/check.sh --screenshots as an unprivileged user
         run: runuser -u ci -- env HOME=/home/ci EMPORIUM_LOCALE=en_US.UTF-8 tools/check.sh --screenshots
       # The pictures just rendered against the ones of Main: one HTML file
@@ -210,6 +211,8 @@ jobs:
           fetch-depth: 0
       - name: Install the build dependencies and the sanitizer libraries
         run: tools/ci-setup.sh libasan-devel libubsan-devel
+      - name: Get the upstream tag from KDE if the clone has not got it
+        run: runuser -u ci -- env HOME=/home/ci tools/upstream-base.sh --fetch
       - name: Run tools/check.sh --sanitizers as an unprivileged user
         run: runuser -u ci -- env HOME=/home/ci EMPORIUM_LOCALE=en_US.UTF-8 tools/check.sh --sanitizers
       - name: Run tools/check-real.sh on the build with the sanitizers
@@ -246,6 +249,8 @@ jobs:
       # package of it)
       - name: Install gcovr
         run: pip install "$(grep '^gcovr==' .github/requirements-ci.txt)"
+      - name: Get the upstream tag from KDE if the clone has not got it
+        run: runuser -u ci -- env HOME=/home/ci tools/upstream-base.sh --fetch
       - name: Run tools/check.sh --coverage as an unprivileged user
         run: runuser -u ci -- env HOME=/home/ci EMPORIUM_LOCALE=en_US.UTF-8 tools/check.sh --coverage
       - name: Run tools/check-real.sh on the build that counts the lines

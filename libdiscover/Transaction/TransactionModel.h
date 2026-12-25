@@ -27,7 +27,9 @@ public:
         StatusTextRole,
         ResourceRole,
         TransactionRole,
+        VisibleRole,
     };
+    Q_ENUM(Roles)
 
     explicit TransactionModel(QObject *parent = nullptr);
     static TransactionModel *global();
@@ -55,6 +57,8 @@ public:
     }
 
     QString mainTransactionText() const;
+
+    int visibleTransactionCount() const;
 
 private:
     QVector<Transaction *> m_transactions;

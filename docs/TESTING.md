@@ -110,7 +110,7 @@ The scenarios, in order, and what each one expects:
 
 | Scenario | Script, backends, starting state | Expected |
 |---|---|---|
-| `pages` | `pages.qml`, PackageKit and Flatpak, in French, no Flathub, `/etc/urpmi/urpmi.cfg` with the media of an installation disc (put back afterwards) | Explore shows category tiles and the selection, the categories above; About shows "Basé sur KDE Discover 6.5.6" in the upper half of the page; the log has "urpmi alignment: urpmi uses no online Tainted or Nonfree medium (left out: 1 medium/media of the installation disc, which urpmi never updates: Nonfree Release (Installer))" |
+| `pages` | `pages.qml`, PackageKit and Flatpak, in French, no Flathub, `/etc/urpmi/urpmi.cfg` with the media of an installation disc (put back afterwards) | Explore shows category tiles and the selection, the categories above; About shows "Basé sur KDE Discover 6.6.7" in the upper half of the page; the log has "urpmi alignment: urpmi uses no online Tainted or Nonfree medium (left out: 1 medium/media of the installation disc, which urpmi never updates: Nonfree Release (Installer))" |
 | `selection-without-flathub` | `selection-cards.qml`, PackageKit, firefox installed (RPM), Flathub removed | at least 13 cards, every one an application a catalogue describes, none with the generic icon; no card for firefox, thunderbird, gimp or krita, which Mageia packages without a description (lot 16) |
 | `installed-icon` | `installed-icon.qml`, PackageKit, kcolorchooser installed as an RPM, Flathub removed | the page of KColorChooser is the installed one, from Mageia; the log says that its icon is the one its installed desktop file names ("InstalledDesktopIcon: the metadata of "kcolorchooser" has no icon - using "kcolorchooser" of "org.kde.kcolorchooser.desktop"") |
 | `group-switch` | `group-switch.qml`, PackageKit, the non-free repositories off | two clicks on "Non-free software and codecs": each time the sign of work shows, the count goes from "1 of 4" to "4 of 4", the switch moves once, at the end; `dnf5 repolist` is the same before and after; 8 requests to polkit (`system-sources-configure`) |
@@ -185,7 +185,7 @@ catalogue. "Manual" comes with the reason a machine cannot do it.
 | 5. kcolorchooser installed as an RPM | scenario `installed-source` | nothing |
 | 6. Cards of the selection | scenarios `selection-with-flathub`, `selection-without-flathub` | what the icons look like |
 | 7. Categories at the top of Explore | scenario `pages`; keyboard path "Explore: the categories are above the selection…" | nothing |
-| 8. "Basé sur KDE Discover 6.5.6" in About | scenario `pages` (in French); keyboard path "About: "Based on KDE Discover"…" | nothing |
+| 8. "Basé sur KDE Discover 6.6.7" in About | scenario `pages` (in French); keyboard path "About: "Based on KDE Discover"…" | nothing |
 | 9. The message after a Flatpak that left data is removed | scenario `flatpak-remove-data` (in French) | starting the application once: the scenario makes its directory by hand, there is no display to start it on |
 | 10. The line "urpmi alignment" of the log | scenario `pages`, with a `urpmi.cfg` written for the test; `UrpmiMediaTest` | the `urpmi.cfg` of a machine installed from the ISO: the scenario writes the two media in the format urpmi parses, it does not have the file of a real installation |
 | 11. The password: choose an option of `docs/POLKIT.md` | the measure only: `rpm-install` and `rpm-remove` count one request each (`package-install`, then `package-remove`) | the choice is the owner's |

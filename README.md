@@ -66,7 +66,7 @@ Emporium is a software center for the Plasma desktop. It finds, installs,
 updates and removes RPM packages (through PackageKit and dnf5) and Flatpak
 applications, as well as Plasma add-ons and firmware.
 
-It is based on [KDE Discover](https://apps.kde.org/discover/) 6.5.6
+It is based on [KDE Discover](https://apps.kde.org/discover/) 6.6.7
 ([source](https://invent.kde.org/plasma/discover)): the engine (backends,
 transactions, updates) is the one of Discover, with a few changes for Mageia,
 and the interface is new. The interface is organised like GNOME Software, with Explore,
