@@ -16,10 +16,12 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QElapsedTimer>
+#include <QHash>
 #include <QPointer>
 #include <QTimer>
 #include <QVariantMap>
 #include <functional>
+#include <memory>
 #include <resources/AbstractResourcesBackend.h>
 
 /**
@@ -41,9 +43,11 @@
  *     if (PackageKitBusy::later(this, "key", [this] { sameFunction(); })) return;
  *
  * later() answers false when packagekitd answered a moment ago (5 s) and
- * Emporium is not refreshing: the call is made at once, as before. Otherwise
- * the call waits, and is made again once packagekitd answers:
- *   - during the refresh Emporium started (refreshing()), until it is over;
+ * Emporium neither refreshes the lists nor changes a repository: the call is
+ * made at once, as before. Otherwise the call waits, and is made again once
+ * packagekitd answers:
+ *   - during the refresh Emporium started (refreshing()), until it is over,
+ *     and packagekitd has then answered a question;
  *   - else packagekitd is asked a question its main loop answers (the
  *     properties of the daemon, 5 s at most, again every second): this
  *     covers a refresh another program started (an Emporium closed a moment
@@ -53,6 +57,21 @@
  * before (during the refresh Emporium started, they wait for its end, which
  * PackageKit-Qt also reports when packagekitd stops). forget() drops
  * the calls of an object that no longer wants them (a task cancelled).
+ *
+ * Lot 20 (docs/internal/STATE.md): the end of an operation is not an answer.
+ * After a refresh or a change of a repository, packagekitd 1.3.5 reads its
+ * repositories again in its main loop, 100 ms later, and waits there for the
+ * change that runs: minutes on a slow network. The end of the refresh counted
+ * as an answer, good for 5 s: the calls made then failed 25 s later ("Did not
+ * receive a reply"), and a window "Update Issue" opened (acceptance test in
+ * the VM, 25 Dec. 2026). So after such an end packagekitd is asked, not
+ * before 150 ms (settleMs); so it is during a change of a repository, before
+ * every call; and once it says that the updates changed (UpdatesChanged, for
+ * the operations of the other programs and for the installations). A search
+ * of packages that got no answer all the same is made once more, without a
+ * window (resolveError(), resolveAgain()); nothing that changes the system
+ * is.
+ *
  * afterFirstLoad() delays the refresh of the start until the installed
  * applications are known.
  *
@@ -79,8 +98,11 @@ public:
     bool later(QObject *context, const char *key, std::function<void()> call)
     {
         const bool refreshing = m_refresher != nullptr;
-        const qint64 sinceAnswer = m_answered.isValid() ? m_answered.elapsed() : -1;
-        if (!PackageKitBusyPolicy::mustWait(refreshing, m_probing, sinceAnswer)) {
+        if (!PackageKitBusyPolicy::mustWait({.refreshing = refreshing,
+                                             .probing = m_probing,
+                                             .releasing = m_releasing,
+                                             .changing = m_changes > 0,
+                                             .msSinceAnswer = m_answered.isValid() ? m_answered.elapsed() : -1})) {
             return false;
         }
         switch (m_waiting.add(context, key, std::move(call))) {
@@ -99,7 +121,7 @@ public:
             qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "packagekitd: the call" << (key ? key : "(no key)")
                                                        << "waits for the end of the refresh of the lists;" << m_waiting.size() << "call(s) wait";
         } else if (!m_probing) {
-            probe();
+            ask();
         }
         return true;
     }
@@ -118,13 +140,32 @@ public:
             }
             m_refresher = nullptr;
             qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "packagekitd: the refresh of the lists is over";
-            QTimer::singleShot(0, this, [this] {
-                m_answered.start();
-                release();
-            });
+            operationEnded();
         };
         connect(refresher, &PackageKit::Transaction::finished, this, over);
         connect(refresher, &QObject::destroyed, this, over);
+    }
+
+    /// A change of a repository Emporium started: until it is over, every call asks first
+    void changing(PackageKit::Transaction *change)
+    {
+        m_changes++;
+        const auto over = [this, ended = std::make_shared<bool>(false)] {
+            if (*ended) {
+                return;
+            }
+            *ended = true;
+            m_changes--;
+            operationEnded();
+        };
+        connect(change, &PackageKit::Transaction::finished, this, over);
+        connect(change, &QObject::destroyed, this, over);
+    }
+
+    /// A call got no answer: the next one asks first
+    void noAnswer()
+    {
+        m_answered.invalidate();
     }
 
     void forget(QObject *context)
@@ -138,6 +179,28 @@ private:
     explicit Gate(QObject *parent)
         : QObject(parent)
     {
+        m_clock.start();
+        // packagekitd says so to every program, whoever changed something: it reads its
+        // repositories again at that moment. The signal carries nothing.
+        connect(PackageKit::Daemon::global(), &PackageKit::Daemon::updatesChanged, this, &Gate::noAnswer);
+    }
+
+    // An operation that changes the lists is over: what packagekitd answered before no longer
+    // counts, nor does what it answers in the next moments
+    void operationEnded()
+    {
+        m_operationEnded = m_clock.elapsed();
+        m_answered.invalidate();
+        if (m_waiting.size() > 0 && !m_probing) {
+            ask();
+        }
+    }
+
+    // Asks packagekitd, at once or once the last operation is far enough
+    void ask()
+    {
+        m_probing = true;
+        QTimer::singleShot(PackageKitBusyPolicy::msBeforeAsking(m_clock.elapsed(), m_operationEnded), this, &Gate::probe);
     }
 
     // A question the main loop of packagekitd answers: the properties of the daemon. Ping
@@ -145,14 +208,14 @@ private:
     // main loop is busy (seen on the bench), so it does not tell.
     void probe()
     {
-        m_probing = true;
+        const qint64 asked = m_clock.elapsed();
         QDBusMessage message = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.PackageKit"),
                                                               QStringLiteral("/org/freedesktop/PackageKit"),
                                                               QStringLiteral("org.freedesktop.DBus.Properties"),
                                                               QStringLiteral("GetAll"));
         message << QStringLiteral("org.freedesktop.PackageKit");
         auto watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message, 5000), this);
-        connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *watcher) {
+        connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, asked](QDBusPendingCallWatcher *watcher) {
             watcher->deleteLater();
             const QDBusPendingReply<QVariantMap> reply = *watcher;
             const auto type = reply.isError() ? reply.error().type() : QDBusError::NoError;
@@ -173,6 +236,11 @@ private:
                     }
                     probe();
                 });
+                return;
+            }
+            if (PackageKitBusyPolicy::msBeforeAsking(asked, m_operationEnded) > 0) {
+                // An operation ended meanwhile: that answer may be from before it
+                ask();
                 return;
             }
             m_probing = false;
@@ -210,17 +278,25 @@ private:
         }
         m_waitingSince.invalidate();
         m_silentSince.invalidate();
+        m_releasing = true;
         for (const auto &call : calls) {
             if (call.context) {
                 call.function();
             }
         }
+        m_releasing = false;
     }
 
     PackageKitBusyPolicy::WaitingCalls m_waiting;
     // Only compared, never used: the transaction may be gone when "destroyed" comes
     const PackageKit::Transaction *m_refresher = nullptr;
     bool m_probing = false;
+    bool m_releasing = false;
+    // The changes of a repository that run
+    int m_changes = 0;
+    QElapsedTimer m_clock;
+    // When the last operation that changes the lists ended, on m_clock; -1: none did
+    qint64 m_operationEnded = -1;
     QElapsedTimer m_answered;
     QElapsedTimer m_waitingSince;
     QElapsedTimer m_silentSince;
@@ -240,6 +316,51 @@ inline void refreshing(PackageKit::Transaction *refresher)
 inline void forget(QObject *context)
 {
     Gate::self()->forget(context);
+}
+
+/**
+ * The two ends of PKResolveTransaction (a file of KDE, one line each): a
+ * search of packages without an answer is made again, once, when packagekitd
+ * answers (lot 20). The text of the error comes from libdbus in this process
+ * (PackageKitBusyPolicy::isNoReply()); an error packagekitd reports itself is
+ * shown, as before.
+ *
+ * resolveError() is told an error of one of its two transactions and returns
+ * whether it is kept quiet; resolveAgain() is told that both have ended and
+ * returns whether they were started again.
+ */
+inline QHash<const QObject *, PackageKitBusyPolicy::ReadAgain> &resolves()
+{
+    static QHash<const QObject *, PackageKitBusyPolicy::ReadAgain> s_resolves;
+    return s_resolves;
+}
+
+inline bool resolveError(QObject *resolve, const QString &message)
+{
+    if (!resolves().contains(resolve)) {
+        QObject::connect(resolve, &QObject::destroyed, Gate::self(), [resolve] {
+            resolves().remove(resolve);
+        });
+    }
+    const bool quiet = resolves()[resolve].quiet(message);
+    if (quiet) {
+        Gate::self()->noAnswer();
+        qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "packagekitd did not answer a search of packages in time: made again once it answers";
+    }
+    return quiet;
+}
+
+template<typename Resolve>
+inline bool resolveAgain(Resolve *resolve)
+{
+    const auto it = resolves().find(resolve);
+    if (it == resolves().end() || !it->take()) {
+        return false;
+    }
+    // "started" makes the backend begin another list of names, once for each of them
+    QObject::disconnect(resolve, &Resolve::started, nullptr, nullptr);
+    resolve->start();
+    return true;
 }
 
 /**
@@ -305,6 +426,7 @@ inline void repoEnable(Backend *backend, const QString &id, bool enable)
     }
     qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "repository" << id << "turned" << (enable ? "on" : "off") << "now: its transaction starts";
     auto transaction = PackageKit::Daemon::global()->repoEnable(id, enable);
+    Gate::self()->changing(transaction);
     QObject::connect(transaction, &PackageKit::Transaction::errorCode, backend, &Backend::transactionError);
     QObject::connect(transaction, &PackageKit::Transaction::finished, backend, [backend, id](PackageKit::Transaction::Exit exit) {
         const QString state = PackageKitBusyPolicy::changeEnd(int(exit));

@@ -35,12 +35,12 @@ private Q_SLOTS:
             [&done] {
                 done << u"list"_s;
             },
-            [&done] {
+            [&done, &backend] {
                 done << u"refresh"_s;
-                RefreshOutcome::refreshStarted();
+                RefreshOutcome::refreshStarted(&backend);
             });
         QCOMPARE(done, QStringList{u"list"_s});
-        RefreshOutcome::listed();
+        RefreshOutcome::listed(&backend, true);
         QCOMPARE(done, (QStringList{u"list"_s, u"refresh"_s}));
         QVERIFY(!RefreshOutcome::failed(&backend));
 
@@ -50,7 +50,7 @@ private Q_SLOTS:
         QVERIFY(!RefreshOutcome::refreshEnded(&backend));
         QVERIFY(RefreshOutcome::failed(&backend));
         // Nothing waits any more
-        RefreshOutcome::listed();
+        RefreshOutcome::listed(&backend, true);
         QCOMPARE(done.size(), 2);
     }
 
@@ -58,13 +58,13 @@ private Q_SLOTS:
     {
         QObject backend;
         RefreshOutcome::asked();
-        RefreshOutcome::refreshStarted();
+        RefreshOutcome::refreshStarted(&backend);
         QVERIFY(RefreshOutcome::shows(&backend, true, u"Failed to download metadata"_s));
         QVERIFY(!RefreshOutcome::refreshEnded(&backend));
         QVERIFY(RefreshOutcome::failed(&backend));
 
         // The next check, which nobody asks for (the hourly one), is silent again
-        RefreshOutcome::refreshStarted();
+        RefreshOutcome::refreshStarted(&backend);
         QVERIFY(!RefreshOutcome::shows(&backend, true, u"Failed to download metadata"_s));
         QVERIFY(!RefreshOutcome::refreshEnded(&backend));
     }
@@ -72,19 +72,19 @@ private Q_SLOTS:
     void testARefreshThatWorksForgetsTheFailure()
     {
         QObject backend;
-        RefreshOutcome::refreshStarted();
+        RefreshOutcome::refreshStarted(&backend);
         QVERIFY(!RefreshOutcome::shows(&backend, true, u"no network"_s));
         QVERIFY(!RefreshOutcome::refreshEnded(&backend));
         QVERIFY(RefreshOutcome::failed(&backend));
 
         RefreshOutcome::asked();
-        RefreshOutcome::refreshStarted();
+        RefreshOutcome::refreshStarted(&backend);
         QVERIFY(RefreshOutcome::refreshEnded(&backend));
         QVERIFY(!RefreshOutcome::failed(&backend));
         // The list of updates that follows, asked for with the refresh: its error would be shown
         QVERIFY(RefreshOutcome::shows(&backend, false, u"the list failed"_s));
         QVERIFY(RefreshOutcome::failed(&backend));
-        RefreshOutcome::listed();
+        RefreshOutcome::listed(&backend, true);
         // The check is over: the next error belongs to a check nobody asked for
         QVERIFY(!RefreshOutcome::shows(&backend, false, u"the list failed again"_s));
     }
@@ -93,6 +93,7 @@ private Q_SLOTS:
     {
         // Lot 19 (Discover 6.6.7): a refresh asked for while the updates are listed waits for the
         // end of the list, once, instead of being dropped
+        QObject backend;
         QStringList done;
         const auto refresh = [&done](const QString &name) {
             return [&done, name] {
@@ -106,16 +107,79 @@ private Q_SLOTS:
         RefreshOutcome::asked();
         QVERIFY(RefreshOutcome::waitsForList(refresh(u"asked"_s)));
         QCOMPARE(done, QStringList());
-        RefreshOutcome::listed();
+        RefreshOutcome::listed(&backend, true);
         QCOMPARE(done, QStringList{u"asked"_s});
         // Its errors are shown: the user asked for it
-        QObject backend;
         QVERIFY(RefreshOutcome::shows(&backend, true, u"no network"_s));
 
         // The list is over: the next refresh does not wait, and nothing runs twice
         QVERIFY(!RefreshOutcome::waitsForList(refresh(u"later"_s)));
-        RefreshOutcome::listed();
+        RefreshOutcome::listed(&backend, true);
         QCOMPARE(done.size(), 1);
+    }
+
+    // Lot 20: the page says that it searches until the first list, never "Up to date" before
+    void testSearchingFromTheStart()
+    {
+        QObject backend;
+        QVERIFY(!RefreshOutcome::searching(&backend));
+        RefreshOutcome::searchStarts(&backend);
+        QVERIFY(RefreshOutcome::searching(&backend));
+        // The list the lists on the disk know, then the refresh, which may itself wait for
+        // packagekitd before it starts: still searching
+        int refreshes = 0;
+        RefreshOutcome::listThen(RefreshOutcome::listStarted, [&refreshes] {
+            refreshes++;
+        });
+        RefreshOutcome::listed(&backend, true);
+        QCOMPARE(refreshes, 1);
+        QVERIFY(RefreshOutcome::searching(&backend));
+        RefreshOutcome::refreshStarted(&backend);
+        QVERIFY(RefreshOutcome::searching(&backend));
+        // The end of the refresh: the list that follows it is still to come
+        QVERIFY(RefreshOutcome::refreshEnded(&backend));
+        QVERIFY(RefreshOutcome::searching(&backend));
+        RefreshOutcome::listStarted();
+        RefreshOutcome::listed(&backend, true);
+        QVERIFY(!RefreshOutcome::searching(&backend));
+        QVERIFY(!RefreshOutcome::failed(&backend));
+    }
+
+    // Lot 20: the search always ends, and a search that failed is not "Up to date"
+    void testSearchingEndsWhenItFails()
+    {
+        QObject backend;
+        // The refresh fails: no list follows
+        RefreshOutcome::searchStarts(&backend);
+        RefreshOutcome::refreshStarted(&backend);
+        QVERIFY(!RefreshOutcome::shows(&backend, true, u"no network"_s));
+        QVERIFY(!RefreshOutcome::refreshEnded(&backend));
+        QVERIFY(!RefreshOutcome::searching(&backend));
+        QVERIFY(RefreshOutcome::failed(&backend));
+
+        // The list gets no answer (packagekitd silent)
+        QObject silent;
+        RefreshOutcome::searchStarts(&silent);
+        RefreshOutcome::listStarted();
+        QVERIFY(!RefreshOutcome::shows(&silent, false, u"Did not receive a reply"_s));
+        RefreshOutcome::listed(&silent, false);
+        QVERIFY(!RefreshOutcome::searching(&silent));
+        QVERIFY(RefreshOutcome::failed(&silent));
+
+        // The list ends without a success and without a word (packagekitd gone)
+        QObject gone;
+        RefreshOutcome::searchStarts(&gone);
+        RefreshOutcome::listStarted();
+        RefreshOutcome::listed(&gone, false);
+        QVERIFY(!RefreshOutcome::searching(&gone));
+        QVERIFY(RefreshOutcome::failed(&gone));
+
+        // Nothing to search for: an update waits for the restart
+        QObject triggered;
+        RefreshOutcome::searchStarts(&triggered);
+        RefreshOutcome::searchOver(&triggered);
+        QVERIFY(!RefreshOutcome::searching(&triggered));
+        QVERIFY(!RefreshOutcome::failed(&triggered));
     }
 
     void testBadMessage()

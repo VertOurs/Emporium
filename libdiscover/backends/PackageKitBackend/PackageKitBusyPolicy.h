@@ -11,6 +11,7 @@
 #include <QObject>
 #include <QPointer>
 #include <QString>
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 
@@ -61,15 +62,90 @@ constexpr qint64 longestWaitMs = qint64(15) * 60 * 1000;
 constexpr qsizetype mostWaiting = 500;
 
 /**
- * Whether a call must wait. refreshing: the refresh of the lists Emporium
- * started is running (packagekitd 1.3.5 answers nothing until it is over);
- * probing: packagekitd was asked whether it answers, and has not said yet;
- * msSinceAnswer: since packagekitd last answered that question, -1 if never.
+ * How long after the end of an operation that changes the lists packagekitd is
+ * asked whether it answers (lot 20). PackageKit 1.3.5 tells its backend that
+ * the updates changed 100 ms after such an end (src/pk-transaction.c:
+ * pk_transaction_finish_invalidate_caches(), PK_TRANSACTION_UPDATES_CHANGED_TIMEOUT),
+ * and the dnf5 backend then reads every repository again in the main loop of
+ * the daemon (pk_backend_context_invalidate_cb()): an answer from before that
+ * moment says nothing about the calls that follow it.
  */
-inline bool mustWait(bool refreshing, bool probing, qint64 msSinceAnswer)
+constexpr qint64 settleMs = 150;
+
+/// What a call finds when it is about to be made
+struct Moment {
+    /// The refresh of the lists Emporium started runs: packagekitd 1.3.5 answers nothing until it is over
+    bool refreshing = false;
+    /// packagekitd was asked whether it answers, or is about to be, and has not said yet
+    bool probing = false;
+    /// It has just answered, and the calls that waited are being made
+    bool releasing = false;
+    /// A change of a repository runs: when it ends, or when the lists changed just before it
+    /// started, packagekitd may be silent for as long as it reads the repositories again
+    bool changing = false;
+    /// Since packagekitd last answered, -1 if never or if that answer no longer counts
+    qint64 msSinceAnswer = -1;
+};
+
+/**
+ * Whether a call must wait. During a change of a repository an answer is only
+ * good for the calls that waited for it: the next ones ask again.
+ */
+inline bool mustWait(const Moment &moment)
 {
-    return refreshing || probing || msSinceAnswer < 0 || msSinceAnswer > freshAnswerMs;
+    if (moment.refreshing) {
+        return true;
+    }
+    if (moment.releasing) {
+        return false;
+    }
+    return moment.probing || moment.changing || moment.msSinceAnswer < 0 || moment.msSinceAnswer > freshAnswerMs;
 }
+
+/**
+ * How long to wait before packagekitd is asked, and whether an answer counts
+ * (0: it does): the question must have been put settleMs at least after the
+ * last operation that changes the lists. Both times come from one clock of
+ * this process; @p operationEnded is -1 when there was none.
+ */
+inline qint64 msBeforeAsking(qint64 asked, qint64 operationEnded)
+{
+    return operationEnded < 0 ? 0 : std::max<qint64>(0, operationEnded + settleMs - asked);
+}
+
+/**
+ * A search of packages (Resolve) that got no answer in time is made again,
+ * once (lot 20): it only reads. Anything that changes the system never is: it
+ * may have been done all the same.
+ */
+class ReadAgain
+{
+public:
+    /// An error of the call. Returns whether it is kept quiet, because the call is made again
+    bool quiet(const QString &message)
+    {
+        if (m_made || !isNoReply(message)) {
+            return false;
+        }
+        m_wanted = true;
+        return true;
+    }
+
+    /// The call ended. Returns whether it is to be made again now: at most once
+    bool take()
+    {
+        if (!m_wanted) {
+            return false;
+        }
+        m_wanted = false;
+        m_made = true;
+        return true;
+    }
+
+private:
+    bool m_wanted = false;
+    bool m_made = false;
+};
 
 /**
  * The calls that wait for packagekitd, in the order they came. A call belongs

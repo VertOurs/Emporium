@@ -84,7 +84,12 @@ SCENARIOS=(
     busy-at-start
     loading-explore
     loading-sources
+    updates-during-refresh
+    updates-at-start
+    updates-busy
+    updates-flatpak-alone
     group-slow
+    group-catalog
     group-long-change
     group-refused
 )
@@ -138,7 +143,9 @@ if [ "${1:-}" = "--vm" ]; then
 fi
 [ "${#WANTED[@]}" -gt 0 ] || WANTED=("${SCENARIOS[@]}")
 for name in "${WANTED[@]}"; do
-    printf '%s\n' "${SCENARIOS[@]}" "${VM_SCENARIOS[@]}" | grep -q -x -F -- "$name" || { echo "Unknown scenario: $name (see --list)" >&2; exit 2; }
+    # No "printf | grep -q": grep stops at the name, and with pipefail the error of printf made
+    # a known name unknown, 2 times in 1000 on a busy machine
+    [[ " ${SCENARIOS[*]} ${VM_SCENARIOS[*]} " == *" $name "* ]] || { echo "Unknown scenario: $name (see --list)" >&2; exit 2; }
 done
 
 # shellcheck source=tools/qml-log.sh
@@ -318,6 +325,10 @@ DNF_OVERRIDE=/etc/dnf/repos.override.d/99-emporium-bench.repo
 # repositories moved to the same server, for group-slow
 SLOW_REPO_FILE=/etc/yum.repos.d/emporium-bench-slow.repo
 SLOW_OVERRIDE=/etc/dnf/repos.override.d/98-emporium-bench-slow.repo
+# The catalogue of applications that group-catalog adds
+CATALOG_EXTRA=/var/cache/swcatalog/xml/emporium-bench.xml
+# The report of the last offline update, a file of packagekitd (lot 20)
+OFFLINE_RESULTS=/var/lib/PackageKit/offline-update-competed
 # The password windows of the scenarios of tools/tests/vm/ (vm_bench_setup)
 WINDOW_RULES=/etc/polkit-1/rules.d/00-emporium-bench-window.rules
 WINDOW_HELPER=/usr/local/libexec/emporium-bench-window
@@ -386,7 +397,7 @@ cleanup() {
     kill "$POLKITD_PID" 2> /dev/null || true
     [ -z "${SLOW_PID:-}" ] || kill "$SLOW_PID" 2> /dev/null || true
     guest_bench_off
-    rm -f /etc/polkit-1/rules.d/00-emporium-bench.rules "$POLKIT_HOLD_RULES" "$POLKIT_REFUSE_RULES" "$DNF_OVERRIDE" "$WINDOW_RULES" "$WINDOW_HELPER" "$SLOW_REPO_FILE" "$SLOW_OVERRIDE"
+    rm -f /etc/polkit-1/rules.d/00-emporium-bench.rules "$POLKIT_HOLD_RULES" "$POLKIT_REFUSE_RULES" "$DNF_OVERRIDE" "$WINDOW_RULES" "$WINDOW_HELPER" "$SLOW_REPO_FILE" "$SLOW_OVERRIDE" "$CATALOG_EXTRA" "$OFFLINE_RESULTS"
     if [ -e "$URPMI_BACKUP" ]; then
         cp "$URPMI_BACKUP" "$URPMI_CFG"
         rm -f "$URPMI_BACKUP"
@@ -1375,6 +1386,71 @@ loading_sign() {
 scenario_loading-explore() { loading_sign loading-explore; }
 scenario_loading-sources() { loading_sign loading-sources; }
 
+# Lot 20 (the owner, 25 Dec. 2026: "Emporium freezes until the search is over,
+# then the tab appears"): the Updates page opened while updates are searched
+# for. First start after more than an hour: Emporium forces a refresh, which
+# the slow repository makes last 40 s.
+# The Updates page also tidies up the report of the last offline update
+# (OfflineResults.h), as Discover does: a report that says "failed" is
+# cleared, once packagekitd answers; the one of a success is kept.
+offline_report() {
+    mkdir -p "$(dirname "$OFFLINE_RESULTS")"
+    printf '[PackageKit Offline Update Results]\nSuccess=%s\n' "$1" > "$OFFLINE_RESULTS"
+}
+updates_opening() {
+    local name=$1
+    offline_report false
+    flathub_state none
+    slow_repo_on
+    forced_refresh none
+    slow_repo_mode slow 40
+    slow_mark
+    SCRIPT_TIMEOUT=900 run_script "$name" "$name.qml" packagekit-backend
+    expect_log "Emporium forced a refresh at its start" 'Refreshing the package lists, forced: true'
+    if [ "$(slow_sent)" -ge 1 ]; then good "the refresh downloaded the slow repomd.xml ($(slow_sent) time(s))"; else bad "the slow repository was not refreshed during the run (see $LOG_DIR/slow-repo.log)"; fi
+    if [ ! -e "$OFFLINE_RESULTS" ]; then good "the report of an offline update that failed was cleared"; else bad "the report of an offline update that failed is still there: $OFFLINE_RESULTS"; fi
+    rm -f "$OFFLINE_RESULTS"
+    slow_repo_off
+}
+scenario_updates-during-refresh() { updates_opening updates-during-refresh; }
+scenario_updates-at-start() { updates_opening updates-at-start; }
+
+# Lot 20: the same page while another program (pkgcli) forces a refresh that
+# lasts 40 s, started before Emporium, as busy-at-start
+scenario_updates-busy() {
+    local pkgcli_pid busy=0 rc=0
+    offline_report true
+    flathub_state none
+    slow_repo_on
+    forced_refresh now
+    packagekitd_up || bad "packagekitd did not answer within 60 s before \"pkgcli refresh force\""
+    slow_repo_mode slow 40
+    env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY pkgcli refresh force > "$LOG_DIR/pkgcli-refresh-force.log" 2>&1 &
+    pkgcli_pid=$!
+    for _ in $(seq 1 20); do
+        if ! packagekitd_answers; then
+            busy=1
+            break
+        fi
+        sleep 1
+    done
+    if [ "$busy" = 1 ]; then good "packagekitd does not answer: busy with the refresh of pkgcli when Emporium starts"; else bad "packagekitd still answered 20 s after \"pkgcli refresh force\""; fi
+    SCRIPT_TIMEOUT=900 run_script updates-busy updates-busy.qml packagekit-backend
+    wait "$pkgcli_pid" || rc=$?
+    if [ "$rc" = 0 ]; then good "pkgcli refresh force succeeded"; else bad "pkgcli refresh force failed, code $rc (see $LOG_DIR/pkgcli-refresh-force.log)"; fi
+    expect_no_log "Emporium did not force a refresh of its own" 'Refreshing the package lists, forced: true'
+    if [ -e "$OFFLINE_RESULTS" ]; then good "the report of an offline update that succeeded is kept"; else bad "the report of an offline update that succeeded was cleared"; fi
+    rm -f "$OFFLINE_RESULTS"
+    slow_repo_off
+}
+
+# Lot 20: Flatpak alone, without any remote. Its progress never reaches 100
+# there (docs/internal/STATE.md, lot 20): the page must not search for ever.
+scenario_updates-flatpak-alone() {
+    flathub_state none
+    run_script updates-flatpak-alone updates-flatpak-alone.qml flatpak-backend
+}
+
 # Criteria 6, 1 and 5: the switch of the non-free repositories, each
 # repository served in 35 s: turning one on makes PackageKit download its
 # lists. Once the four are on, the page refreshes the lists as F5 does, forced
@@ -1402,6 +1478,68 @@ scenario_group-slow() {
     done
     after=$(dnf5 repolist 2> /dev/null | sort)
     if [ "$before" = "$after" ]; then good "dnf5 repolist is still the same once packagekitd is idle"; else bad "dnf5 repolist changed once packagekitd was idle: $(echo "$after" | tr '\n' ' ')"; fi
+    slow_repo_off
+    repos_put_back
+}
+
+# Lot 20: the error window of group-nonfree in the VM (25 Dec. 2026, run
+# 20261225-195043). As group-slow, and:
+#   - the catalogue of applications changes during the forced refresh (a file
+#     more in /var/cache/swcatalog/xml), so that Emporium loads it again at
+#     the end of the refresh and looks up the selection of Explore;
+#   - packagekitd says nothing for 38 s, from 1.5 s after the first repository
+#     is turned off: SIGSTOP, then SIGCONT, in the place of what it does by
+#     itself after a refresh or a change of a repository (it reads its
+#     repositories again in its main loop);
+#   - polkit takes 8 s to answer about a repository, as a password window:
+#     the first change is still running when packagekitd stops.
+# The calls made meanwhile got no answer within 25 s ("Did not receive a
+# reply") and opened the window "Update Issue".
+group_catalog_host() {
+    local log=$1
+    # Each step waits 15 minutes at most
+    wait_log() { for _ in $(seq 1 4500); do grep -a -q -E -- "$1" "$log" 2> /dev/null && return 0; sleep 0.2; done; return 1; }
+    wait_log 'Refreshing the package lists, forced: true' || return 1
+    mkdir -p "$(dirname "$CATALOG_EXTRA")"
+    printf '<?xml version="1.0" encoding="UTF-8"?>\n<components version="0.16" origin="emporium-bench">\n</components>\n' > "$CATALOG_EXTRA"
+    echo "catalogue added"
+    wait_log 'repository .* turned off now' || return 1
+    sleep 1.5
+    # By name: the packagekitd of an earlier bus of the bench may still be there
+    pkill -STOP -x packagekitd || return 1
+    echo "packagekitd stopped"
+    sleep 38
+    pkill -CONT -x packagekitd
+    echo "packagekitd continued"
+}
+scenario_group-catalog() {
+    local before after host_pid host_log=$LOG_DIR/group-catalog-host.txt
+    flathub_state none
+    repos_keep
+    slow_repo_on
+    slow_nonfree_on
+    forced_refresh ago 600
+    slow_repo_mode slow 15
+    polkit_hold org.freedesktop.packagekit.system-sources-configure 8
+    before=$(dnf5 repolist 2> /dev/null | sort)
+    rm -f "$CATALOG_EXTRA"
+    group_catalog_host "$LOG_DIR/group-catalog.log" > "$host_log" 2>&1 &
+    host_pid=$!
+    SCRIPT_TIMEOUT=1500 run_script group-catalog group-catalog.qml packagekit-backend
+    kill "$host_pid" 2> /dev/null || true
+    wait "$host_pid" 2> /dev/null || true
+    # Never left stopped, whatever happened
+    pkill -CONT -x packagekitd || true
+    polkit_release
+    if [ "$(tr '\n' ',' < "$host_log")" = "catalogue added,packagekitd stopped,packagekitd continued," ]; then
+        good "the catalogue changed during the refresh, and packagekitd was silent for 38 s after the first repository was turned off"
+    else
+        bad "the starting state was not made: $(tr '\n' ',' < "$host_log")"
+    fi
+    expect_log "the page refreshed the lists, forced, once the four were on" 'Refreshing the package lists, forced: true'
+    after=$(dnf5 repolist 2> /dev/null | sort)
+    if [ "$before" = "$after" ]; then good "dnf5 repolist is the same before and after"; else bad "dnf5 repolist changed: $(echo "$after" | tr '\n' ' ')"; fi
+    rm -f "$CATALOG_EXTRA"
     slow_repo_off
     repos_put_back
 }

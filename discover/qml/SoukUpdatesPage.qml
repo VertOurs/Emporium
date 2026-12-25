@@ -11,7 +11,7 @@
 //
 // The Updates page of Emporium (lot 14). Derived from
 // discover/qml/UpdatesPage.qml of KDE Discover, tag v6.6.7, written by the
-// authors of Discover (652 of its 660 lines are kept). Only the
+// authors of Discover (643 of its 662 lines are kept). Only the
 // rows of the list change: everything else (the models, the actions, the
 // states, the error sheet, the footer) is kept line for line, so that a
 // change of UpdatesPage.qml upstream can be ported with a plain diff.
@@ -25,6 +25,8 @@
 //   - each row has the badge of its source, "RPM" or "Flatpak", the one of the
 //     Installed page (SoukSourceBadge.qml).
 // What the page does is listed in docs/internal/STATE.md (lot 14, point 7).
+// Lot 20: while the updates are searched for, a sign that turns takes the
+// place of the progress bar, and the page searches until the first list came.
 
 pragma ComponentBehavior: Bound
 
@@ -58,6 +60,10 @@ DiscoverPage {
     // (started without network, for instance). The page then says so instead of "Up to date",
     // and keeps the list that was known (RefreshOutcome.h, UpdatesCheckWatch.h).
     property bool checkFailed: app.updatesCheckFailed
+    // Emporium (lot 20): a list of the updates is still to come: a backend fetches it, or waits
+    // to do so (the program starts, or PackageKit is busy). Never "Up to date" before it.
+    property bool listToCome: app.updatesSearching
+    readonly property bool searching: resourcesUpdatesModel.isFetching || (listToCome && !resourcesUpdatesModel.needsReboot)
 
     Discover.ResourcesUpdatesModel {
         id: resourcesUpdatesModel
@@ -195,7 +201,7 @@ DiscoverPage {
         }
     }
     onStartHeadlessUpdateChanged: considerStartingHeadlessUpdate()
-    readonly property bool readyToUpdate: !resourcesUpdatesModel.isProgressing && !resourcesUpdatesModel.isFetching
+    readonly property bool readyToUpdate: !resourcesUpdatesModel.isProgressing && !page.searching
     onReadyToUpdateChanged: considerStartingHeadlessUpdate()
     readonly property alias hasErrors: updateAction.hasErrors
     Kirigami.Action {
@@ -292,13 +298,13 @@ DiscoverPage {
         QQC2.ToolBar {
             id: footerToolbar
             Layout.fillWidth: true
-            visible: (updateModel.totalUpdatesCount > 0 && resourcesUpdatesModel.isProgressing) || (!resourcesUpdatesModel.isFetching && updateModel.hasUpdates)
+            visible: (updateModel.totalUpdatesCount > 0 && resourcesUpdatesModel.isProgressing) || (!page.searching && updateModel.hasUpdates)
 
             position: QQC2.ToolBar.Footer
 
             contentItem: RowLayout {
                 QQC2.ToolButton {
-                    enabled: page.unselected > 0 && updateAction.enabled && !resourcesUpdatesModel.isFetching
+                    enabled: page.unselected > 0 && updateAction.enabled && !page.searching
                     visible: updateModel.totalUpdatesCount > 1 && !resourcesUpdatesModel.isProgressing
                     icon.name: "edit-select-all"
                     text: i18n("Select All")
@@ -306,7 +312,7 @@ DiscoverPage {
                 }
 
                 QQC2.ToolButton {
-                    enabled: page.unselected !== updateModel.totalUpdatesCount && updateAction.enabled && !resourcesUpdatesModel.isFetching
+                    enabled: page.unselected !== updateModel.totalUpdatesCount && updateAction.enabled && !page.searching
                     visible: updateModel.totalUpdatesCount > 1 && !resourcesUpdatesModel.isProgressing
                     icon.name: "edit-select-none"
                     text: i18n("Select None")
@@ -407,6 +413,53 @@ DiscoverPage {
                 horizontalAlignment: Qt.AlignHCenter
                 wrapMode: Text.WordWrap
 
+            }
+        }
+
+        // Emporium (lot 20): while the updates are searched for, the sign that turns of Explore
+        // and Sources (lot 16), with the words of Discover for it, instead of the progress bar of
+        // the placeholder above, and at its place.
+        ColumnLayout {
+            id: updatesLoading
+            objectName: "updatesLoading"
+
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: statusLabel.y
+            width: statusLabel.width
+            visible: page.state === "fetching"
+            spacing: Kirigami.Units.largeSpacing
+
+            Accessible.role: Accessible.StaticText
+            Accessible.name: updatesLoadingLabel.text
+
+            RowLayout {
+                Layout.alignment: Qt.AlignHCenter
+                spacing: Kirigami.Units.largeSpacing
+
+                QQC2.BusyIndicator {
+                    implicitWidth: Kirigami.Units.iconSizes.medium
+                    implicitHeight: Kirigami.Units.iconSizes.medium
+                    running: updatesLoading.visible
+                }
+                QQC2.Label {
+                    id: updatesLoadingLabel
+                    text: i18nc("@info", "Fetching updates…")
+                    textFormat: Text.PlainText
+                    color: Kirigami.Theme.disabledTextColor
+                    Accessible.ignored: true
+                }
+            }
+
+            QQC2.Label {
+                Layout.fillWidth: true
+
+                visible: text.length > 0
+                opacity: 0.75
+
+                text: Discover.ResourcesModel.remainingDescription
+
+                horizontalAlignment: Qt.AlignHCenter
+                wrapMode: Text.WordWrap
             }
         }
     }
@@ -698,7 +751,7 @@ DiscoverPage {
 
     readonly property alias secSinceUpdate: resourcesUpdatesModel.secsToLastUpdate
     state:  ( resourcesUpdatesModel.isProgressing        ? "progressing"
-            : resourcesUpdatesModel.isFetching           ? "fetching"
+            : page.searching                             ? "fetching"
             : updateModel.hasUpdates                     ? "has-updates"
             : resourcesUpdatesModel.needsReboot          ? "reboot"
             : page.checkFailed                           ? "check-failed"
@@ -713,10 +766,9 @@ DiscoverPage {
         State {
             name: "fetching"
             PropertyChanges { page.footerLabel: i18nc("@info", "Fetching updates…") }
-            PropertyChanges { page.footerProgress: Discover.ResourcesModel.fetchingUpdatesProgress }
             PropertyChanges { page.actions: [ updateAction, refreshAction ] }
             PropertyChanges { page.busy: true }
-            PropertyChanges { statusLabel.progressBar.visible: true }
+            PropertyChanges { statusLabel.visible: false }
             PropertyChanges { updatesView.opacity: 0 }
         },
         State {

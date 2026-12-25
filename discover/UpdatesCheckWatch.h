@@ -16,7 +16,8 @@
 
 /**
  * Emporium (lot 16, V1 audit, V1-UI-05): tells the interface when a backend
- * says that its last check for updates could not be made, or could again.
+ * says that its last check for updates could not be made, or could again,
+ * and whether it still searches.
  *
  * The PackageKit backend keeps that as a property of its object,
  * "emporiumUpdatesCheckFailed" (RefreshOutcome.h in its directory): a
@@ -27,13 +28,19 @@
  * of its property "updatesCheckFailed", which the Updates page reads
  * (SoukUpdatesPage.qml).
  *
- * The property is written by a backend plugin of this program only, in
+ * Lot 20: the same for "emporiumUpdatesSearching", which a backend sets while
+ * a list of its updates is still to come (RefreshOutcome.h; for Flatpak,
+ * FlatpakFirstLoad.h). The page then says that it searches, instead of "Up to
+ * date". A backend that says nothing has nothing to wait for.
+ *
+ * The properties are written by the backend plugins of this program only, in
  * this process.
  */
 class UpdatesCheckWatch : public QObject
 {
 public:
-    static constexpr char property[] = "emporiumUpdatesCheckFailed";
+    static constexpr char failedProperty[] = "emporiumUpdatesCheckFailed";
+    static constexpr char searchingProperty[] = "emporiumUpdatesSearching";
 
     UpdatesCheckWatch(QObject *parent, std::function<void()> changed)
         : QObject(parent)
@@ -46,21 +53,35 @@ public:
     /// Whether a backend says that its last check for updates could not be made
     static bool failed()
     {
-        const auto backends = ResourcesModel::global()->backends();
-        return std::any_of(backends.cbegin(), backends.cend(), [](AbstractResourcesBackend *backend) {
-            return backend->property(property).toBool();
-        });
+        return anyBackendSays(failedProperty);
+    }
+
+    /// Whether a list of the updates is still to come from a backend
+    static bool searching()
+    {
+        return anyBackendSays(searchingProperty);
     }
 
     bool eventFilter(QObject *watched, QEvent *event) override
     {
-        if (event->type() == QEvent::DynamicPropertyChange && static_cast<QDynamicPropertyChangeEvent *>(event)->propertyName() == QByteArray(property)) {
-            m_changed();
+        if (event->type() == QEvent::DynamicPropertyChange) {
+            const QByteArray name = static_cast<QDynamicPropertyChangeEvent *>(event)->propertyName();
+            if (name == failedProperty || name == searchingProperty) {
+                m_changed();
+            }
         }
         return QObject::eventFilter(watched, event);
     }
 
 private:
+    static bool anyBackendSays(const char *property)
+    {
+        const auto backends = ResourcesModel::global()->backends();
+        return std::any_of(backends.cbegin(), backends.cend(), [property](AbstractResourcesBackend *backend) {
+            return backend->property(property).toBool();
+        });
+    }
+
     void watch()
     {
         const auto backends = ResourcesModel::global()->backends();

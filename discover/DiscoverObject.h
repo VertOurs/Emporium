@@ -30,6 +30,7 @@ class DiscoverObject : public QObject
     Q_PROPERTY(InlineMessage *homePageMessage READ homePageMessage NOTIFY homeMessageChanged)
     Q_PROPERTY(int sidebarWidth READ sidebarWidth WRITE setSidebarWidth NOTIFY sidebarWidthChanged)
     Q_PROPERTY(bool updatesCheckFailed READ updatesCheckFailed NOTIFY updatesCheckFailedChanged) // Emporium (lot 16), see UpdatesCheckWatch.h
+    Q_PROPERTY(bool updatesSearching READ updatesSearching NOTIFY updatesCheckFailedChanged) // Emporium (lot 20), see UpdatesCheckWatch.h
 
 public:
     explicit DiscoverObject(const QVariantMap &initialProperties);
@@ -52,6 +53,7 @@ public:
     Q_INVOKABLE QString installedDesktopComment(const QStringList &desktopIds) const; // Emporium (lot 14), see InstalledDesktopComment.h
     Q_INVOKABLE QStringList backendNames() const; // Emporium (lot 16): the backends that are loaded, see SoukSourcesPage.qml (repositoriesLoading)
     bool updatesCheckFailed() const; // Emporium (lot 16): the last check for updates could not be made, see UpdatesCheckWatch.h
+    bool updatesSearching() const; // Emporium (lot 20): a list of the updates is still to come, see UpdatesCheckWatch.h
 
     QString describeSources() const;
     Q_SCRIPTABLE void restore();

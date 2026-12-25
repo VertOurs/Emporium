@@ -8,6 +8,7 @@
 #include "FlatpakBackend.h"
 #include "FlatpakBetaOrder.h"
 #include "FlatpakFetchDataJob.h"
+#include "FlatpakFirstLoad.h"
 #include "FlatpakJobTransaction.h"
 #include "FlatpakRefreshAppstreamMetadataJob.h"
 #include "FlatpakSourcesBackend.h"
@@ -366,6 +367,7 @@ FlatpakBackend::FlatpakBackend(QObject *parent)
      * See https://github.com/flatpak/flatpak/pull/2856/
      */
     umask(022);
+    FlatpakFirstLoad::watch(this); // Emporium (lot 20): the Updates page searches until the remotes are read, see FlatpakFirstLoad.h
 }
 
 FlatpakBackend::~FlatpakBackend()
