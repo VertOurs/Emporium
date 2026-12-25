@@ -238,15 +238,23 @@ Bench (`mageia:10`, Qt 6.10.0), 25 Dec., the tree of the branch:
 |---|---|---|
 | `tools/check.sh --screenshots` as `ci` | dummy backend | "All checks passed.": 23 unit tests, "qmllint OK: 113 files, 1595 notes, none new", 48 keyboard paths, 0 failed |
 | `tools/check-cpp.sh` as `ci` | none | "All C++ checks passed.": 58 C++ files, no compiler warning in 63 compilations, no finding of clang-tidy |
-| `tools/check-real.sh` (all 42) | PackageKit and Flatpak, each scenario sets its state | 42 passed, 0 failed, in two parts: 38 in one run, the last four (`group-*`) in a new container (see below) |
+| `tools/check-real.sh` (all 42) | PackageKit and Flatpak, each scenario sets its state | 42 passed, 0 failed, in one run, on the build of `tools/check.sh --coverage`; on the normal build 42 passed in two parts (see below) |
+| `tools/coverage.sh` as `ci`, after that run | the same build | "Line coverage of the C++ files of Emporium: 93.6 % (1378 of 1471 lines, 35 files); reference: 93.0 %" |
 | `tools/check-real.sh --vm` | the same, the scenarios of the VM that run in a container | 14 passed, 0 failed |
 | `shellcheck tools/*.sh` (0.11.0), `reuse lint-file` on the files added (6.3.0) | none | no message, exit code 0 |
 
-- The run of the 42 was cut during `group-slow` by a mistake of the session: a
-  measure in another container filled the process table of the machine,
-  packagekitd could not start a thread and stopped. The four scenarios left
-  were run again in a new container. The job `real` of the CI runs the 42 in
-  one go.
+- The run on the normal build was cut during `group-slow` by a mistake of the
+  session: a measure in another container filled the process table of the
+  machine, packagekitd could not start a thread and stopped. 38 scenarios had
+  passed; the last four (`group-*`) were run again in a new container. The run
+  on the coverage build was started again from its beginning. Its tree differs
+  from the branch by comments, layout and the line of point 6 above only
+  (`diff` of the five files).
+- The Resolve made again once was seen on the real backend too, with a scenario
+  written for that and not kept (no remote, forced refresh,
+  `pkill -STOP -x packagekitd` at the first "resolving", `-CONT` 30 s later): "did
+  not answer a search of packages in time: made again once it answers", then
+  each name found, no error window.
 - Pictures (`docs/screenshots/`): those of the Updates page do not change. The
   ones that do (`category-*`, `search-*`, `sources-busy-*`, `sources-narrow-*`,
   `tasks-unknown-*`, `about-*`) change at every run or show the version, as in
