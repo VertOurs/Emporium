@@ -26,11 +26,12 @@ void PKResolveTransaction::start()
 
     PackageKit::Transaction *tArch = PackageKit::Daemon::resolve(m_packageNames, PackageKit::Transaction::FilterArch);
     connect(tArch, &PackageKit::Transaction::package, m_backend, &PackageKitBackend::addPackageArch);
-    connect(tArch, &PackageKit::Transaction::errorCode, m_backend, &PackageKitBackend::transactionError);
+    // Emporium (lot 20): a call without answer is made again once, without a window, see PackageKitBusy.h
+    connect(tArch, &PackageKit::Transaction::errorCode, this, [this](PackageKit::Transaction::Error error, const QString &message) { if (!PackageKitBusy::resolveError(this, message)) m_backend->transactionError(error, message); });
 
     PackageKit::Transaction *tNotArch = PackageKit::Daemon::resolve(m_packageNames, PackageKit::Transaction::FilterNotArch);
     connect(tNotArch, &PackageKit::Transaction::package, m_backend, &PackageKitBackend::addPackageNotArch);
-    connect(tNotArch, &PackageKit::Transaction::errorCode, m_backend, &PackageKitBackend::transactionError);
+    connect(tNotArch, &PackageKit::Transaction::errorCode, this, [this](PackageKit::Transaction::Error error, const QString &message) { if (!PackageKitBusy::resolveError(this, message)) m_backend->transactionError(error, message); });
 
     m_transactions = {tArch, tNotArch};
 
@@ -48,6 +49,7 @@ void PKResolveTransaction::transactionFinished(PackageKit::Transaction::Exit exi
 
     m_transactions.removeAll(transaction);
     if (m_transactions.isEmpty()) {
+        if (PackageKitBusy::resolveAgain(this)) return; // Emporium (lot 20): once, after a call without answer, see PackageKitBusy.h
         Q_EMIT allFinished();
         deleteLater();
     }

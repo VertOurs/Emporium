@@ -23,15 +23,25 @@ and KDE Frameworks 6.22, which Mageia 10 has.
 ### Changed
 
 - While Emporium looks for updates, the Updates page says "Fetching
-  updates…" with a progress bar, and "Refresh" cannot be pressed again until
-  the search ends. With the packages of Mageia alone it used to keep its last
-  state, "Up to date" for example.
+  updates…" with a sign that turns, and "Refresh" cannot be pressed again
+  until the search ends. With the packages of Mageia alone it used to keep its
+  last state, "Up to date" for example.
 - In the lists of applications, the order "Rating" is now called
   "Popularity".
 - "See More", on Explore, has its arrow on the side it points to.
 - The stars of an application are the average of its ratings, no longer a
   value lowered when there are few of them (reviews are off by default; not
   verified on screen).
+
+### Fixed
+
+- The Updates page opens at once while the package lists are downloaded, by
+  Emporium or by another program. The window used to freeze until the end of
+  the download (37 to 43 seconds with a repository that takes 40).
+- The Updates page never says "Up to date" before the first search for updates
+  after the start is over.
+- The window "Update Issue" with "Did not receive a reply" no longer opens when
+  a repository is changed right after the package lists were refreshed.
 
 ## [1.0.0] - 2026-12-23
 

@@ -250,6 +250,7 @@ PackageKitBackend::PackageKitBackend(QObject *parent)
     reloadPackageList();
 
     acquireFetching(true);
+    RefreshOutcome::searchStarts(this); // Emporium (lot 20): no list of updates yet, see RefreshOutcome.h
     setWhenAvailable(
         PackageKit::Daemon::getTimeSinceAction(PackageKit::Transaction::RoleRefreshCache),
         [this](uint timeSince) {
@@ -263,6 +264,8 @@ PackageKitBackend::PackageKitBackend(QObject *parent)
                 PackageKitBusy::afterFirstLoad(this, [this] { RefreshOutcome::listThen([this] { fetchUpdates(); }, [this] { refreshCache(false); }); });
             } else if (!PackageKit::Daemon::global()->offline()->upgradeTriggered()) {
                 fetchUpdates();
+            } else {
+                RefreshOutcome::searchOver(this); // Emporium (lot 20): nothing to search for before the restart
             }
             acquireFetching(false);
         },
@@ -547,6 +550,7 @@ void PackageKitBackend::setRefresher(PackageKit::Transaction *refresh)
 void PackageKitBackend::fetchUpdates()
 {
     if (m_updater->isProgressing()) {
+        if (!m_refresher) RefreshOutcome::searchOver(this); // Emporium (lot 20): an update runs, no list is to come
         return;
     }
     if (PackageKitBusy::later(this, "getUpdates", [this] { fetchUpdates(); })) return; // Emporium: see PackageKitBusy.h
@@ -706,6 +710,7 @@ void PackageKitBackend::refreshCache(bool force)
 {
     if (auto offline = PackageKit::Daemon::global()->offline(); offline->updateTriggered() || offline->upgradeTriggered()) {
         qCDebug(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "Won't be checking for updates again, the system needs a reboot to apply the fetched offline updates.";
+        RefreshOutcome::searchOver(this); // Emporium (lot 20), see RefreshOutcome.h
         return;
     }
 
@@ -721,7 +726,7 @@ void PackageKitBackend::refreshCache(bool force)
         }
         auto refresh = PackageKit::Daemon::refreshCache(force);
         PackageKitBusy::refreshing(refresh); // Emporium: the other calls wait for its end, see PackageKitBusy.h
-        RefreshOutcome::refreshStarted(); // Emporium (lot 16), see RefreshOutcome.h
+        RefreshOutcome::refreshStarted(this); // Emporium (lot 16), see RefreshOutcome.h
         // Limit the cache-age so that we actually download new caches if necessary
         refresh->setHints(globalHints() << QStringLiteral("cache-age=300" /* 5 minutes */));
         setRefresher(refresh);
@@ -1127,9 +1132,9 @@ void PackageKitBackend::addPackageToUpdate(PackageKit::Transaction::Info info, c
     addPackage(info, packageId, summary, true);
 }
 
-void PackageKitBackend::getUpdatesFinished(PackageKit::Transaction::Exit, uint)
+void PackageKitBackend::getUpdatesFinished(PackageKit::Transaction::Exit exit, uint)
 {
-    const auto afterList = qScopeGuard([] { RefreshOutcome::listed(); }); // Emporium (lot 16): then the refresh of the start, see RefreshOutcome.h
+    const auto afterList = qScopeGuard([this, exit] { RefreshOutcome::listed(this, exit == PackageKit::Transaction::ExitSuccess); }); // Emporium (lot 16): then the refresh of the start, see RefreshOutcome.h
     if (!m_updatesPackageId.isEmpty()) {
         resolvePackages(kTransform<QStringList>(m_updatesPackageId, [](const QString &pkgid) {
             return PackageKit::Daemon::packageName(pkgid);

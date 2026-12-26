@@ -741,6 +741,12 @@ bool DiscoverObject::updatesCheckFailed() const
     return UpdatesCheckWatch::failed();
 }
 
+// Emporium (lot 20): whether a list of the updates is still to come, see UpdatesCheckWatch.h
+bool DiscoverObject::updatesSearching() const
+{
+    return UpdatesCheckWatch::searching();
+}
+
 QUrl DiscoverObject::searchUrl(const QString &searchText)
 {
     KUriFilterData filterData(searchText);

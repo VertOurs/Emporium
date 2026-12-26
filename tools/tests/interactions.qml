@@ -1389,6 +1389,56 @@ Item {
             ],
         },
         {
+            // Lot 20 (owner, 25 Dec. 2026): the page opens while the updates are searched for, and
+            // says so with a sign that turns. The dummy backend always has its list: the path sets
+            // what the page reads (app.updatesSearching, from the backend). The real cases:
+            // tools/tests/real/UpdatesOpening.qml.
+            name: "Updates: until the first list came, a sign that turns says \"Fetching updates…\", nothing says \"Up to date\", nothing can be updated, and Alt+E leaves the page; then the list is back",
+            steps: [
+                () => appRoot.currentTopLevel = appRoot.topUpdateComp,
+                () => {
+                    if (page.state === "fetching") {
+                        return "again";
+                    }
+                    compare(app.updatesSearching, false, "the dummy backend has nothing to wait for");
+                    compare(page.state, "has-updates", "the page lists the updates");
+                    verify(!findItem(page, item => item.objectName === "updatesLoading").visible, "without the sign");
+                    page.listToCome = true;
+                },
+                () => {
+                    compare(page.state, "fetching", "a list is to come: the page searches");
+                    const sign = findItem(page, item => item.objectName === "updatesLoading");
+                    verify(sign.visible, "the sign shows");
+                    verify(findItem(sign, item => item.running === true && item.visible) !== null, "it turns");
+                    const text = i18ndc("plasma-discover", "@info", "Fetching updates…");
+                    verify(findItem(sign, item => item.text === text && item.visible) !== null, "it says: " + text);
+                    compare(sign.Accessible.name, text, "a screen reader reads the same");
+                    verify(findItem(page, item => item.text === i18ndc("plasma-discover", "@info", "Up to date") && item.visible) === null, "nothing says \"Up to date\"");
+                    verify(findItem(page, item => typeName(item) === "ProgressBar" && item.visible) === null, "and there is no progress bar");
+                    compare(page.updatesView.opacity, 0, "the list is hidden");
+                    verify(!page.readyToUpdate && !page.actions[0].enabled, "\"Update All\" is off");
+                    key(Qt.Key_E, Qt.AltModifier);
+                },
+                () => {
+                    compare(appRoot.currentTopLevel, appRoot.topBrowsingComp, "Alt+E leaves the page while it searches");
+                    appRoot.currentTopLevel = appRoot.topUpdateComp;
+                },
+                () => {
+                    // The program keeps the page: the end of the search, then
+                    page.listToCome = Qt.binding(() => app.updatesSearching);
+                },
+                () => {
+                    if (page.state === "fetching") {
+                        return "again";
+                    }
+                    compare(page.state, "has-updates", "the list is there when it searches no more");
+                    verify(!findItem(page, item => item.objectName === "updatesLoading").visible, "and the sign is gone");
+                    verify(page.actions[0].enabled, "\"Update All\" is on");
+                    appRoot.currentTopLevel = appRoot.topBrowsingComp;
+                },
+            ],
+        },
+        {
             // Lot 16, point 3 (V1 audit, V1-CPP-12): a removal that another installed package
             // forbids is not started; the task says why (Transaction::refused, RemovalBlockers.h)
             // and the window shows the sentence in a dialog. The dummy backend refuses nothing:

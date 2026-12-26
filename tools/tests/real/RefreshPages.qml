@@ -9,8 +9,8 @@ import org.kde.discover as Discover
 
 /*
  * The work of first-launch.qml, busy-at-start.qml and
- * group-slow.qml (first-launch refresh lot, docs/internal/STATE.md), and of
- * group-long-change.qml (group switch lot): the pages a person
+ * group-slow.qml (first-launch refresh lot, docs/internal/STATE.md), of
+ * group-long-change.qml (group switch lot) and of group-catalog.qml (lot 20): the pages a person
  * opens while packagekitd downloads the package lists, started by Emporium
  * or by another program. On PackageKit 1.3.5 (dnf5) the refresh runs in the
  * main loop of packagekitd, which answers no D-Bus call until it is over;
@@ -27,7 +27,10 @@ import org.kde.discover as Discover
  *      count going from "1 of 4" to "4 of 4" and the switch moving once; at
  *      the end the sources that are on are those of the start;
  *   5. the refresh is over (nothing fetching for 3 s), then 5 s more for a
- *      late message.
+ *      late message;
+ *   6. with "exploreAtEnd": the selection of Explore shows its cards again, as
+ *      many as before the first step, each one with a name (lot 20: the
+ *      catalogue changed meanwhile, and every name was looked up again).
  * Every error message Emporium shows is a line "ERROR:" (what feeds the
  * window "Update Issue", the messages of the sources and of the tasks, the
  * error page). With "expectRefreshError" at least one is expected, and none
@@ -55,7 +58,10 @@ Item {
     // downloaded for that long (the refresh the page starts once the repositories
     // are on); 0: at once
     property int offDuringRefreshMs: 0
-    // The steps 1 to 3, in this order (step 4 follows step 3, step 5 comes last)
+    // Step 6: the selection of Explore, looked up again at the end
+    property bool exploreAtEnd: false
+    property var cardsAtStart: []
+    // The steps 1 to 3, in this order (step 4 follows step 3, then come the steps 5 and 6)
     property var steps: ["installed", "application", "sources"]
 
     property double startedAt: Date.now()
@@ -89,8 +95,8 @@ Item {
         return null;
     }
 
-    function recordError(where: string, text: var): void {
-        const message = `${where}: ${String(text ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 300)}`;
+    function recordError(where: string, text: string): void {
+        const message = `${where}: ${text}`;
         root.errors = root.errors.concat([message]);
         root.say("ERROR: " + message);
     }
@@ -228,6 +234,35 @@ Item {
         });
     }
 
+    // The names on the cards of the selection of Explore, in order
+    function cards(): var {
+        const names = [];
+        const look = item => {
+            if (root.typeName(item) === "SoukAppCard" && item.visible) {
+                names.push(item.application?.name ?? "");
+            }
+            for (const child of item.children) {
+                look(child);
+            }
+        };
+        if (root.typeName(root.page) === "SoukBrowsingPage") {
+            look(root.page);
+        }
+        return names;
+    }
+
+    function explore(): void {
+        root.say("step 6: the selection of Explore");
+        root.appRoot.currentTopLevel = root.appRoot.topBrowsingComp;
+        root.waitFor(() => root.cards().length >= root.cardsAtStart.length && root.cards().length > 0, 60, `the selection of Explore has its ${root.cardsAtStart.length} cards`, () => {
+            const names = root.cards();
+            root.say(`${names.length} card(s): ${names.join(", ")}`);
+            verdict.check(names.length > 0 && names.every(name => name.length > 0), `every card of the selection has a name (${names.length})`);
+            verdict.check(names.slice().sort().join() === root.cardsAtStart.slice().sort().join(), `the selection has the cards of the start (${root.cardsAtStart.length}): ${names.length}`);
+            root.conclude();
+        });
+    }
+
     function conclude(): void {
         if (root.expectRefreshError) {
             verdict.check(root.errors.length > 0, `Emporium showed the error of the refresh: ${root.errors.length} message(s)`);
@@ -248,51 +283,8 @@ Item {
 
     // --- The error messages ------------------------------------------------------
 
-    Connections {
-        target: Discover.ResourcesModel
-        function onPassiveMessage(message: string): void {
-            root.recordError("Update Issue", message);
-        }
-    }
-
-    Instantiator {
-        model: Discover.TransactionModel
-
-        delegate: Connections {
-            required property Discover.Transaction transaction
-
-            target: transaction
-            function onPassiveMessage(message: string): void {
-                root.recordError("Task", message);
-            }
-            function onDistroErrorMessage(message: string): void {
-                root.recordError("Error dialog", message);
-            }
-        }
-    }
-
-    Instantiator {
-        model: Discover.SourcesModel.sources
-
-        delegate: Connections {
-            required property Discover.AbstractSourcesBackend modelData
-
-            target: modelData
-            function onPassiveMessage(message: string): void {
-                root.recordError("Sources", message);
-            }
-        }
-    }
-
-    Connections {
-        target: app
-        ignoreUnknownSignals: true
-        function onUnableToFind(resid: string): void {
-            root.recordError("Update Issue", `Unable to find resource: ${resid}`);
-        }
-        function onOpenErrorPage(errorMessage, errorExplanation, buttonText, buttonIcon, buttonUrl): void {
-            root.recordError("Error page", `${errorMessage} ${errorExplanation}`);
-        }
+    ErrorWatch {
+        onSeen: (where, message) => root.recordError(where, message)
     }
 
     // --- Watches -------------------------------------------------------------------
@@ -373,7 +365,7 @@ Item {
     Timer {
         id: lateMessages
         interval: 5000
-        onTriggered: root.conclude()
+        onTriggered: root.exploreAtEnd ? root.explore() : root.conclude()
     }
 
     Component {
@@ -416,7 +408,16 @@ Item {
         running: true
         onTriggered: {
             root.startedAt = Date.now();
-            root.nextStep();
+            if (!root.exploreAtEnd) {
+                root.nextStep();
+                return;
+            }
+            // 13 entries of the selection have a card without Flathub (selection-cards.qml)
+            root.waitFor(() => root.cards().length >= 13, root.waitSeconds, "the selection of Explore has 13 cards at the start", ok => {
+                root.cardsAtStart = root.cards();
+                verdict.check(ok, `the selection of Explore has its cards at the start: ${root.cardsAtStart.length}`);
+                root.nextStep();
+            });
         }
     }
 

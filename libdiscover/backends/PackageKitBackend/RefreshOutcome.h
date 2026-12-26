@@ -42,8 +42,19 @@
  * The Updates page reads failed() through DiscoverObject::updatesCheckFailed()
  * and says "Could not check for updates" instead of "Up to date".
  *
- * failed() is kept as a property of the backend object, nobody else writes
- * it: the page asks from another library than this plugin. The text of an
+ * Lot 20 (docs/internal/STATE.md): until the first list of the updates came,
+ * the page said "Up to date" as soon as nothing was being fetched at that very
+ * moment: while the installed applications are read, or while the calls wait
+ * for packagekitd (PackageKitBusy.h), 36 s in a measure. searching() says that a
+ * list is still to come: from the start of the program (searchStarts()), and
+ * from the start of a refresh, to the end of the list that follows it, or to
+ * the refresh that failed. It always ends: every wait of this backend has a
+ * limit, and a call without answer ends as a list that failed. A refresh
+ * asked for while a list is known changes nothing before it starts, as in
+ * lot 19. The page reads it through DiscoverObject::updatesSearching().
+ *
+ * failed() and searching() are kept as properties of the backend object, nobody
+ * else writes them: the page asks from another library than this plugin. The text of an
  * error comes from packagekitd, a daemon of root on the system bus; it is
  * only logged here, cut to 300 characters. The decisions are logged at info
  * level.
@@ -51,6 +62,7 @@
 namespace RefreshOutcome
 {
 constexpr char failedProperty[] = "emporiumUpdatesCheckFailed";
+constexpr char searchingProperty[] = "emporiumUpdatesSearching";
 
 struct State {
     /// The user asked for the check that runs or starts next
@@ -74,16 +86,38 @@ inline bool failed(const QObject *backend)
     return backend->property(failedProperty).toBool();
 }
 
+/// Whether a list of the updates is still to come
+inline bool searching(const QObject *backend)
+{
+    return backend->property(searchingProperty).toBool();
+}
+
+/// The program starts: no list of the updates is known yet
+inline void searchStarts(QObject *backend)
+{
+    backend->setProperty(searchingProperty, true);
+}
+
+/// No list of the updates is to come: the page says what it knows
+inline void searchOver(QObject *backend)
+{
+    if (searching(backend)) {
+        qInfo() << "RefreshOutcome: the search for updates is over," << (failed(backend) ? "the check could not be made" : "the list is known");
+    }
+    backend->setProperty(searchingProperty, false);
+}
+
 /// The user asks for a check (F5, "Check for Updates"): its errors are shown
 inline void asked()
 {
     state().asked = true;
 }
 
-/// A refresh starts
-inline void refreshStarted()
+/// A refresh starts: a list of the updates follows it
+inline void refreshStarted(QObject *backend)
 {
     state().refreshError = false;
+    backend->setProperty(searchingProperty, true);
 }
 
 /**
@@ -113,6 +147,7 @@ inline bool refreshEnded(QObject *backend)
     if (st.refreshError) {
         qInfo() << "RefreshOutcome: the refresh failed - the list of updates known before stays, and the Updates page says that the check could not be made";
         st.asked = false;
+        searchOver(backend);
         return false;
     }
     backend->setProperty(failedProperty, false);
@@ -142,10 +177,18 @@ inline bool waitsForList(std::function<void()> refresh)
     return true;
 }
 
-/// The list of updates ended: what waited for it runs, and the check is over
-inline void listed()
+/**
+ * The list of updates ended, @p success as PackageKit says: what waited for it
+ * runs, and the check is over. A refresh that waited is not over: the page
+ * keeps saying that it searches until the list that follows it.
+ */
+inline void listed(QObject *backend, bool success)
 {
     State &st = state();
+    if (st.listing && !success) {
+        // Also without an error message (packagekitd gone before the end)
+        backend->setProperty(failedProperty, true);
+    }
     st.listing = false;
     if (st.afterListed) {
         const auto next = std::move(st.afterListed);
@@ -155,6 +198,7 @@ inline void listed()
         return;
     }
     st.asked = false;
+    searchOver(backend);
 }
 
 /**

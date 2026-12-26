@@ -53,18 +53,73 @@ private Q_SLOTS:
 
     void testMustWait()
     {
+        using PackageKitBusyPolicy::Moment;
         using PackageKitBusyPolicy::mustWait;
         // packagekitd answered a moment ago and nothing runs: at once, as before
-        QVERIFY(!mustWait(false, false, 0));
-        QVERIFY(!mustWait(false, false, PackageKitBusyPolicy::freshAnswerMs));
+        QVERIFY(!mustWait({.msSinceAnswer = 0}));
+        QVERIFY(!mustWait({.msSinceAnswer = PackageKitBusyPolicy::freshAnswerMs}));
         // The refresh of Emporium runs, or packagekitd was asked and has not answered
-        QVERIFY(mustWait(true, false, 0));
-        QVERIFY(mustWait(false, true, 0));
+        QVERIFY(mustWait({.refreshing = true, .msSinceAnswer = 0}));
+        QVERIFY(mustWait({.probing = true, .msSinceAnswer = 0}));
         // Never asked (the start of the program), or the answer is old
-        QVERIFY(mustWait(false, false, -1));
-        QVERIFY(mustWait(false, false, PackageKitBusyPolicy::freshAnswerMs + 1));
-        QVERIFY(mustWait(false, false, std::numeric_limits<qint64>::max()));
-        QVERIFY(mustWait(false, false, std::numeric_limits<qint64>::min()));
+        QVERIFY(mustWait(Moment()));
+        QVERIFY(mustWait({.msSinceAnswer = PackageKitBusyPolicy::freshAnswerMs + 1}));
+        QVERIFY(mustWait({.msSinceAnswer = std::numeric_limits<qint64>::max()}));
+        QVERIFY(mustWait({.msSinceAnswer = std::numeric_limits<qint64>::min()}));
+    }
+
+    // Lot 20: the search of the selection of Explore failed after a refresh, while the
+    // first repository of the group was being turned off
+    void testMustWaitDuringAChange()
+    {
+        using PackageKitBusyPolicy::mustWait;
+        // An answer does not count while a repository is being changed: asked again for each call
+        QVERIFY(mustWait({.changing = true, .msSinceAnswer = 0}));
+        // The calls that waited for that answer are made
+        QVERIFY(!mustWait({.releasing = true, .changing = true, .msSinceAnswer = 0}));
+        // One of them started a refresh: those after it wait for its end
+        QVERIFY(mustWait({.refreshing = true, .releasing = true, .msSinceAnswer = 0}));
+    }
+
+    void testMsBeforeAsking()
+    {
+        using PackageKitBusyPolicy::msBeforeAsking;
+        using PackageKitBusyPolicy::settleMs;
+        // PackageKit 1.3.5 tells its backend 100 ms after the end of the operation
+        QVERIFY(settleMs > 100);
+        // No operation yet: at once
+        QCOMPARE(msBeforeAsking(0, -1), 0);
+        QCOMPARE(msBeforeAsking(123456, -1), 0);
+        // An operation has just ended: not before settleMs, whether to ask or to believe an answer
+        QCOMPARE(msBeforeAsking(1000, 1000), settleMs);
+        QCOMPARE(msBeforeAsking(1000 + settleMs - 1, 1000), 1);
+        QCOMPARE(msBeforeAsking(1000 + settleMs, 1000), 0);
+        QCOMPARE(msBeforeAsking(1000000, 1000), 0);
+        // The question was put before the end of the operation: its answer does not count
+        QVERIFY(msBeforeAsking(900, 1000) > 0);
+    }
+
+    // Only a call without answer is made again, and once
+    void testReadAgain()
+    {
+        const QString noReply = u"Did not receive a reply. Possible causes include: the remote application did not send a reply"_s;
+        PackageKitBusyPolicy::ReadAgain resolve;
+        // It went well
+        QVERIFY(!resolve.take());
+        // The two transactions of a search got no answer: no window, the search again, once
+        QVERIFY(resolve.quiet(noReply));
+        QVERIFY(resolve.quiet(noReply));
+        QVERIFY(resolve.take());
+        QVERIFY(!resolve.take());
+        // Again no answer: shown, and not made a third time
+        QVERIFY(!resolve.quiet(noReply));
+        QVERIFY(!resolve.take());
+
+        // An error of PackageKit is shown at once, and nothing is made again
+        PackageKitBusyPolicy::ReadAgain other;
+        QVERIFY(!other.quiet(u"Failed to download metadata for repo 'core'"_s));
+        QVERIFY(!other.quiet(QString()));
+        QVERIFY(!other.take());
     }
 
     // Group switch lot: what the end of the transaction of a change of a repository reports

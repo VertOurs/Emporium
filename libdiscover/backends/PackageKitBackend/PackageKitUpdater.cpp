@@ -5,6 +5,7 @@
  */
 #include "PackageKitUpdater.h"
 #include "CancelOutcome.h"
+#include "OfflineResults.h"
 #include "PackageKitBusy.h"
 #include "ProgressPolicy.h"
 #include "PackageKitMessages.h"
@@ -29,9 +30,6 @@
 #include <algorithm>
 #include <optional>
 
-#if !QPK_CHECK_VERSION(1, 1, 4)
-#include "pk-offline-private.h"
-#endif
 #include "libdiscover_backend_packagekit_debug.h"
 #include "utils.h"
 
@@ -348,16 +346,7 @@ void PackageKitUpdater::prepare()
         return;
     }
 
-#if QPK_CHECK_VERSION(1, 1, 4)
-    auto results = offline->getResults();
-    results.waitForFinished();
-    if (results.isError() || !results.success()) {
-#else
-    if (QFile::exists(QStringLiteral(PK_OFFLINE_RESULTS_FILENAME))) {
-#endif
-        qCDebug(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "Removed offline results file";
-        offline->clearResults();
-    }
+    OfflineResults::tidy(this); // Emporium (lot 20): without waiting for packagekitd, see OfflineResults.h
 
     Q_ASSERT(!m_transaction);
     const auto candidates = m_backend->upgradeablePackages();
