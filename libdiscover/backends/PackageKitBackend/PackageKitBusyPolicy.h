@@ -58,6 +58,22 @@ inline QString changeEnd(int exit)
 constexpr qint64 freshAnswerMs = 5000;
 /// How long calls wait at most for an answer of packagekitd: past it, they are made all the same
 constexpr qint64 longestWaitMs = qint64(15) * 60 * 1000;
+/**
+ * How long a refresh of the lists, or the list of the updates, may last before
+ * Emporium stops waiting for it (lot 21, SearchLimit.h): longestWaitMs. For a
+ * test bench only, EMPORIUM_SEARCH_LIMIT_S holds another limit in whole
+ * seconds, from shortestLimitS to the usual one. @p variable is its text,
+ * written by the user who starts the program; anything else than such a
+ * number changes nothing.
+ */
+constexpr int shortestLimitS = 5;
+inline qint64 searchLimitMs(const QString &variable)
+{
+    bool number = false;
+    const qint64 seconds = variable.size() <= 4 ? variable.toLongLong(&number) : 0;
+    return number && seconds >= shortestLimitS && seconds * 1000 <= longestWaitMs ? seconds * 1000 : longestWaitMs;
+}
+
 /// How many calls may wait at once; more are made at once, as before
 constexpr qsizetype mostWaiting = 500;
 
@@ -150,9 +166,27 @@ private:
 /**
  * The calls that wait for packagekitd, in the order they came. A call belongs
  * to an object (its context): it is dropped when that object is gone or
- * forgotten. A call with a key replaces nothing and is not added twice: a
- * second call with the same context and key while the first one waits is
- * the same call (a list that asks again before the first answer).
+ * forgotten.
+ *
+ * A call with a key is there once for its object. The newest one takes the
+ * place of the one that waits, in the same rank (lot 21; until then the
+ * newest was dropped without a word): it knows what the older one did not,
+ * its arguments included. That is right only for calls where the last request
+ * is the whole request; one that must not be lost has no key (the details of
+ * some packages, the switch or the removal of a repository). Who has a key:
+ *   - without arguments, so that both calls are the same: "resolve",
+ *     "getUpdates", "getRepoList", "urpmiAlignment", "changelog",
+ *     "offlineResults";
+ *   - "refresh" (forced or not): a weight. A forced refresh downloads
+ *     everything, one that is not may download nothing: the heavier call is
+ *     never replaced by a lighter one;
+ *   - "trigger" and "setupTransaction" (the flags: simulate or for real):
+ *     one object, one step at a time, and the last one asked is the one to make;
+ *   - "enableRepositories" (what is left to enable): each call is made by the
+ *     end of the one before, with one repository less;
+ *   - "removalBlockers": one question for each removal;
+ *   - "installedMetainfo": a single chain of questions, whose list is
+ *     replaced when a newer one comes (InstalledMetainfo.h).
  */
 class WaitingCalls
 {
@@ -161,27 +195,41 @@ public:
         QPointer<QObject> context;
         QByteArray key;
         std::function<void()> function;
+        /// How much the call asks for: it is not replaced by one that asks for less
+        int weight = 0;
     };
 
     enum Added : std::uint8_t {
         /// The call waits
         Waits,
-        /// The same call already waits: this one is that one
-        AlreadyWaiting,
+        /// A call with this key already waited: this one took its place
+        Replaced,
+        /// The one that waited asks for more: it stays, this one is dropped
+        Kept,
         /// Too many calls wait: the caller makes this one now, as before
         Full,
     };
 
-    Added add(QObject *context, const char *key, std::function<void()> function)
+    Added add(QObject *context, const char *key, std::function<void()> function, int weight = 0)
     {
         const QByteArray name(key ? key : "");
-        if (!name.isEmpty() && contains(context, key)) {
-            return AlreadyWaiting;
+        if (!name.isEmpty()) {
+            const auto waiting = std::find_if(m_calls.begin(), m_calls.end(), [context, &name](const Call &call) {
+                return call.context == context && call.key == name;
+            });
+            if (waiting != m_calls.end()) {
+                if (weight < waiting->weight) {
+                    return Kept;
+                }
+                waiting->function = std::move(function);
+                waiting->weight = weight;
+                return Replaced;
+            }
         }
         if (m_calls.size() >= mostWaiting) {
             return Full;
         }
-        m_calls.append({context, name, std::move(function)});
+        m_calls.append({context, name, std::move(function), weight});
         return Waits;
     }
 

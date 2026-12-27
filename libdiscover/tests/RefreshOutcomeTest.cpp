@@ -38,7 +38,8 @@ private Q_SLOTS:
             [&done, &backend] {
                 done << u"refresh"_s;
                 RefreshOutcome::refreshStarted(&backend);
-            });
+            },
+            true);
         QCOMPARE(done, QStringList{u"list"_s});
         RefreshOutcome::listed(&backend, true);
         QCOMPARE(done, (QStringList{u"list"_s, u"refresh"_s}));
@@ -47,7 +48,7 @@ private Q_SLOTS:
         // The refresh fails: nobody asked, no window; the updates are not listed again
         QVERIFY(!RefreshOutcome::shows(&backend, true, u"Failed to download metadata"_s));
         QVERIFY(RefreshOutcome::failed(&backend));
-        QVERIFY(!RefreshOutcome::refreshEnded(&backend));
+        QVERIFY(!RefreshOutcome::refreshEnded(&backend, true));
         QVERIFY(RefreshOutcome::failed(&backend));
         // Nothing waits any more
         RefreshOutcome::listed(&backend, true);
@@ -60,13 +61,13 @@ private Q_SLOTS:
         RefreshOutcome::asked();
         RefreshOutcome::refreshStarted(&backend);
         QVERIFY(RefreshOutcome::shows(&backend, true, u"Failed to download metadata"_s));
-        QVERIFY(!RefreshOutcome::refreshEnded(&backend));
+        QVERIFY(!RefreshOutcome::refreshEnded(&backend, true));
         QVERIFY(RefreshOutcome::failed(&backend));
 
         // The next check, which nobody asks for (the hourly one), is silent again
         RefreshOutcome::refreshStarted(&backend);
         QVERIFY(!RefreshOutcome::shows(&backend, true, u"Failed to download metadata"_s));
-        QVERIFY(!RefreshOutcome::refreshEnded(&backend));
+        QVERIFY(!RefreshOutcome::refreshEnded(&backend, true));
     }
 
     void testARefreshThatWorksForgetsTheFailure()
@@ -74,12 +75,12 @@ private Q_SLOTS:
         QObject backend;
         RefreshOutcome::refreshStarted(&backend);
         QVERIFY(!RefreshOutcome::shows(&backend, true, u"no network"_s));
-        QVERIFY(!RefreshOutcome::refreshEnded(&backend));
+        QVERIFY(!RefreshOutcome::refreshEnded(&backend, true));
         QVERIFY(RefreshOutcome::failed(&backend));
 
         RefreshOutcome::asked();
         RefreshOutcome::refreshStarted(&backend);
-        QVERIFY(RefreshOutcome::refreshEnded(&backend));
+        QVERIFY(RefreshOutcome::refreshEnded(&backend, true));
         QVERIFY(!RefreshOutcome::failed(&backend));
         // The list of updates that follows, asked for with the refresh: its error would be shown
         QVERIFY(RefreshOutcome::shows(&backend, false, u"the list failed"_s));
@@ -100,12 +101,12 @@ private Q_SLOTS:
                 done << name;
             };
         };
-        QVERIFY(!RefreshOutcome::waitsForList(refresh(u"nothing is listed"_s)));
+        QVERIFY(!RefreshOutcome::waitsForList(refresh(u"nothing is listed"_s), true));
 
         // The start: the refresh waits for the list; the user asks for a check meanwhile
-        RefreshOutcome::listThen(RefreshOutcome::listStarted, refresh(u"start"_s));
+        RefreshOutcome::listThen(RefreshOutcome::listStarted, refresh(u"start"_s), false);
         RefreshOutcome::asked();
-        QVERIFY(RefreshOutcome::waitsForList(refresh(u"asked"_s)));
+        QVERIFY(RefreshOutcome::waitsForList(refresh(u"asked"_s), false));
         QCOMPARE(done, QStringList());
         RefreshOutcome::listed(&backend, true);
         QCOMPARE(done, QStringList{u"asked"_s});
@@ -113,9 +114,94 @@ private Q_SLOTS:
         QVERIFY(RefreshOutcome::shows(&backend, true, u"no network"_s));
 
         // The list is over: the next refresh does not wait, and nothing runs twice
-        QVERIFY(!RefreshOutcome::waitsForList(refresh(u"later"_s)));
+        QVERIFY(!RefreshOutcome::waitsForList(refresh(u"later"_s), true));
         RefreshOutcome::listed(&backend, true);
         QCOMPARE(done.size(), 1);
+    }
+
+    // Lot 21 (V1 audit, CPP-02): of the refreshes that wait for the list, the forced one stays
+    void testForcedRefreshDuringAList()
+    {
+        QObject backend;
+        QStringList done;
+        const auto refresh = [&done](const QString &name) {
+            return [&done, name] {
+                done << name;
+            };
+        };
+        RefreshOutcome::listThen(RefreshOutcome::listStarted, refresh(u"start, forced"_s), true);
+        QVERIFY(RefreshOutcome::waitsForList(refresh(u"F5, not forced"_s), false));
+        RefreshOutcome::listed(&backend, true);
+        QCOMPARE(done, QStringList{u"start, forced"_s});
+
+        done.clear();
+        RefreshOutcome::listStarted();
+        QVERIFY(RefreshOutcome::waitsForList(refresh(u"hourly"_s), false));
+        QVERIFY(RefreshOutcome::waitsForList(refresh(u"F5, forced"_s), true));
+        QVERIFY(RefreshOutcome::waitsForList(refresh(u"F5 again, forced"_s), true));
+        QVERIFY(RefreshOutcome::waitsForList(refresh(u"hourly again"_s), false));
+        RefreshOutcome::listed(&backend, true);
+        QCOMPARE(done, QStringList{u"F5 again, forced"_s});
+
+        // What waited before counts for nothing afterwards
+        done.clear();
+        RefreshOutcome::listStarted();
+        QVERIFY(RefreshOutcome::waitsForList(refresh(u"hourly"_s), false));
+        RefreshOutcome::listed(&backend, true);
+        QCOMPARE(done, QStringList{u"hourly"_s});
+    }
+
+    // Lot 21 (V1 audit, CPP-01): a refresh or a list packagekitd never ends is given up
+    void testGivenUp()
+    {
+        // The refresh: as one that failed (SearchLimit.h calls these two)
+        QObject backend;
+        RefreshOutcome::searchStarts(&backend);
+        RefreshOutcome::refreshStarted(&backend);
+        QVERIFY(!RefreshOutcome::shows(&backend, true, u"Could not check for updates"_s));
+        QVERIFY(!RefreshOutcome::refreshEnded(&backend, false));
+        QVERIFY(!RefreshOutcome::searching(&backend));
+        QVERIFY(RefreshOutcome::failed(&backend));
+        // It ends well after all: the failure is no longer said
+        RefreshOutcome::lateSuccess(&backend);
+        QVERIFY(!RefreshOutcome::failed(&backend));
+        QVERIFY(!RefreshOutcome::searching(&backend));
+
+        // The list of the start: the sign stops, although the refresh is still to come
+        QObject start;
+        int refreshes = 0;
+        RefreshOutcome::searchStarts(&start);
+        RefreshOutcome::listThen(
+            RefreshOutcome::listStarted,
+            [&refreshes] {
+                refreshes++;
+            },
+            true);
+        QVERIFY(!RefreshOutcome::shows(&start, false, u"Could not check for updates"_s));
+        RefreshOutcome::listGivenUp(&start);
+        QCOMPARE(refreshes, 1);
+        QVERIFY(!RefreshOutcome::searching(&start));
+        QVERIFY(RefreshOutcome::failed(&start));
+        // A refresh no longer waits for that list
+        QVERIFY(!RefreshOutcome::waitsForList([] { }, true));
+
+        // A list after F5: its failure is told, once
+        QObject asked;
+        RefreshOutcome::asked();
+        RefreshOutcome::listStarted();
+        QVERIFY(RefreshOutcome::shows(&asked, false, u"Could not check for updates"_s));
+        RefreshOutcome::listGivenUp(&asked);
+        QVERIFY(!RefreshOutcome::shows(&asked, false, u"another"_s));
+    }
+
+    // Lot 21: a refresh that ends without a success and without a word (packagekitd gone)
+    void testRefreshGone()
+    {
+        QObject backend;
+        RefreshOutcome::refreshStarted(&backend);
+        QVERIFY(!RefreshOutcome::refreshEnded(&backend, false));
+        QVERIFY(RefreshOutcome::failed(&backend));
+        QVERIFY(!RefreshOutcome::searching(&backend));
     }
 
     // Lot 20: the page says that it searches until the first list, never "Up to date" before
@@ -128,16 +214,19 @@ private Q_SLOTS:
         // The list the lists on the disk know, then the refresh, which may itself wait for
         // packagekitd before it starts: still searching
         int refreshes = 0;
-        RefreshOutcome::listThen(RefreshOutcome::listStarted, [&refreshes] {
-            refreshes++;
-        });
+        RefreshOutcome::listThen(
+            RefreshOutcome::listStarted,
+            [&refreshes] {
+                refreshes++;
+            },
+            true);
         RefreshOutcome::listed(&backend, true);
         QCOMPARE(refreshes, 1);
         QVERIFY(RefreshOutcome::searching(&backend));
         RefreshOutcome::refreshStarted(&backend);
         QVERIFY(RefreshOutcome::searching(&backend));
         // The end of the refresh: the list that follows it is still to come
-        QVERIFY(RefreshOutcome::refreshEnded(&backend));
+        QVERIFY(RefreshOutcome::refreshEnded(&backend, true));
         QVERIFY(RefreshOutcome::searching(&backend));
         RefreshOutcome::listStarted();
         RefreshOutcome::listed(&backend, true);
@@ -153,7 +242,7 @@ private Q_SLOTS:
         RefreshOutcome::searchStarts(&backend);
         RefreshOutcome::refreshStarted(&backend);
         QVERIFY(!RefreshOutcome::shows(&backend, true, u"no network"_s));
-        QVERIFY(!RefreshOutcome::refreshEnded(&backend));
+        QVERIFY(!RefreshOutcome::refreshEnded(&backend, true));
         QVERIFY(!RefreshOutcome::searching(&backend));
         QVERIFY(RefreshOutcome::failed(&backend));
 

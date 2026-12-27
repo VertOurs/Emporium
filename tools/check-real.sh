@@ -90,6 +90,8 @@ SCENARIOS=(
     updates-busy
     updates-flatpak-alone
     urpmi-warning
+    refresh-hangs
+    updates-list-hangs
     group-slow
     group-catalog
     group-long-change
@@ -398,6 +400,8 @@ guest_expect_reloads() {
 URPMI_CFG=/etc/urpmi/urpmi.cfg
 URPMI_BACKUP=$RUN_HOME/urpmi.cfg.before
 cleanup() {
+    # A packagekitd that a scenario stopped by a signal
+    pkill -CONT -x packagekitd 2> /dev/null || true
     kill "$POLKITD_PID" 2> /dev/null || true
     [ -z "${SLOW_PID:-}" ] || kill "$SLOW_PID" 2> /dev/null || true
     guest_bench_off
@@ -1327,6 +1331,18 @@ scenario_refresh-offline() {
     expect_log "the updates the lists on the disk know were listed first" 'RefreshOutcome: at the start, the updates the lists on the disk know first, then the refresh'
     expect_log "the backend logged that nobody asked for the refresh that failed" 'RefreshOutcome: the refresh of the lists failed - nobody asked for this check: no error window'
     expect_log "and that the known list stays" 'RefreshOutcome: the refresh failed - the list of updates known before stays'
+    # Lot 21, part C3 (V1 audit, CPP-05): the refresh of the start failed, so it
+    # does not count: the one asked for a moment later is forced too
+    if [ "$(grep -a -c -F 'Refreshing the package lists, forced: true' "$LAST_LOG" || true)" = 2 ]; then
+        good "the refresh asked for right after the one that failed was forced too"
+    else
+        bad "the refreshes were: $(grep -a -o -E 'Refreshing the package lists, forced: (true|false)' "$LAST_LOG" | tr '\n' ';')"
+    fi
+    if grep -q '^LastForcedRefresh=' "$STATE_FILE"; then
+        bad "two refreshes failed and a date is left: $(grep '^LastForcedRefresh=' "$STATE_FILE")"
+    else
+        good "no date of a forced refresh is left by two that failed"
+    fi
     expect_log "the error of the refresh that was asked for is shown" 'RefreshOutcome: the refresh of the lists failed - asked for by the user: the error is shown'
 }
 
@@ -1520,6 +1536,87 @@ EOF
     fi
     slow_repo_off
     repos_put_back
+}
+
+# Lot 21, part C1 (V1 audit, CPP-01): packagekitd accepts a search, then says
+# nothing more: SIGSTOP, in the place of a packagekitd that hangs. The limit of
+# a search, 15 minutes, is 10 s here (EMPORIUM_SEARCH_LIMIT_S, SearchLimit.h).
+# Stopped before it has accepted the search, the call fails by itself after
+# 25 s: not the case to test, so the host waits for the proof that it was.
+SEARCH_LIMIT_S=10
+# wait_for SECONDS PATTERN FILE
+wait_for() {
+    for _ in $(seq 1 $(($1 * 20))); do
+        grep -a -q -E -- "$2" "$3" 2> /dev/null && return 0
+        sleep 0.05
+    done
+    return 1
+}
+search_hangs_host() {
+    local kind=$1 log=$2 bus=$LOG_DIR/$1-hangs-bus.txt monitor before accepted=0
+    if [ "$kind" = refresh ]; then
+        # The refresh runs once it asks the local server for its repomd.xml
+        wait_for 120 'Refreshing the package lists, forced: true' "$log" || return 1
+        for _ in $(seq 1 400); do
+            [ "$(wc -l < "$LOG_DIR/slow-repo.log")" -gt "$SLOW_MARK" ] && break
+            sleep 0.05
+        done
+        [ "$(wc -l < "$LOG_DIR/slow-repo.log")" -gt "$SLOW_MARK" ] || return 1
+    else
+        # What is said on the system bus: the list packagekitd is asked for, then its answer to
+        # that call (it took it). The first list, the one of the start, is over by then.
+        stdbuf -oL busctl --system monitor --match="type='method_call',member='GetUpdates'" \
+            --match="type='method_return',sender='org.freedesktop.PackageKit'" > "$bus" 2>&1 &
+        monitor=$!
+        wait_for 120 'stage 1: search under way' "$log" || { kill "$monitor"; return 1; }
+        before=$(wc -l < "$bus")
+        for _ in $(seq 1 1200); do
+            if tail -n +"$((before + 1))" "$bus" | sed -n '/Member=GetUpdates/,$p' | grep -q 'Type=method_return'; then
+                accepted=1
+                break
+            fi
+            sleep 0.02
+        done
+        kill "$monitor"
+        [ "$accepted" = 1 ] || return 1
+    fi
+    pkill -STOP -x packagekitd || return 1
+    echo "packagekitd stopped"
+    wait_for 180 'packagekitd may go on' "$log" || true
+    pkill -CONT -x packagekitd
+    echo "packagekitd continued"
+}
+search_hangs() {
+    local kind=$1 name=$2 host_pid host_log=$LOG_DIR/$2-host.txt
+    flathub_state none
+    slow_repo_on
+    if [ "$kind" = refresh ]; then forced_refresh none; else forced_refresh now; fi
+    slow_mark
+    search_hangs_host "$kind" "$LOG_DIR/$name.log" > "$host_log" 2>&1 &
+    host_pid=$!
+    SCRIPT_TIMEOUT=400 run_script "$name" "$name.qml" packagekit-backend "EMPORIUM_SEARCH_LIMIT_S=$SEARCH_LIMIT_S"
+    kill "$host_pid" 2> /dev/null || true
+    wait "$host_pid" 2> /dev/null || true
+    # Never left stopped, whatever happened
+    pkill -CONT -x packagekitd || true
+    if [ "$(tr '\n' ',' < "$host_log")" = "packagekitd stopped,packagekitd continued," ]; then
+        good "packagekitd was stopped in the middle of the search, then went on"
+    else
+        bad "the starting state was not made: $(tr '\n' ',' < "$host_log")"
+    fi
+    expect_log "the log says that the limit is the one of a test bench" "EMPORIUM_SEARCH_LIMIT_S is set, for a test bench: a search is given up after $SEARCH_LIMIT_S s"
+    slow_repo_off
+}
+scenario_refresh-hangs() {
+    search_hangs refresh refresh-hangs
+    expect_log "the refresh was given up at the limit" "SearchLimit: the refresh of the lists has not ended after $SEARCH_LIMIT_S s: given up"
+    expect_log "the calls that waited were made" 'packagekitd did not end in time what was asked: the'
+    expect_log "its late end was seen" 'SearchLimit: what was given up has ended'
+}
+scenario_updates-list-hangs() {
+    search_hangs list updates-list-hangs
+    expect_log "the list was given up at the limit" "SearchLimit: the list of the updates has not ended after $SEARCH_LIMIT_S s: given up"
+    expect_log "its late end was seen" 'SearchLimit: what was given up has ended'
 }
 
 # Criteria 6, 1 and 5: the switch of the non-free repositories, each

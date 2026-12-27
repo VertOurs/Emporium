@@ -11,6 +11,7 @@
 #include "InstalledMetainfo.h"
 #include "ForeignCatalogs.h"
 #include "PackageAliases.h"
+#include "ForcedRefresh.h"
 #include "InlineMessages.h"
 #include "PackageKitBusy.h"
 #include "RefreshOutcome.h"
@@ -145,20 +146,7 @@ Delay::Delay()
 // (dnf5_setup_base() in backends/dnf5/dnf5-backend-utils.cpp). Updates published in the meantime
 // stayed invisible here while urpmi, which Mageia's applet uses, showed them. A forced refresh
 // downloads the metadata of every enabled repository again (about 31 MB for Mageia 10 core and
-// updates), so it is kept for when someone asks and for the start, see forcedRefreshDue().
-static KConfigGroup refreshState()
-{
-    return KConfigGroup(KSharedConfig::openStateConfig(), u"PackageKit"_s);
-}
-
-/// Whether the last forced refresh this program asked for is older than @p seconds
-static bool forcedRefreshOlderThan(qint64 seconds)
-{
-    const QDateTime last = refreshState().readEntry("LastForcedRefresh", QDateTime());
-    const QDateTime now = QDateTime::currentDateTimeUtc();
-    // A date in the future (clock changed) counts as old
-    return !last.isValid() || last > now || last.secsTo(now) > seconds;
-}
+// updates), so it is kept for when someone asks and for the start, see ForcedRefresh.h.
 
 PackageKitBackend::PackageKitBackend(QObject *parent)
     : AbstractResourcesBackend(parent)
@@ -257,12 +245,12 @@ PackageKitBackend::PackageKitBackend(QObject *parent)
         [this](uint timeSince) {
             // Emporium (2026): at the start, download the lists again if this program has not done so
             // for an hour, whatever other programs refreshed without forcing
-            if (forcedRefreshOlderThan(60 * 60)) {
+            if (ForcedRefresh::olderThan(60 * 60)) {
                 // Emporium: the installed applications first, see PackageKitBusy.h; then the updates already known, see RefreshOutcome.h
-                PackageKitBusy::afterFirstLoad(this, [this] { RefreshOutcome::listThen([this] { fetchUpdates(); }, [this] { refreshCache(true); }); });
+                PackageKitBusy::afterFirstLoad(this, [this] { RefreshOutcome::listThen([this] { fetchUpdates(); }, [this] { refreshCache(true); }, true); });
             } else if (timeSince > 3600) {
                 // Emporium: the installed applications first, see PackageKitBusy.h; then the updates already known, see RefreshOutcome.h
-                PackageKitBusy::afterFirstLoad(this, [this] { RefreshOutcome::listThen([this] { fetchUpdates(); }, [this] { refreshCache(false); }); });
+                PackageKitBusy::afterFirstLoad(this, [this] { RefreshOutcome::listThen([this] { fetchUpdates(); }, [this] { refreshCache(false); }, false); });
             } else if (!PackageKit::Daemon::global()->offline()->upgradeTriggered()) {
                 fetchUpdates();
             } else {
@@ -563,6 +551,7 @@ void PackageKitBackend::fetchUpdates()
     connect(tUpdates, &PackageKit::Transaction::package, this, &PackageKitBackend::addPackageToUpdate);
     // Emporium (lot 16): the window "Update Issue" only for a check the user asked for, see RefreshOutcome.h
     connect(tUpdates, &PackageKit::Transaction::errorCode, this, [this](PackageKit::Transaction::Error error, const QString &message) { if (RefreshOutcome::shows(this, false, message)) transactionError(error, message); });
+    limitSearch(tUpdates, false); // Emporium (lot 21): 15 minutes at most, then the list that is known now comes back, see SearchLimit.h
     m_updatesPackageId.clear();
     m_hasSecurityUpdates = false;
 }
@@ -630,6 +619,7 @@ void PackageKitBackend::includePackagesToAdd()
 void PackageKitBackend::transactionError(PackageKit::Transaction::Error, const QString &message)
 {
     qWarning() << "Transaction error:" << message << sender();
+    if (PackageKitBusy::quiet(message)) return; // Emporium (lot 21): the page already says that packagekitd is silent, see PackageKitBusy.h
     Q_EMIT passiveMessage(message);
 }
 
@@ -704,7 +694,7 @@ void PackageKitBackend::checkForUpdates()
     // Asked by the user (F5, "Check for Updates") or by the notifier of the distribution. Not more
     // than one download every 5 minutes, whoever asks.
     RefreshOutcome::asked(); // Emporium (lot 16): the errors of a check that was asked for are shown, see RefreshOutcome.h
-    refreshCache(forcedRefreshOlderThan(5 * 60));
+    refreshCache(ForcedRefresh::olderThan(5 * 60));
 }
 
 void PackageKitBackend::refreshCache(bool force)
@@ -715,16 +705,13 @@ void PackageKitBackend::refreshCache(bool force)
         return;
     }
 
-    if (RefreshOutcome::waitsForList([this, force] { refreshCache(force); })) return; // Emporium (lot 19): m_refresher is also the list of the updates, see RefreshOutcome.h
+    if (RefreshOutcome::waitsForList([this, force] { refreshCache(force); }, force)) return; // Emporium (lot 19): m_refresher is also the list of the updates, see RefreshOutcome.h
     if (!m_refresher) {
-        if (PackageKitBusy::later(this, "refresh", [this, force] { refreshCache(force); })) return; // Emporium: see PackageKitBusy.h
+        if (PackageKitBusy::later(this, "refresh", [this, force] { refreshCache(force); }, force ? 1 : 0)) return; // Emporium: see PackageKitBusy.h
         acquireFetching(true);
         m_updater->clearDistroUpgrade();
         qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "Refreshing the package lists, forced:" << force;
-        if (force) {
-            refreshState().writeEntry("LastForcedRefresh", QDateTime::currentDateTimeUtc());
-            refreshState().sync();
-        }
+        ForcedRefresh::starts(force); // Emporium (lot 21), see ForcedRefresh.h
         auto refresh = PackageKit::Daemon::refreshCache(force);
         PackageKitBusy::refreshing(refresh); // Emporium: the other calls wait for its end, see PackageKitBusy.h
         RefreshOutcome::refreshStarted(this); // Emporium (lot 16), see RefreshOutcome.h
@@ -734,12 +721,15 @@ void PackageKitBackend::refreshCache(bool force)
 
         // Emporium (lot 16): the window "Update Issue" only for a check the user asked for, see RefreshOutcome.h
         connect(refresh, &PackageKit::Transaction::errorCode, this, [this](PackageKit::Transaction::Error error, const QString &message) { if (RefreshOutcome::shows(this, true, message)) transactionError(error, message); });
-        connect(refresh, &PackageKit::Transaction::finished, this, [this]() {
+        connect(refresh, &PackageKit::Transaction::finished, this, [this](PackageKit::Transaction::Exit exit) {
             reloadCatalogIfChanged();
-            if (RefreshOutcome::refreshEnded(this)) // Emporium (lot 16): after a refresh that failed, the list that was known stays, see RefreshOutcome.h
+            if (RefreshOutcome::refreshEnded(this, exit == PackageKit::Transaction::ExitSuccess)) // Emporium (lot 16): after a refresh that failed, the list that was known stays, see RefreshOutcome.h
                 fetchUpdates();
+            else
+                ForcedRefresh::failed(); // Emporium (lot 21): it does not count as a refresh, see ForcedRefresh.h
             acquireFetching(false);
         });
+        limitSearch(refresh, true); // Emporium (lot 21): 15 minutes at most, see SearchLimit.h
     } else {
         qWarning() << "PackageKitBackend: Already resetting";
     }
@@ -1373,6 +1363,7 @@ void PackageKitBackend::aboutTo(AboutToAction action)
 }
 
 #include "ForeignCatalogsWatch.h" // Emporium (lot 14): PackageKitBackend::watchOtherBackends()
+#include "SearchLimit.h" // Emporium (lot 21): PackageKitBackend::limitSearch()
 
 #include "PackageKitBackend.moc"
 #include "moc_PackageKitBackend.cpp"

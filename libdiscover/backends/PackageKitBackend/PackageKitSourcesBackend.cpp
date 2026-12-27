@@ -185,7 +185,7 @@ void PackageKitSourcesBackend::resetSources()
     }
     auto transaction = PackageKit::Daemon::global()->getRepoList();
     connect(transaction, &PackageKit::Transaction::repoDetail, this, &PackageKitSourcesBackend::addRepositoryDetails);
-    connect(transaction, &PackageKit::Transaction::errorCode, this, &PackageKitSourcesBackend::transactionError);
+    connect(transaction, &PackageKit::Transaction::errorCode, this, [this](PackageKit::Transaction::Error error, const QString &message) { if (!PackageKitBusy::quiet(message)) transactionError(error, message); }); // Emporium (lot 21): see PackageKitBusy.h
     connect(transaction, &PackageKit::Transaction::finished, this, [this] {
         for (int i = 0; i < m_sources->rowCount();) {
             if (!m_sources->item(i, 0)->isEnabled()) {
