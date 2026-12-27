@@ -42,6 +42,21 @@ and KDE Frameworks 6.22, which Mageia 10 has.
   after the start is over.
 - The window "Update Issue" with "Did not receive a reply" no longer opens when
   a repository is changed right after the package lists were refreshed.
+- "What's New", on the page of an application, shows what the publisher says of
+  the last version. The section never showed, as in Discover. Long notes are
+  folded, with a "See More" button; without notes there is no section.
+- The warning about the Tainted and Nonfree repositories that urpmi uses and
+  that are off for Emporium stays on screen until they are on for both. It
+  went away with the first refresh, about four seconds after the start.
+- The search for updates ends after 15 minutes at the latest when PackageKit no
+  longer answers: the Updates page says "Could not check for updates", keeps
+  the list it had, and "Refresh" works again. It used to turn for ever, and
+  the other pages waited with it.
+- After a check for updates that failed, for instance without network, "Refresh"
+  downloads the package lists again at once. It downloaded nothing for five
+  minutes, nor did a new start within the hour.
+- Two requests made while PackageKit is busy no longer cancel each other: the
+  last one counts, and "Refresh" is not replaced by the hourly check.
 
 ## [1.0.0] - 2026-12-23
 

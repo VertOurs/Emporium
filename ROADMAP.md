@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC0-1.0
 
 # Feuille de route d'Emporium
 
-Mise à jour le 23 déc. 2026, après le tag de la 1.0.0. Elle reprend les choix
+Mise à jour le 27 déc. 2026, avec le lot 21. Elle reprend les choix
 du propriétaire du 13 au 23 déc., dont le nouveau découpage du 23 déc. : une V2
 plus légère, et une V3 après l'annonce. Ce qui n'est pas écrit ici n'est pas
 décidé.
@@ -21,7 +21,11 @@ GitHub ni dépôt de paquets, et rien n'est annoncé. `Main` prépare la 1.0.1.
   22), 16 (correctifs de l'audit V1, 23), 17 (trous des tests, scénarios de la
   VM dans la CI, 24), puis 18 (version, documents et images, 25).
 - Depuis la 1.0.0 : lot 19, Emporium repose sur KDE Discover 6.6.7 (MNT-05,
-  MNT-03, MNT-16).
+  MNT-03, MNT-16) ; lot 20, la page Mises à jour s'ouvre tout de suite ; lot 21,
+  « Changements récents » s'affiche, le bandeau des dépôts d'urpmi reste, et une
+  recherche de mises à jour finit toujours (CPP-01, CPP-02, CPP-05, CPP-08).
+  Reste au propriétaire : signaler à KDE le défaut de « Changements récents »
+  (`docs/internal/STATE.md`, lot 21, « For KDE »).
 - La recette est automatique : `tools/vm-acceptance.sh` joue les gestes dans
   la VM Mageia 10 du propriétaire, avec la vraie fenêtre de mot de passe, et
   rend un rapport (`docs/TESTING.md`). Passages complets les 19, 22 et 23 déc.
@@ -43,29 +47,11 @@ après la V1.
 Rien ici n'empêche de se servir de la 1.0.0. Les identifiants, ici et plus bas,
 sont ceux de l'audit V1 du 22 déc. ; chaque ligne se comprend sans le rapport.
 
-### « Changements récents » réparé
-
-- « Changements récents » (« What's New ») ne s'affiche jamais sur la fiche
-  d'une application, comme dans Discover : à corriger en V1.x et à signaler à
-  KDE (décision du propriétaire, 23 déc.).
-
 ### Les défauts de l'audit qui se voient ou qui bloquent
 
 Reste ici ce que l'utilisateur voit, et ce qui peut bloquer ou figer Emporium.
 Les autres lignes sont en V3, « Reste de l'audit ».
 
-- Un rafraîchissement lancé par Emporium qui ne finit jamais fait attendre
-  tous les appels à PackageKit, sans message (CPP-01).
-- Un appel qui attend peut faire disparaître un appel plus récent de même nom
-  (CPP-02).
-- La date du dernier rafraîchissement forcé est écrite avant son résultat
-  (CPP-05).
-- L'avertissement sur les dépôts Tainted et Nonfree : un nouvel objet à chaque
-  comparaison, et une comparaison en échec le cache (CPP-08).
-- À l'ouverture, le bandeau « dépôts activés pour urpmi, éteints pour
-  Emporium » disparaît en moins de 5 secondes, avant qu'on puisse le lire : il
-  doit rester affiché (24 déc.). Piste lue dans le code, non reproduite :
-  `refreshCache()` appelle `clearDistroUpgrade()`, qui émet un message vide.
 - La touche Entrée n'appuie pas sur le bouton d'une boîte de dialogue qui a le
   focus ; Espace le fait (lot 16).
 - Sans dépôt Flatpak, la progression de la recherche des mises à jour reste
