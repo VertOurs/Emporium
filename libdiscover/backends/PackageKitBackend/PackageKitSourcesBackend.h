@@ -53,7 +53,7 @@ private:
     // work shows (each enabled repository makes PackageKit announce a new list, and the
     // comparison runs again)
     bool m_enablingRepositories = false;
-    int m_repositoriesToEnable = 0;
+    qsizetype m_repositoriesToEnable = 0;
 
     PKSourcesModel *m_sources;
     QVariantList m_actions;

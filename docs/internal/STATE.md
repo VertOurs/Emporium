@@ -241,8 +241,8 @@ Bench (`mageia:10`, Qt 6.10.0), 27 Dec., the tree of the branch:
 | Command | Backend, starting state | Result |
 |---|---|---|
 | `tools/check.sh --screenshots` as `ci` | dummy backend | "All checks passed.": 26 unit tests, "qmllint OK: 119 files, 1635 notes, none new", 49 keyboard paths, 0 failed |
-| `tools/check-cpp.sh` as `ci` | none | "All C++ checks passed.": 66 C++ files, no compiler warning in 62 compilations, no finding of clang-tidy |
-| `tools/check-real.sh` (all 46) | PackageKit and Flatpak, each scenario sets its state | 46 passed, 0 failed, in two halves in two containers (20 and 26), on the build before the methods of the warning moved to `UrpmiWarning.h`; on the final build `urpmi-warning`, `whats-new` and `pages` again: 3 passed; the whole suite on the final commit is the job `real` of the CI |
+| `tools/check-cpp.sh` as `ci` | none | passed before the methods of the warning moved to `UrpmiWarning.h`; on `fe65ff4` it failed, on the bench and in the CI (job `check`): one finding of clang-tidy, a `qsizetype` stored in an `int` (`UrpmiWarning.h:105`), which the file of KDE had hidden. Fixed (`m_repositoriesToEnable` is a `qsizetype`); clang-tidy alone on that file no longer reports it. The whole script on the fix: the job `check` of the CI |
+| `tools/check-real.sh` (all 46) | PackageKit and Flatpak, each scenario sets its state | 46 passed, 0 failed, in two halves in two containers (20 and 26), on the build before the methods of the warning moved to `UrpmiWarning.h`; on the final build `urpmi-warning`, `whats-new` and `pages` again: 3 passed; the second half (26) again on `fe65ff4`: 26 passed; the whole suite on the final commit is the job `real` of the CI |
 | `tools/check-real.sh --vm` | the same, the scenarios of the VM that run in a container | on the final build, 14 passed, 0 failed |
 | `tools/check-real.sh whats-new urpmi-warning refresh-hangs updates-list-hangs refresh-offline` on a build with the address and undefined behaviour sanitizers | the same | 5 passed, 0 failed |
 | `shellcheck tools/*.sh`, `reuse lint-file` on the files added (versions of `.github/requirements-ci.txt`) | none | no message, exit code 0 |
