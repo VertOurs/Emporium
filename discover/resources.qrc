@@ -61,6 +61,7 @@
     <file>qml/SoukKeys.qml</file>
     <file>qml/SoukShortcutsPage.qml</file>
     <file>qml/SoukDescription.qml</file>
+    <file>qml/SoukWhatsNew.qml</file>
     <file>qml/SoukInstalledTile.qml</file>
     <file>qml/SoukUpdatesPage.qml</file>
     <file>qml/SoukPreferencesPage.qml</file>

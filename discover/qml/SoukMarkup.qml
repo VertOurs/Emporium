@@ -12,8 +12,8 @@ import org.kde.kirigami as Kirigami
 /*
  * Long texts that come from outside the program and are rich on purpose: the
  * description of an application (SoukDescription.qml, lot 14) and the list of
- * changes of an update (SoukUpdatesPage.qml and "What's New" of
- * SoukApplicationPage.qml, lot 17). For a name or a summary, which are not
+ * changes of an update (SoukUpdatesPage.qml and "What's New",
+ * SoukWhatsNew.qml, lot 17). For a name or a summary, which are not
  * rich text: SoukText.qml.
  *
  * Who writes them: the catalogue of a distribution or of a Flatpak remote (a
@@ -155,5 +155,11 @@ QtObject {
             return "";
         }
         return /<\s*\/?\s*[a-z][a-z0-9]*[^<>]*>/i.test(text) ? fromMarkup(text) : fromPlainText(text);
+    }
+
+    // Whether a text made by this file has something to read: not tags, blanks and hard spaces
+    // alone ("<br>", which the notes of KMines are)
+    function hasText(markup: string): bool {
+        return /\S/.test(markup.replace(/<[^>]*>/g, "").replace(/&(nbsp|#160|#xa0);/gi, " "));
     }
 }

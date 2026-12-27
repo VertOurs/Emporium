@@ -53,6 +53,7 @@ SCENARIOS=(
     pages
     selection-without-flathub
     installed-icon
+    whats-new
     group-switch
     rpm-install
     rpm-remove
@@ -327,6 +328,8 @@ SLOW_REPO_FILE=/etc/yum.repos.d/emporium-bench-slow.repo
 SLOW_OVERRIDE=/etc/dnf/repos.override.d/98-emporium-bench-slow.repo
 # The catalogue of applications that group-catalog adds
 CATALOG_EXTRA=/var/cache/swcatalog/xml/emporium-bench.xml
+# What whats-new chose in the catalogue (whats-new.qml reads it)
+WHATS_NEW_CHOICE=/run/emporium-bench-whats-new.json
 # The report of the last offline update, a file of packagekitd (lot 20)
 OFFLINE_RESULTS=/var/lib/PackageKit/offline-update-competed
 # The password windows of the scenarios of tools/tests/vm/ (vm_bench_setup)
@@ -397,7 +400,7 @@ cleanup() {
     kill "$POLKITD_PID" 2> /dev/null || true
     [ -z "${SLOW_PID:-}" ] || kill "$SLOW_PID" 2> /dev/null || true
     guest_bench_off
-    rm -f /etc/polkit-1/rules.d/00-emporium-bench.rules "$POLKIT_HOLD_RULES" "$POLKIT_REFUSE_RULES" "$DNF_OVERRIDE" "$WINDOW_RULES" "$WINDOW_HELPER" "$SLOW_REPO_FILE" "$SLOW_OVERRIDE" "$CATALOG_EXTRA" "$OFFLINE_RESULTS"
+    rm -f /etc/polkit-1/rules.d/00-emporium-bench.rules "$POLKIT_HOLD_RULES" "$POLKIT_REFUSE_RULES" "$DNF_OVERRIDE" "$WINDOW_RULES" "$WINDOW_HELPER" "$SLOW_REPO_FILE" "$SLOW_OVERRIDE" "$CATALOG_EXTRA" "$WHATS_NEW_CHOICE" "$OFFLINE_RESULTS"
     if [ -e "$URPMI_BACKUP" ]; then
         cp "$URPMI_BACKUP" "$URPMI_CFG"
         rm -f "$URPMI_BACKUP"
@@ -641,6 +644,21 @@ scenario_installed-icon() {
     # The metainfo file of the RPM names no icon; the installed desktop file does
     expect_log 'the icon is the one of the installed desktop file' \
         'InstalledDesktopIcon: the metadata of "kcolorchooser" has no icon - using "kcolorchooser" of "org.kde.kcolorchooser.desktop"'
+}
+
+# Lot 21, part A: "What's New" on the page of an application, for two
+# applications of the catalogue of the day: one whose last release has a text,
+# one without any. No name nor text is written here: the catalogue changes.
+scenario_whats-new() {
+    flathub_state none
+    if ! python3 "$REAL/whats-new-choice.py" "$WHATS_NEW_CHOICE" /var/cache/swcatalog/xml/*.xml > "$LOG_DIR/whats-new-choice.txt" 2>&1; then
+        bad "could not prepare the scenario: no two such applications in the catalogue: $(tail -n 1 "$LOG_DIR/whats-new-choice.txt")"
+        return
+    fi
+    chmod 644 "$WHATS_NEW_CHOICE"
+    echo "  chosen in the catalogue: $(cat "$LOG_DIR/whats-new-choice.txt")"
+    run_script whats-new whats-new.qml packagekit-backend QML_XHR_ALLOW_FILE_READ=1
+    rm -f "$WHATS_NEW_CHOICE"
 }
 
 # Point 3: the switch of the non-free repositories

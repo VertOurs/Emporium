@@ -11,7 +11,8 @@
 // the header changes (a banner with the icon in the middle and, at its right,
 // the install button and the source selector; then information tiles),
 // the content is in the middle with a maximal width, and the description is
-// formatted by SoukDescription.qml (lot 14). The other sections and all the
+// formatted by SoukDescription.qml (lot 14), and "What's New" is
+// SoukWhatsNew.qml (lot 21). The other sections and all the
 // dialogs are kept identical so that upstream changes to ApplicationPage.qml
 // can be ported with a plain diff.
 
@@ -941,43 +942,15 @@ DiscoverPage {
             }
         }
 
-        // Changelog section
-        ColumnLayout {
+        // Changelog section. Emporium (lot 21): SoukWhatsNew.qml, because the one of Discover never
+        // shows
+        SoukWhatsNew {
+            objectName: "whatsNew"
+
             Layout.fillWidth: true
             Layout.maximumWidth: appInfo.maximumContentWidth
             Layout.alignment: Qt.AlignHCenter
-            spacing: Kirigami.Units.smallSpacing
-            visible: changelogLabel.visible
-
-            Kirigami.Heading {
-                text: i18n("What's New")
-                level: 2
-                type: Kirigami.Heading.Type.Primary
-                wrapMode: Text.Wrap
-            }
-
-            // Changelog text
-            QQC2.Label {
-                id: changelogLabel
-
-                Layout.fillWidth: true
-
-                objectName: "applicationChangelog"
-                // Some backends are known to produce empty line break as a text
-                visible: text !== "" && text !== "<br>"
-                wrapMode: Text.WordWrap
-                // Emporium (lot 17): written by whoever publishes the application; only a few
-                // elements stay, no picture (SoukMarkup.qml)
-                textFormat: Text.RichText
-
-                Component.onCompleted: appInfo.application.fetchChangelog()
-                Connections {
-                    target: appInfo.application
-                    function onChangelogFetched(changelog) {
-                        changelogLabel.text = SoukMarkup.changelog(changelog);
-                    }
-                }
-            }
+            application: appInfo.application
         }
 
         // Reviews section, only while reviews are shown

@@ -114,6 +114,43 @@ Item {
         return findEverywhere(item => item.objectName === "refusedExplanation" && item.visible)[0] ?? null;
     }
 
+    // Lot 21, "What's New": sources of notes that answer as a backend does (a call that emits
+    // the signal before it returns), or never, as a package without metadata
+    component NotesSource: QtObject {
+        signal changelogFetched(changelog: string)
+
+        property string notes: ""
+        property bool answers: true
+        property int asked: 0
+
+        function fetchChangelog(): void {
+            asked++;
+            if (answers) {
+                changelogFetched(notes);
+            }
+        }
+    }
+    NotesSource {
+        id: firstSource
+    }
+    NotesSource {
+        id: secondSource
+    }
+    NotesSource {
+        id: silentSource
+        answers: false
+    }
+    property Item whatsNew: null
+    property int askedBefore: 0
+    // The notes one sees on the page of the application, "" when there is no section
+    function notesShown(): string {
+        const label = findItem(page, item => item.objectName === "applicationChangelog");
+        verify(label !== null, "the page has the label of \"What's New\"");
+        const title = findItem(page, item => item.objectName === "applicationChangelogTitle");
+        verify(label.visible === (title?.visible ?? label.visible), "the title and the notes show together");
+        return label.visible && label.height > 0 ? label.text : "";
+    }
+
     property var markupResource: null
     property int markupRow: -1
     property var removedSources: []
@@ -1041,9 +1078,9 @@ Item {
                 () => {
                     compare(typeName(page), "SoukApplicationPage", "page of the application");
                     const changelog = findItem(page, item => item.objectName === "applicationChangelog");
-                    // Not whether it is seen: the section stays hidden, as in Discover
-                    // (STATE.md, "Found, not fixed (lot 17)"), but its label holds the text
+                    // Lot 21: the section was always hidden, as in Discover
                     verify(changelog !== null, "it has the label of \"What's New\"");
+                    verify(changelog.visible && changelog.height > 0, "the section \"What's New\" is seen: " + changelog.visible + ", height " + changelog.height);
                     verify(changelog.text.includes("What the publisher says of this version.") && !/<img/i.test(changelog.text), "with its text, without the image: " + changelog.text.slice(0, 400));
                     // What the backends write, and what they should never have
                     const format = text => DiscoverQml.SoukMarkup.changelog(text);
@@ -1056,6 +1093,99 @@ Item {
                     verify(format("<p>" + "word ".repeat(100000) + "</p>").length <= 200200, "a list of changes of 500000 characters is cut");
                     compare(format(""), "", "no changes: nothing");
                     verify(format("Plain & simple\n- one").includes("Plain &amp; simple"), "a plain text stays a text");
+                    appRoot.pageStack.pop();
+                    appRoot.currentTopLevel = appRoot.topBrowsingComp;
+                },
+            ],
+        },
+        {
+            // Lot 21, part A: the section was visible when its label was, so it never showed. Now it
+            // follows the text; the section is given objects that answer as the backends do, good
+            // and bad, after the real applications of the dummy backend.
+            name: "What's New: the notes of the application shown, and only those; no title without notes; long notes are folded, Tab reaches \"See More\" and Space opens them",
+            steps: [
+                () => app.openApplication("dummy://dummy.1"),
+                () => {
+                    compare(typeName(page), "SoukApplicationPage", "page of an application");
+                    root.otherResource = page.application;
+                    appRoot.pageStack.pop();
+                },
+                () => app.openApplication("dummy://dummy.markup"),
+                () => {
+                    compare(typeName(page), "SoukApplicationPage", "page of the application");
+                    const title = findItems(page, item => item.text === i18nd("plasma-discover", "What's New") && item.visible);
+                    compare(title.length, 1, "titles \"What's New\" on the page, its notes: " + (findItem(page, item => item.objectName === "applicationChangelog")?.text ?? "no label").slice(0, 200));
+                    verify(notesShown().includes("What the publisher says of this version."), "with the notes of the application: " + notesShown().slice(0, 300));
+                    // Another source of the menu, or preferInstalledSource(), does this
+                    page.application = root.otherResource;
+                    verify(notesShown().includes("Lorem ipsum") && !notesShown().includes("What the publisher says"), "another application on the same page: its notes take the place of the others, at once: " + notesShown().slice(0, 300));
+                    const section = findItem(page, item => item.objectName === "whatsNew");
+                    verify(section !== null, "the section is there");
+                    root.whatsNew = section;
+                    // From here on, objects that answer as a backend does
+                    firstSource.notes = "<br /><h3>2.0</h3><p>First source</p>";
+                    section.application = firstSource;
+                    verify(notesShown().includes("First source") && notesShown().includes("2.0"), "the notes of a source: " + notesShown().slice(0, 300));
+                    verify(section.text.startsWith("<p "), "without the empty line PackageKit puts first: " + section.text.slice(0, 60));
+                    // PackageKit talks about an update, then fails
+                    const asked = firstSource.asked;
+                    firstSource.changelogFetched("<p><b>Update State:</b>&nbsp;Stable</p><p><b>Restart:</b>&nbsp;None</p>");
+                    verify(notesShown().includes("First source") && !notesShown().includes("Update State"), "the lines of an update nobody asked for here do not replace the notes: " + notesShown().slice(0, 300));
+                    firstSource.changelogFetched("");
+                    verify(notesShown().includes("First source"), "nor does its error, an empty text, hide them");
+                    firstSource.notes = "<p>First source, once PackageKit said more</p>";
+                    root.askedBefore = asked;
+                },
+                () => {
+                    verify(firstSource.asked === root.askedBefore + 1, `the notes were asked again, once: ${firstSource.asked - root.askedBefore}`);
+                    verify(notesShown().includes("once PackageKit said more"), "and the new ones show: " + notesShown().slice(0, 300));
+                    // Another source without notes, then the one before that answers late
+                    secondSource.notes = "";
+                    root.whatsNew.application = secondSource;
+                    compare(notesShown(), "", "a source without notes: the ones of the source before are gone");
+                    firstSource.changelogFetched("<p>Late</p>");
+                    compare(notesShown(), "", "an answer of the source before does not count");
+                    secondSource.changelogFetched("<p><b>Restart:</b>&nbsp;None</p>");
+                },
+                () => {
+                    compare(notesShown(), "", "the lines of an update alone do not make a section");
+                    for (const nothing of ["<br>", "<br />", " \n ", "<p></p>", "<h3></h3><p>&nbsp;</p>", "<img src=\"x.png\"/>"]) {
+                        root.whatsNew.application = null;
+                        firstSource.notes = nothing;
+                        root.whatsNew.application = firstSource;
+                        compare(notesShown(), "", `nothing to read, no title and no section: ${JSON.stringify(nothing)}`);
+                    }
+                    root.whatsNew.application = null;
+                    silentSource.asked = 0;
+                    root.whatsNew.application = silentSource;
+                    silentSource.changelogFetched("<p><b>Update State:</b>&nbsp;Stable</p>");
+                    compare(notesShown(), "", "a plain package, which never answers: no section");
+                    secondSource.notes = "<p>" + Array.from({ length: 60 }, (unused, line) => `Line ${line + 1}`).join("<br>") + "</p>";
+                    root.whatsNew.application = secondSource;
+                },
+                () => {
+                    const label = findItem(page, item => item.objectName === "applicationChangelog");
+                    const line = label.contentHeight / 60;
+                    root.heightBefore = label.parent.height;
+                    verify(label.visible && root.heightBefore > line * 10 && root.heightBefore < line * 20, `60 lines are folded to about 15: ${(root.heightBefore / line).toFixed(1)}`);
+                    verify(label.width <= Kirigami.Units.gridUnit * 44, "as wide as the description at most: " + label.width);
+                    page.forceActiveFocus(Qt.TabFocusReason);
+                    verify(tabTo("applicationChangelogMore"), "Tab reaches the button that shows the rest");
+                    compare(appRoot.activeFocusItem.text, i18ndc("plasma-discover", "@action:button", "See More"), "its text");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    const label = findItem(page, item => item.objectName === "applicationChangelog");
+                    verify(label.parent.height > root.heightBefore * 3 && label.parent.height >= label.contentHeight, `Space shows all the lines: ${label.parent.height} of ${label.contentHeight}, ${root.heightBefore} before`);
+                    verify(findItem(page, item => item.objectName === "applicationChangelogMore" && item.visible) === null, "the button is gone");
+                    compare(appRoot.activeFocusItem, label.contentItem, "the keyboard goes on from the notes");
+                    firstSource.notes = "<p>" + Array.from({ length: 12 }, (unused, line) => `Line ${line + 1}`).join("<br>") + "</p>";
+                    root.whatsNew.application = firstSource;
+                },
+                () => {
+                    verify(notesShown().includes("Line 12"), "short notes are shown");
+                    verify(findItem(page, item => item.objectName === "applicationChangelogMore" && item.visible) === null, "without a button");
+                    root.whatsNew = null;
                     appRoot.pageStack.pop();
                     appRoot.currentTopLevel = appRoot.topBrowsingComp;
                 },
