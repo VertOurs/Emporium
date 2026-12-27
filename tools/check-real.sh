@@ -89,6 +89,7 @@ SCENARIOS=(
     updates-at-start
     updates-busy
     updates-flatpak-alone
+    urpmi-warning
     group-slow
     group-catalog
     group-long-change
@@ -1467,6 +1468,58 @@ scenario_updates-busy() {
 scenario_updates-flatpak-alone() {
     flathub_state none
     run_script updates-flatpak-alone updates-flatpak-alone.qml flatpak-backend
+}
+
+# Lot 21, part B (V1 audit, CPP-08): the warning about the repositories that
+# are on for urpmi and off for Emporium. An urpmi.cfg with one Nonfree and one
+# Tainted medium, as a mirror list writes them (UrpmiMedia.h); the four non-free
+# repositories off, on the local server; a refresh forced at the start. polkit
+# refuses the second repository of the first "Enable for Emporium".
+scenario_urpmi-warning() {
+    local on requests refusals
+    flathub_state none
+    repos_keep
+    slow_nonfree_on
+    slow_repo_mode fast
+    forced_refresh none
+    cp "$URPMI_CFG" "$URPMI_BACKUP"
+    cat > "$URPMI_CFG" << 'EOF'
+{
+}
+Nonfree\ Release\ (bench1) {
+  key-ids: 80420f66
+  mirrorlist: $MIRRORLIST
+  with-dir: media/nonfree/release
+}
+Tainted\ Updates\ (bench2) {
+  key-ids: 80420f66
+  mirrorlist: $MIRRORLIST
+  update
+  with-dir: media/tainted/updates
+}
+EOF
+    polkit_mark
+    polkit_refuse org.freedesktop.packagekit.system-sources-configure 2
+    SCRIPT_TIMEOUT=500 run_script urpmi-warning urpmi-warning.qml packagekit-backend
+    requests=$(polkit_requests)
+    refusals=$(polkit_refusals)
+    polkit_refuse_off
+    cp "$URPMI_BACKUP" "$URPMI_CFG"
+    rm -f "$URPMI_BACKUP"
+    expect_log "Emporium forced a refresh at its start" 'Refreshing the package lists, forced: true'
+    if [ "$requests" = 3 ] && [ "$refusals" = 1 ]; then
+        good "polkit was asked 3 times to configure the repositories and refused 1 (1 + 1 refused, then 1)"
+    else
+        bad "polkit was asked $requests time(s) to configure the repositories and refused $refusals; expected 3 and 1"
+    fi
+    on=$(dnf5 repolist 2> /dev/null | awk '{ print $1 }' | grep -E 'nonfree|tainted' | sort | tr '\n' ' ' || true)
+    if [ "$on" = "mageia-x86_64-nonfree updates-x86_64-tainted " ]; then
+        good "dnf5 repolist: the two repositories urpmi uses are on, no other"
+    else
+        bad "dnf5 repolist, nonfree and tainted: ${on:-none}"
+    fi
+    slow_repo_off
+    repos_put_back
 }
 
 # Criteria 6, 1 and 5: the switch of the non-free repositories, each

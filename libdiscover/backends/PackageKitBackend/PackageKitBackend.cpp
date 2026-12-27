@@ -11,6 +11,7 @@
 #include "InstalledMetainfo.h"
 #include "ForeignCatalogs.h"
 #include "PackageAliases.h"
+#include "InlineMessages.h"
 #include "PackageKitBusy.h"
 #include "RefreshOutcome.h"
 #include "AppPackageKitResource.h"
@@ -419,7 +420,7 @@ void PackageKitBackend::reloadPackageList()
                     }
                     if (r.timestampEol() < QDateTime::currentDateTime()) {
                         const QString releaseDate = QLocale().toString(r.timestampEol());
-                        Q_EMIT inlineMessageChanged(
+                        InlineMessages::show(this, InlineMessages::Name::EndOfLife, // Emporium (lot 21), see InlineMessages.h
                             QSharedPointer<InlineMessage>::create(InlineMessage::Warning,
                                                                   QStringLiteral("dialog-warning"),
                                                                   i18nc("%1 is the date as formatted by the locale",
@@ -1202,7 +1203,7 @@ void PackageKitBackend::foundNewMajorVersion(const AppStream::Release &release)
             m_updater->setDistroUpgrade(release);
             getUpdatesFinished(e, x);
         });
-        Q_EMIT inlineMessageChanged({});
+        InlineMessages::withdraw(this, InlineMessages::Name::NewVersion); // Emporium (lot 21), see InlineMessages.h
         Q_EMIT ResourcesModel::global()->switchToUpdates();
     });
 
@@ -1212,13 +1213,13 @@ void PackageKitBackend::foundNewMajorVersion(const AppStream::Release &release)
 
     // Allow upgrade only if up to date on the current release
     if (!m_updatesPackageId.isEmpty()) {
-        Q_EMIT inlineMessageChanged(updateBeforeMajorUpgradeMessage);
+        InlineMessages::show(this, InlineMessages::Name::NewVersion, updateBeforeMajorUpgradeMessage); // Emporium (lot 21)
         return;
     }
 
     // No updates pending or available. We are good to offer the upgrade to the
     // next major version!
-    Q_EMIT inlineMessageChanged(majorUpgradeAvailableMessage);
+    InlineMessages::show(this, InlineMessages::Name::NewVersion, majorUpgradeAvailableMessage); // Emporium (lot 21)
 }
 
 // Copy of Transaction::packageName that doesn't create a copy but just pass a reference

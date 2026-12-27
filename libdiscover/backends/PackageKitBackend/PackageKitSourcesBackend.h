@@ -9,6 +9,7 @@
 #include <PackageKit/Transaction>
 #include <resources/AbstractSourcesBackend.h>
 
+class DiscoverAction;
 class QStandardItem;
 class PKSourcesModel;
 
@@ -39,14 +40,18 @@ private:
 
     // Emporium: repositories on for urpmi and off for dnf (UrpmiMedia.h)
     void checkUrpmiAlignment();
-    void showAlignmentMessage(const QStringList &missingIds, const QStringList &sections);
+    void showAlignment(const QStringList &missingIds, const QStringList &sections);
     void enableRepositories(QStringList ids);
     void showWorkingMessage(const QString &text);
+    void workingIsOver();
     void refreshAfterEnabling();
-    bool m_alignmentMessageShown = false;
-    // From the click on "Enable" to the end of the refresh that follows: the
-    // warning is not shown again in between (each enabled repository makes
-    // PackageKit announce a new list, and the comparison ran again)
+    void enablingEnded();
+    // The button of the warning, made once, and what it enables (lot 21)
+    DiscoverAction *m_enableAction = nullptr;
+    QStringList m_missingRepositories;
+    // From the click on "Enable" to the end of the refresh that follows: the message of the
+    // work shows (each enabled repository makes PackageKit announce a new list, and the
+    // comparison runs again)
     bool m_enablingRepositories = false;
     int m_repositoriesToEnable = 0;
 
