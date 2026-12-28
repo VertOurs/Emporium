@@ -13,11 +13,14 @@
  *
  * The Updates page opened 1 s after the start of the script: there is nothing
  * to search for, and the page says "Up to date" instead of searching for
- * ever (the progress of the Flatpak backend stays at 0 without a remote).
+ * ever. Lot 22, part E: the progress of the search is 100 at the end. It
+ * stayed at 0: the Flatpak backend without a remote never says that its
+ * progress changed, and nothing read it when the backend was added.
  * The checks are those of UpdatesOpening.qml. Lines start with
  * "updates-flatpak-alone:".
  */
 UpdatesOpening {
     tag: "updates-flatpak-alone:"
     searchExpected: false
+    progressAtEnd: 100
 }

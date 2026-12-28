@@ -33,6 +33,8 @@ import org.kde.discover as Discover
  *   - no error message (ErrorWatch.qml).
  * Without "searchExpected" (updates-flatpak-alone.qml) nothing has to be
  * searched for: the page may say so for a moment, and then says what it knows.
+ * That scenario also asks, with "progressAtEnd", that the progress of the
+ * search is then 100 (lot 22, part E): it stayed at 0.
  * With "visitExplore" the page is left for Explore 3 s after the click and
  * opened again 3 s later, during the search: the same is expected of these
  * two clicks and of the second opening.
@@ -54,6 +56,9 @@ Item {
     property bool visitExplore: false
     property int searchSeconds: 20
     property bool searchExpected: true
+    // Lot 22, part E: when not negative, what the progress of the search for updates must be at
+    // the end (Discover.ResourcesModel.fetchingUpdatesProgress, 0 to 100)
+    property int progressAtEnd: -1
 
     readonly property int longestClickMs: 1000
     readonly property int longestGapMs: 5000
@@ -179,6 +184,10 @@ Item {
         const upToDate = root.page?.footerLabel === "Up to date" || (state === "medium" && root.page?.title === "Up to date");
         verdict.check(root.onUpdates && (state === "has-updates" ? count > 0 : upToDate), `at the end, the list of the updates or "Up to date": state "${state}", ${count} update(s), "${root.page?.footerLabel}"`);
         verdict.check(root.sign() === null, "at the end, no sign of loading");
+        if (root.progressAtEnd >= 0) {
+            const progress = Discover.ResourcesModel.fetchingUpdatesProgress;
+            verdict.check(progress === root.progressAtEnd, `at the end, the progress of the search for updates is ${root.progressAtEnd}: ${progress}`);
+        }
         verdict.check(root.errors.length === 0, `Emporium showed no error message: ${root.errors.length}${root.errors.length > 0 ? " (" + root.errors[0] + ")" : ""}`);
         root.say("END");
         verdict.end();

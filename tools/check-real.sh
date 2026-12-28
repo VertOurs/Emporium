@@ -1479,8 +1479,9 @@ scenario_updates-busy() {
     slow_repo_off
 }
 
-# Lot 20: Flatpak alone, without any remote. Its progress never reaches 100
-# there (docs/internal/STATE.md, lot 20): the page must not search for ever.
+# Lot 20: Flatpak alone, without any remote: the page must not search for
+# ever. Lot 22, part E: the progress of the search, which stayed at 0 there
+# (docs/internal/STATE.md, lot 20), is 100 at the end.
 scenario_updates-flatpak-alone() {
     flathub_state none
     run_script updates-flatpak-alone updates-flatpak-alone.qml flatpak-backend
