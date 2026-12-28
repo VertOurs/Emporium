@@ -90,6 +90,9 @@ DiscoverPage {
         property string errorMessage: ""
 
         parent: page.QQC2.Overlay.overlay
+        // Emporium (lot 22, part A2): the sheet takes the keyboard, so that Escape closes it and
+        // Tab reaches its buttons
+        focus: true
 
         title: contentLoader.sourceComponent === friendlyMessageComponent ? i18n("Update Issue") :  i18n("Technical details")
 

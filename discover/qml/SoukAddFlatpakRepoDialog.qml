@@ -27,10 +27,21 @@ import org.kde.kirigami as Kirigami
  * (*.flatpakrepo):") and gives its text to the backend as it is: a file had
  * to be typed as a file:// address, and a plain path such as
  * /home/me/x.flatpakrepo was taken for a web address and failed. Kept: the
- * title, the Add and Cancel buttons, Return in the field, the field in red
- * when the backend refuses, the same call (AbstractSourcesBackend.addSource).
- * Added: a button that opens a file chooser, and a path is turned into a
- * file address.
+ * title, the Add and Cancel buttons, Return in the field, the same call
+ * (AbstractSourcesBackend.addSource). Added: a button that opens a file
+ * chooser, and a path is turned into a file address.
+ *
+ * Lot 22 (V1 audit, UI-17): the dialog only closes once the backend took the
+ * address. In Discover, and here until then, "Add" and Return closed it
+ * before the backend was asked (Dialog.accept() closes), so that the field
+ * turned red in a dialog that was gone: "~/a.flatpakrepo" closed it without
+ * a word, "abc" closed it and an error window opened later. When the address
+ * is refused the dialog stays, the text stays in the field, the focus goes
+ * back to it, and a sentence under the field says what to do, with an icon
+ * and in the colour of the text (the meaning is not in a colour); a screen
+ * reader is told. The sentence goes as soon as one types. Which addresses are
+ * refused is decided by the backend (FlatpakRepoAddress.h for Flatpak); here
+ * only the sentence is chosen, from what was typed.
  *
  * What is typed here is typed by the user; the backend of Discover reads the
  * file or downloads the address and adds the remote (with the question about
@@ -59,6 +70,34 @@ Kirigami.PromptDialog {
         return typed;
     }
 
+    // Whether what was typed names a file: a path, or a file address
+    function namesFile(text: string): bool {
+        const typed = text.trim();
+        return typed.startsWith("/") || typed.startsWith("~") || typed.toLowerCase().startsWith("file:");
+    }
+
+    // Why the last address was refused, as a sentence that says what to do; "" when none was
+    property string problem: ""
+
+    // "Add", and Return in the field. The dialog closes (accept()) only once the backend took
+    // the address.
+    function tryToAdd(): void {
+        const address = addressFor(repository.text);
+        if (address.length > 0 && source.addSource(address)) {
+            console.info("SoukAddFlatpakRepoDialog: the backend took", address);
+            adding(address);
+            accept();
+            return;
+        }
+        console.info("SoukAddFlatpakRepoDialog:", address.length > 0 ? "the backend refused " + address : "nothing usable was typed", "- the dialog stays open");
+        problem = namesFile(repository.text)
+            ? i18ndc("emporium", "@info shown under the field when the file typed cannot be used", "This file cannot be read. Type its full path, starting with /, or choose it with the button next to the field.")
+            : i18ndc("emporium", "@info shown under the field when the address typed cannot be used", "This is not the address of a repository. It starts with https:// or http://.");
+        repository.forceActiveFocus(Qt.TabFocusReason);
+        // Qt 6.8 and later; the description of the field says it again when the field is read
+        repository.Accessible.announce(problem, Accessible.Assertive);
+    }
+
     preferredWidth: Kirigami.Units.gridUnit * 26
     title: i18n("Add New %1 Repository", displayName)
     standardButtons: QQC2.Dialog.NoButton
@@ -69,23 +108,13 @@ Kirigami.PromptDialog {
         }
     }
 
-    onAccepted: {
-        const address = addressFor(repository.text);
-        console.info("SoukAddFlatpakRepoDialog: adding", address.length > 0 ? address : "(nothing usable)");
-        if (address.length > 0 && source.addSource(address)) {
-            adding(address);
-            close();
-        } else {
-            repository.color = Kirigami.Theme.negativeTextColor;
-        }
-    }
     onRejected: close()
 
     customFooterActions: [
         Kirigami.Action {
             text: i18n("Add")
             icon.name: "list-add"
-            onTriggered: root.accept()
+            onTriggered: root.tryToAdd()
         },
         Kirigami.Action {
             text: i18n("Cancel")
@@ -115,8 +144,9 @@ Kirigami.PromptDialog {
                 Layout.fillWidth: true
                 focus: true
                 placeholderText: "https://…/….flatpakrepo"
-                onAccepted: root.accept()
-                onTextChanged: color = Kirigami.Theme.textColor
+                onAccepted: root.tryToAdd()
+                onTextChanged: root.problem = ""
+                Accessible.description: root.problem
             }
 
             QQC2.Button {
@@ -124,6 +154,30 @@ Kirigami.PromptDialog {
                 icon.name: "document-open"
                 text: i18ndc("emporium", "@action:button opens a file chooser", "Choose a File…")
                 onClicked: fileDialog.open()
+            }
+        }
+
+        // Lot 22: why the address was refused and what to do. An icon and the colour of the
+        // text: the meaning is not in a colour.
+        RowLayout {
+            Layout.fillWidth: true
+            visible: root.problem.length > 0
+            spacing: Kirigami.Units.smallSpacing
+
+            Kirigami.Icon {
+                Layout.alignment: Qt.AlignTop
+                implicitWidth: Kirigami.Units.iconSizes.small
+                implicitHeight: Kirigami.Units.iconSizes.small
+                source: "dialog-error"
+                animated: false
+            }
+            QQC2.Label {
+                objectName: "flatpakRepoProblem"
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+                text: root.problem
+                Accessible.role: Accessible.AlertMessage
             }
         }
 

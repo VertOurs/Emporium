@@ -7,6 +7,7 @@
 
 #include "FlatpakSourcesBackend.h"
 #include "FlatpakBackend.h"
+#include "FlatpakRepoAddress.h"
 #include "FlatpakResource.h"
 #include "libdiscover_backend_flatpak_debug.h"
 
@@ -166,6 +167,8 @@ bool FlatpakSourcesBackend::addSource(const QString &id)
     if (id.isEmpty() || !flatpakrepoUrl.isValid()) {
         return false;
     }
+    if (!FlatpakRepoAddress::usable(id)) // Emporium (lot 22): a file that cannot be read, a text that is no address
+        return false;
 
     auto addSource = [=](const StreamResult &res) {
         if (res.resource) {

@@ -73,19 +73,20 @@ done
 
 DEFAULT_BUILD_DIR=$ROOT/build-check
 CMAKE_VARIANT=()
-# How long the keyboard paths may take; instrumented code is slower
-PATHS_TIMEOUT=300
+# How long the keyboard paths may take; instrumented code is slower. 61
+# paths take about 5 minutes since lot 22 (49 took 3 min 34 s).
+PATHS_TIMEOUT=480
 if [ "$SANITIZERS" = 1 ]; then
     DEFAULT_BUILD_DIR=$ROOT/build-asan
     CMAKE_VARIANT=('-DECM_ENABLE_SANITIZERS=address;undefined')
-    PATHS_TIMEOUT=900
+    PATHS_TIMEOUT=1440
 fi
 if [ "$COVERAGE" = 1 ]; then
     [ "$SANITIZERS" = 0 ] || { echo "--sanitizers and --coverage are two builds: one at a time" >&2; exit 2; }
     DEFAULT_BUILD_DIR=$ROOT/build-cov
     # CMake gives CMAKE_CXX_FLAGS to the link too, which --coverage needs
     CMAKE_VARIANT=('-DCMAKE_CXX_FLAGS=--coverage')
-    PATHS_TIMEOUT=600
+    PATHS_TIMEOUT=960
 fi
 BUILD_DIR=${EMPORIUM_BUILD_DIR:-$DEFAULT_BUILD_DIR}
 PREFIX=$BUILD_DIR/prefix
@@ -342,7 +343,7 @@ fi
 # The upstream tests that pass without services (PackageKit, Flatpak, a
 # network connection); the other ones fail or time out on a pristine Discover
 # too in a mageia:10 container.
-EMPORIUM_TESTS='^(CancelPolicyTest|CategoriesTest|DuplicateKeyTest|EmporiumPrefixTest|FlatpakBetaOrderTest|FlatpakProgressTest|FlatpakRemotesDiffTest|FlatpakScopeTest|ForcedRefreshTest|ForeignCatalogsTest|InlineMessagesTest|InstalledDesktopCommentTest|InstalledMetainfoTest|OfflineResultsTest|PackageKitBusyTest|ProgressPolicyTest|ProvidedIdsTest|RefreshOutcomeTest|RemovalBlockersTest|RemovalConfirmationTest|SelectionParserTest|UpdatesRecheckTest|UrpmiAlignmentTest|UrpmiMediaTest|listbackends|listmodes)$'
+EMPORIUM_TESTS='^(CancelPolicyTest|CategoriesTest|DuplicateKeyTest|EmporiumPrefixTest|FlatpakBetaOrderTest|FlatpakProgressTest|FlatpakRemotesDiffTest|FlatpakRepoAddressTest|FlatpakScopeTest|ForcedRefreshTest|ForeignCatalogsTest|InlineMessagesTest|InstalledDesktopCommentTest|InstalledMetainfoTest|OfflineResultsTest|PackageKitBusyTest|ProgressPolicyTest|ProvidedIdsTest|RefreshOutcomeTest|RemovalBlockersTest|RemovalConfirmationTest|SelectionParserTest|UpdatesRecheckTest|UrpmiAlignmentTest|UrpmiMediaTest|listbackends|listmodes)$'
 
 step "Unit tests of Emporium"
 TEST_LOG=$LOG_DIR/tests.log
@@ -358,6 +359,17 @@ fi
 # tools/check-real.sh
 # shellcheck source=tools/qml-log.sh
 source "$ROOT/tools/qml-log.sh"
+# Lot 22: the keyboard paths now open the question "Proceed / Cancel" and the
+# error of a distribution (SoukWindow.qml) and the question of a source
+# (SoukSourcesPage.qml). They are Kirigami.OverlaySheet, which Qt reports as a
+# binding loop when it opens, as it does for the sheets tools/qml-log.sh
+# already knows (measured on 647a1e6 too: the sheets are as in Discover). The
+# two lines are here and not in that file, which is the host part of the VM
+# tool and does not change in this lot: move them there with its next change.
+KNOWN_WARNINGS+=(
+    'qml/SoukWindow\.qml:[0-9]+:[0-9]+: QML OverlaySheet: Binding loop detected for property "(y|implicitHeight)"'
+    'qml/SoukSourcesPage\.qml:[0-9]+:[0-9]+: QML OverlaySheet: Binding loop detected for property "(y|implicitHeight)"'
+)
 
 # check_log <log file> <what was run>
 check_log() {

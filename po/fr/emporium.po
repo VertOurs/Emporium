@@ -696,6 +696,16 @@ msgstr ""
 "sont pas vérifiées par votre distribution."
 
 #: discover/qml/SoukAddFlatpakRepoDialog.qml
+msgctxt "@info shown under the field when the address typed cannot be used"
+msgid "This is not the address of a repository. It starts with https:// or http://."
+msgstr "Ce n'est pas l'adresse d'un dépôt. Elle commence par https:// ou http://."
+
+#: discover/qml/SoukAddFlatpakRepoDialog.qml
+msgctxt "@info shown under the field when the file typed cannot be used"
+msgid "This file cannot be read. Type its full path, starting with /, or choose it with the button next to the field."
+msgstr "Ce fichier ne peut pas être lu. Saisissez son chemin complet, qui commence par /, ou choisissez-le avec le bouton à côté du champ."
+
+#: discover/qml/SoukAddFlatpakRepoDialog.qml
 msgctxt "@item:inlistbox kind of file, keep the pattern as it is"
 msgid "Flatpak repository files (*.flatpakrepo)"
 msgstr "Fichiers de dépôt Flatpak (*.flatpakrepo)"
@@ -730,6 +740,21 @@ msgstr "Fenêtre"
 msgctxt "@title:group group of keyboard shortcuts"
 msgid "In Lists and Pages"
 msgstr "Dans les listes et les pages"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@title:group group of keyboard shortcuts"
+msgid "In Dialogs"
+msgstr "Dans les boîtes de dialogue"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@info what a key does"
+msgid "Press the button that has the focus"
+msgstr "Actionner le bouton qui a le focus"
+
+#: discover/qml/SoukWindow.qml
+msgctxt "@info what a key does"
+msgid "Close the dialog and cancel"
+msgstr "Fermer la boîte de dialogue et annuler"
 
 #: discover/qml/SoukWindow.qml
 msgctxt "@info name of a key"

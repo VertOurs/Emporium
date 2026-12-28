@@ -729,6 +729,17 @@ FormCard.FormCardPage {
         }
     }
 
+    // Whether this page is one of the pages of the window (the current one, or under it)
+    function inWindow(): bool {
+        const stack = applicationWindow().pageStack;
+        for (let index = 0; index < stack.depth; index++) {
+            if (stack.get(index) === page) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     function openAdvancedSettings(): void {
         applicationWindow().pageStack.push(Qt.resolvedUrl("SoukSourcesAdvancedPage.qml"));
     }
@@ -757,6 +768,15 @@ FormCard.FormCardPage {
                 page.changeReported(sourceId, state);
             }
             function onProceedRequest(title, description) {
+                // Lot 22: one question, asked by the page that is in the window. "Preferences"
+                // is this same file, and a page of the menu stays alive once it was opened:
+                // each of them opened a sheet for the same question, one over the other, and
+                // the backend got an answer per sheet (found by the keyboard path "The other
+                // sheets take the keyboard…").
+                if (!page.inWindow()) {
+                    console.info("SoukSourcesPage: a backend asks a question; this page is not in the window and leaves it to the one that is");
+                    return;
+                }
                 const dialog = sourceProceedDialog.createObject(applicationWindow(), {
                     sourcesBackend: modelData,
                     title,

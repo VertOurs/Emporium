@@ -269,6 +269,127 @@ Item {
         key(Qt.Key_Return);
     }
 
+    // --- lot 22, part A: the keyboard in the dialogs --------------------------------------
+
+    // What had the focus before a dialog opened
+    property Item opener: null
+    // The name of a page, put back at the end of a path that changes it
+    property string pageName: ""
+    // The resource and the task of the question "Proceed / Cancel": every change of state of
+    // the resource (the dummy backend changes it once per task that goes to its end) and every
+    // status of the task
+    property var watchedResource: null
+    property int stateChanges: 0
+    Connections {
+        target: root.watchedResource
+        function onStateChanged() {
+            root.stateChanges++;
+        }
+    }
+    property var watchedTask: null
+    property var taskStatuses: []
+    Connections {
+        target: root.watchedTask
+        function onStatusChanged(status) {
+            root.taskStatuses.push(status);
+        }
+    }
+
+    function inOverlay(item: Item): bool {
+        for (let ancestor = item; ancestor; ancestor = ancestor.parent) {
+            if (ancestor === appRoot.overlay) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function inPage(item: Item): bool {
+        for (let ancestor = item; ancestor; ancestor = ancestor.parent) {
+            if (ancestor === page) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // The text of the button that has the focus, "" when the focus is not on a button
+    function focusedButton(): string {
+        const focused = appRoot.activeFocusItem;
+        return focused && typeName(focused).includes("Button") ? (focused.text ?? "").replace("&", "") : "";
+    }
+
+    // Press Tab until the button of the open dialog with this text has the focus. A dialog keeps
+    // Tab inside: the focus must never leave it.
+    function tabToDialogButton(text: string): bool {
+        for (let presses = 0; presses < 12; presses++) {
+            if (inOverlay(appRoot.activeFocusItem) && focusedButton() === text) {
+                return true;
+            }
+            key(Qt.Key_Tab);
+            verify(inOverlay(appRoot.activeFocusItem), `Tab stays in the dialog (press ${presses + 1}): the focus is on ${typeName(appRoot.activeFocusItem)}`);
+        }
+        return false;
+    }
+
+    // Return, or the Enter key of the keypad
+    function pressReturnOrEnter(which: string): void {
+        if (which === "Enter") {
+            key(Qt.Key_Enter, Qt.KeypadModifier);
+        } else {
+            key(Qt.Key_Return);
+        }
+    }
+
+    // The focus is back on what opened the dialog, with its frame
+    function verifyFocusBack(target: Item, what: string): void {
+        const focused = appRoot.activeFocusItem;
+        verify(focused === target, `${what}: the focus is back on what opened the dialog: it is on ${typeName(focused)} ${focused?.objectName ?? ""}`);
+        verify(focused.visualFocus === true, `${what}: with its focus frame`);
+        // Lot 22: nothing is kept of a dialog that is closed
+        verify(appRoot.dialogKeys.dialogItem === null && appRoot.dialogKeys.closingItem === null && !appRoot.dialogKeys.returning,
+               `${what}: nothing is kept of the dialog`);
+    }
+
+    // How many dialogs or sheets (the children of the overlay) show a text that holds this one
+    function sheetsWith(text: string): int {
+        return Array.from(appRoot.overlay.children).filter(sheet => sheet.visible
+            && findItem(sheet, item => item.visible && typeof item.text === "string" && item.text.includes(text)) !== null).length;
+    }
+
+    // A text that shows in a dialog or a sheet
+    function dialogText(text: string): Item {
+        return findItem(appRoot.overlay, item => item.visible && item.text === text);
+    }
+
+    // The steps of "Sources: the dialog \"Add Source\"": the dialog is opened with Space, an
+    // address is typed, and the button "text" is pressed with the key "which"
+    function addSourceSteps(text: string, which: string): var {
+        return [
+            () => {
+                verify(tabTo("addFlatpakRepo"), "Tab reaches \"Add Source\"");
+                root.opener = appRoot.activeFocusItem;
+                key(Qt.Key_Space);
+            },
+            () => {
+                const field = findItem(appRoot.overlay, item => item.objectName === "flatpakRepoAddress");
+                verify(field !== null && field.visible && field.activeFocus, "the dialog shows, the focus in its field");
+                type("my-project");
+                verify(tabToDialogButton(text), `Tab reaches "${text}"`);
+                pressReturnOrEnter(which);
+            },
+            () => {
+                verify(findItem(appRoot.overlay, item => item.objectName === "flatpakRepoAddress" && item.visible) === null, `${which} on "${text}" closed the dialog`);
+                const listed = findItem(page, item => item.objectName === "source-my-project" && item.visible) !== null;
+                compare(listed, text === "Add", `${which} on "${text}": the repository is listed`);
+                verifyFocusBack(root.opener, `${which} on "${text}"`);
+                if (listed) {
+                    Discover.SourcesModel.sources[0].removeSource("my-project");
+                }
+            },
+        ];
+    }
+
     // --- tests ---------------------------------------------------------------
 
     readonly property var tests: [
@@ -2377,6 +2498,426 @@ Item {
             ],
         },
         {
+            // Lot 22, part A1 (reproduced on 28 Dec. 2026 with Return and with Enter): in a dialog,
+            // Return did not press the button that had the focus, only Space did. Part A3: once the
+            // dialog is closed the focus is where it was, or in the page when that item is gone:
+            // here the Remove button was replaced by the progress of the task, then made again.
+            name: "Dialogs: Return and Enter press the button that has the focus (\"Close\" of a task that was refused), a key held down does not; then the focus is in the row of the application, not in the search field, and nothing is kept of the dialog",
+            steps: [
+                () => appRoot.currentTopLevel = appRoot.topInstalledComp,
+                () => {
+                    compare(typeName(page), "SoukInstalledPage", "page of the installed applications");
+                    const view = page.flickable;
+                    view.forceActiveFocus(Qt.TabFocusReason);
+                    view.currentIndex = 0;
+                    key(Qt.Key_Down);
+                },
+                () => {
+                    const row = page.flickable.currentItem;
+                    root.otherResource = row.application;
+                    key(Qt.Key_Tab);
+                    compare(appRoot.activeFocusItem?.objectName, "installOrRemoveButton", "Tab from the row goes to its Remove button");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    const task = Discover.TransactionModel.transactionFromResource(root.otherResource);
+                    verify(task !== null, "Space started a task");
+                    task.refused("Cannot remove 'Konsole'", "Konsole cannot be removed: plasma-workspace needs it. Nothing was removed.");
+                    task.cancel();
+                },
+                () => {
+                    verify(refusedExplanation() !== null, "the dialog is open");
+                    compare(focusedButton(), "Close", "its button has the focus");
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    verify(refusedExplanation() === null, "Return on the button closes the dialog");
+                    const focused = appRoot.activeFocusItem;
+                    verify(rowOf(focused) === page.flickable.currentItem && focused.visualFocus, `the focus is back in the row of the application, with a frame: ${typeName(focused)} ${focused?.objectName ?? ""}`);
+                    compare(focused.objectName, "installOrRemoveButton", "on its Remove button, which was made again");
+                    verify(appRoot.dialogKeys.dialogItem === null && appRoot.dialogKeys.closingItem === null && !appRoot.dialogKeys.returning, "nothing is kept of the dialog");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    const task = Discover.TransactionModel.transactionFromResource(root.otherResource);
+                    verify(task !== null, "Space started a task again");
+                    task.refused("Cannot remove 'Konsole'", "Konsole cannot be removed: plasma-workspace needs it. Nothing was removed.");
+                    task.cancel();
+                },
+                () => {
+                    verify(refusedExplanation() !== null, "the dialog is open again");
+                    compare(focusedButton(), "Close", "its button has the focus");
+                    // A key that is held down: TestEvent cannot send one, so the event is given
+                    // to the function that listens to Return and Enter in the dialogs
+                    const held = { isAutoRepeat: true, accepted: false };
+                    appRoot.dialogKeys.press(held);
+                    verify(held.accepted, "a key held down on a button is taken");
+                },
+                () => {
+                    verify(refusedExplanation() !== null, "and presses nothing: the dialog is still open");
+                    key(Qt.Key_Enter, Qt.KeypadModifier);
+                },
+                () => {
+                    verify(refusedExplanation() === null, "Enter on the button closes the dialog");
+                    verify(root.otherResource.isInstalled, "the application is still installed");
+                    verify(rowOf(appRoot.activeFocusItem) === page.flickable.currentItem, "the focus is back in the row of the application");
+                },
+            ],
+        },
+        {
+            // Lot 22, part A2 (reproduced on 28 Dec. 2026): the question "Proceed / Cancel" that a
+            // task asks (a removal that takes other packages away, a signature key that is missing, a
+            // Flatpak that is no longer followed) could not be reached with the keyboard: the focus
+            // stayed on the button behind it, 40 presses of Tab never reached its buttons, and Escape
+            // did not close it. The question is asked here by a task of the dummy backend.
+            name: "The question \"Proceed / Cancel\" of a task: the focus is on \"Cancel\" when it opens; Return on \"Cancel\" cancels the task and Escape too; Tab reaches \"Proceed\" and Enter goes on with the task, once; the focus then goes back to the page",
+            steps: [
+                () => appRoot.currentTopLevel = appRoot.topInstalledComp,
+                () => {
+                    const view = page.flickable;
+                    view.forceActiveFocus(Qt.TabFocusReason);
+                    view.currentIndex = 0;
+                    key(Qt.Key_Down);
+                },
+                () => {
+                    root.watchedResource = page.flickable.currentItem.application;
+                    verify(root.watchedResource.isInstalled, "the application of the row is installed: " + root.watchedResource.name);
+                    key(Qt.Key_Tab);
+                    compare(appRoot.activeFocusItem?.objectName, "installOrRemoveButton", "Tab from the row goes to its Remove button");
+                    root.stateChanges = 0;
+                    root.taskStatuses = [];
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    root.watchedTask = Discover.TransactionModel.transactionFromResource(root.watchedResource);
+                    verify(root.watchedTask !== null, "Space started a task");
+                    root.watchedTask.proceedRequest("Confirm package removal", "Removing it also removes <b>other packages</b>.");
+                },
+                () => {
+                    verify(dialogText("Removing it also removes <b>other packages</b>.") !== null, "the question shows");
+                    verify(inOverlay(appRoot.activeFocusItem), "the focus is in the question: " + typeName(appRoot.activeFocusItem));
+                    compare(focusedButton(), "Cancel", "on \"Cancel\", never on \"Proceed\"");
+                    verify(tabToDialogButton("Proceed"), "Tab reaches \"Proceed\"");
+                    verify(tabToDialogButton("Cancel"), "and \"Cancel\" again");
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    verify(dialogText("Removing it also removes <b>other packages</b>.") === null, "Return on \"Cancel\" closed the question");
+                    compare(root.taskStatuses.join(","), String(Discover.Transaction.CancelledStatus), "the task was cancelled, and nothing else happened to it");
+                    verify(root.watchedResource.isInstalled && root.stateChanges === 0, "the application is still installed");
+                    verify(inPage(appRoot.activeFocusItem) && rowOf(appRoot.activeFocusItem) === page.flickable.currentItem, "the focus is back in the row: " + typeName(appRoot.activeFocusItem));
+                    root.taskStatuses = [];
+                    compare(appRoot.activeFocusItem.objectName, "installOrRemoveButton", "on its Remove button");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    root.watchedTask = Discover.TransactionModel.transactionFromResource(root.watchedResource);
+                    verify(root.watchedTask !== null, "Space started a task again");
+                    root.watchedTask.proceedRequest("Confirm package removal", "Removing it also removes <b>other packages</b>.");
+                },
+                () => {
+                    compare(focusedButton(), "Cancel", "the question is back, the focus on \"Cancel\"");
+                    key(Qt.Key_Escape);
+                },
+                () => {
+                    verify(dialogText("Removing it also removes <b>other packages</b>.") === null, "Escape closed the question");
+                    compare(root.taskStatuses.join(","), String(Discover.Transaction.CancelledStatus), "the task was cancelled");
+                    verify(root.watchedResource.isInstalled && root.stateChanges === 0, "the application is still installed");
+                    root.taskStatuses = [];
+                    compare(appRoot.activeFocusItem?.objectName, "installOrRemoveButton", "the focus is back on the Remove button");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    root.watchedTask = Discover.TransactionModel.transactionFromResource(root.watchedResource);
+                    verify(root.watchedTask !== null, "Space started a task a third time");
+                    root.watchedTask.proceedRequest("Confirm package removal", "Removing it also removes <b>other packages</b>.");
+                },
+                () => {
+                    compare(focusedButton(), "Cancel", "the question is back, the focus on \"Cancel\"");
+                    verify(tabToDialogButton("Proceed"), "Tab reaches \"Proceed\"");
+                    key(Qt.Key_Enter, Qt.KeypadModifier);
+                },
+                () => {
+                    verify(dialogText("Removing it also removes <b>other packages</b>.") === null, "Enter on \"Proceed\" closed the question");
+                    verify(!root.watchedResource.isInstalled, "the task went on: the application is removed");
+                    compare(root.stateChanges, 1, "once: changes of state of the application");
+                    verify(!root.taskStatuses.includes(Discover.Transaction.CancelledStatus), "and was not cancelled: " + root.taskStatuses.join(","));
+                    const focused = appRoot.activeFocusItem;
+                    verify(focused !== null && inPage(focused), "the row is gone: the focus is in the page, on " + typeName(focused));
+                    verify(appRoot.dialogKeys.dialogItem === null && appRoot.dialogKeys.closingItem === null && !appRoot.dialogKeys.returning, "nothing is kept of the question");
+                    root.watchedTask = null;
+                    root.watchedResource = null;
+                },
+            ],
+        },
+        {
+            // Lot 22, part A2, the same family: the other sheets of Emporium. The error a
+            // distribution words itself (distroErrorMessageDialog), the error of an update
+            // (the sheet of SoukUpdatesPage.qml) and the question a backend of sources asks
+            // (sourceProceedDialog, which already took the focus).
+            name: "The other sheets take the keyboard: the error of a distribution closes with Escape; the error of an update: Tab reaches \"See Technical Details\", Return shows them, Escape closes; the question of a source: Tab reaches its two buttons, Return on \"Cancel\" closes it",
+            steps: [
+                () => appRoot.currentTopLevel = appRoot.topInstalledComp,
+                () => {
+                    root.otherResource = page.model.data(page.model.index(page.model.rowCount() - 1, 0), Discover.ResourcesProxyModel.ApplicationRole);
+                    Discover.ResourcesModel.removeApplication(root.otherResource);
+                },
+                () => {
+                    const task = Discover.TransactionModel.transactionFromResource(root.otherResource);
+                    verify(task !== null, "a task runs");
+                    task.distroErrorMessage("The distribution says: <b>boom</b>.");
+                    task.cancel();
+                },
+                () => {
+                    verify(dialogText("The distribution says: <b>boom</b>.") !== null, "the error of the distribution shows");
+                    verify(inOverlay(appRoot.activeFocusItem), "the focus is in the sheet: " + typeName(appRoot.activeFocusItem));
+                    // The link named nothing: "distroName()" for a property (the log said so)
+                    const link = findItem(appRoot.overlay, item => item.visible && typeName(item) === "UrlButton");
+                    verify(link !== null && link.text.length > 0 && link.text.includes(Discover.ResourcesModel.distroName), "its link names the distribution: " + link?.text);
+                    key(Qt.Key_Escape);
+                },
+                () => {
+                    verify(dialogText("The distribution says: <b>boom</b>.") === null, "Escape closed it");
+                    appRoot.currentTopLevel = appRoot.topUpdateComp;
+                },
+                () => {
+                    compare(typeName(page), "SoukUpdatesPage", "the Updates page");
+                    page.updateModel.backend.passiveMessage("The update says: boom.");
+                },
+                () => {
+                    verify(dialogText("There was an issue installing this update. Please try again later.") !== null, "the error of the update shows");
+                    verify(inOverlay(appRoot.activeFocusItem), "the focus is in the sheet: " + typeName(appRoot.activeFocusItem));
+                    verify(tabToDialogButton("See Technical Details"), "Tab reaches \"See Technical Details\"");
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    verify(findItem(appRoot.overlay, item => item.visible && typeof item.text === "string" && item.text.includes("The update says: boom.")) !== null, "Return shows the details");
+                    key(Qt.Key_Escape);
+                },
+                () => {
+                    verify(findItem(appRoot.overlay, item => item.visible && typeof item.text === "string" && item.text.includes("The update says: boom.")) === null, "Escape closed the sheet");
+                    appRoot.currentTopLevel = appRoot.topSourcesComp;
+                },
+                () => {
+                    compare(typeName(page), "SoukSourcesPage", "page of the sources");
+                    Discover.SourcesModel.sources[0].proceedRequest("Removing 'a source'", "Its applications will be removed too.");
+                },
+                () => {
+                    verify(findItem(appRoot.overlay, item => item.visible && typeof item.text === "string" && item.text.includes("Its applications will be removed too.")) !== null, "the question of the source shows");
+                    verify(inOverlay(appRoot.activeFocusItem), "the focus is in the sheet: " + typeName(appRoot.activeFocusItem));
+                    verify(tabToDialogButton("Proceed"), "Tab reaches \"Proceed\"");
+                    verify(tabToDialogButton("Cancel"), "and \"Cancel\"");
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    verify(findItem(appRoot.overlay, item => item.visible && typeof item.text === "string" && item.text.includes("Its applications will be removed too.")) === null, "Return on \"Cancel\" closed it");
+                    appRoot.currentTopLevel = appRoot.topBrowsingComp;
+                },
+            ],
+        },
+        {
+            // Lot 22 (found by the path above, in the order of this file): "Preferences" is the
+            // file of the Sources page, and the pages of the menu stay alive once opened. Each
+            // of them opened a sheet for one question of a backend, one over the other: the
+            // answer to the first sheet left the others open, and the backend got an answer
+            // per sheet.
+            name: "Sources: a question of a backend is asked once, also when the Preferences page was opened before; Escape cancels it",
+            steps: [
+                () => appRoot.currentTopLevel = appRoot.topPreferencesComp,
+                () => {
+                    compare(typeName(page), "SoukPreferencesPage", "the Preferences page");
+                    appRoot.currentTopLevel = appRoot.topSourcesComp;
+                },
+                () => {
+                    compare(typeName(page), "SoukSourcesPage", "page of the sources");
+                    Discover.SourcesModel.sources[0].proceedRequest("Removing 'a source'", "Its applications will be removed too.");
+                },
+                () => {
+                    compare(sheetsWith("Its applications will be removed too."), 1, "sheets that ask the question");
+                    key(Qt.Key_Escape);
+                },
+                () => {
+                    compare(sheetsWith("Its applications will be removed too."), 0, "Escape closed the question: sheets left");
+                    appRoot.currentTopLevel = appRoot.topBrowsingComp;
+                },
+            ],
+        },
+        {
+            // Lot 22, part A3 (V1 audit, UI-17; reproduced on 28 Dec. 2026): after the licenses,
+            // Escape, then Tab went on from the search field. The same for the content rating; the
+            // dummy application has none, so that dialog is opened by the script, from the tile of
+            // the licenses.
+            name: "Application page: after the licenses and after the content rating, Escape gives the focus back to the tile that opened them, with its frame, and Tab goes on from there",
+            steps: [
+                () => app.openApplication("dummy://dummy.1"),
+                () => {
+                    compare(typeName(page), "SoukApplicationPage", "page of the application");
+                    const license = findItems(page, item => typeName(item) === "SoukInfoTile")[2];
+                    verify(license.hasDetails && license.activeFocusOnTab, "the license tile has details and is a Tab stop");
+                    let reached = false;
+                    for (let presses = 0; presses < 40 && !reached; presses++) {
+                        key(Qt.Key_Tab);
+                        reached = appRoot.activeFocusItem === license;
+                    }
+                    verify(reached, "Tab reaches the license tile");
+                    root.opener = license;
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    verify(page.licensesDialog.visible, "Return on the tile opens the licenses");
+                    key(Qt.Key_Escape);
+                },
+                () => {
+                    verify(!page.licensesDialog.visible, "Escape closes the licenses");
+                    verifyFocusBack(root.opener, "after the licenses");
+                    page.contentRatingDialog.open();
+                },
+                () => {
+                    verify(page.contentRatingDialog.visible, "the content rating is open");
+                    key(Qt.Key_Escape);
+                },
+                () => {
+                    verify(!page.contentRatingDialog.visible, "Escape closes the content rating");
+                    verifyFocusBack(root.opener, "after the content rating");
+                    key(Qt.Key_Tab);
+                    const focused = appRoot.activeFocusItem;
+                    verify(focused !== root.opener && focused !== searchField && inPage(focused), "Tab goes on from the tile, in the page: " + typeName(focused));
+                    key(Qt.Key_Backtab, Qt.ShiftModifier);
+                    verify(appRoot.activeFocusItem === root.opener, "and Shift+Tab goes back to it");
+                },
+            ],
+        },
+        {
+            // Lot 22, parts A1 and A3, on the question about where Flathub goes
+            // (flathubScopeDialog). Its two choices already took Return to mean "OK"; with the
+            // focus on "Cancel", Return and Enter did nothing.
+            name: "Sources: in the question about where to install, Return and Enter on \"Cancel\" cancel and add nothing, Return on \"OK\" adds Flathub; each time, and after Escape, the focus is back on the switch of Flathub with its frame, and Tab goes on from there",
+            steps: [
+                () => appRoot.currentTopLevel = appRoot.topSourcesComp,
+                () => {
+                    compare(typeName(page), "SoukSourcesPage", "page of the sources");
+                    page.flathubBackendName = "dummy-backend";
+                },
+                () => {
+                    verify(tabTo("flathub"), "Tab reaches the switch of Flathub");
+                    root.opener = appRoot.activeFocusItem;
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    verify(findItem(appRoot.overlay, item => item.objectName === "flatpakForMeOnly" && item.visible)?.activeFocus, "Space opened the question, the focus on its first choice");
+                    verify(tabToDialogButton("Cancel"), "Tab reaches \"Cancel\"");
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    verify(findItem(appRoot.overlay, item => item.objectName === "flatpakForMeOnly" && item.visible) === null, "Return on \"Cancel\" closed the question");
+                    verify(page.flathubSource === null && !page.flathubAdding, "and nothing was added");
+                    verifyFocusBack(root.opener, "Return on \"Cancel\"");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    verify(findItem(appRoot.overlay, item => item.objectName === "flatpakForMeOnly" && item.visible) !== null, "Space opened the question again");
+                    verify(tabToDialogButton("Cancel"), "Tab reaches \"Cancel\"");
+                    key(Qt.Key_Enter, Qt.KeypadModifier);
+                },
+                () => {
+                    verify(findItem(appRoot.overlay, item => item.objectName === "flatpakForMeOnly" && item.visible) === null, "Enter on \"Cancel\" closed the question");
+                    verify(page.flathubSource === null && !page.flathubAdding, "and nothing was added");
+                    verifyFocusBack(root.opener, "Enter on \"Cancel\"");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    verify(findItem(appRoot.overlay, item => item.objectName === "flatpakForMeOnly" && item.visible) !== null, "Space opened the question a third time");
+                    key(Qt.Key_Escape);
+                },
+                () => {
+                    verify(findItem(appRoot.overlay, item => item.objectName === "flatpakForMeOnly" && item.visible) === null, "Escape closed the question");
+                    verify(page.flathubSource === null, "and nothing was added");
+                    verifyFocusBack(root.opener, "Escape");
+                    key(Qt.Key_Tab);
+                    const focused = appRoot.activeFocusItem;
+                    verify(focused !== root.opener && focused !== searchField && inPage(focused), "Tab goes on from the switch, in the page: " + typeName(focused));
+                    key(Qt.Key_Backtab, Qt.ShiftModifier);
+                    verify(appRoot.activeFocusItem === root.opener, "and Shift+Tab goes back to it");
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    verify(findItem(appRoot.overlay, item => item.objectName === "flatpakForMeOnly" && item.visible) !== null, "Space opened the question a fourth time");
+                    verify(tabToDialogButton("OK"), "Tab reaches \"OK\"");
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    verify(page.flathubSource !== null, "Return on \"OK\" added the remote");
+                    verifyFocusBack(root.opener, "Return on \"OK\"");
+                    // leave the dummy backend and the page as they were
+                    Discover.SourcesModel.sources[0].removeSource("flathub");
+                    page.flathubBackendName = "flatpak-backend";
+                },
+            ],
+        },
+        {
+            // Lot 22, parts A1, A3 and A4, on "Add Source…" (SoukAddFlatpakRepoDialog.qml). A4
+            // (V1 audit, UI-17; worse than the audit said): the dialog closed whatever the backend
+            // answered, so that the red of a refused address was never seen. The dummy backend
+            // takes any text; what the dialog itself cannot make an address of ("~/…") is refused.
+            // The addresses the Flatpak backend refuses: FlatpakRepoAddressTest.
+            name: "Sources: the dialog \"Add Source\": an address that is refused keeps the dialog open, the text in the field and the focus there, and a sentence under the field says what to do, also to a screen reader, until one types again; \"Add\" and \"Cancel\" answer to Return and to Enter; the focus is then back on \"Add Source\"",
+            steps: [
+                () => appRoot.currentTopLevel = appRoot.topSourcesComp,
+                () => {
+                    compare(typeName(page), "SoukSourcesPage", "page of the sources");
+                    page.flathubBackendName = "dummy-backend";
+                },
+                () => {
+                    verify(tabTo("addFlatpakRepo"), "Tab reaches \"Add Source\"");
+                    root.opener = appRoot.activeFocusItem;
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    const field = findItem(appRoot.overlay, item => item.objectName === "flatpakRepoAddress");
+                    verify(field !== null && field.visible && field.activeFocus, "the dialog shows, the focus in its field");
+                    verify(findItem(appRoot.overlay, item => item.objectName === "flatpakRepoProblem" && item.visible) === null, "no sentence about a problem yet");
+                    type("~/a.flatpakrepo");
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    const field = findItem(appRoot.overlay, item => item.objectName === "flatpakRepoAddress");
+                    verify(field !== null && field.visible, "an address that is refused leaves the dialog open");
+                    compare(field.text, "~/a.flatpakrepo", "the text is still in the field");
+                    verify(field.activeFocus, "which has the focus");
+                    const problem = findItem(appRoot.overlay, item => item.objectName === "flatpakRepoProblem");
+                    verify(problem.visible && problem.text.length > 0 && problem.height > 0, "a sentence under the field says what to do: " + problem.text);
+                    verify(problem.mapToItem(appRoot.overlay, 0, 0).y > field.mapToItem(appRoot.overlay, 0, 0).y, "under the field");
+                    compare(field.Accessible.description, problem.text, "a screen reader is told with the field");
+                    verify(findItem(page, item => (item.objectName ?? "").startsWith("source-") && item.objectName.includes("flatpakrepo")) === null, "nothing was added");
+                    verify(tabToDialogButton("Add"), "Tab reaches \"Add\"");
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    const field = findItem(appRoot.overlay, item => item.objectName === "flatpakRepoAddress");
+                    verify(field !== null && field.visible, "\"Add\" with the same address: the dialog is still open");
+                    verify(field.activeFocus, "and the focus went back to the field");
+                    verify(findItem(appRoot.overlay, item => item.objectName === "flatpakRepoProblem").visible, "the sentence still shows");
+                    key(Qt.Key_Backspace);
+                },
+                () => {
+                    const field = findItem(appRoot.overlay, item => item.objectName === "flatpakRepoAddress");
+                    compare(field.text, "~/a.flatpakrep", "one character less");
+                    verify(!findItem(appRoot.overlay, item => item.objectName === "flatpakRepoProblem").visible, "the sentence goes as soon as one types");
+                    compare(field.Accessible.description, "", "for a screen reader too");
+                    key(Qt.Key_Escape);
+                },
+                () => {
+                    verify(findItem(appRoot.overlay, item => item.objectName === "flatpakRepoAddress" && item.visible) === null, "Escape closed the dialog");
+                    verifyFocusBack(root.opener, "Escape");
+                },
+                ...addSourceSteps("Add", "Return"),
+                ...addSourceSteps("Add", "Enter"),
+                ...addSourceSteps("Cancel", "Return"),
+                ...addSourceSteps("Cancel", "Enter"),
+                () => page.flathubBackendName = "flatpak-backend",
+            ],
+        },
+        {
             // Lot 12 (owner, 2026-12-12: the version showed, "Based on KDE Discover" was not seen:
             // it was only in the credits, at the bottom of the page)
             name: "About: \"Based on KDE Discover\" and its version are at the top of the page, under the name of the program",
@@ -2441,6 +2982,38 @@ Item {
                     verify(root.messages.some(message => message.includes("Checking for updates")), "F5 starts a refresh (the dummy backend says so)");
                     key(Qt.Key_Escape);
                 },
+            ],
+        },
+        {
+            // Lot 22, part A1, on the dialog of a message of a backend ("Update Issue"). After the
+            // refresh above: the message is sent as a backend sends one.
+            name: "The dialog \"Update Issue\": Tab reaches \"See Technical Details\", Return shows them; again with Enter; Escape closes it",
+            steps: [
+                () => appRoot.currentTopLevel = appRoot.topInstalledComp,
+                () => Discover.ResourcesModel.passiveMessage("The backend says: boom."),
+                () => {
+                    verify(dialogText("There was an issue during the update or installation process. Please try again later.") !== null, "the dialog shows");
+                    verify(dialogText("The backend says: boom.") === null, "without the details");
+                    verify(tabToDialogButton("See Technical Details"), "Tab reaches \"See Technical Details\"");
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    verify(dialogText("The backend says: boom.") !== null, "Return on the button shows the details");
+                    key(Qt.Key_Escape);
+                },
+                () => {
+                    verify(dialogText("The backend says: boom.") === null, "Escape closes the dialog");
+                    Discover.ResourcesModel.passiveMessage("The backend says: boom.");
+                },
+                () => {
+                    verify(tabToDialogButton("See Technical Details"), "the dialog again: Tab reaches \"See Technical Details\"");
+                    key(Qt.Key_Enter, Qt.KeypadModifier);
+                },
+                () => {
+                    verify(dialogText("The backend says: boom.") !== null, "Enter on the button shows the details");
+                    key(Qt.Key_Escape);
+                },
+                () => verify(dialogText("The backend says: boom.") === null, "Escape closes the dialog"),
             ],
         },
     ]

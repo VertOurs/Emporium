@@ -21,8 +21,9 @@ import org.kde.discover as Discover
  * Expected, and checked by the script (code 1 otherwise): the address adds
  * "flathub-beta", named "Flathub Beta" (with "(user)" when remotes go to the
  * user's installation); removing it takes it off the list; the file adds it
- * again; the path that does not exist adds nothing. Lines start with
- * "add-repo:".
+ * again; the path that does not exist adds nothing, and since lot 22 the
+ * backend refuses it at once (FlatpakRepoAddress.h): the dialog says what to
+ * do and the backend says nothing later. Lines start with "add-repo:".
  */
 Item {
     id: root
@@ -68,6 +69,9 @@ Item {
         tag: "add-repo:"
     }
 
+    // What the dialog said about the last address: "" when the backend took it
+    property string problem: ""
+
     function add(text: string): void {
         const component = Qt.createComponent("qrc:/qt/qml/org/kde/discover/qml/SoukAddFlatpakRepoDialog.qml");
         const dialog = component.createObject(root.appRoot, { displayName: "Flatpak", source: root.flatpakSources() });
@@ -75,11 +79,11 @@ Item {
         const field = root.find(root.appRoot.overlay, item => item.objectName === "flatpakRepoAddress");
         field.text = text;
         console.log("add-repo: typing", text, "-> the backend is given", dialog.addressFor(text));
-        dialog.accept();
-        console.log("add-repo: the dialog", dialog.opened ? "stays open (the backend refused)" : "closed (the backend took it)");
-        if (dialog.opened) {
-            dialog.close();
-        }
+        // What "Add" and Return do (lot 22): the dialog only closes once the backend took the address
+        dialog.tryToAdd();
+        root.problem = dialog.problem;
+        console.log("add-repo: the dialog", root.problem.length > 0 ? "stays open (the backend refused) and says: " + root.problem : "closed (the backend took it)");
+        dialog.close();
     }
 
     function find(item: Item, accept: var): Item {
@@ -102,6 +106,7 @@ Item {
         target: Discover.ResourcesModel
         function onPassiveMessage(message) {
             console.log("add-repo: message of the backend:", message);
+            root.messages = root.messages.concat([message]);
         }
     }
 
@@ -133,10 +138,13 @@ Item {
                 break;
             case 5:
                 verdict.check(!root.listed(), "removing it took it off the list again");
+                root.messages = [];
                 root.add("/tmp/does-not-exist.flatpakrepo");
+                verdict.check(root.problem.length > 0, "a path that does not exist is refused at once: the dialog stays open and says what to do: " + root.problem);
                 break;
             case 6:
                 verdict.check(!root.listed(), "a path that does not exist adds nothing");
+                verdict.check(root.messages.length === 0, "and the backend said nothing later: " + root.messages.join(" / "));
                 break;
             default:
                 running = false;

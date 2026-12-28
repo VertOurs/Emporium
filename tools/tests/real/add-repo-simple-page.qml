@@ -30,7 +30,20 @@ import org.kde.discover as Discover
  * dialog closes, the card must show a line that says the repository is
  * being added, with a sign of work, and that line goes away when the line
  * of the repository comes. The script prints how long the backend and the
- * page took. Lines start with "add-repo-simple:".
+ * page took.
+ *
+ * Lot 22, part A4 (V1 audit, UI-17). Then three texts the backend cannot
+ * use: a word ("abc"), a file that does not exist, a path from the home
+ * directory. Expected for each: the dialog stays open with the text in its
+ * field and a sentence under it, nothing is being added and the backend says
+ * nothing (the dialog closed, then an error window opened or the line
+ * "Adding…" stayed for three minutes). Last, an address that is well written
+ * and cannot be reached (the domain "invalid" never exists, RFC 6761):
+ * nothing is known of it while it is typed, so the dialog closes and the line
+ * "Adding…" shows; then the backend says that it could not add the source,
+ * and the line must go with that message.
+ *
+ * Lines start with "add-repo-simple:".
  */
 Item {
     id: root
@@ -134,6 +147,62 @@ Item {
         return root.find(root.page, item => item.objectName === "addingSource" && item.visible);
     }
 
+    // Lot 22, part A4: texts the backend refuses, typed one after the other. Each is looked at
+    // one second after Return (a dialog that closes takes a moment to go), then "Cancel".
+    readonly property var refusedTexts: ["abc", "/nowhere/a.flatpakrepo", "~/a.flatpakrepo"]
+    readonly property string unreachable: "https://emporium-test.invalid/nowhere.flatpakrepo"
+    property int refusedIndex: -1
+    property var messages: []
+
+    function typeRefused(): void {
+        const text = root.refusedTexts[root.refusedIndex];
+        const button = root.find(root.page, item => item.objectName === "addFlatpakRepo" && item.visible);
+        button.clicked();
+        const field = root.find(root.appRoot.overlay, item => item.objectName === "flatpakRepoAddress" && item.visible);
+        if (!verdict.check(field !== null, `"${text}": the dialog opens`)) {
+            return;
+        }
+        field.text = text;
+        console.log("add-repo-simple: typing", text);
+        field.accepted();
+    }
+
+    function checkRefused(): void {
+        const text = root.refusedTexts[root.refusedIndex];
+        const field = root.find(root.appRoot.overlay, item => item.objectName === "flatpakRepoAddress" && item.visible);
+        verdict.check(field !== null, `"${text}": the dialog is still open one second after Return`);
+        verdict.check(field?.text === text, `"${text}": the text is still in the field`);
+        const problem = root.find(root.appRoot.overlay, item => item.objectName === "flatpakRepoProblem" && item.visible);
+        verdict.check(problem !== null && problem.text.length > 0, `"${text}": a sentence under the field says what to do: ${problem?.text ?? "none"}`);
+        verdict.check(root.addingLine() === null, `"${text}": no line says that a repository is being added`);
+        verdict.check(root.messages.length === 0, `"${text}": the backend said nothing: ${root.messages.join(" / ")}`);
+        const cancel = root.find(root.appRoot.overlay, item => item.visible && root.typeName(item).includes("Button") && (item.text ?? "").replace("&", "") === "Cancel");
+        if (cancel) {
+            cancel.click();
+        }
+    }
+
+    Timer {
+        id: refusedTimer
+
+        interval: 1000
+        repeat: true
+        property bool typed: false
+        onTriggered: {
+            if (!typed) {
+                root.refusedIndex++;
+                if (root.refusedIndex >= root.refusedTexts.length) {
+                    stop();
+                    return;
+                }
+                root.typeRefused();
+            } else {
+                root.checkRefused();
+            }
+            typed = !typed;
+        }
+    }
+
     // When the backend lists the remote and when the page shows its line, in
     // milliseconds after the dialog was accepted (-1: not yet)
     property double acceptedAt: 0
@@ -183,6 +252,7 @@ Item {
         target: Discover.ResourcesModel
         function onPassiveMessage(message) {
             console.log("add-repo-simple: message of the backend:", message);
+            root.messages = root.messages.concat([message]);
         }
     }
 
@@ -217,6 +287,26 @@ Item {
                 break;
             case 6:
                 verdict.check(!root.known() && root.line() === null, "removing it took it off again: " + root.describeLine());
+                root.messages = [];
+                refusedTimer.start();
+                break;
+            case 7: {
+                verdict.check(root.refusedIndex >= root.refusedTexts.length, `the ${root.refusedTexts.length} texts that are refused were typed`);
+                verdict.check(root.messages.length === 0, "the backend said nothing about them later: " + root.messages.join(" / "));
+                const button = root.find(root.page, item => item.objectName === "addFlatpakRepo" && item.visible);
+                button.clicked();
+                const field = root.find(root.appRoot.overlay, item => item.objectName === "flatpakRepoAddress" && item.visible);
+                field.text = root.unreachable;
+                console.log("add-repo-simple: typing", root.unreachable);
+                field.accepted();
+                verdict.check(root.addingLine() !== null, `an address that cannot be reached: the dialog closes and a line says that the repository is being added (${root.addingLine()?.text ?? "no such line"})`);
+                break;
+            }
+            case 8:
+                verdict.check(root.find(root.appRoot.overlay, item => item.objectName === "flatpakRepoAddress" && item.visible) === null, "an address that cannot be reached: the dialog is closed");
+                verdict.check(root.messages.some(message => message.includes("emporium-test.invalid")), "the backend said that it could not add it: " + root.messages.join(" / "));
+                verdict.check(root.addingLine() === null, "and the line that said \"being added\" went with that message");
+                verdict.check(root.remotes().split(", ").every(row => !row.startsWith("nowhere")), "nothing was added: " + root.remotes());
                 break;
             default:
                 running = false;
