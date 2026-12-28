@@ -11,6 +11,8 @@
 #include <QString>
 #include <QUrl>
 
+#include <cstdint>
+
 /**
  * Emporium (lot 22, part A4; V1 audit, UI-17): which addresses
  * FlatpakSourcesBackend::addSource() takes.
@@ -41,7 +43,7 @@ namespace FlatpakRepoAddress
 constexpr qsizetype MaximumLength = 2048;
 constexpr qsizetype LoggedLength = 200;
 
-enum class Verdict {
+enum class Verdict : std::uint8_t {
     Usable,
     Empty,
     TooLong,

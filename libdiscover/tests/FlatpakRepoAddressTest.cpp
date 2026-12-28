@@ -112,6 +112,7 @@ private Q_SLOTS:
         QCOMPARE(check(fileAddress(path(u"directory.flatpakrepo"_s))), Verdict::NotAFile);
         QCOMPARE(check(fileAddress(m_dir.path())), Verdict::NotAFile);
         QVERIFY(!FlatpakRepoAddress::usable(u"file:///nowhere/a.flatpakrepo"_s));
+        QVERIFY(!FlatpakRepoAddress::usable(fileAddress(path(u"directory.flatpakrepo"_s))));
         QVERIFY(FlatpakRepoAddress::usable(fileAddress(path(u"a.flatpakrepo"_s))));
     }
 
