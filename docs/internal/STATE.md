@@ -22,15 +22,19 @@ proves it, or says "not verified".
 - **Lot 19, Discover 6.6.7** (pull request 28) is merged: `d85af87` on
   `Main` (25 Dec.). Emporium is based on KDE Discover 6.6.7. "Lot 19 (Discover
   6.6.7)" below.
-- **Lot 20, the Updates page opens at once** (25 Dec., branch
-  `claude/lot20-updates-opening`, from `d85af87`): no frozen window while
-  packagekitd is busy, a sign that turns until the first list, no false error
-  window after a refresh. "Lot 20 (the Updates page opens at once)" below.
+- **Lot 20, the Updates page opens at once** (pull request 29) is merged:
+  `61cc92c` on `Main` (26 Dec.). "Lot 20 (the Updates page opens at once)"
+  below.
+- **Lot 21, what shows and what blocks** (27 Dec., branch
+  `claude/lot21-visible-fixes`, from `61cc92c`): "What's New" shows on the page of
+  an application, the warning about the repositories of urpmi stays, and a
+  search for updates that packagekitd never ends is given up after 15 minutes.
+  "Lot 21 (what shows, what blocks)" below.
 - **Next, for the owner**: run the acceptance test in the VM on that branch
-  (`bash tools/vm-acceptance.sh --branch claude/lot20-updates-opening
-  --snapshot recette-base-4 updates-applet group-nonfree`), then merge the
-  pull request (squash). If you wish, report the freeze to KDE ("For KDE" in
-  the section of the lot).
+  (`bash tools/vm-acceptance.sh --branch claude/lot21-visible-fixes --snapshot
+  recette-base-4 updates-applet password-install-remove group-nonfree
+  pages-light pages-dark`), then merge the pull request (squash). Report the two
+  defects of "For KDE (lot 21)" to KDE.
 - **Next, for a session**: the other points of the V1.x of `ROADMAP.md`, from
   `Main`, on a new branch.
 
@@ -48,7 +52,7 @@ Standing rules of the owner, beside `CLAUDE.md`:
 - The acceptance test is automatic, so that the owner does no gesture:
   `tools/vm-acceptance.sh` (`docs/TESTING.md`). A change of the host part of
   that tool means the owner's copy of it is to be made again; lots 19
-  and 20 change nothing in it.
+  to 21 change nothing in it.
 - Nothing is announced before the end of the V2, and a version is a tag
   without a GitHub Release page (D13, 22 Dec.).
 
@@ -60,6 +64,7 @@ them until 23 Dec.: `git show fa3c883:docs/internal/STATE.md`):
 
 | Lot | Pull request | Section |
 |---|---|---|
+| 21, what shows, what blocks | 30 | "Lot 21 (what shows, what blocks)" |
 | 20, the Updates page opens at once | 29 | "Lot 20 (the Updates page opens at once)" |
 | 19, Discover 6.6.7 | 28 | "Lot 19 (Discover 6.6.7)" |
 | 18, closing of V1 | 25 | "Lot 18 (closing of V1, 1.0.0)" |
@@ -75,6 +80,210 @@ them until 23 Dec.: `git show fa3c883:docs/internal/STATE.md`):
 | 13 | 15 | "Lot 13 (defects of the acceptance test of 15 Dec.)" |
 | Quality | 13 (with 8 inside) | "Quality lot (15 Dec.)" |
 | 7 to 12 | 2, 10, 11 | "Session of 14 Dec.…", "Night of 11 Dec. (lot 11)" and the sections after them |
+
+## Lot 21 (what shows, what blocks)
+
+Brief of 27 Dec. 2026, for an autonomous session, at night (nobody answers
+before the end). Three defects of the V1.x of `ROADMAP.md`: A, "What's New" never
+shown; B, the warning about the repositories of urpmi that goes away; C, the
+endless waits for packagekitd (V1 audit, CPP-01, CPP-02, CPP-05, and CPP-08 with
+B). dnf only.
+
+Guards (27 Dec., 01:15 UTC): `origin/Main` is `61cc92c` (lot 20, pull request
+29); `gh api "repos/VertOurs/Emporium/pulls?state=open&base=Main&per_page=100"`:
+empty; no lot 21 in this file; branch `claude/lot21-visible-fixes` from
+`origin/Main`.
+
+The bench is a `mageia:10` container ("Test bench"), made on 27 Dec.: PackageKit
+1.3.5-1.1.mga10 (dnf5). "Main" below is a build of `61cc92c` to which only
+`tools/` of this branch was copied. The tests came first (rule 19). On Main the
+five real scenarios fail (`tools/check-real.sh whats-new urpmi-warning
+refresh-hangs updates-list-hangs refresh-offline`: "0 passed, 5 failed", 27
+Dec.), and so do the two keyboard paths about "What's New"; on the branch they
+pass.
+
+### Part A: "What's New"
+
+- The cause, read again and measured: the section had `visible:
+  changelogLabel.visible`. An item in a hidden section is not visible, so the
+  section stayed hidden for ever.
+
+  | Test | Main | Branch |
+  |---|---|---|
+  | keyboard path "The changelog of an update…", which now asks that the section is seen | FAIL: label visible `false`, although 6165 pixels high | PASS |
+  | keyboard path "What's New: the notes of the application shown…" (new) | FAIL: 0 title "What's New" on the page | PASS |
+  | scenario `whats-new` (new): that day calibre with notes, GameConqueror without | FAIL, 2 of 4 checks: no notes on the page of calibre | PASS, 4 checks |
+
+- The fix: `SoukWhatsNew.qml` (new) in place of the section of
+  `SoukApplicationPage.qml`. It shows when the text has something to read
+  (`SoukMarkup.hasText()`: neither tags nor blanks): KMines, whose text is
+  "<br>", has no section.
+- Another application on the same page (the menu of the sources,
+  `preferInstalledSource()`): the text is dropped and asked again at that
+  moment, and only the current application is listened to.
+- What PackageKit says about an update (`PackageKitResource::updateDetail()`:
+  "Update State:", "Restart:"…) or its error (an empty text) comes by the same
+  signal. The backends built for Mageia (PackageKit, Flatpak, KNewStuff) answer
+  `fetchChangelog()` before it returns (read in their `fetchChangelog()`): only
+  what comes during that call is shown, and any other signal makes the section
+  ask again. So the notes neither go away nor become these lines alone; a plain
+  package, whose `fetchChangelog()` does nothing, has no section.
+- Width: 44 grid units, as the description. The text is a `SoukDescription`: its
+  links open as those of the description, after the same filter.
+- More than about 15 lines (and a fifth more, so that a button never hides two
+  lines) are folded at a whole line, with "See More" (KDE's text, already
+  translated). Tab reaches it, Space opens the notes, and the keyboard goes on
+  from them. There is no button to fold them again: KDE has no such text.
+
+### Part B: the warning about the repositories of urpmi
+
+- The cause, reproduced: every refresh calls `clearDistroUpgrade()`, which
+  emitted an empty message, and `ResourcesModel` keeps one message, the last
+  one.
+
+  | `urpmi-warning` | Main | Branch |
+  |---|---|---|
+  | the warning comes | 0.2 s | 0.2 s |
+  | the refresh of the start | it goes at 3.6 s and does not come back: FAIL, 2 of 5 checks | it does not move |
+  | a check that is asked for, then "Enable for Emporium" refused, then accepted | not reached | it does not move; work, then the warning about Tainted; work, then nothing |
+
+- The fix: `InlineMessages.h` and its pure part `InlineMessagesPolicy.h` (new,
+  `InlineMessagesTest`): one message per name, in the order of the brief (work
+  in progress, end of life of the system, urpmi, new version). Taking one away
+  leaves the others, the one that is left shows again, and a message that is
+  already there is not emitted again. `git grep -n inlineMessageChanged --
+  libdiscover/backends/PackageKitBackend` only finds `InlineMessages.h`.
+- CPP-08: one button for every warning, made once; what a comparison says is
+  `UrpmiAlignment.h` (new, `UrpmiAlignmentTest`): a list of the repositories
+  that did not come to its end, or is empty, changes nothing on screen. Only a
+  comparison that was made, and finds nothing off, takes the warning away.
+- Rule 17: the methods of the warning, written by Emporium in
+  `PackageKitSourcesBackend.cpp`, are now in `UrpmiWarning.h` (new).
+- "Enable for Emporium" keeps its path. The message of the work goes with the
+  comparison that follows it (30 s at most), so that the warning does not show
+  for a moment after a success.
+
+### Part C: no endless wait for packagekitd
+
+- C1 (CPP-01). Nothing ended a refresh or a list of the updates that
+  packagekitd had accepted and never finished. `SearchLimit.h` (new) gives both
+  `longestWaitMs`, 15 minutes. At the limit the search ends as one that failed,
+  and the calls that waited are made (`PackageKitBusy::giveUp()`).
+  `EMPORIUM_SEARCH_LIMIT_S` (5 to 900 seconds, for a test bench, written in the
+  log) shortens it.
+
+  | Scenario, limit of 10 s on the branch | Main | Branch |
+  |---|---|---|
+  | `refresh-hangs`: packagekitd stopped during the refresh of the start | FAIL: still "Fetching updates…" after 30 s, when the script stops | PASS: given up at 10 s, the 25 updates still listed, "Could not check for updates", "Refresh" on, 0 error window 27 s later; the late end is taken, one list, the message goes |
+  | `updates-list-hangs`: packagekitd stopped once it has answered `GetUpdates` | FAIL: the same | PASS: the same, 1 error window (the check was asked for) |
+
+- The transaction given up is not cancelled, only no longer listened to
+  (`disconnect()`): its end can neither release a counter twice nor erase the
+  search that came after it. A late success lists the updates once, unless
+  another search runs, which then says what there is.
+- Never bounded: an installation, a removal, an update, the upgrade of the
+  system, a change of a repository.
+- C2 (CPP-02). `WaitingCalls::add()`: with the same key, the newest call takes
+  the place of the one that waits, in the same rank. "refresh" has a weight, so
+  that a forced one is never replaced by one that is not; the same rule in
+  `RefreshOutcome::runAfterList()`. The other keys were read one by one; the
+  list is in the header of `WaitingCalls`. "installedMetainfo": two chains of
+  questions shared the key and replacing would have lost the first one, so
+  there is a single chain, whose list is replaced (`InstalledMetainfo.h`).
+- C3 (CPP-05). `ForcedRefresh.h` (new, `ForcedRefreshTest`): the date is still
+  written at the start of a refresh, and the one from before comes back when it
+  fails or is given up. `refresh-offline`, the refresh asked for right after the
+  one that failed: "forced: false" on Main, "forced: true" on the branch, and no
+  date is left.
+- A refresh that ends without a success and without an error message
+  (packagekitd gone) is now a failed check too; it counted as made.
+
+### Choices of the session
+
+1. Branch: the brief names `claude/lot21-visible-fixes`; the session had been
+   given another name by its environment. The brief wins.
+2. A window at the limit only when the user asked for the check, with the
+   existing text "Could not check for updates": "as for a failure" (lot 16).
+3. The calls made at the limit get no answer if packagekitd is still silent.
+   For the calls that only read (details, searches, the list of the
+   repositories), "Did not receive a reply" is then only logged until
+   packagekitd answers again: the page already says that the check failed. A
+   task (an installation, a repository) still says its error.
+4. At the start, a refresh waits for the list of the updates. When that list is
+   given up the sign stops at once, and the refresh, which first waits for
+   packagekitd, turns it on again when it starts.
+5. A list given up brings back the list known before it: `fetchUpdates()`
+   empties it when it starts.
+6. A `urpmi.cfg` that no longer exists takes the warning away (nothing to
+   align); one that cannot be read changes nothing.
+7. `whats-new` chooses its applications with a script of its own,
+   `tools/tests/real/whats-new-choice.py`, so that it can be read and checked.
+8. In the VM, `VmPages.qml` tries four applications known to have notes on 26
+   Dec.; if none has any that day it says so and is not a failure: the
+   catalogue changes. The host part of the tool does not change, nor do the
+   names of the scenarios.
+
+### For KDE (lot 21; nothing was written to them)
+
+To be reported by the owner, both read in `v6.6.7`:
+
+1. `discover/qml/ApplicationPage.qml:710`: `visible: changelogLabel.visible`.
+   The section "What's New" never shows, for the reason of part A. That file is
+   left as it is here (nothing loads it).
+2. `PackageKitUpdater.cpp`, `clearDistroUpgrade()`: every refresh emits an empty
+   inline message, which also takes away "Your operating system ended support
+   on…".
+
+### Checks of lot 21
+
+Bench (`mageia:10`, Qt 6.10.0), 27 Dec., the tree of the branch:
+
+| Command | Backend, starting state | Result |
+|---|---|---|
+| `tools/check.sh --screenshots` as `ci` | dummy backend | "All checks passed.": 26 unit tests, "qmllint OK: 119 files, 1635 notes, none new", 49 keyboard paths, 0 failed |
+| `tools/check-cpp.sh` as `ci` | none | passed before the methods of the warning moved to `UrpmiWarning.h`; on `fe65ff4` it failed, on the bench and in the CI (job `check`): one finding of clang-tidy, a `qsizetype` stored in an `int` (`UrpmiWarning.h:105`), which the file of KDE had hidden. Fixed (`m_repositoriesToEnable` is a `qsizetype`); clang-tidy alone on that file no longer reports it. The whole script on the fix: the job `check` of the CI |
+| `tools/check-real.sh` (all 46) | PackageKit and Flatpak, each scenario sets its state | 46 passed, 0 failed, in two halves in two containers (20 and 26), on the build before the methods of the warning moved to `UrpmiWarning.h`; on the final build `urpmi-warning`, `whats-new` and `pages` again: 3 passed; the second half (26) again on `fe65ff4`: 26 passed; the whole suite on the final commit is the job `real` of the CI |
+| `tools/check-real.sh --vm` | the same, the scenarios of the VM that run in a container | on the final build, 14 passed, 0 failed |
+| `tools/check-real.sh whats-new urpmi-warning refresh-hangs updates-list-hangs refresh-offline` on a build with the address and undefined behaviour sanitizers | the same | 5 passed, 0 failed |
+| `shellcheck tools/*.sh`, `reuse lint-file` on the files added (versions of `.github/requirements-ci.txt`) | none | no message, exit code 0 |
+
+- Time added to each run of `tools/check-real.sh` by the four new scenarios:
+  12, 40, 65 and 37 s, 2 min 34 s in all (4 minutes at most in the brief).
+- `updates-list-hangs` also has the trap of the brief: a check asked for while
+  packagekitd is silent runs at the same time as the late end of the list that
+  was given up. In the log the old transaction ends during the new refresh,
+  and the new one goes to its own end.
+- Pictures: `application-whats-new-*` are new (light and dark, looked at). The
+  other pictures of the page of an application differ by about 60 pixels, the
+  length of the scroll bar: they are kept as rendered. Those that change at every
+  run (`category-*`, `search-*`, `sources-busy-*`, `sources-narrow-*`,
+  `tasks-unknown-*`, `about-*`) are not. The page of Rosegarden (folded) and of
+  Kid3 were looked at on the real backend, in French, light and dark.
+- Not verified: the program in a real Plasma session; the real limit of 15
+  minutes; a refresh that lasts more than 15 minutes on a slow network and ends
+  well (its end was made with SIGCONT); a screen reader; a system at the end of its
+  support or a new version of Mageia next to the warning (the order of the
+  messages is only in the unit test). The acceptance test in the VM is for the
+  owner.
+
+### Found, not fixed (lot 21)
+
+1. A list of the updates that fails by itself (an error, not the limit) still
+   empties the list that was known: `fetchUpdates()` clears it at its start and
+   `getUpdatesFinished()` does not bring it back. Read, not reproduced.
+2. The other transactions that only read (a search of packages, details, the
+   list of the repositories) have no limit either once packagekitd has accepted
+   them. They keep nobody else waiting. Read, not reproduced.
+3. While packagekitd stays silent after the limit, "Refresh" can be pressed but
+   nothing shows until packagekitd answers (15 minutes at most): a check that
+   waits says nothing before it starts, as in lots 19 and 20.
+4. A comparison of the repositories that failed is only made again when the
+   repositories change or at the next start: if the first one of a run fails,
+   the warning does not come in that run.
+5. `ResourcesModel::setInlineMessage()` (KDE) frees the old message before it
+   says that there is a new one: the page is without a message for a moment.
+   `InlineMessages.h` keeps the old one until then; another backend would
+   blink.
 
 ## Lot 20 (the Updates page opens at once)
 
@@ -10738,7 +10947,7 @@ its exception in `CONTRIBUTING.md` are gone.
 | `libdiscover/DiscoverBackendsFactory.cpp` | `--test` with `--backends` uses the backends named instead of the dummy one (one condition) |
 | `libdiscover/backends/DummyBackend/DummyResource.cpp` | one-line calls into `DummyMarkup.h` (lots 16 and 17: a name and a list of changes that hold a tag, when `EMPORIUM_DUMMY_MARKUP` is set) and into `DummyLaunch.h` (lot 17: the launch asked for is written down, when `EMPORIUM_DUMMY_LAUNCHES` is set) |
 | `libdiscover/backends/DummyBackend/DummyTransaction.cpp` | one call into `DummyHold.h`: transactions paced for the keyboard paths when `EMPORIUM_DUMMY_PHASE_MS` is set |
-| `libdiscover/backends/PackageKitBackend/PackageKitUpdater.cpp` | progress per package logged at debug level; four one-line calls into `CancelOutcome.h` (when the Cancel of the Updates page is allowed, lot 13); one call into `ProgressPolicy.h` (lot 13); `setupTransaction()` and `fetchChangelog()` wait for packagekitd and `cancel()` drops a call that waits, one line each into `PackageKitBusy.h` (first-launch refresh lot); `prepare()` no longer waits for the report of the last offline update: one call into `OfflineResults.h` in place of seven lines (lot 20) |
+| `libdiscover/backends/PackageKitBackend/PackageKitUpdater.cpp` | progress per package logged at debug level; four one-line calls into `CancelOutcome.h` (when the Cancel of the Updates page is allowed, lot 13); one call into `ProgressPolicy.h` (lot 13); `setupTransaction()` and `fetchChangelog()` wait for packagekitd and `cancel()` drops a call that waits, one line each into `PackageKitBusy.h` (first-launch refresh lot); `prepare()` no longer waits for the report of the last offline update: one call into `OfflineResults.h` in place of seven lines (lot 20); `clearDistroUpgrade()` takes back its own message only (one call into `InlineMessages.h` in place of the empty message, lot 21) |
 | `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.h` | overall progress weighted by download size (`FlatpakProgress.h`); operations logged at debug level |
 | `libdiscover/backends/FlatpakBackend/FlatpakSourcesBackend.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakSourcesBackend.h` | `syncRemotes()` declared, its body in `FlatpakRemotesSync.h` (included at the end of the `.cpp`); the switch of a remote loads its applications when it is turned on and unloads them when it is turned off (Discover did the opposite: one `!`); a local `.flatpakrepo` file: the answer is listened to before the file is read (two statements swapped) |
 | `libdiscover/backends/FlatpakBackend/qml/FlatpakRemoveData.qml` | the button that deletes the data left by a removed application is one verb, and the sentence above it names what is deleted (two strings of the `emporium` domain) |
@@ -10753,7 +10962,7 @@ its exception in `CONTRIBUTING.md` are gone.
 | `libdiscover/backends/DummyBackend/DummyBackend.cpp` | one call into `DummyMarkup.h`: one more application, named by `EMPORIUM_DUMMY_MARKUP`, for the keyboard path of lot 16, point 2 |
 | `libdiscover/backends/DummyBackend/qml/DummyTop.qml`, `libdiscover/backends/FlatpakBackend/qml/FlatpakEolReason.qml` | the name of the application, and the end-of-life reason a publisher writes, never hold a tag (`<` written as an entity; lot 16, point 2; `FlatpakRemoveData.qml`, already in this table, the same) |
 | `libdiscover/Transaction/Transaction.h` | one signal, `refused(title, explanation)`: a task that was not started, and why (lot 16, point 3, `RemovalBlockers.h`) |
-| `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.cpp` | compares the Tainted and Nonfree media of urpmi with the dnf repositories, warning with "Enable for Emporium" (`UrpmiMedia.h`); the log line when there is nothing to align comes from `UrpmiMedia::nothingToAlign()`; the calls that create a transaction wait for packagekitd, one line each into `PackageKitBusy.h` (`resetSources()`, `checkUrpmiAlignment()`, `enableRepositories()`, `removeSource()`, and `PackageKitBusy::repoEnable()` in place of the two lines of the switch of a repository; first-launch refresh lot) |
+| `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.cpp` | compares the Tainted and Nonfree media of urpmi with the dnf repositories, warning with "Enable for Emporium": the calls of `checkUrpmiAlignment()` in the constructor; since lot 21 the bodies are in `UrpmiWarning.h` (included at the end of the `.cpp`), with `UrpmiMedia.h`, `UrpmiAlignment.h` and `InlineMessages.h`; the calls that create a transaction wait for packagekitd, one line each into `PackageKitBusy.h` (`resetSources()`, `removeSource()`, and `PackageKitBusy::repoEnable()` in place of the two lines of the switch of a repository; first-launch refresh lot); the error of the list of the repositories asks `PackageKitBusy::quiet()` (lot 21) |
 | `libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.h` | same |
 | `discover/FeaturedModel.cpp`, `discover/FeaturedModel.h` | the featured applications are the local selection file; `selection` property; vendor file `emporium/featuredurlrc`; the selection file is looked for with `EmporiumPrefix::locateData()` (lot 15) |
 | `discover/autotests/CMakeLists.txt` | `SelectionParserTest`, `InstalledDesktopCommentTest` (lot 14) |
@@ -10763,7 +10972,7 @@ its exception in `CONTRIBUTING.md` are gone.
 | `discover/qml/Navigation.qml` | window type, application page, category page, no stars in lists while reviews are off |
 | `discover/qml/qmldir` | `SoukWindow`, `SoukCategories`, `SoukSourceLabels`, `SoukText` |
 | `discover/resources.qrc` | the `Souk*.qml` files |
-| `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists; one call into `PackageAliases.h` when an application is asked by its identifier; `InstalledMetainfo::packageNames(component)` in the five places that read `component.packageNames()`, and one call to `InstalledMetainfo::resolve()` once the pool is loaded; one call to `PackageAliases::adopt()` there too, and `ForeignCatalogs::stamp()` added to the stamp of the catalog (lot 13); `watchOtherBackends()` declared, its body in `ForeignCatalogsWatch.h` (included at the end of the `.cpp`), one call in the constructor: the catalogs are compared again when another backend says its contents changed (lot 14); `fetchUpdates()`, `refreshCache()`, `performDetailsFetch()` and the details of the updates wait for packagekitd, the refresh it starts makes every other call wait for its end, and the refresh of the start comes once the installed applications are known (`PackageKitBusy::afterFirstLoad()`), one line each into `PackageKitBusy.h` (first-launch refresh lot); lot 16: one-line calls into `RefreshOutcome.h` (a check that is asked for, the errors of the refresh and of the list of updates, the end of a refresh, the end of the list, and at the start the list before the refresh); lot 19: `setRefresher()` of Discover 6.6 is called right after `getUpdates()` in `fetchUpdates()`, and `refreshCache()` waits for a list that runs (two one-line calls into `RefreshOutcome.h`); lot 20: `RefreshOutcome.h` is told when the first search starts, when there is nothing to search for (an update waits for the restart, or runs), and how the list of the updates ended (four one-line calls more, arguments added to two others) |
+| `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists; one call into `PackageAliases.h` when an application is asked by its identifier; `InstalledMetainfo::packageNames(component)` in the five places that read `component.packageNames()`, and one call to `InstalledMetainfo::resolve()` once the pool is loaded; one call to `PackageAliases::adopt()` there too, and `ForeignCatalogs::stamp()` added to the stamp of the catalog (lot 13); `watchOtherBackends()` declared, its body in `ForeignCatalogsWatch.h` (included at the end of the `.cpp`), one call in the constructor: the catalogs are compared again when another backend says its contents changed (lot 14); `fetchUpdates()`, `refreshCache()`, `performDetailsFetch()` and the details of the updates wait for packagekitd, the refresh it starts makes every other call wait for its end, and the refresh of the start comes once the installed applications are known (`PackageKitBusy::afterFirstLoad()`), one line each into `PackageKitBusy.h` (first-launch refresh lot); lot 16: one-line calls into `RefreshOutcome.h` (a check that is asked for, the errors of the refresh and of the list of updates, the end of a refresh, the end of the list, and at the start the list before the refresh); lot 19: `setRefresher()` of Discover 6.6 is called right after `getUpdates()` in `fetchUpdates()`, and `refreshCache()` waits for a list that runs (two one-line calls into `RefreshOutcome.h`); lot 20: `RefreshOutcome.h` is told when the first search starts, when there is nothing to search for (an update waits for the restart, or runs), and how the list of the updates ended (four one-line calls more, arguments added to two others); lot 21: the date of the forced refresh is in `ForcedRefresh.h` (two functions left this file, four calls), the messages above the pages go through `InlineMessages.h` (four calls in place of the four `inlineMessageChanged`), `limitSearch()` declared, its body in `SearchLimit.h` (included at the end of the `.cpp`), one call for the refresh and one for the list, the end of the refresh says whether it succeeded, `transactionError()` asks `PackageKitBusy::quiet()` |
 | `libdiscover/backends/PackageKitBackend/PackageKitBackend.h` | same |
 | `libdiscover/backends/PackageKitBackend/PKResolveTransaction.cpp` | `start()` waits for packagekitd, one line into `PackageKitBusy.h` (first-launch refresh lot); an error of one of its two transactions, and their end, are first told to `PackageKitBusy.h`, which makes a search without an answer again, once (two one-line calls, lot 20) |
 | `libdiscover/backends/PackageKitBackend/PackageKitResource.cpp` | the icon of a package without AppStream metadata is the icon of the theme named like the package when there is one (one call into `PackageAliases.h`) |
@@ -10779,7 +10988,7 @@ its exception in `CONTRIBUTING.md` are gone.
 | `libdiscover/resources/ResourcesProxyModel.h` | same |
 | `libdiscover/UpdateModel/UpdateModel.cpp`, `libdiscover/UpdateModel/UpdateModel.h` | `watchBackends()` and `recheckBackends()` declared, their bodies in `UpdatesRecheck.h` (included at the end of the `.cpp`), one call in the constructor: the list of the Updates page is read again when a backend says it has updates and the list has none of its own (lot 14) |
 | `libdiscover/resources/ResourcesUpdatesModel.cpp` | `UseOfflineUpdates` read from `discoverrc` |
-| `libdiscover/tests/CMakeLists.txt` | `DuplicateKeyTest`, `RemovalConfirmationTest`, `FlatpakProgressTest`, `UrpmiMediaTest`, `CancelPolicyTest`, `FlatpakRemotesDiffTest`, `InstalledMetainfoTest`, `FlatpakScopeTest`, `UpdatesRecheckTest`, `PackageKitBusyTest` (first-launch refresh lot), `EmporiumPrefixTest` and `FlatpakBetaOrderTest` (lot 15), `OfflineResultsTest` (lot 20) |
+| `libdiscover/tests/CMakeLists.txt` | `DuplicateKeyTest`, `RemovalConfirmationTest`, `FlatpakProgressTest`, `UrpmiMediaTest`, `CancelPolicyTest`, `FlatpakRemotesDiffTest`, `InstalledMetainfoTest`, `FlatpakScopeTest`, `UpdatesRecheckTest`, `PackageKitBusyTest` (first-launch refresh lot), `EmporiumPrefixTest` and `FlatpakBetaOrderTest` (lot 15), `OfflineResultsTest` (lot 20), `InlineMessagesTest`, `UrpmiAlignmentTest` and `ForcedRefreshTest` (lot 21) |
 | `libdiscover/resources/discoverabstractnotifier.notifyrc` | icon and desktop entry of Emporium |
 
 `discover/org.kde.discover.desktop.cmake` and
@@ -10791,7 +11000,7 @@ untouched: upstream changes them at every translation sync.
 | File | Upstream source | Synced with |
 |---|---|---|
 | `SoukWindow.qml` | `DiscoverWindow.qml` | v6.6.7 |
-| `SoukApplicationPage.qml`, `SoukDescription.qml`, `SoukMarkup.qml` | `ApplicationPage.qml` (the description is the rich text of that page, formatted; since lot 17 the white list of tags is in `SoukMarkup.qml`, for the list of changes too) | v6.6.7 |
+| `SoukApplicationPage.qml`, `SoukDescription.qml`, `SoukMarkup.qml`, `SoukWhatsNew.qml` | `ApplicationPage.qml` (`SoukWhatsNew.qml`, lot 21, is its changelog section, which never shows in Discover; the description is the rich text of that page, formatted; since lot 17 the white list of tags is in `SoukMarkup.qml`, for the list of changes too) | v6.6.7 |
 | `SoukBrowsingPage.qml` | `BrowsingPage.qml` (placeholder, the two rated rows) | v6.6.7 |
 | `SoukInstalledPage.qml`, `SoukInstalledDelegate.qml`, `SoukInstalledTile.qml` | `InstalledPage.qml`, `ApplicationDelegate.qml`; the tile also follows `SoukAppCard.qml` | v6.6.7 |
 | `SoukUpdatesPage.qml` | `UpdatesPage.qml` (the whole file; only the section header and the row differ: `diff discover/qml/UpdatesPage.qml discover/qml/SoukUpdatesPage.qml`; since lot 16 also the state "check-failed", its message and the plain text of the rows; since lot 20 a sign that turns in place of the progress bar of the state "fetching", and `searching`); its authors and its licence, GPL-2.0-or-later, in the header | v6.6.7 |

@@ -51,6 +51,11 @@ inline QStringList packageNames(const AppStream::Component &component)
  * Looks up the package of every component of @p components that has none,
  * one PackageKit query after the other, then calls @p changed if something
  * was learnt (the lists must then be asked again).
+ *
+ * The pool is loaded again when a catalog changes, and this runs again: while
+ * the questions of the time before are still being asked (they wait during a
+ * refresh), those go on with the newer list instead (lot 21). Two chains had
+ * one key in the queue of PackageKitBusy.h, and one of them was lost.
  */
 inline void resolve(QObject *context, const AppStream::ComponentBox &components, const std::function<void()> &changed)
 {
@@ -58,7 +63,11 @@ inline void resolve(QObject *context, const AppStream::ComponentBox &components,
         QList<QPair<QString, QString>> todo; // component key, file
         int learnt = 0;
         std::function<void()> next;
+        std::function<void()> changed;
+        QPointer<QObject> context;
     };
+    // The chain that runs: it holds itself until its end (next)
+    static std::weak_ptr<Work> s_running;
     auto work = std::make_shared<Work>();
     QSet<QString> seen;
     for (const auto &component : components) {
@@ -86,20 +95,29 @@ inline void resolve(QObject *context, const AppStream::ComponentBox &components,
     qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "InstalledMetainfo:" << work->todo.size()
                                                << "installed application(s) known from a metainfo file only - asking PackageKit which package owns each";
 
+    if (const auto running = s_running.lock(); running && running->next && running->context == context) {
+        qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "InstalledMetainfo: the questions that are being asked go on with this list";
+        running->todo = std::move(work->todo);
+        running->changed = changed;
+        return;
+    }
+    work->changed = changed;
+    work->context = context;
+    s_running = work;
+
     QPointer<QObject> guard(context);
-    work->next = [work, guard, changed] {
+    work->next = [work, guard] {
         if (!guard) {
             work->next = nullptr;
             return;
         }
         if (work->todo.isEmpty()) {
             qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "InstalledMetainfo: done," << work->learnt << "package(s) found";
-            const int learnt = work->learnt;
-            // Copied first: clearing work->next destroys this lambda and what it captured, "changed"
-            // included. Nothing captured is read after that line.
-            const auto done = changed;
+            // Copied first: clearing work->next destroys this lambda and what it captured. Nothing
+            // captured is read after that line.
+            const auto done = work->learnt > 0 ? work->changed : std::function<void()>();
             work->next = nullptr; // the last reference to this function is the one running
-            if (learnt > 0) {
+            if (done) {
                 done();
             }
             return;

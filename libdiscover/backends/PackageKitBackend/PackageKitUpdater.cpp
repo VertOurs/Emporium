@@ -6,6 +6,7 @@
 #include "PackageKitUpdater.h"
 #include "CancelOutcome.h"
 #include "OfflineResults.h"
+#include "InlineMessages.h"
 #include "PackageKitBusy.h"
 #include "ProgressPolicy.h"
 #include "PackageKitMessages.h"
@@ -296,7 +297,7 @@ public:
     void clearDistroUpgrade()
     {
         m_distroUpgrade = std::nullopt;
-        Q_EMIT m_backend->inlineMessageChanged({});
+        InlineMessages::withdraw(m_backend, InlineMessages::Name::NewVersion); // Emporium (lot 21): only that message, see InlineMessages.h
     }
 
     bool isDistroUpgrade() const

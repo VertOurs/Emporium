@@ -53,6 +53,7 @@ SCENARIOS=(
     pages
     selection-without-flathub
     installed-icon
+    whats-new
     group-switch
     rpm-install
     rpm-remove
@@ -88,6 +89,9 @@ SCENARIOS=(
     updates-at-start
     updates-busy
     updates-flatpak-alone
+    urpmi-warning
+    refresh-hangs
+    updates-list-hangs
     group-slow
     group-catalog
     group-long-change
@@ -327,6 +331,8 @@ SLOW_REPO_FILE=/etc/yum.repos.d/emporium-bench-slow.repo
 SLOW_OVERRIDE=/etc/dnf/repos.override.d/98-emporium-bench-slow.repo
 # The catalogue of applications that group-catalog adds
 CATALOG_EXTRA=/var/cache/swcatalog/xml/emporium-bench.xml
+# What whats-new chose in the catalogue (whats-new.qml reads it)
+WHATS_NEW_CHOICE=/run/emporium-bench-whats-new.json
 # The report of the last offline update, a file of packagekitd (lot 20)
 OFFLINE_RESULTS=/var/lib/PackageKit/offline-update-competed
 # The password windows of the scenarios of tools/tests/vm/ (vm_bench_setup)
@@ -394,10 +400,12 @@ guest_expect_reloads() {
 URPMI_CFG=/etc/urpmi/urpmi.cfg
 URPMI_BACKUP=$RUN_HOME/urpmi.cfg.before
 cleanup() {
+    # A packagekitd that a scenario stopped by a signal
+    pkill -CONT -x packagekitd 2> /dev/null || true
     kill "$POLKITD_PID" 2> /dev/null || true
     [ -z "${SLOW_PID:-}" ] || kill "$SLOW_PID" 2> /dev/null || true
     guest_bench_off
-    rm -f /etc/polkit-1/rules.d/00-emporium-bench.rules "$POLKIT_HOLD_RULES" "$POLKIT_REFUSE_RULES" "$DNF_OVERRIDE" "$WINDOW_RULES" "$WINDOW_HELPER" "$SLOW_REPO_FILE" "$SLOW_OVERRIDE" "$CATALOG_EXTRA" "$OFFLINE_RESULTS"
+    rm -f /etc/polkit-1/rules.d/00-emporium-bench.rules "$POLKIT_HOLD_RULES" "$POLKIT_REFUSE_RULES" "$DNF_OVERRIDE" "$WINDOW_RULES" "$WINDOW_HELPER" "$SLOW_REPO_FILE" "$SLOW_OVERRIDE" "$CATALOG_EXTRA" "$WHATS_NEW_CHOICE" "$OFFLINE_RESULTS"
     if [ -e "$URPMI_BACKUP" ]; then
         cp "$URPMI_BACKUP" "$URPMI_CFG"
         rm -f "$URPMI_BACKUP"
@@ -641,6 +649,21 @@ scenario_installed-icon() {
     # The metainfo file of the RPM names no icon; the installed desktop file does
     expect_log 'the icon is the one of the installed desktop file' \
         'InstalledDesktopIcon: the metadata of "kcolorchooser" has no icon - using "kcolorchooser" of "org.kde.kcolorchooser.desktop"'
+}
+
+# Lot 21, part A: "What's New" on the page of an application, for two
+# applications of the catalogue of the day: one whose last release has a text,
+# one without any. No name nor text is written here: the catalogue changes.
+scenario_whats-new() {
+    flathub_state none
+    if ! python3 "$REAL/whats-new-choice.py" "$WHATS_NEW_CHOICE" /var/cache/swcatalog/xml/*.xml > "$LOG_DIR/whats-new-choice.txt" 2>&1; then
+        bad "could not prepare the scenario: no two such applications in the catalogue: $(tail -n 1 "$LOG_DIR/whats-new-choice.txt")"
+        return
+    fi
+    chmod 644 "$WHATS_NEW_CHOICE"
+    echo "  chosen in the catalogue: $(cat "$LOG_DIR/whats-new-choice.txt")"
+    run_script whats-new whats-new.qml packagekit-backend QML_XHR_ALLOW_FILE_READ=1
+    rm -f "$WHATS_NEW_CHOICE"
 }
 
 # Point 3: the switch of the non-free repositories
@@ -1308,6 +1331,18 @@ scenario_refresh-offline() {
     expect_log "the updates the lists on the disk know were listed first" 'RefreshOutcome: at the start, the updates the lists on the disk know first, then the refresh'
     expect_log "the backend logged that nobody asked for the refresh that failed" 'RefreshOutcome: the refresh of the lists failed - nobody asked for this check: no error window'
     expect_log "and that the known list stays" 'RefreshOutcome: the refresh failed - the list of updates known before stays'
+    # Lot 21, part C3 (V1 audit, CPP-05): the refresh of the start failed, so it
+    # does not count: the one asked for a moment later is forced too
+    if [ "$(grep -a -c -F 'Refreshing the package lists, forced: true' "$LAST_LOG" || true)" = 2 ]; then
+        good "the refresh asked for right after the one that failed was forced too"
+    else
+        bad "the refreshes were: $(grep -a -o -E 'Refreshing the package lists, forced: (true|false)' "$LAST_LOG" | tr '\n' ';')"
+    fi
+    if grep -q '^LastForcedRefresh=' "$STATE_FILE"; then
+        bad "two refreshes failed and a date is left: $(grep '^LastForcedRefresh=' "$STATE_FILE")"
+    else
+        good "no date of a forced refresh is left by two that failed"
+    fi
     expect_log "the error of the refresh that was asked for is shown" 'RefreshOutcome: the refresh of the lists failed - asked for by the user: the error is shown'
 }
 
@@ -1449,6 +1484,139 @@ scenario_updates-busy() {
 scenario_updates-flatpak-alone() {
     flathub_state none
     run_script updates-flatpak-alone updates-flatpak-alone.qml flatpak-backend
+}
+
+# Lot 21, part B (V1 audit, CPP-08): the warning about the repositories that
+# are on for urpmi and off for Emporium. An urpmi.cfg with one Nonfree and one
+# Tainted medium, as a mirror list writes them (UrpmiMedia.h); the four non-free
+# repositories off, on the local server; a refresh forced at the start. polkit
+# refuses the second repository of the first "Enable for Emporium".
+scenario_urpmi-warning() {
+    local on requests refusals
+    flathub_state none
+    repos_keep
+    slow_nonfree_on
+    slow_repo_mode fast
+    forced_refresh none
+    cp "$URPMI_CFG" "$URPMI_BACKUP"
+    cat > "$URPMI_CFG" << 'EOF'
+{
+}
+Nonfree\ Release\ (bench1) {
+  key-ids: 80420f66
+  mirrorlist: $MIRRORLIST
+  with-dir: media/nonfree/release
+}
+Tainted\ Updates\ (bench2) {
+  key-ids: 80420f66
+  mirrorlist: $MIRRORLIST
+  update
+  with-dir: media/tainted/updates
+}
+EOF
+    polkit_mark
+    polkit_refuse org.freedesktop.packagekit.system-sources-configure 2
+    SCRIPT_TIMEOUT=500 run_script urpmi-warning urpmi-warning.qml packagekit-backend
+    requests=$(polkit_requests)
+    refusals=$(polkit_refusals)
+    polkit_refuse_off
+    cp "$URPMI_BACKUP" "$URPMI_CFG"
+    rm -f "$URPMI_BACKUP"
+    expect_log "Emporium forced a refresh at its start" 'Refreshing the package lists, forced: true'
+    if [ "$requests" = 3 ] && [ "$refusals" = 1 ]; then
+        good "polkit was asked 3 times to configure the repositories and refused 1 (1 + 1 refused, then 1)"
+    else
+        bad "polkit was asked $requests time(s) to configure the repositories and refused $refusals; expected 3 and 1"
+    fi
+    on=$(dnf5 repolist 2> /dev/null | awk '{ print $1 }' | grep -E 'nonfree|tainted' | sort | tr '\n' ' ' || true)
+    if [ "$on" = "mageia-x86_64-nonfree updates-x86_64-tainted " ]; then
+        good "dnf5 repolist: the two repositories urpmi uses are on, no other"
+    else
+        bad "dnf5 repolist, nonfree and tainted: ${on:-none}"
+    fi
+    slow_repo_off
+    repos_put_back
+}
+
+# Lot 21, part C1 (V1 audit, CPP-01): packagekitd accepts a search, then says
+# nothing more: SIGSTOP, in the place of a packagekitd that hangs. The limit of
+# a search, 15 minutes, is 10 s here (EMPORIUM_SEARCH_LIMIT_S, SearchLimit.h).
+# Stopped before it has accepted the search, the call fails by itself after
+# 25 s: not the case to test, so the host waits for the proof that it was.
+SEARCH_LIMIT_S=10
+# wait_for SECONDS PATTERN FILE
+wait_for() {
+    for _ in $(seq 1 $(($1 * 20))); do
+        grep -a -q -E -- "$2" "$3" 2> /dev/null && return 0
+        sleep 0.05
+    done
+    return 1
+}
+search_hangs_host() {
+    local kind=$1 log=$2 bus=$LOG_DIR/$1-hangs-bus.txt monitor before accepted=0
+    if [ "$kind" = refresh ]; then
+        # The refresh runs once it asks the local server for its repomd.xml
+        wait_for 120 'Refreshing the package lists, forced: true' "$log" || return 1
+        for _ in $(seq 1 400); do
+            [ "$(wc -l < "$LOG_DIR/slow-repo.log")" -gt "$SLOW_MARK" ] && break
+            sleep 0.05
+        done
+        [ "$(wc -l < "$LOG_DIR/slow-repo.log")" -gt "$SLOW_MARK" ] || return 1
+    else
+        # What is said on the system bus: the list packagekitd is asked for, then its answer to
+        # that call (it took it). The first list, the one of the start, is over by then.
+        stdbuf -oL busctl --system monitor --match="type='method_call',member='GetUpdates'" \
+            --match="type='method_return',sender='org.freedesktop.PackageKit'" > "$bus" 2>&1 &
+        monitor=$!
+        wait_for 120 'stage 1: search under way' "$log" || { kill "$monitor"; return 1; }
+        before=$(wc -l < "$bus")
+        for _ in $(seq 1 1200); do
+            if tail -n +"$((before + 1))" "$bus" | sed -n '/Member=GetUpdates/,$p' | grep -q 'Type=method_return'; then
+                accepted=1
+                break
+            fi
+            sleep 0.02
+        done
+        kill "$monitor"
+        [ "$accepted" = 1 ] || return 1
+    fi
+    pkill -STOP -x packagekitd || return 1
+    echo "packagekitd stopped"
+    wait_for 180 'packagekitd may go on' "$log" || true
+    pkill -CONT -x packagekitd
+    echo "packagekitd continued"
+}
+search_hangs() {
+    local kind=$1 name=$2 host_pid host_log=$LOG_DIR/$2-host.txt
+    flathub_state none
+    slow_repo_on
+    if [ "$kind" = refresh ]; then forced_refresh none; else forced_refresh now; fi
+    slow_mark
+    search_hangs_host "$kind" "$LOG_DIR/$name.log" > "$host_log" 2>&1 &
+    host_pid=$!
+    SCRIPT_TIMEOUT=400 run_script "$name" "$name.qml" packagekit-backend "EMPORIUM_SEARCH_LIMIT_S=$SEARCH_LIMIT_S"
+    kill "$host_pid" 2> /dev/null || true
+    wait "$host_pid" 2> /dev/null || true
+    # Never left stopped, whatever happened
+    pkill -CONT -x packagekitd || true
+    if [ "$(tr '\n' ',' < "$host_log")" = "packagekitd stopped,packagekitd continued," ]; then
+        good "packagekitd was stopped in the middle of the search, then went on"
+    else
+        bad "the starting state was not made: $(tr '\n' ',' < "$host_log")"
+    fi
+    expect_log "the log says that the limit is the one of a test bench" "EMPORIUM_SEARCH_LIMIT_S is set, for a test bench: a search is given up after $SEARCH_LIMIT_S s"
+    slow_repo_off
+}
+scenario_refresh-hangs() {
+    search_hangs refresh refresh-hangs
+    expect_log "the refresh was given up at the limit" "SearchLimit: the refresh of the lists has not ended after $SEARCH_LIMIT_S s: given up"
+    expect_log "the calls that waited were made" 'packagekitd did not end in time what was asked: the'
+    expect_log "its late end was seen" 'SearchLimit: what was given up has ended'
+}
+scenario_updates-list-hangs() {
+    search_hangs list updates-list-hangs
+    expect_log "the list was given up at the limit" "SearchLimit: the list of the updates has not ended after $SEARCH_LIMIT_S s: given up"
+    expect_log "its late end was seen" 'SearchLimit: what was given up has ended'
 }
 
 # Criteria 6, 1 and 5: the switch of the non-free repositories, each

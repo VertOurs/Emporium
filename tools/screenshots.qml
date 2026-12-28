@@ -50,6 +50,8 @@ Item {
         // (any resource stands for the package here)
         { name: "application-installed", width: 1280, run: () => app.openApplication("dummy://dummy.1"),
           then: () => { const page = root.appRoot.pageStack.currentItem; page.installedPackage = page.application; } },
+        // Lot 21: "What's New" of the same page, long notes folded
+        { name: "application-whats-new", width: 1280, run: () => app.openApplication("dummy://dummy.1"), then: () => root.showWhatsNew() },
         { name: "installed-narrow", width: 480, run: () => app.openMode("Installed") },
         // Lot 13: the rows of a list of applications on a narrow window (they take the width)
         { name: "search-narrow", width: 480, run: () => { app.openMode("Browsing"); app.openSearch("dummy"); } },
@@ -127,6 +129,27 @@ Item {
         page.chainQueue = ["mageia-x86_64-nonfree", "updates-x86_64-tainted", "mageia-x86_64-tainted"];
         page.chainWaitingFor = "mageia-x86_64-nonfree";
         page.chainGroup = "nonfree";
+    }
+
+    // The section "What's New" of the page of an application, near the top of the window
+    function showWhatsNew(): void {
+        const page = appRoot.pageStack.currentItem;
+        const section = findSection(page);
+        const flickable = page.flickable;
+        const wanted = flickable.contentY + section.mapToItem(flickable, 0, 0).y - Kirigami.Units.gridUnit * 6;
+        flickable.contentY = Math.max(0, Math.min(wanted, flickable.contentHeight - flickable.height));
+    }
+    function findSection(item: Item): Item {
+        if (item.objectName === "whatsNew") {
+            return item;
+        }
+        for (const child of item.children) {
+            const found = findSection(child);
+            if (found) {
+                return found;
+            }
+        }
+        return null;
     }
 
     // The details of the first update of the list, open as Return or a click opens them, or

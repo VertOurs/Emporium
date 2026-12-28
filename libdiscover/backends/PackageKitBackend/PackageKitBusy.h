@@ -52,11 +52,20 @@
  *     properties of the daemon, 5 s at most, again every second): this
  *     covers a refresh another program started (an Emporium closed a moment
  *     ago, the applet of Mageia, dnf), at the start of Emporium too.
- * A call with a key is not queued twice for the same object. Without an
- * answer of packagekitd for 15 minutes, the calls are made all the same, as
- * before (during the refresh Emporium started, they wait for its end, which
- * PackageKit-Qt also reports when packagekitd stops). forget() drops
- * the calls of an object that no longer wants them (a task cancelled).
+ * A call with a key is there once for the same object, the newest one
+ * (PackageKitBusyPolicy::WaitingCalls). Without an answer of packagekitd for 15
+ * minutes, the calls are made all the same, as before; during the refresh
+ * Emporium started, they wait for its end, or for the same 15 minutes
+ * (giveUp(), lot 21). forget() drops the calls of an object that no longer
+ * wants them (a task cancelled).
+ *
+ * Lot 21 (docs/internal/STATE.md): nothing ended the refresh of Emporium when
+ * packagekitd fell silent, and every call waited for ever. SearchLimit.h tells
+ * giveUp() that it no longer waits for a refresh or for a list of the
+ * updates: the calls that waited are made at once. packagekitd may be as
+ * silent for them; the page already says that the check could not be made, so
+ * their "Did not receive a reply" is only logged, until packagekitd answers
+ * again (quiet()). A task (an installation, a repository) still says it.
  *
  * Lot 20 (docs/internal/STATE.md): the end of an operation is not an answer.
  * After a refresh or a change of a repository, packagekitd 1.3.5 reads its
@@ -95,7 +104,7 @@ public:
         return gate;
     }
 
-    bool later(QObject *context, const char *key, std::function<void()> call)
+    bool later(QObject *context, const char *key, std::function<void()> call, int weight)
     {
         const bool refreshing = m_refresher != nullptr;
         if (!PackageKitBusyPolicy::mustWait({.refreshing = refreshing,
@@ -105,11 +114,12 @@ public:
                                              .msSinceAnswer = m_answered.isValid() ? m_answered.elapsed() : -1})) {
             return false;
         }
-        switch (m_waiting.add(context, key, std::move(call))) {
+        switch (m_waiting.add(context, key, std::move(call), weight)) {
         case PackageKitBusyPolicy::WaitingCalls::Full:
             qCWarning(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "packagekitd:" << m_waiting.size() << "calls wait already;" << key << "is made now";
             return false;
-        case PackageKitBusyPolicy::WaitingCalls::AlreadyWaiting:
+        case PackageKitBusyPolicy::WaitingCalls::Replaced:
+        case PackageKitBusyPolicy::WaitingCalls::Kept:
             return true;
         case PackageKitBusyPolicy::WaitingCalls::Waits:
             break;
@@ -144,6 +154,26 @@ public:
         };
         connect(refresher, &PackageKit::Transaction::finished, this, over);
         connect(refresher, &QObject::destroyed, this, over);
+    }
+
+    /// Emporium no longer waits for this refresh or list (SearchLimit.h): the calls that waited
+    /// are made now, as after 15 minutes without an answer
+    void giveUp(PackageKit::Transaction *operation)
+    {
+        if (m_refresher == operation) {
+            m_refresher = nullptr;
+        }
+        m_answered.invalidate();
+        m_quiet = true;
+        // It may still end, and change the lists then
+        connect(operation, &PackageKit::Transaction::finished, this, &Gate::operationEnded);
+        release("packagekitd did not end in time what was asked:");
+    }
+
+    /// Whether this error of a call that only reads is one more of a silence the page already told
+    bool quiet(const QString &message) const
+    {
+        return m_quiet && PackageKitBusyPolicy::isNoReply(message);
     }
 
     /// A change of a repository Emporium started: until it is over, every call asks first
@@ -226,12 +256,17 @@ private:
                     m_silentSince.start();
                 }
                 QTimer::singleShot(1000, this, [this] {
+                    if (m_waiting.size() == 0) {
+                        // Nobody waits any more: the next call asks
+                        m_probing = false;
+                        return;
+                    }
                     if (m_waitingSince.isValid() && m_waitingSince.elapsed() > PackageKitBusyPolicy::longestWaitMs) {
                         m_probing = false;
                         m_waitingSince.invalidate();
                         m_answered.start();
                         qCWarning(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG) << "packagekitd: no answer for 15 minutes, the calls are made now";
-                        release();
+                        release("packagekitd did not answer:");
                         return;
                     }
                     probe();
@@ -250,7 +285,8 @@ private:
                 answered(reply.value());
             }
             m_answered.start();
-            release();
+            m_quiet = false;
+            release("packagekitd answers:");
         });
     }
 
@@ -269,12 +305,12 @@ private:
                                                    << (given ? "given now" : "could not be given (PackageKit-Qt changed)");
     }
 
-    void release()
+    void release(const char *why)
     {
         const auto calls = m_waiting.takeAll();
         if (m_waitingSince.isValid()) {
             qCInfo(LIBDISCOVER_BACKEND_PACKAGEKIT_LOG)
-                << "packagekitd answers: the" << calls.size() << "call(s) that waited are made now, after" << m_waitingSince.elapsed() / 1000 << "s";
+                << why << "the" << calls.size() << "call(s) that waited are made now, after" << m_waitingSince.elapsed() / 1000 << "s";
         }
         m_waitingSince.invalidate();
         m_silentSince.invalidate();
@@ -292,6 +328,8 @@ private:
     const PackageKit::Transaction *m_refresher = nullptr;
     bool m_probing = false;
     bool m_releasing = false;
+    // Since a search that was given up, until packagekitd answers
+    bool m_quiet = false;
     // The changes of a repository that run
     int m_changes = 0;
     QElapsedTimer m_clock;
@@ -302,10 +340,21 @@ private:
     QElapsedTimer m_silentSince;
 };
 
-/// Whether the call must wait for packagekitd; if so, call() is made once it answers
-inline bool later(QObject *context, const char *key, std::function<void()> call)
+/// Whether the call must wait for packagekitd; if so, call() is made once it answers. A call
+/// that waits is not replaced by one with the same key and less weight.
+inline bool later(QObject *context, const char *key, std::function<void()> call, int weight = 0)
 {
-    return Gate::self()->later(context, key, std::move(call));
+    return Gate::self()->later(context, key, std::move(call), weight);
+}
+
+inline bool quiet(const QString &message)
+{
+    return Gate::self()->quiet(message);
+}
+
+inline void giveUp(PackageKit::Transaction *operation)
+{
+    Gate::self()->giveUp(operation);
 }
 
 inline void refreshing(PackageKit::Transaction *refresher)

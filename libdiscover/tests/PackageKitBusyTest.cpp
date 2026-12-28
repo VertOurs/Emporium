@@ -154,13 +154,13 @@ private Q_SLOTS:
                                made << u"resolve"_s;
                            }),
                  Added::Waits);
-        // The same call again while it waits: it is the same one
+        // The same call again while it waits: the newest one, in the same rank (lot 21)
         QCOMPARE(calls.add(&page,
                            "resolve",
                            [&made] {
                                made << u"resolve again"_s;
                            }),
-                 Added::AlreadyWaiting);
+                 Added::Replaced);
         QVERIFY(calls.contains(&page, "resolve"));
         // Another object, or another key: another call
         QCOMPARE(calls.add(&list,
@@ -200,9 +200,76 @@ private Q_SLOTS:
         for (const auto &call : calls.takeAll()) {
             call.function();
         }
-        QCOMPARE(made, (QStringList{u"resolve"_s, u"list"_s, u"details"_s, u"no key 1"_s, u"no key 2"_s, u"empty key"_s}));
+        QCOMPARE(made, (QStringList{u"resolve again"_s, u"list"_s, u"details"_s, u"no key 1"_s, u"no key 2"_s, u"empty key"_s}));
         QCOMPARE(calls.size(), 0);
         QVERIFY(!calls.contains(&page, "resolve"));
+    }
+
+    // Lot 21 (V1 audit, CPP-02): "refresh" waits, not forced; F5 asks for a forced one, which was
+    // lost. And a forced one that waits is not replaced by the hourly check.
+    void testWeight()
+    {
+        using Added = PackageKitBusyPolicy::WaitingCalls::Added;
+        PackageKitBusyPolicy::WaitingCalls calls;
+        QObject backend;
+        QStringList made;
+        const auto call = [&made](const QString &what) {
+            return [&made, what] {
+                made << what;
+            };
+        };
+        QCOMPARE(calls.add(&backend, "refresh", call(u"hourly"_s), 0), Added::Waits);
+        QCOMPARE(calls.add(&backend, "getUpdates", call(u"list"_s)), Added::Waits);
+        QCOMPARE(calls.add(&backend, "refresh", call(u"F5, forced"_s), 1), Added::Replaced);
+        QCOMPARE(calls.add(&backend, "refresh", call(u"hourly again"_s), 0), Added::Kept);
+        QCOMPARE(calls.add(&backend, "refresh", call(u"F5 again, forced"_s), 1), Added::Replaced);
+        QCOMPARE(calls.size(), 2);
+        for (const auto &waiting : calls.takeAll()) {
+            waiting.function();
+        }
+        QCOMPARE(made, (QStringList{u"F5 again, forced"_s, u"list"_s}));
+        // Nothing waits any more: a light one waits again
+        QCOMPARE(calls.add(&backend, "refresh", call(u"hourly"_s), 0), Added::Waits);
+    }
+
+    // The arguments of the newest call are the ones used: "trigger" and "setupTransaction" (the
+    // flags), "enableRepositories" (what is left)
+    void testArguments()
+    {
+        PackageKitBusyPolicy::WaitingCalls calls;
+        QObject task;
+        QObject otherTask;
+        QList<int> flags;
+        const auto trigger = [&flags](int flag) {
+            return [&flags, flag] {
+                flags << flag;
+            };
+        };
+        calls.add(&task, "trigger", trigger(1));
+        calls.add(&otherTask, "trigger", trigger(10));
+        calls.add(&task, "trigger", trigger(2));
+        // Without a key nothing is replaced: the details of two groups of packages
+        calls.add(&task, nullptr, trigger(3));
+        calls.add(&task, nullptr, trigger(4));
+        for (const auto &waiting : calls.takeAll()) {
+            waiting.function();
+        }
+        QCOMPARE(flags, (QList<int>{2, 10, 3, 4}));
+    }
+
+    // Lot 21 (V1 audit, CPP-01): the limit of a search, and the variable of the test bench
+    void testSearchLimit()
+    {
+        using PackageKitBusyPolicy::longestWaitMs;
+        using PackageKitBusyPolicy::searchLimitMs;
+        QCOMPARE(searchLimitMs(QString()), longestWaitMs);
+        QCOMPARE(longestWaitMs, 15 * 60 * 1000);
+        QCOMPARE(searchLimitMs(u"15"_s), 15000);
+        QCOMPARE(searchLimitMs(u"5"_s), 5000);
+        QCOMPARE(searchLimitMs(u"900"_s), longestWaitMs);
+        for (const QString &bad : {u"4"_s, u"0"_s, u"-20"_s, u"901"_s, u"9999"_s, u"12s"_s, u"1.5"_s, u"1e2"_s, u"off"_s, QString(100000, u'1')}) {
+            QCOMPARE(searchLimitMs(bad), longestWaitMs);
+        }
     }
 
     void testForgetAndGone()

@@ -253,12 +253,12 @@ msgstr ""
 "applications à tout moment. Si vous utilisez encore l'une d'elles, choisissez "
 "Annuler."
 
-#: libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.cpp
+#: libdiscover/backends/PackageKitBackend/UrpmiWarning.h
 msgctxt "@action:button"
 msgid "Enable for Emporium"
 msgstr "Activer pour Emporium"
 
-#: libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.cpp
+#: libdiscover/backends/PackageKitBackend/UrpmiWarning.h
 msgctxt "@info %1 is a list of repository names such as Tainted, Nonfree"
 msgid ""
 "Repositories used by urpmi, the tool of Mageia's update applet, are off for "
@@ -269,7 +269,7 @@ msgstr ""
 "sont désactivés pour Emporium : %1. Les mises à jour installées depuis "
 "Emporium peuvent alors remplacer leurs paquets par d'autres versions."
 
-#: libdiscover/backends/PackageKitBackend/PackageKitSourcesBackend.cpp
+#: libdiscover/backends/PackageKitBackend/UrpmiWarning.h
 msgctxt "@info %1 and %2 are numbers"
 msgid "Enabling the repositories for Emporium (%1 of %2)…"
 msgstr "Activation des dépôts pour Emporium (%1 sur %2)…"
