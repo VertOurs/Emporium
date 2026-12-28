@@ -338,7 +338,7 @@ Bench (`mageia:10`, Qt 6.10.0), 28 Dec., the tree of the branch:
 
 | Command | Backend, starting state | Result |
 |---|---|---|
-| `tools/check.sh --screenshots` as `ci` | dummy backend | "All checks passed.": 27 unit tests, "qmllint OK: 123 files, 1676 notes, none new", 61 keyboard paths in 4 min 59 s, 0 failed. Run before the commit `3800a82` (the base type of an enumeration, one line of a unit test, a comment of `tools/check.sh`); after it, the build and `FlatpakRepoAddressTest` again ("Totals: 28 passed, 0 failed"); the whole script on the last commit is the job `check` of the CI |
+| `tools/check.sh --screenshots` as `ci` | dummy backend | "All checks passed.": 27 unit tests, "qmllint OK: 123 files, 1676 notes, none new", 61 keyboard paths in 4 min 59 s, 0 failed, on the tree before the commit `3800a82` (the base type of an enumeration, one line of a unit test, a comment of `tools/check.sh`). Then on the tree of the commit `b38fc60`, built again, `tools/check.sh --no-build`: "All checks passed.", 27 unit tests, "qmllint OK: 123 files, 1677 notes, none new", 61 keyboard paths, 0 failed; with `--screenshots` on the tree before the last change of a test script: the same |
 | `tools/check-cpp.sh` as `ci` | none | first run: one finding of clang-tidy, the base type of the enumeration `Verdict` of `FlatpakRepoAddress.h`; fixed (`std::uint8_t`); second run: "All C++ checks passed." |
 | `tools/check-real.sh` (all 46) | PackageKit and Flatpak, each scenario sets its state | 46 passed, 0 failed (53 min 29 s of scenarios), in a second container made from a copy of the first one, on the build before the commit `3800a82` and with the first version of `flatpak-add-repo-simple` (below); the whole suite on the last commit is the job `real` of the CI |
 | `tools/check-real.sh --vm` | the same, the scenarios of the VM that run in a container | on the last build, 14 passed, 0 failed |
@@ -11040,6 +11040,35 @@ checks it.
   not reproduced).
 
 ## Things that cost time (do not rediscover)
+
+- Lot 22: `tools/check.sh` configures the build again at each run, and KDE
+  gives the plugins a random identifier at each configuration of a build from
+  git (`CMakeLists.txt`): nearly everything is compiled again, 10 minutes on 4
+  cores. `--no-build` when only test scripts or documents changed since the
+  last build.
+- Lot 22: ninja compares times. A file copied into the bench with its own
+  time, older than the last build, looks up to date: the program ran without
+  the change. Copy with the time of the copy (`tar -xm`).
+- Lot 22: the software renderer of Qt Quick (`QT_QUICK_BACKEND=software`: the
+  bench, and the screenshots) does not draw a `Kirigami.Icon` as a mask
+  (Kirigami 6.22 does it in a shader). The icons of Breeze still follow the
+  colour, through their style sheet; those of another theme do not. To see a
+  mask: `xvfb-run`, `QT_QPA_PLATFORM=xcb`, `LIBGL_ALWAYS_SOFTWARE=1`, without
+  `QT_QUICK_BACKEND`, and `grabToImage()` on the root item of the window.
+- Lot 22: a script that opens a dialog one second after it closed another one
+  can find the one that is closing ("the first field that shows"): on a busy
+  bench its text went there, and the scenario failed once in two. Wait until
+  the first one is gone.
+- Lot 22: "Preferences" is the file of the Sources page, and the pages of the
+  menu stay alive (lot 16, above): what one of them does on a signal of a
+  backend, every one of them does.
+- Lot 22: `docker commit` stops the container while it copies it (4 min 46 s
+  for 14 GB). Two containers with `--network host` share the port of the slow
+  repository of `tools/check-real.sh` (18765): `vm-maximized-remove` and
+  `group-slow` ran at the same time and passed, the second one in 402 s.
+- Lot 22: in a script of QML, `long` is a reserved word ("Expected token
+  `identifier'") and `left` is a property of an Item that cannot be declared
+  again.
 
 - Lot 16: `tools/qmllint-baseline.txt` names a note by its line of code:
   changing one line of a script that has a note (a test script, most of
