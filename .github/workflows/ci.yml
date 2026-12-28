@@ -125,7 +125,11 @@ jobs:
   real:
     needs: check
     runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    # 75 minutes since lot 22 (60 before). The scenarios take about 53
+    # minutes, and the installation of the dependencies 3 to 16, by the day
+    # and the mirror: the job was cancelled at 60 minutes on Main (run
+    # 52306975462, 28 Dec. 2026, 10 minutes for the dependencies).
+    timeout-minutes: 75
     container:
       image: docker.io/library/mageia:10@sha256:384eb924d1eea66f835e87aaed1463316da5e8c4b58fdf96831060e783b3db0c
     steps:
@@ -234,7 +238,10 @@ jobs:
   # not measured.
   coverage:
     runs-on: ubuntu-26.04
-    timeout-minutes: 90
+    # 105 minutes since lot 22 (90 before), for the same reason as the job
+    # "real": 16 minutes for the dependencies in run 52358231559 (28 Dec.
+    # 2026), then the build and the paths (16) and the scenarios (about 53).
+    timeout-minutes: 105
     container:
       image: docker.io/library/mageia:10@sha256:384eb924d1eea66f835e87aaed1463316da5e8c4b58fdf96831060e783b3db0c
     steps:
