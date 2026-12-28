@@ -560,7 +560,7 @@ FormCard.FormCardPage {
                 Layout.fillWidth: true
                 Layout.leftMargin: Kirigami.Units.gridUnit * 1.5
                 wrapMode: Text.Wrap
-                color: Kirigami.Theme.disabledTextColor
+                opacity: SoukStyle.secondaryTextOpacity
                 text: i18ndc("emporium", "@info", "No password is asked. The other users of this computer do not get these applications.")
             }
 
@@ -580,7 +580,7 @@ FormCard.FormCardPage {
                 Layout.fillWidth: true
                 Layout.leftMargin: Kirigami.Units.gridUnit * 1.5
                 wrapMode: Text.Wrap
-                color: Kirigami.Theme.disabledTextColor
+                opacity: SoukStyle.secondaryTextOpacity
                 text: i18ndc("emporium", "@info", "Every user gets these applications. The administrator password is asked for each installation.")
             }
 
@@ -665,6 +665,9 @@ FormCard.FormCardPage {
         visible: page.applicationBackends.length > 1 && page.generalTab
 
         FormCard.FormTextDelegate {
+            // Lot 22: the description as the other texts that come second (SoukStyle.qml)
+            descriptionItem.color: Kirigami.Theme.textColor
+            descriptionItem.opacity: SoukStyle.secondaryTextOpacity
             text: i18ndc("emporium", "@info", "When an application exists in several sources")
             description: i18ndc("emporium", "@info", "Emporium lists it once and installs it from the preferred source. The other sources stay available on the page of the application.")
             descriptionItem.wrapMode: Text.Wrap
@@ -854,6 +857,9 @@ FormCard.FormCardPage {
                 // Lot 13 (owner, 2026-12-15): another Flatpak repository, from its address or from a
                 // .flatpakrepo file, without going through the advanced settings (the dialog of lot 12)
                 FormCard.FormButtonDelegate {
+                    // Lot 22: the description as the other texts that come second (SoukStyle.qml)
+                    descriptionItem.color: Kirigami.Theme.textColor
+                    descriptionItem.opacity: SoukStyle.secondaryTextOpacity
                     objectName: "addFlatpakRepo"
                     visible: backendItem.hasFlathub && backendItem.backend.supportsAdding
                     icon.name: "list-add"
@@ -912,7 +918,7 @@ FormCard.FormCardPage {
             id: repositoriesLoadingLabel
             text: i18nc("State being fetched", "Loading…")
             textFormat: Text.PlainText
-            color: Kirigami.Theme.disabledTextColor
+            opacity: SoukStyle.secondaryTextOpacity
             Accessible.ignored: true
         }
     }
@@ -954,6 +960,9 @@ FormCard.FormCardPage {
 
                         // kind "always": an information; a button only when a part of it is off
                         FormCard.FormTextDelegate {
+                            // Lot 22: the description as the other texts that come second (SoukStyle.qml)
+                            descriptionItem.color: Kirigami.Theme.textColor
+                            descriptionItem.opacity: SoukStyle.secondaryTextOpacity
                             objectName: "groupInfo-" + groupItem.modelData
                             visible: groupItem.group.kind === "always"
                             icon.name: groupItem.groupState === "on" ? "emblem-checked" : "dialog-warning"
@@ -1007,6 +1016,9 @@ FormCard.FormCardPage {
         Layout.topMargin: Kirigami.Units.gridUnit
 
         FormCard.FormButtonDelegate {
+            // Lot 22: the description as the other texts that come second (SoukStyle.qml)
+            descriptionItem.color: Kirigami.Theme.textColor
+            descriptionItem.opacity: SoukStyle.secondaryTextOpacity
             objectName: "advancedSettings"
             icon.name: "configure"
             text: i18ndc("emporium", "@action:button opens the list of every source", "Advanced Settings…")

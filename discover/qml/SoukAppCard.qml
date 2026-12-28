@@ -101,6 +101,10 @@ T.AbstractButton {
             implicitHeight: Kirigami.Units.iconSizes.huge
             source: root.application.icon
             animated: false
+
+            SoukIconPlate {
+                application: root.application
+            }
         }
 
         ColumnLayout {
@@ -124,7 +128,7 @@ T.AbstractButton {
                 Layout.fillWidth: true
                 text: root.application.comment
                 textFormat: Text.PlainText
-                color: Kirigami.Theme.disabledTextColor
+                opacity: SoukStyle.secondaryTextOpacity
                 elide: Text.ElideRight
                 wrapMode: Text.Wrap
                 maximumLineCount: 2

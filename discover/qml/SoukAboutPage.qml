@@ -92,6 +92,9 @@ FormCard.FormCardPage {
         FormCard.FormDelegateSeparator {}
 
         FormCard.FormTextDelegate {
+            // Lot 22: the description as the other texts that come second (SoukStyle.qml)
+            descriptionItem.color: Kirigami.Theme.textColor
+            descriptionItem.opacity: SoukStyle.secondaryTextOpacity
             // Lot 16: a string of Emporium. The French catalogue of Kirigami Addons 1.11.0
             // translates "Copyright" as "Licence": the page had two labels "Licence".
             text: i18ndc("emporium", "@label above the copyright lines of the program", "Copyright")
@@ -126,6 +129,9 @@ FormCard.FormCardPage {
             model: page.aboutData.licenses
 
             delegate: FormCard.FormButtonDelegate {
+                // Lot 22: the description as the other texts that come second (SoukStyle.qml)
+                descriptionItem.color: Kirigami.Theme.textColor
+                descriptionItem.opacity: SoukStyle.secondaryTextOpacity
                 id: licenseDelegate
 
                 required property var modelData
@@ -186,6 +192,9 @@ FormCard.FormCardPage {
         id: personDelegate
 
         FormCard.FormTextDelegate {
+            // Lot 22: the description as the other texts that come second (SoukStyle.qml)
+            descriptionItem.color: Kirigami.Theme.textColor
+            descriptionItem.opacity: SoukStyle.secondaryTextOpacity
             required property var modelData
 
             text: modelData.name

@@ -82,6 +82,10 @@ T.ItemDelegate {
             implicitHeight: Kirigami.Units.iconSizes.large
             source: root.application.icon
             animated: false
+
+            SoukIconPlate {
+                application: root.application
+            }
         }
 
         ColumnLayout {
@@ -130,7 +134,7 @@ T.ItemDelegate {
                 text: [root.application.installedVersion, root.application.sizeDescription].filter(part => part.length > 0).join(" · ")
                 textFormat: Text.PlainText
                 visible: text.length > 0
-                color: Kirigami.Theme.disabledTextColor
+                opacity: SoukStyle.secondaryTextOpacity
                 elide: Text.ElideRight
                 maximumLineCount: 1
             }

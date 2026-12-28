@@ -55,7 +55,7 @@ Row {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: one.index > 0
                 text: "+"
-                color: Kirigami.Theme.disabledTextColor
+                opacity: SoukStyle.secondaryTextOpacity
                 Accessible.ignored: true
             }
 

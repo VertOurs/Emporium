@@ -184,7 +184,7 @@ Kirigami.PromptDialog {
         QQC2.Label {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            color: Kirigami.Theme.disabledTextColor
+            opacity: SoukStyle.secondaryTextOpacity
             text: i18ndc("emporium", "@info", "Only add a repository you trust: its applications are not checked by your distribution.")
         }
     }

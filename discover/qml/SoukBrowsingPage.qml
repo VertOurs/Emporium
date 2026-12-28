@@ -162,7 +162,7 @@ DiscoverPage {
                 id: loadingLabel
                 text: i18nc("State being fetched", "Loading…")
                 textFormat: Text.PlainText
-                color: Kirigami.Theme.disabledTextColor
+                opacity: SoukStyle.secondaryTextOpacity
                 Accessible.ignored: true
             }
         }

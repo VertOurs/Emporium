@@ -390,6 +390,70 @@ Item {
         ];
     }
 
+    // --- lot 22, part C: colours ---------------------------------------------------------
+
+    // WCAG 2: relative luminance and contrast of two colours
+    function luminance(colour: color): real {
+        const linear = value => value <= 0.03928 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+        return 0.2126 * linear(colour.r) + 0.7152 * linear(colour.g) + 0.0722 * linear(colour.b);
+    }
+    function contrast(first: color, second: color): real {
+        const one = luminance(first);
+        const two = luminance(second);
+        return (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05);
+    }
+
+    // The texts a row, a card or a tile draws on its own surface (not those of its badge nor of
+    // its button, which have a surface of their own), each with its contrast on that surface:
+    // the colour of a text that is not opaque is mixed with the surface first
+    function textsOn(owner: Item): var {
+        const surface = owner.background.color;
+        const inside = item => {
+            for (let ancestor = item.parent; ancestor && ancestor !== owner; ancestor = ancestor.parent) {
+                const type = typeName(ancestor);
+                if (type === "SoukSourceBadge" || type.includes("Button")) {
+                    return false;
+                }
+            }
+            return true;
+        };
+        return findItems(owner, item => item !== owner && item.visible && item.enabled && typeof item.text === "string" && item.text.length > 0
+                                        && item.color !== undefined && item.textFormat !== undefined && inside(item)).map(item => {
+            const drawn = Qt.rgba(item.color.r * item.opacity + surface.r * (1 - item.opacity),
+                                  item.color.g * item.opacity + surface.g * (1 - item.opacity),
+                                  item.color.b * item.opacity + surface.b * (1 - item.opacity), 1);
+            return { text: item.text, opacity: item.opacity, contrast: contrast(drawn, surface) };
+        });
+    }
+
+    // Every text of the rows, cards or tiles of this type that the page shows can be read
+    // (4.5 to 1, WCAG 2), and some of them come second (lighter than the text)
+    function verifyReadable(type: string, where: string): void {
+        const owners = findItems(page, item => typeName(item) === type && item.visible);
+        verify(owners.length > 0, `${where}: the page shows some`);
+        let second = 0;
+        for (const owner of owners) {
+            const texts = textsOn(owner);
+            verify(texts.length >= 2, `${where}: a name and a second line: ${texts.length} texts`);
+            const weak = texts.filter(entry => entry.contrast < 4.5);
+            verify(weak.length === 0, `${where}: texts under 4.5 to 1: ${weak.map(entry => `"${entry.text}" ${entry.contrast.toFixed(2)}`).join(", ")}`);
+            second += texts.filter(entry => entry.opacity < 1).length;
+        }
+        verify(second > 0, `${where}: some texts come second (lighter than the text)`);
+    }
+
+    property Item plateParent: null
+    property var plates: []
+    // A plate as the pages make it, on a surface with these colours, for an application that
+    // is a font or not
+    function makePlate(background: string, text: string, font: bool): var {
+        const component = Qt.createComponent("qrc:/qt/qml/org/kde/discover/qml/SoukIconPlate.qml");
+        verify(component.status === Component.Ready, `the plate loads: ${component.errorString()}`);
+        const surface = Qt.createQmlObject(`import QtQuick; import org.kde.kirigami as Kirigami; Item { width: 48; height: 48; Kirigami.Theme.inherit: false; Kirigami.Theme.backgroundColor: "${background}"; Kirigami.Theme.textColor: "${text}" }`, appRoot.contentItem);
+        root.plates.push(surface);
+        return component.createObject(surface, { application: { hasCategory: category => font && category === "Fonts" } });
+    }
+
     // --- tests ---------------------------------------------------------------
 
     readonly property var tests: [
@@ -3130,6 +3194,93 @@ Item {
                     verify(findEverywhere(item => item.visible && typeName(item).includes("MenuItem")).length === 0, "Escape closed the menu");
                     verify(!button.down, "the button is no longer drawn pressed");
                     verify(appRoot.activeFocusItem === button && button.visualFocus, "and has the focus again, with its frame");
+                },
+            ],
+        },
+        {
+            // Lot 22, part C (V1 audit, UI-15 and UI-19).
+            // C2: a text that comes second (a summary, a version) was in the colour of what is
+            // off, 4.21 to 1 on white and 3.69 on the window in Breeze Light; the name of a
+            // license was green, orange or red (2.87, 2.83, 4.26). The colour scheme of the run
+            // is Breeze Light; the other cases are computed in docs/internal/STATE.md.
+            // C1: the icons of the fonts are black on nothing, lost on a dark background.
+            name: "Colours: every text of a card, of a row and of a tile of Installed has a contrast of 4.5 to 1 at least; the kind of a license is on an icon, on the tile and in the dialog, and its name in the colour of the text; a light plate shows behind the icon of a font on a dark background only",
+            steps: [
+                () => appRoot.currentTopLevel = appRoot.topBrowsingComp,
+                () => {
+                    verifyReadable("SoukAppCard", "the cards of Explore");
+                    appRoot.currentTopLevel = appRoot.topInstalledComp;
+                },
+                () => {
+                    verify(!page.tiles, "Installed, as a list");
+                    verifyReadable("SoukInstalledDelegate", "the rows of Installed");
+                    // A row that is chosen is tinted: its texts are still readable on the tint
+                    page.flickable.currentIndex = 0;
+                },
+                () => {
+                    const row = page.flickable.currentItem;
+                    verify(row.highlighted && !Qt.colorEqual(row.background.color, row.Kirigami.Theme.backgroundColor), "the first row is chosen, and tinted");
+                    const weak = textsOn(row).filter(entry => entry.contrast < 4.5);
+                    verify(weak.length === 0, `texts of a tinted row under 4.5 to 1: ${weak.map(entry => `"${entry.text}" ${entry.contrast.toFixed(2)}`).join(", ")}`);
+                    verify(findItems(page, item => item.objectName === "iconPlate").length > 0, "the icons of the rows have a plate behind them");
+                    verify(findItems(page, item => item.objectName === "iconPlate" && item.visible).length === 0, "which does not show: no font here, and a light scheme");
+                    page.flickable.currentIndex = -1;
+                    DiscoverApp.DiscoverSettings.installedPageTiles = true;
+                },
+                () => {
+                    verifyReadable("SoukInstalledTile", "the tiles of Installed");
+                    DiscoverApp.DiscoverSettings.installedPageTiles = false;
+                    app.openApplication("dummy://dummy.1");
+                },
+                () => {
+                    compare(typeName(page), "SoukApplicationPage", "page of the application");
+                    verify(page.application.hasCategory("dummy") && !page.application.hasCategory("Fonts"), "the page can ask an application for its categories");
+                    const tile = findItem(page, item => item.objectName === "licenseTile");
+                    verify(tile !== null && tile.visible, "the tile of the license shows");
+                    verify(tile.iconColor.a > 0 && Qt.colorEqual(tile.iconColor, page.colorForLicenseType(page.licenseType)), "the colour of the kind of license is on its icon");
+                    const value = findItem(tile, item => item.visible && item.text === tile.value);
+                    verify(value !== null && Qt.colorEqual(value.color, tile.Kirigami.Theme.textColor), "and its name is in the colour of the text: " + value?.color);
+                    verify(contrast(value.color, tile.background.color) >= 4.5, "which can be read: " + contrast(value.color, tile.background.color).toFixed(2));
+                    compare(page.iconForLicenseType("free"), "license", "free software: a sheet with a seal");
+                    for (const kind of ["non-free", "proprietary", "unknown", "unclassified"]) {
+                        verify(page.iconForLicenseType(kind) !== page.iconForLicenseType("free"), `${kind}: another icon than free software`);
+                    }
+                    tile.forceActiveFocus(Qt.TabFocusReason);
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    verify(page.licensesDialog.visible, "Return on the tile opens the licenses");
+                    const names = findItems(appRoot.overlay, item => item.objectName === "licenseName" && item.visible);
+                    const kinds = findItems(appRoot.overlay, item => item.objectName === "licenseKind" && item.visible);
+                    verify(names.length > 0 && kinds.length === names.length, `each license has an icon for its kind: ${names.length} names, ${kinds.length} icons`);
+                    verify(names.every(name => Qt.colorEqual(name.color, name.Kirigami.Theme.textColor)), "the names are in the colour of the text");
+                    verify(kinds.every(kind => kind.isMask && kind.color.a > 0), "the icons carry the colour");
+                    key(Qt.Key_Escape);
+                },
+                () => {
+                    verify(!page.licensesDialog.visible, "Escape closes the licenses");
+                    // The plate: for a font and on a dark surface only
+                    const cases = [
+                        { background: "#141618", text: "#fcfcfc", font: true, shows: true, what: "a font, dark" },
+                        { background: "#141618", text: "#fcfcfc", font: false, shows: false, what: "an application, dark" },
+                        { background: "#ffffff", text: "#232629", font: true, shows: false, what: "a font, light" },
+                        { background: "#ffffff", text: "#232629", font: false, shows: false, what: "an application, light" },
+                    ];
+                    for (const one of cases) {
+                        const plate = makePlate(one.background, one.text, one.font);
+                        compare(plate.visible, one.shows, `the plate shows (${one.what})`);
+                        if (one.shows) {
+                            verify(Qt.colorEqual(plate.color, one.text), "in the colour of the text, which is light there: " + plate.color);
+                            verify(contrast(plate.color, "#000000") >= 7, "black letters can be read on it");
+                            verify(plate.width > plate.parent.width && plate.z < 0, "under the icon, a little larger");
+                        }
+                    }
+                    const none = Qt.createComponent("qrc:/qt/qml/org/kde/discover/qml/SoukIconPlate.qml").createObject(root.plates[0], { application: null });
+                    verify(!none.visible, "no plate without an application");
+                    for (const surface of root.plates) {
+                        surface.destroy();
+                    }
+                    root.plates = [];
                 },
             ],
         },

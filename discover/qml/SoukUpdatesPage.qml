@@ -448,7 +448,7 @@ DiscoverPage {
                     id: updatesLoadingLabel
                     text: i18nc("@info", "Fetching updates…")
                     textFormat: Text.PlainText
-                    color: Kirigami.Theme.disabledTextColor
+                    opacity: SoukStyle.secondaryTextOpacity
                     Accessible.ignored: true
                 }
             }
@@ -457,7 +457,7 @@ DiscoverPage {
                 Layout.fillWidth: true
 
                 visible: text.length > 0
-                opacity: 0.75
+                opacity: SoukStyle.secondaryTextOpacity
 
                 text: Discover.ResourcesModel.remainingDescription
 
@@ -601,6 +601,11 @@ DiscoverPage {
                         source: listItem.model.decoration
                         selected: listItem.down
                         smooth: true
+
+                        // Emporium (lot 22): the icon of a font, black on nothing, in a dark scheme
+                        SoukIconPlate {
+                            application: listItem.model.resource
+                        }
                     }
 
                     ColumnLayout {
@@ -654,7 +659,7 @@ DiscoverPage {
                             text: listItem.model.resource?.upgradeText ?? ""
                             textFormat: Text.PlainText
                             color: listItem.down ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
-                            opacity: 0.75
+                            opacity: SoukStyle.secondaryTextOpacity
                         }
                     }
 
@@ -669,7 +674,7 @@ DiscoverPage {
                         text: listItem.model.resource?.upgradeText ?? ""
                         textFormat: Text.PlainText
                         color: listItem.down ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
-                        opacity: 0.75
+                        opacity: SoukStyle.secondaryTextOpacity
                     }
 
                     TransactionProgressIndicator {
