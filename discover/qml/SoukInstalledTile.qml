@@ -82,7 +82,7 @@ T.AbstractButton {
     background: Rectangle {
         radius: Kirigami.Units.cornerRadius * 2
         color: Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.highlightColor, root.down ? 0.24 : (root.hovered ? 0.12 : 0))
-        border.width: root.visualFocus ? 2 : 0
+        border.width: root.visualFocus ? SoukStyle.focusFrameWidth : 0
         border.color: Kirigami.Theme.focusColor
 
         Behavior on color {

@@ -46,7 +46,10 @@ ApplicationsListPage {
     sortProperty: "installedPageSorting"
     sortRole: DiscoverApp.DiscoverSettings.installedPageSorting
 
-    name: i18n("Installed")
+    // Lot 22 (V1 audit, UI-16): the word of the tab, "Installées" in French. Discover's own
+    // word, "Installé(s)", was in the title of the page and in the search field, right under
+    // a tab that said "Installées".
+    name: applicationWindow().installedPageName
     compact: true
     showRating: false
     showSize: true

@@ -2918,6 +2918,222 @@ Item {
             ],
         },
         {
+            // Lot 22, part B1 (V1 audit, UI-16; seen in the owner's VM on 28 Dec. 2026): at the
+            // default width the search field is folded, the list of the page gets the focus, and
+            // its first row was chosen and tinted before any key was pressed. A list now only
+            // chooses its first row when the keyboard brought the focus to it
+            // (ApplicationsListPage.qml, SoukDialogKeys.qml); a row chosen with the arrows keeps
+            // its tint, the only sign of the row once the focus is on its button.
+            name: "Lists: opened with the mouse, the Installed page and the results of a search choose and tint no row; Down chooses the first row, tinted, and the tint stays when Tab goes to its button; a list that the keyboard brought the focus to chooses its first row",
+            steps: [
+                () => {
+                    // The width of the owner's window: the tabs in the header, the search field
+                    // folded into a button (936 pixels by default, in French)
+                    root.widthBefore = appRoot.width;
+                    appRoot.width = appRoot.header.fullMinimumWidth - 20;
+                    appRoot.currentTopLevel = appRoot.topInstalledComp;
+                },
+                () => {
+                    // The page is kept between two visits, with the row an earlier path chose
+                    page.flickable.currentIndex = -1;
+                    appRoot.currentTopLevel = appRoot.topBrowsingComp;
+                },
+                () => {
+                    verify(appRoot.tabsInHeader && !appRoot.header.searchFieldShown, "the tabs are in the header and the search field is folded");
+                    const tab = findItem(appRoot.header, item => item.visible && item.action === appRoot.tabActions[1]);
+                    verify(tab !== null, "the tab of the Installed page is in the header");
+                    verify(events.mouseClick(tab, tab.width / 2, tab.height / 2, Qt.LeftButton, Qt.NoModifier, -1), "a click on it");
+                },
+                () => {
+                    compare(typeName(page), "SoukInstalledPage", "the click opened the Installed page");
+                    const view = page.flickable;
+                    verify(view.activeFocus, "the list of the page has the focus");
+                    compare(view.currentIndex, -1, "no row is chosen");
+                    const rows = findItems(page, item => typeName(item) === "SoukInstalledDelegate" && item.visible);
+                    verify(rows.length > 3, "the rows show");
+                    const tinted = rows.filter(row => row.highlighted || !Qt.colorEqual(row.background.color, row.Kirigami.Theme.backgroundColor));
+                    compare(tinted.length, 0, "rows that are tinted");
+                    key(Qt.Key_Down);
+                },
+                () => {
+                    const view = page.flickable;
+                    compare(view.currentIndex, 0, "Down chooses the first row");
+                    const row = view.currentItem;
+                    verify(row.highlighted && !Qt.colorEqual(row.background.color, row.Kirigami.Theme.backgroundColor), "which is tinted");
+                    key(Qt.Key_Down);
+                },
+                () => {
+                    const view = page.flickable;
+                    compare(view.currentIndex, 1, "Down again: the second row");
+                    key(Qt.Key_Tab);
+                },
+                () => {
+                    const view = page.flickable;
+                    const row = view.currentItem;
+                    compare(appRoot.activeFocusItem?.objectName, "installOrRemoveButton", "Tab goes to the button of the row");
+                    verify(rowOf(appRoot.activeFocusItem) === row, "of the second row");
+                    verify(row.highlighted && !Qt.colorEqual(row.background.color, row.Kirigami.Theme.backgroundColor), "which keeps its tint");
+                    verify(findItems(page, item => typeName(item) === "SoukInstalledDelegate" && item.visible && item.highlighted).length === 1, "and is the only one");
+                    // The keyboard is in use now: a list that gets the focus chooses its first row
+                    view.currentIndex = -1;
+                    key(Qt.Key_E, Qt.AltModifier);
+                },
+                () => {
+                    compare(typeName(page), "SoukBrowsingPage", "Alt+E: the Explore page");
+                    key(Qt.Key_I, Qt.AltModifier);
+                },
+                () => {
+                    compare(typeName(page), "SoukInstalledPage", "Alt+I: the Installed page again");
+                    verify(page.flickable.activeFocus, "its list has the focus");
+                    compare(page.flickable.currentIndex, 0, "with the keyboard in use, the list that gets the focus chooses its first row");
+                    verify(page.flickable.currentItem.highlighted, "which is tinted");
+                    appRoot.currentTopLevel = appRoot.topBrowsingComp;
+                },
+                () => {
+                    // The same for a list of Discover, the results of a search: the button of the
+                    // search is clicked, a word typed, and Return folds the field, which gives
+                    // the focus to the page
+                    const button = findItem(appRoot.header, item => item.visible && typeName(item) === "ToolButton" && item.icon.name === "search");
+                    verify(button !== null, "the button of the search is in the header");
+                    verify(events.mouseClick(button, button.width / 2, button.height / 2, Qt.LeftButton, Qt.NoModifier, -1), "a click on it");
+                },
+                () => {
+                    verify(searchField.visible && searchField.activeFocus, "the click showed the search field, with the focus");
+                    verify(!appRoot.dialogKeys.byKeyboard, "the mouse moved the focus last");
+                    type("dummy");
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    compare(typeName(page), "ApplicationsListPage", "Return: the results");
+                    if (page.busy) {
+                        return "again";
+                    }
+                    verify(page.count > 0, "the search found applications");
+                    verify(page.flickable.activeFocus, "the field is folded and the list of the results has the focus");
+                    compare(page.flickable.currentIndex, -1, "no row is chosen");
+                    compare(findItems(page, item => typeName(item) === "ApplicationDelegate" && item.visible && item.highlighted).length, 0, "rows that are highlighted");
+                    key(Qt.Key_Down);
+                },
+                () => {
+                    compare(page.flickable.currentIndex, 0, "Down chooses the first row");
+                    verify(page.flickable.currentItem.highlighted, "which is highlighted");
+                    appRoot.width = root.widthBefore;
+                    appRoot.currentTopLevel = appRoot.topBrowsingComp;
+                },
+            ],
+        },
+        {
+            // Lot 22, parts B2 and B3 (V1 audit, UI-16). B2: the title of the Installed page said
+            // Discover's word ("Installé(s)" in French) under a tab that said Emporium's
+            // ("Installées"). B3: "Rechercher dans « Installé(s) »…" needed 209 pixels in a
+            // field that had 184, and was cut.
+            name: "Installed: the page is named as its tab; the search field names the page when that text fits, says \"Search…\" when it does not, and a screen reader always gets the long text",
+            steps: [
+                () => {
+                    appRoot.width = 1280;
+                    appRoot.currentTopLevel = appRoot.topInstalledComp;
+                },
+                () => {
+                    compare(typeName(page), "SoukInstalledPage", "the Installed page");
+                    const tab = appRoot.plainText(appRoot.tabActions[1].text);
+                    compare(page.name, tab, "the name of the page is the word of its tab");
+                    verify(page.title.startsWith(tab + " "), "and its title starts with it: " + page.title);
+                    verify(appRoot.header.searchFieldShown && searchField.visible, "the search field shows");
+                    const room = searchField.width - searchField.leftPadding - searchField.rightPadding;
+                    const longText = i18n("Search in '%1'…", page.name);
+                    compare(searchField.Accessible.name, longText, "a screen reader gets the text that names the page");
+                    verify(searchField.placeholderText === longText || searchField.placeholderText === i18n("Search…"), "the field shows it, or \"Search…\": " + searchField.placeholderText);
+                    compare(searchField.placeholderText === longText, searchField.longPlaceholderFits, "the long text only when it fits");
+                    root.pageName = page.name;
+                    page.name = "A page with a name far too long for a search field";
+                },
+                () => {
+                    const longText = i18n("Search in '%1'…", page.name);
+                    const room = searchField.width - searchField.leftPadding - searchField.rightPadding;
+                    verify(!searchField.longPlaceholderFits, `a text that does not fit (${room} pixels of room)`);
+                    compare(searchField.placeholderText, i18n("Search…"), "is replaced by the plain text of Discover");
+                    compare(searchField.Accessible.name, longText, "and a screen reader still gets the long one");
+                    page.name = "Abc";
+                },
+                () => {
+                    compare(searchField.placeholderText, i18n("Search in '%1'…", "Abc"), "a text that fits is shown");
+                    page.name = root.pageName;
+                    appRoot.width = Kirigami.Units.gridUnit * 52;
+                },
+            ],
+        },
+        {
+            // Lot 22, part B4 (review of 7 Dec. 2026, RUN-10 and CODE-27, still open in the V1
+            // audit, UI-18). RUN-10: "emporium --mode search" on a narrow window showed two search
+            // fields, the one of the header and the one SearchPage.qml of Discover adds to its
+            // title. CODE-27: the button of the menu was "checkable", which a screen reader reads
+            // as a box to tick.
+            name: "The page of the search mode has one search field on a narrow window, the one of the header, which searches in it; the button of the menu is a button, not a box to tick, drawn pressed while its menu is open; Return on an entry of the menu opens its page, Escape closes the menu",
+            steps: [
+                () => {
+                    root.widthBefore = appRoot.width;
+                    appRoot.width = 480;
+                    app.openMode("Search");
+                },
+                () => {
+                    verify(page.searchPage === true, "the page of the search mode: " + typeName(page));
+                    const fields = findEverywhere(item => item.objectName === "searchField" && item.visible);
+                    compare(fields.length, 1, "search fields that show at 480 pixels");
+                    verify(fields[0] === searchField, "the one of the header");
+                    search("dummy 4");
+                },
+                () => {
+                    if (page.busy) {
+                        return "again";
+                    }
+                    compare(page.search, "dummy 4", "the field of the header searches in the page");
+                    verify(page.count > 0, "which lists what was found");
+                    compare(findEverywhere(item => item.objectName === "searchField" && item.visible).length, 1, "still one search field");
+                    appRoot.width = root.widthBefore;
+                    appRoot.currentTopLevel = appRoot.topInstalledComp;
+                },
+                () => {
+                    const button = findItem(appRoot.header, item => item.objectName === "menuButton");
+                    verify(button !== null && button.visible, "the button of the menu shows");
+                    verify(!button.checkable, "it is not a box to tick");
+                    compare(button.Accessible.role, Accessible.ButtonMenu, "a screen reader is told that it opens a menu");
+                    verify(!button.down, "it is not drawn pressed");
+                    button.forceActiveFocus(Qt.TabFocusReason);
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    const button = findItem(appRoot.header, item => item.objectName === "menuButton");
+                    verify(findEverywhere(item => item.visible && typeName(item).includes("MenuItem")).length >= 4, "Space opened its menu");
+                    verify(button.down, "it is drawn pressed while the menu is open");
+                    // Part A1: a menu keeps what it does with Return (SoukDialogKeys.qml listens
+                    // to the item of the menu too, and only presses plain buttons)
+                    key(Qt.Key_Down);
+                },
+                () => {
+                    verify(typeName(appRoot.activeFocusItem).includes("MenuItem"), "Down goes to an entry of the menu: " + typeName(appRoot.activeFocusItem));
+                    key(Qt.Key_Return);
+                },
+                () => {
+                    verify(findEverywhere(item => item.visible && typeName(item).includes("MenuItem")).length === 0, "Return on the entry closed the menu");
+                    verify([appRoot.topPreferencesComp, appRoot.topSourcesComp, appRoot.topShortcutsComp, appRoot.topAboutComp].includes(appRoot.currentTopLevel),
+                           "and opened its page: " + typeName(page));
+                    const button = findItem(appRoot.header, item => item.objectName === "menuButton");
+                    button.forceActiveFocus(Qt.TabFocusReason);
+                    key(Qt.Key_Space);
+                },
+                () => {
+                    verify(findEverywhere(item => item.visible && typeName(item).includes("MenuItem")).length >= 4, "Space opened the menu again");
+                    key(Qt.Key_Escape);
+                },
+                () => {
+                    const button = findItem(appRoot.header, item => item.objectName === "menuButton");
+                    verify(findEverywhere(item => item.visible && typeName(item).includes("MenuItem")).length === 0, "Escape closed the menu");
+                    verify(!button.down, "the button is no longer drawn pressed");
+                    verify(appRoot.activeFocusItem === button && button.visualFocus, "and has the focus again, with its frame");
+                },
+            ],
+        },
+        {
             // Lot 12 (owner, 2026-12-12: the version showed, "Based on KDE Discover" was not seen:
             // it was only in the credits, at the bottom of the page)
             name: "About: \"Based on KDE Discover\" and its version are at the top of the page, under the name of the program",

@@ -31,7 +31,8 @@ Kirigami.ApplicationWindow {
 
     readonly property string topBrowsingComp: "SoukBrowsingPage.qml"
     readonly property string topInstalledComp: "SoukInstalledPage.qml"
-    readonly property string topSearchComp: "SearchPage.qml"
+    // Lot 22 (RUN-10): SearchPage.qml of Discover brought a second search field on a narrow window
+    readonly property string topSearchComp: "SoukSearchPage.qml"
     readonly property string topUpdateComp: "SoukUpdatesPage.qml"
     readonly property string topSourcesComp: "SoukSourcesPage.qml"
     readonly property string topPreferencesComp: "SoukPreferencesPage.qml"
@@ -208,6 +209,8 @@ Kirigami.ApplicationWindow {
     function plainText(text: string): string {
         return text.replace(/&(?!&)/g, "").replace(/\s*[(（][^)）]*[)）]\s*$/, "");
     }
+    // Lot 22: the name of the Installed page is the word of its tab (SoukInstalledPage.qml)
+    readonly property string installedPageName: plainText(installedAction.text)
 
     // Never active: only there to say how the standard key sequence for "Quit" is written
     Shortcut {

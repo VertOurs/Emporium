@@ -174,7 +174,8 @@ DiscoverPage {
             height: appsModel.busy ? Kirigami.Units.gridUnit * 8 : Kirigami.Units.gridUnit
             width: parent.width
         }
-        onActiveFocusChanged: if (activeFocus && currentIndex === -1) {
+        // Emporium (lot 22): only when the keyboard brought the focus (SoukDialogKeys.qml)
+        onActiveFocusChanged: if (activeFocus && currentIndex === -1 && applicationWindow().dialogKeys.byKeyboard) {
             currentIndex = 0;
         }
 

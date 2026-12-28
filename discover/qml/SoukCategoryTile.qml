@@ -38,6 +38,11 @@ T.AbstractButton {
     // Breeze has a symbolic version of the icons of the application
     // categories; it is drawn in the colour of the tile. Other icons (the
     // Plasma add-ons) are shown as they are.
+    // Lot 22 (review of 7 Dec. 2026, CODE-25): only when the icon theme really has the
+    // symbolic icon. Adwaita has six of the twelve: for the others the icon of the theme, in
+    // its own colours, took its place and was drawn as a mask too, a plain disc or square in
+    // the colour of the tile (seen with the shaders of Qt Quick; the software renderer of the
+    // test bench does not draw masks). It is now shown as the theme draws it.
     readonly property bool symbolic: iconName.startsWith("applications-") || iconName === "preferences-desktop-accessibility"
 
     visible: category?.visible ?? false
@@ -65,7 +70,7 @@ T.AbstractButton {
     background: Rectangle {
         radius: Kirigami.Units.cornerRadius * 2
         color: Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, root.tint, root.down ? 0.34 : (root.hovered ? 0.26 : 0.16))
-        border.width: root.visualFocus ? 2 : 0
+        border.width: root.visualFocus ? SoukStyle.focusFrameWidth : 0
         border.color: Kirigami.Theme.focusColor
 
         Behavior on color {
@@ -82,9 +87,11 @@ T.AbstractButton {
             Layout.alignment: Qt.AlignVCenter
             implicitWidth: Kirigami.Units.iconSizes.medium
             implicitHeight: Kirigami.Units.iconSizes.medium
+            objectName: "categoryIcon"
             source: root.symbolic ? root.iconName + "-symbolic" : root.iconName
             fallback: root.iconName
-            isMask: root.symbolic
+            // "Error": the theme has no icon of that name, and the fallback is what shows
+            isMask: root.symbolic && status !== Kirigami.Icon.Error
             // Halfway to the text colour: readable on the tile in light and dark
             color: Kirigami.ColorUtils.tintWithAlpha(root.tint, Kirigami.Theme.textColor, 0.35)
             animated: false
