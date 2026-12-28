@@ -25,18 +25,24 @@ proves it, or says "not verified".
 - **Lot 20, the Updates page opens at once** (pull request 29) is merged:
   `61cc92c` on `Main` (26 Dec.). "Lot 20 (the Updates page opens at once)"
   below.
-- **Lot 21, what shows and what blocks** (27 Dec., branch
-  `claude/lot21-visible-fixes`, from `61cc92c`): "What's New" shows on the page of
-  an application, the warning about the repositories of urpmi stays, and a
-  search for updates that packagekitd never ends is given up after 15 minutes.
-  "Lot 21 (what shows, what blocks)" below.
+- **Lot 21, what shows and what blocks** (pull request 30) is merged:
+  `647a1e6` on `Main` (28 Dec.). "Lot 21 (what shows, what blocks)" below.
+- **Lot 22, the keyboard and the finishing touches** (28 Dec., branch
+  `claude/lot22-keyboard-and-finish`, from `647a1e6`): Return and Enter press
+  the button of a dialog that has the focus, the question "Proceed / Cancel"
+  takes the keyboard, the focus goes back to what opened a dialog, a refused
+  address keeps "Add Source…" open; the Installed page and the header; the
+  colours; five French texts; the progress without a Flatpak repository. The
+  list of the V1.x of `ROADMAP.md` is empty with it. "Lot 22 (the keyboard, and
+  the finishing touches)" below.
 - **Next, for the owner**: run the acceptance test in the VM on that branch
-  (`bash tools/vm-acceptance.sh --branch claude/lot21-visible-fixes --snapshot
-  recette-base-4 updates-applet password-install-remove group-nonfree
-  pages-light pages-dark`), then merge the pull request (squash). Report the two
-  defects of "For KDE (lot 21)" to KDE.
-- **Next, for a session**: the other points of the V1.x of `ROADMAP.md`, from
-  `Main`, on a new branch.
+  (`bash tools/vm-acceptance.sh --branch claude/lot22-keyboard-and-finish
+  --snapshot recette-base-5 updates-applet password-install-remove
+  flathub-scope group-nonfree pages-light pages-dark`), then merge the pull
+  request (squash). Report the defects of "For KDE" of lots 21 and 22 to KDE.
+  Then close 1.0.1 (`CONTRIBUTING.md`, "Versions").
+- **Next, for a session**: nothing is left in the V1.x; the V2 of
+  `ROADMAP.md` starts when the owner says so.
 
 Standing rules of the owner, beside `CLAUDE.md`:
 
@@ -52,7 +58,7 @@ Standing rules of the owner, beside `CLAUDE.md`:
 - The acceptance test is automatic, so that the owner does no gesture:
   `tools/vm-acceptance.sh` (`docs/TESTING.md`). A change of the host part of
   that tool means the owner's copy of it is to be made again; lots 19
-  to 21 change nothing in it.
+  to 22 change nothing in it.
 - Nothing is announced before the end of the V2, and a version is a tag
   without a GitHub Release page (D13, 22 Dec.).
 
@@ -64,6 +70,7 @@ them until 23 Dec.: `git show fa3c883:docs/internal/STATE.md`):
 
 | Lot | Pull request | Section |
 |---|---|---|
+| 22, the keyboard and the finishing touches | 31 | "Lot 22 (the keyboard, and the finishing touches)" |
 | 21, what shows, what blocks | 30 | "Lot 21 (what shows, what blocks)" |
 | 20, the Updates page opens at once | 29 | "Lot 20 (the Updates page opens at once)" |
 | 19, Discover 6.6.7 | 28 | "Lot 19 (Discover 6.6.7)" |
@@ -80,6 +87,326 @@ them until 23 Dec.: `git show fa3c883:docs/internal/STATE.md`):
 | 13 | 15 | "Lot 13 (defects of the acceptance test of 15 Dec.)" |
 | Quality | 13 (with 8 inside) | "Quality lot (15 Dec.)" |
 | 7 to 12 | 2, 10, 11 | "Session of 14 Dec.…", "Night of 11 Dec. (lot 11)" and the sections after them |
+
+## Lot 22 (the keyboard, and the finishing touches)
+
+Brief of 28 Dec. 2026, for an autonomous session (nobody answers before the
+end). It ends the V1.x of `ROADMAP.md`, in five parts: A, the dialogs with the
+keyboard; B, the Installed page and the header; C, the colours; D, French
+words; E, the progress of the search for updates without a Flatpak repository.
+dnf only.
+
+Guards (28 Dec., 14:10 UTC): `git fetch origin`, `origin/Main` is `647a1e6`
+(lot 21, pull request 30); `gh api
+"repos/VertOurs/Emporium/pulls?state=open&base=Main&per_page=100"`: empty; no
+lot 22 in this file; branch `claude/lot22-keyboard-and-finish` from
+`origin/Main`.
+
+The bench is a `mageia:10` container ("Test bench"), made on 28 Dec.: Qt
+6.10.0, Kirigami 6.22.0, Kirigami Addons 1.11.0, qqc2-desktop-style 6.22.0,
+PackageKit 1.3.5-1.1.mga10, Flatpak 1.16.6. "Main" below is a build of
+`647a1e6` to which only `tools/` of this branch was copied. The tests came
+first (rule 19): each keyboard path below was played alone against Main, where
+it fails, then against the branch.
+
+### Part A: the dialogs with the keyboard
+
+Keyboard paths (`tools/tests/interactions.qml`, dummy backend), by the first
+words of their names:
+
+| Path | Main | Branch |
+|---|---|---|
+| "Dialogs: Return and Enter press the button that has the focus…" (the dialog of a task that was refused) | FAIL, step 6: "Return on the button closes the dialog" | PASS |
+| "The question "Proceed / Cancel" of a task…" | FAIL, step 5: "the focus is in the question: ToolButton" (it is on the Remove button behind) | PASS |
+| "The other sheets take the keyboard…" | FAIL, step 4: "the focus is in the sheet: SearchField" | PASS |
+| "Sources: a question of a backend is asked once…" | FAIL, step 4: "sheets that ask the question: got "2", expected "1"" | PASS |
+| "Application page: after the licenses and after the content rating…" | FAIL, step 4: "the focus is back on what opened the dialog: it is on QQuickContentItem ApplicationWindow" | PASS |
+| "Sources: in the question about where to install, Return and Enter on "Cancel"…" | FAIL, step 5: "Return on "Cancel" closed the question" | PASS |
+| "Sources: the dialog "Add Source": an address that is refused…" | FAIL: the dialog closes | PASS |
+| "The dialog "Update Issue": Tab reaches "See Technical Details"…" | FAIL, step 4: "Return on the button shows the details" | PASS |
+
+- **A1, Return and Enter.** `SoukDialogKeys.qml` (new), one object of the
+  window (`dialogKeys`). When the item that has the focus changes, it finds the
+  item of the dialog (the child of the overlay of the window that holds it) and
+  listens to `Keys.returnPressed` and `Keys.enterPressed` there, on one dialog
+  at a time. The key only gets there when nothing in the dialog took it: a text
+  field, a radio button of the question about Flathub (whose `Keys` still mean
+  "OK", for them alone), an entry of a menu keep what they did (the path "The
+  page of the search mode…" presses Return on an entry of the menu). Only a
+  `T.Button` is pressed (`click()`, Qt 6.8); "Cancel" with the focus cancels; a
+  key that is held down is taken and presses nothing; a button that is off does
+  nothing. Nothing is kept of a dialog that closed: the path reads
+  `dialogItem`, `closingItem` and `returning` after each one.
+- The key that is held down is given to the function as an object: `TestEvent`
+  cannot send an auto-repeat event. With a real keyboard: not verified.
+- The page of the shortcuts has a group "In Dialogs" (Enter, Escape).
+- **A2, the sheets.** `proceedDialog` and `distroErrorMessageDialog`
+  (`SoukWindow.qml`) and the sheet of `SoukUpdatesPage.qml` have `focus: true`;
+  the first one opens on "Cancel". On Main, measured by the path: the focus
+  stays on the button behind, and Escape does nothing. "Cancel" and Escape
+  cancel the task (one status, "cancelled", and the application still
+  installed); "Proceed" goes on with it, once (one change of state of the
+  application of the dummy backend, which changes it at each call). A second
+  call of `cancel()` cannot be seen with the dummy backend.
+- Found by these paths, and fixed:
+  - the link of the error of a distribution had no text: `distroName()` for a
+    property, and the log said "TypeError"; the same sheet was given a
+    property it does not have ("Setting initial properties failed");
+  - a question of a source was asked by every Sources or Preferences page
+    alive (Preferences is the same file, and the pages of the menu stay alive):
+    two sheets, one over the other, and the backend got an answer per sheet.
+    Only the page that is in the window asks now (`inWindow()`).
+- **A3, the focus after a dialog.** When the dialog loses the focus,
+  `SoukDialogKeys.qml` waits until Qt Quick has hidden its item (the end of the
+  closing animation, after which Qt Quick places the focus itself, on the
+  content of the window in the cases of the brief), then gives the focus to
+  what had it before the dialog, with its frame when the keyboard is in use
+  (`byKeyboard`: the last focus a control got from Tab, Shift+Tab or a
+  shortcut, not from the mouse). Gone, hidden or off (the Remove button that a
+  task replaced): the page, which gives it to what it kept in focus. The page
+  changed meanwhile (an entry of the menu): nothing.
+- **A4, an address that is refused.** `SoukAddFlatpakRepoDialog.qml` only
+  calls `accept()`, which closes, once the backend took the address. Otherwise
+  the dialog stays, with the text, the focus in the field, and a sentence under
+  it (an icon and the colour of the text; `Accessible.announce()`, Qt 6.8, and
+  the description of the field for a screen reader), which goes at the next
+  key. Two sentences, chosen from what was typed: a file, or an address.
+- The addresses are sorted by the backend: `FlatpakRepoAddress.h` (new, one
+  call in `FlatpakSourcesBackend::addSource()`), `FlatpakRepoAddressTest`
+  ("Totals: 28 passed, 0 failed", as the user `ci`: as root, the file that
+  cannot be read is skipped). A web address (http,
+  https, with a host), or a local file that exists and can be read; nothing is
+  read nor asked from the network. The test of a new file cannot fail on Main;
+  the scenario below does.
+
+  | Scenario (`tools/check-real.sh`, Flatpak, Flathub for the user) | Main | Branch |
+  |---|---|---|
+  | `flatpak-add-repo-simple`, extended: "abc", "/nowhere/a.flatpakrepo", "~/a.flatpakrepo", then an address that cannot be reached | FAIL, 15 of 44 checks: the dialog closes each time, and the backend says "Could not add the source abc" later | PASS, 44 checks; the unreachable address closes the dialog, "Adding nowhere…" shows, and goes with the message of the backend |
+  | `flatpak-add-repo`: a path that does not exist | not comparable: the script calls `tryToAdd()`, which Main does not have | PASS, 9 checks: refused at once, the backend says nothing later |
+
+### Part B: the Installed page and the header
+
+| Path | Main | Branch |
+|---|---|---|
+| "Lists: opened with the mouse, the Installed page and the results of a search choose and tint no row…" | FAIL, step 4: "no row is chosen: got "0", expected "-1"" | PASS |
+| "Installed: the page is named as its tab; the search field names the page when that text fits…" | FAIL, step 2: "a screen reader gets the text that names the page: got "Search"" | PASS |
+| "The page of the search mode has one search field on a narrow window…" | FAIL, step 2: "search fields that show at 480 pixels: got "2", expected "1"" | PASS |
+
+- **B1.** Reproduced by the path, at a width where the search field is folded
+  (the default width in French): the list of the page gets the focus, and
+  `ApplicationsListPage.qml` (KDE) chose its first row. One condition more
+  there: only when the keyboard brought the focus (`byKeyboard`). After a
+  click, no row is chosen; Down chooses the first one, and the tint stays when
+  Tab goes to its button. With the keyboard in use the first row is chosen at
+  once, as before. The same line serves the lists of a category and of a
+  search. This corrects point 4 of "Found, not fixed (lot 19)".
+- **B2.** The name of the page is the word of its tab
+  (`installedPageName`). Pictures in French, 1280 pixels: "Installé(s) - 160
+  éléments" on Main, "Installées - 160 éléments" on the branch; the path, played
+  in French: Main "got "Installé(s)", expected "Installées"", branch PASS.
+  `tools/check-rpm.sh` and `installed-package.qml` read Discover's word in
+  Discover's catalogue, which did not change.
+- **B3.** The field shows the text that names the page when it fits, "Search…"
+  otherwise; its accessible name is always the long one. Same pictures:
+  "Rechercher dans « Installé…" cut on Main, "Rechercher…" on the branch.
+- **B4.** RUN-10: `SoukSearchPage.qml` (new) in place of `SearchPage.qml`,
+  whose own search field is dropped. CODE-27: the button of the menu is no
+  longer `checkable`; `down` follows the menu. CODE-28: `SoukStyle.qml` (new)
+  has the width of the focus frame (`git grep -n 'visualFocus ?' --
+  'discover/qml/Souk*.qml'`: five files, one value); the opacity of the caption
+  of a tile stays 0.7 (5.3 to 1 at least, computed below).
+- CODE-25, tried with Adwaita (adwaita-icon-theme 49.0), PackageKit backend,
+  light and dark. The software renderer of the bench does not draw an icon as a
+  mask (Kirigami 6.22 does it in a shader, `src/primitives/icon.cpp`), so the
+  pictures were made with the shaders of Qt Quick, under Xvfb (llvmpipe).
+  Adwaita has a symbolic icon for six of the twelve categories; for the six
+  others the icon of the theme, in colours, was drawn as a mask: a plain disc
+  or square. Fixed: an icon is a mask only when the theme has its symbolic
+  version (`status` of the icon). Seen after the fix: the six in their own
+  colours, the six others in the colour of their tile, Breeze as before.
+
+### Part C: the colours
+
+| Path | Main | Branch |
+|---|---|---|
+| "Colours: every text of a card, of a row and of a tile of Installed has a contrast of 4.5 to 1 at least…" | FAIL, step 2: "the cards of Explore: texts under 4.5 to 1: "A reasonably short comment Dummy 1" 4.21" | PASS |
+
+- **C1.** `SoukIconPlate.qml` (new): a plate in the colour of the text, under
+  the icon and a little larger, when the application is a font and the
+  surface is dark. One line in each icon: the row and the tile of Installed,
+  the card, the page of the application, the Updates page, and the row of the
+  lists of KDE (`ApplicationDelegate.qml`). `hasCategory()` became
+  `Q_SCRIPTABLE` for it. Seen on the PackageKit backend with Cantarell
+  (fonts-otf-cantarell 0.303.1), Breeze Dark: a plate on the Installed page as
+  a list and as tiles, in a search and on its page; Breeze Light: none (the
+  script counts the plates that show: 1 and 0). The Updates page and a card:
+  the same component, not seen with a font.
+- **C2.** Contrast (WCAG 2), computed from the colours of
+  `/usr/share/color-schemes/BreezeLight.colors` and `BreezeDark.colors`:
+
+  | Surface | Light: grey of what is off, before | Light: text at 0.75, after | Dark: before | Dark: after |
+  |---|---|---|---|---|
+  | view (white, #141618) | 4.21 | 6.69 | 7.62 | 10.23 |
+  | window | 3.69 | 6.22 | 6.64 | 9.21 |
+  | a row hovered or chosen | 3.79 | 6.32 | 6.34 | 8.87 |
+  | a row pressed | 3.41 | 5.95 | 4.99 | 7.27 |
+
+  The caption of a tile (0.7): 5.67, 5.32, 5.40 and 5.12 in light. The brief
+  gives 6.72 and 6.25 for the first two "after": the same method to two
+  hundredths.
+- The texts that come second use `SoukStyle.secondaryTextOpacity`; the title
+  and the description of a switch that is off keep the grey of what is off.
+  The descriptions of the rows of Kirigami Addons that can be reached
+  (`descriptionItem`: buttons and texts) follow.
+- The kind of a license is on an icon (a sheet for free software, a warning
+  sign otherwise) with its colour, on the tile and before each license of the
+  dialog; the names are in the colour of the text, 15.2 to 1 (green 2.87,
+  orange 2.83, red 4.26 before).
+
+### Part D: French words
+
+The five texts of the brief, in `po/fr/emporium.po`. Seen at 480 pixels, in
+French: "Logiciels 32 bits non libres et codecs" is on one line, not cut;
+"Toujours activé.".
+
+### Part E: the progress without a Flatpak repository
+
+One line in `ResourcesModel::addResourcesBackend()`. `updates-flatpak-alone`,
+which now asks for 100 at the end: Main "FAIL (1 of 10 checks): the progress
+of the search for updates is 100: 0"; branch "PASS (10 checks)".
+
+### Choices of the session
+
+1. Branch: the brief names `claude/lot22-keyboard-and-finish`; the session had
+   been given another name by its environment. The brief wins.
+2. The frame after a dialog only when the keyboard is in use: a dialog opened
+   and closed with the mouse leaves no frame behind.
+3. The sentence of a refused address has an icon and the colour of the text,
+   not red letters: red on white is 4.26 to 1. "~/…" is still refused, with
+   the sentence about files; it is not expanded.
+4. B1 is one condition in the file of KDE, not a state kept by each list: the
+   list chooses nothing, so that the first press of Down chooses the first row
+   and none is skipped.
+5. RUN-10 is a file of Emporium that replaces the one of KDE, which is left
+   as it is.
+6. The plate is a child of the icon, drawn under it: one line where it is
+   used, the file of KDE included, and no icon changes its size.
+7. `tools/check.sh`: the keyboard paths get 480 s in place of 300 (61 paths
+   take about 5 minutes; 49 took 3 min 34 s); the three sheets the paths now
+   open are known as binding loops of Kirigami there, not in
+   `tools/qml-log.sh`, which is the host part of the VM tool and does not
+   change: move the two lines there with its next change.
+8. `tools/qmllint-baseline.txt`: the notes of the new lines are accepted
+   (`--update-qmllint-baseline`), each with its reason: i18n(),
+   `applicationWindow()` and the types of `org.kde.discover` come from the
+   running program.
+9. The descriptions of the buttons and texts of Kirigami Addons were added to
+   C2: on the Sources page the sentence under "Add Source…" stood next to
+   one of Emporium and was lighter.
+10. The five parts were written in one working tree and checked together;
+    the commits were cut from it, one per part. `tools/check.sh` passed on the
+    whole; the trees in between were not checked one by one.
+11. `SoukStyle.qml` has two values and no more: what several files draw with.
+    The opacity of the caption of a tile stays where it is, as the brief
+    asks.
+
+### For KDE (lot 22; nothing was written to them)
+
+To be reported by the owner; read in `v6.6.7`, the first three reproduced in
+the files Emporium derives from them (Main, keyboard paths above):
+
+1. `Kirigami.OverlaySheet` without `focus: true`: the keyboard stays on the
+   page behind, Tab never reaches the buttons and Escape does not close.
+   `DiscoverWindow.qml:240` (the question "Proceed / Cancel") and `:303`,
+   `UpdatesPage.qml:40`; read, not reproduced: `AddonsView.qml:18`,
+   `ReviewsPage.qml:18`, `WebflowDialog.qml:13`.
+2. `DiscoverWindow.qml:326`: `Discover.ResourcesModel.distroName()`, a
+   property called as a function; the link has no text. Line 718 gives that
+   sheet a property `transaction` it does not have.
+3. `AddSourceDialog.qml`: `accept()` closes the dialog before the backend is
+   asked; the red of a refused address is never seen.
+   `FlatpakSourcesBackend::addSource()` takes any text `QUrl` can read.
+4. `ApplicationsListPage.qml`: the list that gets the focus chooses its first
+   row, also when the page only opened.
+5. `ResourcesModel::addResourcesBackend()` reads the number of updates again,
+   not the progress of the search: with Flatpak alone and no remote it stays
+   at 0.
+
+### Checks of lot 22
+
+Bench (`mageia:10`, Qt 6.10.0), 28 Dec., the tree of the branch:
+
+| Command | Backend, starting state | Result |
+|---|---|---|
+| `tools/check.sh --screenshots` as `ci` | dummy backend | "All checks passed.": 27 unit tests, "qmllint OK: 123 files, 1676 notes, none new", 61 keyboard paths in 4 min 59 s, 0 failed. Run before the commit `3800a82` (the base type of an enumeration, one line of a unit test, a comment of `tools/check.sh`); after it, the build and `FlatpakRepoAddressTest` again ("Totals: 28 passed, 0 failed"); the whole script on the last commit is the job `check` of the CI |
+| `tools/check-cpp.sh` as `ci` | none | first run: one finding of clang-tidy, the base type of the enumeration `Verdict` of `FlatpakRepoAddress.h`; fixed (`std::uint8_t`); second run: "All C++ checks passed." |
+| `tools/check-real.sh` (all 46) | PackageKit and Flatpak, each scenario sets its state | 46 passed, 0 failed (53 min 29 s of scenarios), in a second container made from a copy of the first one, on the build before the commit `3800a82` and with the first version of `flatpak-add-repo-simple` (below); the whole suite on the last commit is the job `real` of the CI |
+| `tools/check-real.sh --vm` | the same, the scenarios of the VM that run in a container | on the last build, 14 passed, 0 failed |
+| `tools/check-real.sh flatpak-add-repo flatpak-add-repo-simple updates-flatpak-alone` | the same | branch: 3 passed; Main: 0 passed, 3 failed (tables of parts A and E) |
+| `tools/check-real.sh flatpak-add-repo-simple`, its last version, 5 times in a row while `tools/check.sh` ran in the other container | the same | 5 passed, 107 s each; Main: "FAIL (15 of 44 checks)", 107 s |
+| `shellcheck tools/*.sh`, `reuse lint-file` on the files added (versions of `.github/requirements-ci.txt`) | none | exit code 0 for both; shellcheck prints nothing |
+
+- Time added to each run of `tools/check-real.sh`: none. The first version of
+  `flatpak-add-repo-simple` had two steps more (137 s in place of 107). The
+  job `real` of the CI has 60 minutes and was cancelled at that limit on
+  `647a1e6` itself (run 52306975462 of 28 Dec.: 10 minutes to install the
+  dependencies, where 3 are usual), so the new checks now use the waits the
+  script already had: the refused texts while the page settles, the address
+  that cannot be reached in the last step. That first version also typed a
+  text one second after "Cancel" of the dialog before: on a busy bench the
+  text went into the dialog that was closing (2 runs of 4 failed). The script
+  now waits until no dialog shows.
+- The keyboard paths take 1 min 25 s more (61 in 4 min 59 s; 49 in 3 min 34 s
+  on Main), in the jobs `check`, `sanitizers` and `coverage`.
+- `updates-at-start` and `updates-busy` are in the 46: the page still does not
+  say "Up to date" before the first list (lot 20) with the line of part E.
+- Pictures looked at (`tools/check.sh --screenshots`, and the same script in
+  French; a second script for the dialogs): Installed as a list and as tiles,
+  Explore, the page of an application, Sources, the shortcuts, the dialogs
+  "Add Source…", "License Information" and the question "Proceed / Cancel",
+  at 480 and 1280 pixels, in Breeze Light and Breeze Dark, in English and in
+  French. The 42 pictures of `docs/screenshots/` that differ are kept as
+  rendered: the texts that come second are darker on nearly every page.
+- The VM scenarios press no button of a dialog this lot changes otherwise than
+  before (`accepted()` of the field of "Add Source…", `accept()` of the
+  question about Flathub): the guest part of the tool is as it was, and no
+  scenario is added.
+- Not verified: the program in a real Plasma session and in the owner's VM; a
+  screen reader (the role of the button of the menu, the announcement of a
+  refused address); a key really held down; the frame of "Cancel" on a real
+  screen (the style of Plasma draws it on a button that has the focus: read
+  in `org.kde.desktop/Button.qml`, not seen, the bench window is never
+  active in a picture); the plate on the Updates page and on a card with a
+  real font; `tools/check-rpm.sh` (the job `rpm` of the CI).
+
+### Found, not fixed (lot 22)
+
+1. The sentence under the switch of a plain source (`SoukSourceDelegate.qml`,
+   `FormSwitchDelegate`), under a choice of Preferences (`FormRadioDelegate`)
+   and the section texts of Kirigami Addons 1.11 are in the grey of what is
+   off (4.21 to 1 on white in Breeze Light): these rows give no access to
+   their description.
+2. The links of Breeze Light (#2980b9) have 4.30 to 1 on white: the links of
+   a description, of the text about a kind of license, of the error of a
+   distribution.
+3. The sheets of the files of KDE that Emporium loads as they are
+   (`AddonsView.qml`, `ReviewsPage.qml`, `WebflowDialog.qml`) have no `focus`
+   either (read, not reproduced). Return in them only presses a button once
+   they have the focus.
+4. Space held down on a button that opens a dialog: Qt Quick Controls presses
+   a button on the release of Space, and an auto-repeat is a release and a
+   press (read in Qt, not reproduced: no test can hold a key).
+5. With Adwaita and a dark scheme the icon of the category "Fonts" (a black
+   "A", not a symbolic name) is dark on its dark tile. Breeze draws it in the
+   colour of the tile.
+6. `showPassiveNotification()` is called by every Sources or Preferences page
+   alive for one message of a backend (the same cause as the question asked
+   twice; read, not reproduced).
+7. The 17 applications whose icon is dark on a dark surface (Shotcut, qTox…):
+   out of the lot, as the brief says.
+8. "QQuickItem: Cannot set activeFocusOnTab to false once item is the active
+   focus item": once per run of the keyboard paths, on Main too (the button of
+   a row that is no longer the current one).
 
 ## Lot 21 (what shows, what blocks)
 
@@ -698,6 +1025,13 @@ Bench (`mageia:10`, Qt 6.10.0), 24 Dec., the tree of the branch:
    changed nothing there; the likely cause is `ApplicationsListPage.qml`, where
    KDE no longer gives its list to the page through `flickable:` (not verified).
    Not seen in a Plasma session: the line stays in `ROADMAP.md` until then.
+   **Corrected by lot 22 (28 Dec.): this was wrong.** The row is still tinted
+   when the search field is folded, which is the default width of the window
+   in French: the list of the page then gets the focus and chooses its first
+   row (keyboard path "Lists: opened with the mouse…" on `647a1e6`: "no row is
+   chosen: got "0", expected "-1""; seen in the owner's VM on 28 Dec.). The
+   pictures above are 1280 pixels wide, where the search field shows and takes
+   the focus. Fixed by lot 22, part B1.
 
 ## Roadmap lightened (23 Dec.)
 
@@ -10949,7 +11283,7 @@ its exception in `CONTRIBUTING.md` are gone.
 | `libdiscover/backends/DummyBackend/DummyTransaction.cpp` | one call into `DummyHold.h`: transactions paced for the keyboard paths when `EMPORIUM_DUMMY_PHASE_MS` is set |
 | `libdiscover/backends/PackageKitBackend/PackageKitUpdater.cpp` | progress per package logged at debug level; four one-line calls into `CancelOutcome.h` (when the Cancel of the Updates page is allowed, lot 13); one call into `ProgressPolicy.h` (lot 13); `setupTransaction()` and `fetchChangelog()` wait for packagekitd and `cancel()` drops a call that waits, one line each into `PackageKitBusy.h` (first-launch refresh lot); `prepare()` no longer waits for the report of the last offline update: one call into `OfflineResults.h` in place of seven lines (lot 20); `clearDistroUpgrade()` takes back its own message only (one call into `InlineMessages.h` in place of the empty message, lot 21) |
 | `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakTransactionThread.h` | overall progress weighted by download size (`FlatpakProgress.h`); operations logged at debug level |
-| `libdiscover/backends/FlatpakBackend/FlatpakSourcesBackend.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakSourcesBackend.h` | `syncRemotes()` declared, its body in `FlatpakRemotesSync.h` (included at the end of the `.cpp`); the switch of a remote loads its applications when it is turned on and unloads them when it is turned off (Discover did the opposite: one `!`); a local `.flatpakrepo` file: the answer is listened to before the file is read (two statements swapped) |
+| `libdiscover/backends/FlatpakBackend/FlatpakSourcesBackend.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakSourcesBackend.h` | `syncRemotes()` declared, its body in `FlatpakRemotesSync.h` (included at the end of the `.cpp`); the switch of a remote loads its applications when it is turned on and unloads them when it is turned off (Discover did the opposite: one `!`); a local `.flatpakrepo` file: the answer is listened to before the file is read (two statements swapped); lot 22: `addSource()` refuses a text that is no address and a file that cannot be read, before anything is asked (one call into `FlatpakRepoAddress.h`) |
 | `libdiscover/backends/FlatpakBackend/qml/FlatpakRemoveData.qml` | the button that deletes the data left by a removed application is one verb, and the sentence above it names what is deleted (two strings of the `emporium` domain) |
 | `libdiscover/backends/FlatpakBackend/FlatpakBackend.cpp`, `libdiscover/backends/FlatpakBackend/FlatpakBackend.h` | two one-line calls to `syncRemotes()` (constructor, `checkForUpdates()`); `FlatpakSourcesBackend` is a friend; `preferredInstallation()` calls `preferredInstallationFor()` (`FlatpakScopeGlue.cpp`, `FlatpakScope.h`); a remote added from a `.flatpakrepo` gets its title, not its comment (one argument); in `flatpakResourceLessThan()`, the comparison of the rows of two remotes is one call into `FlatpakBetaOrder.h` (lot 15); one call into `FlatpakFirstLoad.h` at the end of the constructor (lot 20) |
 | `libdiscover/backends/FlatpakBackend/CMakeLists.txt` | `FlatpakScopeGlue.cpp` |
@@ -10957,7 +11291,7 @@ its exception in `CONTRIBUTING.md` are gone.
 | `discover/qml/InstallApplicationButton.qml` | the indicator is `busy` while the task runs; Cancel follows `isCancellable` (no assignment to `enabled`), can be reached with Tab and keeps the keyboard focus of the button it replaces; lot 16: `buttonBacktabTarget`, where Shift+Tab goes from the button (a row of the Installed list gives itself) |
 | `discover/qml/ProgressView.qml` | while a task runs at 0 % (not known), the line says "Tasks" without a percentage (lot 13), a sign turns next to it and no bar is drawn (lot 14; lot 13 drew a bar without a value); same for each task of the list; `tasks` and `progress` are properties |
 | `discover/qml/DiscoverInlineMessage.qml` | the icon of a message about work in progress (`view-refresh`) turns |
-| `discover/qml/ApplicationDelegate.qml` | no Install button in list rows, only the progress of a running task; the name is plain text, as the summary already was (lot 16, point 2) |
+| `discover/qml/ApplicationDelegate.qml` | no Install button in list rows, only the progress of a running task; the name is plain text, as the summary already was (lot 16, point 2); lot 22: one line in its icon, `SoukIconPlate`, the light plate behind the icon of a font in a dark scheme |
 | `discover/qml/AddonsView.qml`, `discover/qml/ReviewDialog.qml` | the name of the application in their titles, and the name and the summary of an add-on, go through `SoukText.inAutoText()`: a label that guesses its format must not read them as rich text (lot 16, point 2; `ReviewsPage.qml` is not modified: `SoukApplicationPage.qml` gives it its title) |
 | `libdiscover/backends/DummyBackend/DummyBackend.cpp` | one call into `DummyMarkup.h`: one more application, named by `EMPORIUM_DUMMY_MARKUP`, for the keyboard path of lot 16, point 2 |
 | `libdiscover/backends/DummyBackend/qml/DummyTop.qml`, `libdiscover/backends/FlatpakBackend/qml/FlatpakEolReason.qml` | the name of the application, and the end-of-life reason a publisher writes, never hold a tag (`<` written as an entity; lot 16, point 2; `FlatpakRemoveData.qml`, already in this table, the same) |
@@ -10967,10 +11301,10 @@ its exception in `CONTRIBUTING.md` are gone.
 | `discover/FeaturedModel.cpp`, `discover/FeaturedModel.h` | the featured applications are the local selection file; `selection` property; vendor file `emporium/featuredurlrc`; the selection file is looked for with `EmporiumPrefix::locateData()` (lot 15) |
 | `discover/autotests/CMakeLists.txt` | `SelectionParserTest`, `InstalledDesktopCommentTest` (lot 14) |
 | `discover/discoversettings.kcfg` | `showReviews`, `flatpakForAllUsers`, `installedPageTiles` (lot 14) |
-| `discover/qml/ApplicationsListPage.qml` | `listDelegate` alias; `maximumRowWidth`: the default rows keep a maximal width and are centred (lot 13) |
+| `discover/qml/ApplicationsListPage.qml` | `listDelegate` alias; `maximumRowWidth`: the default rows keep a maximal width and are centred (lot 13); lot 22: the list that gets the focus only chooses its first row when the keyboard brought the focus (one condition more, `applicationWindow().dialogKeys.byKeyboard`, `SoukDialogKeys.qml`) |
 | `discover/main.cpp` | `KAboutData`: identity, version of Emporium (`EmporiumVersion.h`); "Based on KDE Discover" also as `otherText`; one call, `EmporiumPrefix::useOwnDirectories()` (lot 15); lot 16: `KAboutLicense::GPL_V3`, "A software center" (a string of Emporium), "the KDE Discover authors" |
 | `discover/qml/Navigation.qml` | window type, application page, category page, no stars in lists while reviews are off |
-| `discover/qml/qmldir` | `SoukWindow`, `SoukCategories`, `SoukSourceLabels`, `SoukText` |
+| `discover/qml/qmldir` | `SoukWindow`, `SoukCategories`, `SoukSourceLabels`, `SoukText`, `SoukMarkup`, `SoukStyle` (lot 22) |
 | `discover/resources.qrc` | the `Souk*.qml` files |
 | `libdiscover/backends/PackageKitBackend/PackageKitBackend.cpp` | search of installed applications in a translated session; catalog loaded again when it changes; forced refresh of the package lists; one call into `PackageAliases.h` when an application is asked by its identifier; `InstalledMetainfo::packageNames(component)` in the five places that read `component.packageNames()`, and one call to `InstalledMetainfo::resolve()` once the pool is loaded; one call to `PackageAliases::adopt()` there too, and `ForeignCatalogs::stamp()` added to the stamp of the catalog (lot 13); `watchOtherBackends()` declared, its body in `ForeignCatalogsWatch.h` (included at the end of the `.cpp`), one call in the constructor: the catalogs are compared again when another backend says its contents changed (lot 14); `fetchUpdates()`, `refreshCache()`, `performDetailsFetch()` and the details of the updates wait for packagekitd, the refresh it starts makes every other call wait for its end, and the refresh of the start comes once the installed applications are known (`PackageKitBusy::afterFirstLoad()`), one line each into `PackageKitBusy.h` (first-launch refresh lot); lot 16: one-line calls into `RefreshOutcome.h` (a check that is asked for, the errors of the refresh and of the list of updates, the end of a refresh, the end of the list, and at the start the list before the refresh); lot 19: `setRefresher()` of Discover 6.6 is called right after `getUpdates()` in `fetchUpdates()`, and `refreshCache()` waits for a list that runs (two one-line calls into `RefreshOutcome.h`); lot 20: `RefreshOutcome.h` is told when the first search starts, when there is nothing to search for (an update waits for the restart, or runs), and how the list of the updates ended (four one-line calls more, arguments added to two others); lot 21: the date of the forced refresh is in `ForcedRefresh.h` (two functions left this file, four calls), the messages above the pages go through `InlineMessages.h` (four calls in place of the four `inlineMessageChanged`), `limitSearch()` declared, its body in `SearchLimit.h` (included at the end of the `.cpp`), one call for the refresh and one for the list, the end of the refresh says whether it succeeded, `transactionError()` asks `PackageKitBusy::quiet()` |
 | `libdiscover/backends/PackageKitBackend/PackageKitBackend.h` | same |
@@ -10983,12 +11317,13 @@ its exception in `CONTRIBUTING.md` are gone.
 | `libdiscover/appstream/OdrsReviewsBackend.cpp` | no ratings fetched while reviews are off |
 | `libdiscover/appstream/AppStreamUtils.cpp` | `appstreamIds()` also returns the other identifiers of the same application |
 | `libdiscover/resources/AbstractSourcesBackend.h` | one signal declared, `sourceChangeReported(sourceId, state)`: what became of a change of a source; emitted by `PackageKitBusy::repoEnable()`, read by `SoukSourcesPage.qml` (group switch lot) |
-| `libdiscover/resources/ResourcesModel.cpp` | Flatpak preferred by default; the choice is written at once |
+| `libdiscover/resources/ResourcesModel.cpp` | Flatpak preferred by default; the choice is written at once; lot 22: `addResourcesBackend()` reads the progress of the search for updates again once the backend is added (one line, `m_fetchingUpdatesProgress.reevaluate()`) |
+| `libdiscover/resources/AbstractResource.h` | `hasCategory()` is `Q_SCRIPTABLE` (one word), so that `SoukIconPlate.qml` can ask whether an application is a font (lot 22) |
 | `libdiscover/resources/ResourcesProxyModel.cpp` | applications merged by normalised identifier and by the list of pairs; one upstream condition corrected in `removeDuplicates()`; role `type` and property `grouped` (sorted by type first, for the sections of Installed); the two conditions that choose between two sources call `PreferredDuplicate.h`; `showInstalledDuplicate()` declared, its body in `InstalledDuplicate.h` (included at the end of the `.cpp`), one call in `refreshResource()`; `lookForPreferredSource()` declared, its body in `PreferredSourceLookup.h` (included at the end of the `.cpp`), one call in `addResources()` (lot 14); the file of the pairs is looked for with `EmporiumPrefix::locateData()` (lot 15) |
 | `libdiscover/resources/ResourcesProxyModel.h` | same |
 | `libdiscover/UpdateModel/UpdateModel.cpp`, `libdiscover/UpdateModel/UpdateModel.h` | `watchBackends()` and `recheckBackends()` declared, their bodies in `UpdatesRecheck.h` (included at the end of the `.cpp`), one call in the constructor: the list of the Updates page is read again when a backend says it has updates and the list has none of its own (lot 14) |
 | `libdiscover/resources/ResourcesUpdatesModel.cpp` | `UseOfflineUpdates` read from `discoverrc` |
-| `libdiscover/tests/CMakeLists.txt` | `DuplicateKeyTest`, `RemovalConfirmationTest`, `FlatpakProgressTest`, `UrpmiMediaTest`, `CancelPolicyTest`, `FlatpakRemotesDiffTest`, `InstalledMetainfoTest`, `FlatpakScopeTest`, `UpdatesRecheckTest`, `PackageKitBusyTest` (first-launch refresh lot), `EmporiumPrefixTest` and `FlatpakBetaOrderTest` (lot 15), `OfflineResultsTest` (lot 20), `InlineMessagesTest`, `UrpmiAlignmentTest` and `ForcedRefreshTest` (lot 21) |
+| `libdiscover/tests/CMakeLists.txt` | `DuplicateKeyTest`, `RemovalConfirmationTest`, `FlatpakProgressTest`, `UrpmiMediaTest`, `CancelPolicyTest`, `FlatpakRemotesDiffTest`, `InstalledMetainfoTest`, `FlatpakScopeTest`, `UpdatesRecheckTest`, `PackageKitBusyTest` (first-launch refresh lot), `EmporiumPrefixTest` and `FlatpakBetaOrderTest` (lot 15), `OfflineResultsTest` (lot 20), `InlineMessagesTest`, `UrpmiAlignmentTest` and `ForcedRefreshTest` (lot 21), `FlatpakRepoAddressTest` (lot 22) |
 | `libdiscover/resources/discoverabstractnotifier.notifyrc` | icon and desktop entry of Emporium |
 
 `discover/org.kde.discover.desktop.cmake` and
@@ -11016,3 +11351,5 @@ untouched: upstream changes them at every translation sync.
 | `SoukAddFlatpakRepoDialog.qml` | `AddSourceDialog.qml` (a few lines; its author in the header), replaces it for the Flatpak backend | v6.6.7 |
 | `SoukAboutPage.qml` | `src/formcard/AboutPage.qml` of Kirigami Addons (adapted: layout, delegates and strings; its two authors in the header), replaces `AboutPage.qml` | Kirigami Addons 1.11.0 (kirigami-addons-1.11.0-1.mga10) |
 | `SoukShortcutsPage.qml`, `SoukKeys.qml` | no upstream file: Discover has no list of its shortcuts; the page uses `FormCard` of Kirigami Addons, as `SoukAboutPage.qml` | Kirigami Addons of Mageia 10 |
+| `SoukSearchPage.qml` (lot 22) | `SearchPage.qml` (the three lines that make a list wait for a search; its search field in the title is dropped: the header of Emporium has one), replaces it; its author and its licence in the header | v6.6.7 |
+| `SoukDialogKeys.qml`, `SoukStyle.qml`, `SoukIconPlate.qml` (lot 22) | no upstream file. `SoukDialogKeys.qml` relies on how Qt Quick Controls closes a popup (the focus leaves its item first, the item is hidden at the end of the closing animation, then Qt Quick places the focus itself: `QQuickPopupPrivate::finalizeExitTransition()`): look at it again with a newer Qt | Qt 6.10.0 |

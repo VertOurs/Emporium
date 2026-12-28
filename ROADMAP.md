@@ -23,9 +23,15 @@ GitHub ni dépôt de paquets, et rien n'est annoncé. `Main` prépare la 1.0.1.
 - Depuis la 1.0.0 : lot 19, Emporium repose sur KDE Discover 6.6.7 (MNT-05,
   MNT-03, MNT-16) ; lot 20, la page Mises à jour s'ouvre tout de suite ; lot 21,
   « Changements récents » s'affiche, le bandeau des dépôts d'urpmi reste, et une
-  recherche de mises à jour finit toujours (CPP-01, CPP-02, CPP-05, CPP-08).
+  recherche de mises à jour finit toujours (CPP-01, CPP-02, CPP-05, CPP-08) ;
+  lot 22, Entrée appuie sur le bouton d'une boîte de dialogue qui a le focus,
+  le focus revient à ce qui a ouvert la boîte, la page Installées porte le mot
+  de son onglet, les textes secondaires se lisent mieux et les icônes des
+  polices ont une plaque claire en sombre (UI-15 à UI-19, UI-21). La liste de
+  la V1.x est vide.
   Reste au propriétaire : signaler à KDE le défaut de « Changements récents »
-  (`docs/internal/STATE.md`, lot 21, « For KDE »).
+  et ceux des feuilles sans clavier (`docs/internal/STATE.md`, lots 21 et 22,
+  « For KDE »).
 - La recette est automatique : `tools/vm-acceptance.sh` joue les gestes dans
   la VM Mageia 10 du propriétaire, avec la vraie fenêtre de mot de passe, et
   rend un rapport (`docs/TESTING.md`). Passages complets les 19, 22 et 23 déc.
@@ -49,23 +55,13 @@ sont ceux de l'audit V1 du 22 déc. ; chaque ligne se comprend sans le rapport.
 
 ### Les défauts de l'audit qui se voient ou qui bloquent
 
-Reste ici ce que l'utilisateur voit, et ce qui peut bloquer ou figer Emporium.
-Les autres lignes sont en V3, « Reste de l'audit ».
+Cette liste est vide depuis le lot 22 (28 déc.) : le clavier dans les boîtes de
+dialogue, la page Installées, les couleurs, les mots français et la progression
+sans dépôt Flatpak sont corrigés (`CHANGELOG.md`, « Unreleased »). Ce qui reste
+de l'audit est en V3, « Reste de l'audit ».
 
-- La touche Entrée n'appuie pas sur le bouton d'une boîte de dialogue qui a le
-  focus ; Espace le fait (lot 16).
-- Sans dépôt Flatpak, la progression de la recherche des mises à jour reste
-  sous 100 % (lot 16).
-- L'icône de Cantarell est noire sur la carte sombre (UI-15).
-- Page Installé : le titre et l'onglet n'ont pas le même mot, le texte du
-  champ de recherche est coupé, la première ligne est teintée à l'ouverture
-  (UI-16).
-- Échap sur la fenêtre des licences rend le focus à la page et non à la
-  tuile ; une adresse refusée devient rouge sans explication (UI-17).
-- Quatre petits restes de la revue du 7 déc. dans l'en-tête, les tuiles et la
-  fenêtre (UI-18).
-- Contraste de quelques textes secondaires sous 4,5 pour 1 (UI-19).
-- Quelques mots français diffèrent d'une page à l'autre (UI-21).
+La suite est au propriétaire : la recette dans la VM, la fusion, puis clore la
+1.0.1 (`CONTRIBUTING.md`, « Versions »).
 
 ## V2 : « prête à être montrée »
 
@@ -176,6 +172,10 @@ Contenu fixé par le propriétaire du 16 au 23 déc. Le projet est rendu visible
 - Dix fichiers QML de KDE sont compilés et jamais chargés (MNT-13).
 - Correctifs génériques à proposer à KDE : fenêtre maximisée, barre de
   progression Flatpak, fusion des doublons.
+- Restes du lot 22 : les descriptions dessinées par Kirigami Addons sous un
+  interrupteur ou un choix gardent un gris à 4,21 pour 1, les liens de Breeze
+  clair sont à 4,30 pour 1, et trois feuilles de KDE ne prennent pas le clavier
+  (`docs/internal/STATE.md`, « Found, not fixed (lot 22) »).
 
 ### Reste de l'audit : les tests et la CI
 
