@@ -128,7 +128,7 @@ msgid ""
 "sources stay available on the page of the application."
 msgstr ""
 "Emporium ne l'affiche qu'une fois et l'installe depuis la source préférée. "
-"Les autres sources restent disponibles sur la fiche de l'application."
+"Les autres sources restent disponibles sur la page de l'application."
 
 #: discover/qml/SoukSourcesPage.qml
 msgctxt "@info description of a source of applications"
@@ -377,15 +377,15 @@ msgstr "%1\nUne partie seulement est activée : un clic active tout."
 msgctxt "@info %1 and %2 are numbers: a group of repositories was being turned on"
 msgid "Stopped before the end: %1 of %2 repositories is on. A click goes on with the rest."
 msgid_plural "Stopped before the end: %1 of %2 repositories are on. A click goes on with the rest."
-msgstr[0] "Arrêté avant la fin : %1 dépôt sur %2 est activé. Un clic continue avec le reste."
-msgstr[1] "Arrêté avant la fin : %1 dépôts sur %2 sont activés. Un clic continue avec le reste."
+msgstr[0] "Arrêté avant la fin : %1 dépôt sur %2 est activé. Cliquez pour continuer."
+msgstr[1] "Arrêté avant la fin : %1 dépôts sur %2 sont activés. Cliquez pour continuer."
 
 #: discover/qml/SoukSourcesPage.qml
 msgctxt "@info %1 and %2 are numbers: a group of repositories was being turned off"
 msgid "Stopped before the end: %1 of %2 repositories is off. A click goes on with the rest."
 msgid_plural "Stopped before the end: %1 of %2 repositories are off. A click goes on with the rest."
-msgstr[0] "Arrêté avant la fin : %1 dépôt sur %2 est désactivé. Un clic continue avec le reste."
-msgstr[1] "Arrêté avant la fin : %1 dépôts sur %2 sont désactivés. Un clic continue avec le reste."
+msgstr[0] "Arrêté avant la fin : %1 dépôt sur %2 est désactivé. Cliquez pour continuer."
+msgstr[1] "Arrêté avant la fin : %1 dépôts sur %2 sont désactivés. Cliquez pour continuer."
 
 #: discover/qml/SoukSourcesPage.qml
 msgctxt "@info"
@@ -417,7 +417,7 @@ msgstr "Pour qui sait ce qu'est un dépôt"
 #: discover/qml/SoukSourcesAdvancedPage.qml
 msgctxt "@info"
 msgid "The Sources page turns the usual repositories on and off together with their updates. Here each one has its own switch."
-msgstr "La page Sources active et coupe les dépôts habituels avec leurs mises à jour. Ici, chacun a son interrupteur."
+msgstr "La page Sources active et désactive les dépôts habituels avec leurs mises à jour. Ici, chacun a son interrupteur."
 
 #: discover/qml/SoukSourceLabels.qml
 msgctxt "@item the repositories of the distribution; Mageia is its name"
@@ -427,7 +427,7 @@ msgstr "Mageia"
 #: discover/qml/SoukSourceLabels.qml
 msgctxt "@info"
 msgid "The free software Mageia maintains, with its security and bug fixes. Always on."
-msgstr "Les logiciels libres maintenus par Mageia, avec leurs correctifs de sécurité et de bogues. Toujours actif."
+msgstr "Les logiciels libres maintenus par Mageia, avec leurs correctifs de sécurité et de bogues. Toujours activé."
 
 #: discover/qml/SoukSourceLabels.qml
 msgctxt "@option:check group of repositories"
@@ -462,7 +462,7 @@ msgstr "La version 32 bits des logiciels libres de Mageia. Pour Steam, Wine et l
 #: discover/qml/SoukSourceLabels.qml
 msgctxt "@option:check group of repositories"
 msgid "32-bit non-free software and codecs"
-msgstr "32 bits non libres et codecs"
+msgstr "Logiciels 32 bits non libres et codecs"
 
 #: discover/qml/SoukSourceLabels.qml
 msgctxt "@info"
