@@ -32,16 +32,17 @@ import org.kde.discover as Discover
  * of the repository comes. The script prints how long the backend and the
  * page took.
  *
- * Lot 22, part A4 (V1 audit, UI-17). Then three texts the backend cannot
- * use: a word ("abc"), a file that does not exist, a path from the home
- * directory. Expected for each: the dialog stays open with the text in its
- * field and a sentence under it, nothing is being added and the backend says
- * nothing (the dialog closed, then an error window opened or the line
- * "Adding…" stayed for three minutes). Last, an address that is well written
- * and cannot be reached (the domain "invalid" never exists, RFC 6761):
- * nothing is known of it while it is typed, so the dialog closes and the line
- * "Adding…" shows; then the backend says that it could not add the source,
- * and the line must go with that message.
+ * Lot 22, part A4 (V1 audit, UI-17). First, while the page settles, three
+ * texts the backend cannot use: a word ("abc"), a file that does not exist, a
+ * path from the home directory. Expected for each: the dialog stays open with
+ * the text in its field and a sentence under it, nothing is being added and
+ * the backend says nothing (the dialog closed, then an error window opened or
+ * the line "Adding…" stayed for three minutes). Last, an address that is well
+ * written and cannot be reached (the domain "invalid" never exists, RFC
+ * 6761): nothing is known of it while it is typed, so the dialog closes and
+ * the line "Adding…" shows; then the backend says that it could not add the
+ * source, and the line must go with that message. Both use the waits the
+ * script already had: they add no time to the run.
  *
  * Lines start with "add-repo-simple:".
  */
@@ -147,8 +148,9 @@ Item {
         return root.find(root.page, item => item.objectName === "addingSource" && item.visible);
     }
 
-    // Lot 22, part A4: texts the backend refuses, typed one after the other. Each is looked at
-    // one second after Return (a dialog that closes takes a moment to go), then "Cancel".
+    // Lot 22, part A4: texts the backend refuses, typed one after the other once the page has
+    // its button. Each is looked at one second after Return (a dialog that closes takes a
+    // moment to go), then "Cancel".
     readonly property var refusedTexts: ["abc", "/nowhere/a.flatpakrepo", "~/a.flatpakrepo"]
     readonly property string unreachable: "https://emporium-test.invalid/nowhere.flatpakrepo"
     property int refusedIndex: -1
@@ -182,6 +184,22 @@ Item {
         }
     }
 
+    // How many dialogs "Add Source…" show, one that is closing included
+    function dialogsOpen(): int {
+        return root.count(root.appRoot.overlay, item => item.objectName === "flatpakRepoAddress" && item.visible);
+    }
+
+    function count(item: Item, accept: var): int {
+        if (!item) {
+            return 0;
+        }
+        let found = accept(item) ? 1 : 0;
+        for (const child of item.children) {
+            found += count(child, accept);
+        }
+        return found;
+    }
+
     Timer {
         id: refusedTimer
 
@@ -190,11 +208,17 @@ Item {
         property bool typed: false
         onTriggered: {
             if (!typed) {
-                root.refusedIndex++;
-                if (root.refusedIndex >= root.refusedTexts.length) {
+                if (root.find(root.page, item => item.objectName === "addFlatpakRepo" && item.visible) === null || root.dialogsOpen() > 0) {
+                    // The page is not there yet, or the dialog before is still closing: the
+                    // next text would be typed into it (seen on a busy bench)
+                    return;
+                }
+                if (root.refusedIndex + 1 >= root.refusedTexts.length) {
+                    root.refusedIndex = root.refusedTexts.length;
                     stop();
                     return;
                 }
+                root.refusedIndex++;
                 root.typeRefused();
             } else {
                 root.checkRefused();
@@ -261,14 +285,23 @@ Item {
         running: true
         repeat: true
         onTriggered: {
+            if (refusedTimer.running) {
+                // On a slow machine the texts that are refused take more than a step
+                console.log("add-repo-simple: the texts that are refused are still being typed: one step more");
+                return;
+            }
             root.step++;
             console.log("add-repo-simple: step", root.step, "- remotes:", root.remotes(), "- page:", root.typeName(root.page));
             switch (root.step) {
             case 1:
                 root.appRoot.currentTopLevel = root.appRoot.topSourcesComp;
+                root.messages = [];
+                refusedTimer.start();
                 break;
             case 2:
                 verdict.check(root.typeName(root.page) === "SoukSourcesPage", "the Sources page is open: " + root.typeName(root.page));
+                verdict.check(root.refusedIndex >= root.refusedTexts.length, `the ${root.refusedTexts.length} texts that are refused were typed`);
+                verdict.check(root.messages.length === 0, "the backend said nothing about them later: " + root.messages.join(" / "));
                 verdict.check(root.remotes().split(", ").includes("flathub"), "Flathub is there at the start: " + root.remotes());
                 verdict.check(!root.known() && root.line() === null, `at the start no remote is named ${root.remote}`);
                 root.add(root.address);
@@ -285,14 +318,9 @@ Item {
                 root.checkListed("file");
                 root.remove();
                 break;
-            case 6:
+            case 6: {
                 verdict.check(!root.known() && root.line() === null, "removing it took it off again: " + root.describeLine());
                 root.messages = [];
-                refusedTimer.start();
-                break;
-            case 7: {
-                verdict.check(root.refusedIndex >= root.refusedTexts.length, `the ${root.refusedTexts.length} texts that are refused were typed`);
-                verdict.check(root.messages.length === 0, "the backend said nothing about them later: " + root.messages.join(" / "));
                 const button = root.find(root.page, item => item.objectName === "addFlatpakRepo" && item.visible);
                 button.clicked();
                 const field = root.find(root.appRoot.overlay, item => item.objectName === "flatpakRepoAddress" && item.visible);
@@ -302,11 +330,13 @@ Item {
                 verdict.check(root.addingLine() !== null, `an address that cannot be reached: the dialog closes and a line says that the repository is being added (${root.addingLine()?.text ?? "no such line"})`);
                 break;
             }
-            case 8:
+            case 7:
                 verdict.check(root.find(root.appRoot.overlay, item => item.objectName === "flatpakRepoAddress" && item.visible) === null, "an address that cannot be reached: the dialog is closed");
                 verdict.check(root.messages.some(message => message.includes("emporium-test.invalid")), "the backend said that it could not add it: " + root.messages.join(" / "));
                 verdict.check(root.addingLine() === null, "and the line that said \"being added\" went with that message");
                 verdict.check(root.remotes().split(", ").every(row => !row.startsWith("nowhere")), "nothing was added: " + root.remotes());
+                running = false;
+                verdict.end();
                 break;
             default:
                 running = false;
