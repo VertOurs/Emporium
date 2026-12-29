@@ -49,6 +49,7 @@ BasicAbstractCard {
             contentItem: Kirigami.Icon {
                 source: root.application.icon
                 animated: false
+                SoukIconPlate { application: root.application } // Emporium (lot 22): a light plate behind the icon of a font, in a dark scheme
 
                 implicitHeight: root.compact ? Kirigami.Units.iconSizes.large : Kirigami.Units.iconSizes.huge
                 implicitWidth: implicitHeight

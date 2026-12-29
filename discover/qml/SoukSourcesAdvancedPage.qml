@@ -56,6 +56,9 @@ FormCard.FormCardPage {
         Layout.topMargin: Kirigami.Units.gridUnit
 
         FormCard.FormTextDelegate {
+            // Lot 22: the description as the other texts that come second (SoukStyle.qml)
+            descriptionItem.color: Kirigami.Theme.textColor
+            descriptionItem.opacity: SoukStyle.secondaryTextOpacity
             text: i18ndc("emporium", "@info", "For people who know what a repository is")
             description: i18ndc("emporium", "@info", "The Sources page turns the usual repositories on and off together with their updates. Here each one has its own switch.")
             descriptionItem.wrapMode: Text.Wrap
@@ -119,6 +122,9 @@ FormCard.FormCardPage {
                 }
 
                 FormCard.FormButtonDelegate {
+                    // Lot 22: the description as the other texts that come second (SoukStyle.qml)
+                    descriptionItem.color: Kirigami.Theme.textColor
+                    descriptionItem.opacity: SoukStyle.secondaryTextOpacity
                     visible: backendItem.backend.supportsAdding
                     icon.name: "list-add"
                     objectName: "addSource-" + backendItem.resourcesBackend.name

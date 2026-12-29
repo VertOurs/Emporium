@@ -159,7 +159,7 @@ public:
 
     virtual State state() = 0;
 
-    virtual bool hasCategory(const QString &category) const = 0;
+    Q_SCRIPTABLE virtual bool hasCategory(const QString &category) const = 0; // Emporium (lot 22): Q_SCRIPTABLE, for SoukIconPlate.qml
     ///@returns a URL that points to the app's website
     virtual QUrl homepage();
     ///@returns a URL that points to the app's online documentation

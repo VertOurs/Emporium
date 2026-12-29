@@ -144,7 +144,7 @@ FormCard.AbstractFormDelegate {
                 Layout.fillWidth: true
                 text: i18ndc("emporium", "@info shown while a Flatpak repository is being added", "The list of its applications is being downloaded.")
                 wrapMode: Text.Wrap
-                color: Kirigami.Theme.disabledTextColor
+                opacity: SoukStyle.secondaryTextOpacity
                 Accessible.ignored: true
             }
         }

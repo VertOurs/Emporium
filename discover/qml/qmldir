@@ -11,3 +11,4 @@ singleton SoukCategories SoukCategories.qml
 singleton SoukSourceLabels SoukSourceLabels.qml
 singleton SoukText SoukText.qml
 singleton SoukMarkup SoukMarkup.qml
+singleton SoukStyle SoukStyle.qml

@@ -32,6 +32,35 @@ and KDE Frameworks 6.22, which Mageia 10 has.
 - The stars of an application are the average of its ratings, no longer a
   value lowered when there are few of them (reviews are off by default; not
   verified on screen).
+- In a dialog, Return and Enter press the button that has the keyboard focus,
+  as Space does: "Close", "Cancel" (which cancels), "Add", "OK", "See Technical
+  Details". The page of the keyboard shortcuts has a group "In Dialogs".
+- When a dialog closes, the keyboard focus goes back to what opened it, with
+  its frame when the keyboard is in use. After the licenses or the question
+  about where to install, Tab used to go on from the search field.
+- The Installed page is called as its tab, in its title and in the search
+  field: "Installées" in French, where the title said "Installé(s)".
+- The search field says "Search…" when the text that names the page does not
+  fit in it ("Rechercher dans « Installées »…" was cut); a screen reader still
+  gets the long text.
+- A list of applications that opens after a click chooses no row. The first
+  press of Down chooses the first one, and the row that is chosen stays
+  tinted. With the keyboard in use the first row is chosen at once, as before.
+- The texts that come second (the summary of a card, the version and the
+  size on the Installed page, the sentence under a switch, a button of the
+  Sources page or in a dialog) are the colour of the text at 75 %, no longer
+  the grey of what is off: 5.9 to 1 at least in Breeze Light, where they had
+  3.4 to 4.2 (computed). The sentence under the switch of a plain source and
+  under a choice of Preferences is drawn by Kirigami Addons and keeps its grey.
+- The kind of a license (free software or not) is said by an icon and its
+  colour, on the License tile and in front of each license of its dialog;
+  the names are in the colour of the text (they were green, orange or red).
+- French: "sur la page de l'application", "Cliquez pour continuer.",
+  "active et désactive", "Toujours activé.", "Logiciels 32 bits non libres et
+  codecs".
+- `emporium --mode search` no longer has a search field of its own in the
+  title of its page on a narrow window: the one of the header is the only one,
+  as on every other page.
 
 ### Fixed
 
@@ -57,6 +86,35 @@ and KDE Frameworks 6.22, which Mageia 10 has.
   minutes, nor did a new start within the hour.
 - Two requests made while PackageKit is busy no longer cancel each other: the
   last one counts, and "Refresh" is not replaced by the hourly check.
+- The question "Proceed / Cancel" that a task asks (a removal that takes
+  other packages away, a signature key that is missing) can be answered with
+  the keyboard: it opens with the focus on "Cancel", Tab reaches "Proceed", and
+  Escape cancels. The focus used to stay on the page behind it.
+- The sheets that show an error of the distribution or of an update take the
+  keyboard too (Escape closes them), and the link of the first one names the
+  distribution: it had no text.
+- "Add Source…": an address that cannot be used (a word, a file that does not
+  exist) no longer closes the dialog. It stays open with the text, and a
+  sentence under the field says what to type. It used to close without a word,
+  or an error window opened later, or the page said "Adding…" for three
+  minutes.
+- The Installed page no longer shows its first row as chosen when it opens in
+  a window of the default width.
+- The icons of the fonts, black on a transparent background, have a light
+  plate behind them in a dark colour scheme: on the Installed page, the cards,
+  the lists, the page of the font and the Updates page.
+- The button of the menu is a button that opens a menu for a screen reader, no
+  longer a box to tick (not verified with a screen reader).
+- A question that a source asks (removing a Flatpak repository whose
+  applications are installed) is asked once. When the Preferences page had been
+  opened before, two sheets asked it, one over the other, and the answer to the
+  first one left the second.
+- With an icon theme that has no symbolic icon for a category (Adwaita has six
+  of the twelve), the tile of Explore shows the icon of the theme in its own
+  colours. It was a plain disc or square in the colour of the tile.
+- With Flatpak alone and no repository, the progress of the search for updates
+  reaches 100 % (it stayed at 0). With the packages of Mageia next to Flatpak
+  nothing changes on screen.
 
 ## [1.0.0] - 2026-12-23
 

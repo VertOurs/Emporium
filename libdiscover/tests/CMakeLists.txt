@@ -22,6 +22,7 @@ ecm_add_test(ForcedRefreshTest.cpp TEST_NAME ForcedRefreshTest LINK_LIBRARIES Qt
 ecm_add_test(OfflineResultsTest.cpp TEST_NAME OfflineResultsTest LINK_LIBRARIES Qt::Test)
 ecm_add_test(EmporiumPrefixTest.cpp TEST_NAME EmporiumPrefixTest LINK_LIBRARIES Qt::Test KF6::I18n)
 ecm_add_test(FlatpakBetaOrderTest.cpp TEST_NAME FlatpakBetaOrderTest LINK_LIBRARIES Qt::Test)
+ecm_add_test(FlatpakRepoAddressTest.cpp TEST_NAME FlatpakRepoAddressTest LINK_LIBRARIES Qt::Test)
 if(TARGET AppStreamQt)
     ecm_add_test(ProvidedIdsTest.cpp TEST_NAME ProvidedIdsTest LINK_LIBRARIES Qt::Test AppStreamQt)
 endif()

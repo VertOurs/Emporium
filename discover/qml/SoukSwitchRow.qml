@@ -100,7 +100,9 @@ FormCard.AbstractFormDelegate {
                 visible: row.description !== ""
                 text: row.description
                 wrapMode: Text.Wrap
-                color: Kirigami.Theme.disabledTextColor
+                // Second to the title; as grey as the title when the row is off
+                color: row.enabled ? Kirigami.Theme.textColor : Kirigami.Theme.disabledTextColor
+                opacity: row.enabled ? SoukStyle.secondaryTextOpacity : 1
                 Accessible.ignored: true
             }
         }

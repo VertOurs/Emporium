@@ -19,8 +19,12 @@ BasicAbstractCard {
     // What the value is about, e.g. "Size"
     property string label
     property string value
-    property color valueColor: Kirigami.Theme.textColor
     property string iconName
+    // Lot 22 (V1 audit, UI-19): a colour that says something about the value (the kind of a
+    // license) is on the icon, never on the text: the green, the orange and the red of Breeze
+    // Light give 2.87, 2.83 and 4.26 to 1 on white, under what a text needs. Transparent: the
+    // icon as the theme draws it.
+    property color iconColor: "transparent"
     // Whether clicking the tile shows more information
     property bool hasDetails: false
 
@@ -64,6 +68,8 @@ BasicAbstractCard {
             implicitHeight: Kirigami.Units.iconSizes.smallMedium
             visible: root.iconName.length > 0
             source: root.iconName
+            isMask: root.iconColor.a > 0
+            color: root.iconColor
             animated: false
         }
 
@@ -74,7 +80,6 @@ BasicAbstractCard {
             // shown as it is written (SoukText.qml)
             text: root.value
             textFormat: Text.PlainText
-            color: root.valueColor
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
             maximumLineCount: 2

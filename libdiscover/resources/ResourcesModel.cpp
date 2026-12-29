@@ -150,6 +150,7 @@ bool ResourcesModel::addResourcesBackend(AbstractResourcesBackend *backend)
 
     m_backends += backend;
     m_updatesCount.reevaluate();
+    m_fetchingUpdatesProgress.reevaluate(); // Emporium (lot 22): a backend with nothing to search for never says that its progress changed
 
     connect(backend, &AbstractResourcesBackend::contentsChanged, this, &ResourcesModel::callerContentsChanged);
     connect(backend, &AbstractResourcesBackend::allDataChanged, this, &ResourcesModel::updateCaller);

@@ -199,9 +199,23 @@ QQC2.ToolBar {
 
             page: root.searchTarget ?? window.leftPage
 
-            placeholderText: root.searchTarget && (root.searchTarget.name ?? "").length > 0
+            // Lot 22 (V1 audit, UI-16): the text that names the page when it fits, the plain
+            // one of Discover otherwise. "Rechercher dans « Installées »…" was cut at the edge
+            // of the field, which is not made wider: the header would fold at a larger width
+            // of the window. A screen reader always gets the long one.
+            readonly property string longPlaceholder: root.searchTarget && (root.searchTarget.name ?? "").length > 0
                 ? i18n("Search in '%1'…", root.searchTarget.name)
                 : i18n("Search…")
+            readonly property bool longPlaceholderFits: Math.ceil(placeholderMetrics.advanceWidth) <= width - leftPadding - rightPadding
+            placeholderText: longPlaceholderFits ? longPlaceholder : i18n("Search…")
+            Accessible.name: longPlaceholder
+
+            TextMetrics {
+                id: placeholderMetrics
+
+                font: searchField.font
+                text: searchField.longPlaceholder
+            }
 
             // Same behavior as the search field of DiscoverDrawer, except that
             // the page being filtered is the current one, not the first one.
@@ -279,7 +293,7 @@ QQC2.ToolBar {
                             color: tab.checked
                                 ? Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.highlightColor, tab.down ? 0.5 : 0.35)
                                 : Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, tab.down ? 0.2 : (tab.hovered ? 0.1 : 0))
-                            border.width: tab.visualFocus ? 2 : 0
+                            border.width: tab.visualFocus ? SoukStyle.focusFrameWidth : 0
                             border.color: Kirigami.Theme.focusColor
                         }
 
@@ -329,11 +343,13 @@ QQC2.ToolBar {
             QQC2.ToolButton {
                 id: menuButton
 
+                objectName: "menuButton"
                 text: i18ndc("emporium", "@action:button", "Menu")
                 icon.name: "application-menu"
                 display: QQC2.AbstractButton.IconOnly
-                checkable: true
-                checked: menu.visible
+                // Lot 22 (CODE-27): drawn pressed while its menu is open, without "checkable",
+                // which a screen reader reads as a box to tick. "undefined" follows the press.
+                down: menu.visible ? true : undefined
 
                 Accessible.role: Accessible.ButtonMenu
 

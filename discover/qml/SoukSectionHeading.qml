@@ -55,7 +55,7 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: root.subtitle.length > 0
         text: root.subtitle
-        color: Kirigami.Theme.disabledTextColor
+        opacity: SoukStyle.secondaryTextOpacity
         wrapMode: Text.Wrap
     }
 }

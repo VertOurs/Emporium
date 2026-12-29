@@ -69,6 +69,13 @@ DiscoverPage {
         }
     }
 
+    // Lot 22 (V1 audit, UI-19): the kind of a license is said by an icon as well as by its
+    // colour: a sheet with a seal for free software, a warning sign for anything else. The
+    // names of the licenses, and the text of the dialog, are in the colour of the text.
+    function iconForLicenseType(licenseType: string): string {
+        return licenseType === "free" ? "license" : "data-warning";
+    }
+
     function explanationForLicenseType(licenseType: string): string {
         let freeSoftwareUrl = "https://www.gnu.org/philosophy/free-sw.html"
         let fsfUrl = "https://www.fsf.org/"
@@ -507,6 +514,11 @@ DiscoverPage {
                         implicitWidth: Kirigami.Units.iconSizes.enormous
                         implicitHeight: Kirigami.Units.iconSizes.enormous
                         source: appInfo.application.icon
+
+                        // Lot 22: the icon of a font, black on nothing, in a dark scheme
+                        SoukIconPlate {
+                            application: appInfo.application
+                        }
                     }
 
                     // App name
@@ -798,14 +810,15 @@ DiscoverPage {
             }
 
             SoukInfoTile {
-                iconName: "license"
+                objectName: "licenseTile"
+                iconName: appInfo.iconForLicenseType(appInfo.licenseType)
+                iconColor: appInfo.colorForLicenseType(appInfo.licenseType)
                 label: appInfo.caption(i18ndcp("emporium", "@label caption of an information tile", "License", "Licenses", Math.max(1, appInfo.application.licenses.length)),
                                        appInfo.application.licenses.length > 1 ? "Licenses" : "License",
                                        i18np("License:", "Licenses:", Math.max(1, appInfo.application.licenses.length)))
                 value: appInfo.application.licenses.length === 0
                     ? i18nc("The app does not provide any licenses", "Unknown")
                     : appInfo.application.licenses.map(license => license.name).join(i18ndc("emporium", "Separator between license names e.g. 'GPL-3.0, Proprietary'", ", "))
-                valueColor: appInfo.colorForLicenseType(appInfo.licenseType)
                 // The dialog has something to say: a link to a license text, or an explanation
                 hasDetails: appInfo.explainedLicenseType !== "free" || appInfo.application.licenses.some(license => (license.url ?? "") !== "")
                 onActivated: licensesDialog.open()
@@ -1197,19 +1210,38 @@ DiscoverPage {
                     Keys.onEnterPressed: if (hasUrl) { Qt.openUrlExternally(modelData.url); }
                     Keys.onSpacePressed: if (hasUrl) { Qt.openUrlExternally(modelData.url); }
 
-                    contentItem: Kirigami.UrlButton {
-                        // Override some things to keep the right appearance for non-free licenses with no URL.
-                        enabled: true
-                        font.underline: delegate.hasUrl
-                        acceptedButtons: delegate.hasUrl ? Qt.LeftButton : Qt.NoButton
-                        mouseArea.cursorShape: delegate.hasUrl ? Qt.PointingHandCursor : undefined
+                    contentItem: RowLayout {
+                        spacing: Kirigami.Units.smallSpacing
 
-                        // The name of a license comes from the catalogue too
-                        text: delegate.modelData.name
-                        textFormat: Text.PlainText
-                        url: delegate.modelData.url ?? ""
-                        horizontalAlignment: Text.AlignLeft
-                        normalColor: appInfo.colorForLicenseType(delegate.modelData.licenseType ?? "unclassified")
+                        // Lot 22 (V1 audit, UI-19): the kind of the license is on an icon, by
+                        // its shape and its colour; the name is in the colour of the text,
+                        // underlined when it leads to the text of the license
+                        Kirigami.Icon {
+                            objectName: "licenseKind"
+                            implicitWidth: Kirigami.Units.iconSizes.small
+                            implicitHeight: Kirigami.Units.iconSizes.small
+                            source: appInfo.iconForLicenseType(delegate.modelData.licenseType ?? "unclassified")
+                            isMask: true
+                            color: appInfo.colorForLicenseType(delegate.modelData.licenseType ?? "unclassified")
+                            animated: false
+                        }
+
+                        Kirigami.UrlButton {
+                            objectName: "licenseName"
+                            Layout.fillWidth: true
+                            // Override some things to keep the right appearance for non-free licenses with no URL.
+                            enabled: true
+                            font.underline: delegate.hasUrl
+                            acceptedButtons: delegate.hasUrl ? Qt.LeftButton : Qt.NoButton
+                            mouseArea.cursorShape: delegate.hasUrl ? Qt.PointingHandCursor : undefined
+
+                            // The name of a license comes from the catalogue too
+                            text: delegate.modelData.name
+                            textFormat: Text.PlainText
+                            url: delegate.modelData.url ?? ""
+                            horizontalAlignment: Text.AlignLeft
+                            normalColor: Kirigami.Theme.textColor
+                        }
                     }
                 }
             }

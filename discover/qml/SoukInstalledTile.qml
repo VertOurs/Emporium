@@ -82,7 +82,7 @@ T.AbstractButton {
     background: Rectangle {
         radius: Kirigami.Units.cornerRadius * 2
         color: Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.highlightColor, root.down ? 0.24 : (root.hovered ? 0.12 : 0))
-        border.width: root.visualFocus ? 2 : 0
+        border.width: root.visualFocus ? SoukStyle.focusFrameWidth : 0
         border.color: Kirigami.Theme.focusColor
 
         Behavior on color {
@@ -105,6 +105,10 @@ T.AbstractButton {
                 implicitHeight: Kirigami.Units.iconSizes.large
                 source: root.application?.icon ?? ""
                 animated: false
+
+                SoukIconPlate {
+                    application: root.application
+                }
             }
 
             ColumnLayout {
@@ -132,7 +136,7 @@ T.AbstractButton {
                     // Version, then size, e.g. "25.08.3 · 12.4 MiB"; the line keeps its place when empty
                     text: root.application ? [root.application.installedVersion, root.application.sizeDescription].filter(part => part.length > 0).join(" · ") : ""
                     textFormat: Text.PlainText
-                    color: Kirigami.Theme.disabledTextColor
+                    opacity: SoukStyle.secondaryTextOpacity
                     elide: Text.ElideRight
                     maximumLineCount: 1
                 }

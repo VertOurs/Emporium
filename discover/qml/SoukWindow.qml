@@ -31,7 +31,8 @@ Kirigami.ApplicationWindow {
 
     readonly property string topBrowsingComp: "SoukBrowsingPage.qml"
     readonly property string topInstalledComp: "SoukInstalledPage.qml"
-    readonly property string topSearchComp: "SearchPage.qml"
+    // Lot 22 (RUN-10): SearchPage.qml of Discover brought a second search field on a narrow window
+    readonly property string topSearchComp: "SoukSearchPage.qml"
     readonly property string topUpdateComp: "SoukUpdatesPage.qml"
     readonly property string topSourcesComp: "SoukSourcesPage.qml"
     readonly property string topPreferencesComp: "SoukPreferencesPage.qml"
@@ -208,6 +209,8 @@ Kirigami.ApplicationWindow {
     function plainText(text: string): string {
         return text.replace(/&(?!&)/g, "").replace(/\s*[(（][^)）]*[)）]\s*$/, "");
     }
+    // Lot 22: the name of the Installed page is the word of its tab (SoukInstalledPage.qml)
+    readonly property string installedPageName: plainText(installedAction.text)
 
     // Never active: only there to say how the standard key sequence for "Quit" is written
     Shortcut {
@@ -271,6 +274,14 @@ Kirigami.ApplicationWindow {
                 { keys: i18ndc("emporium", "@info name of the arrow keys", "Arrows"), what: i18ndc("emporium", "@info what a key does", "Move in a list or between the tiles of the Installed page") },
                 { keys: i18ndc("emporium", "@info name of a key", "Enter"), what: i18ndc("emporium", "@info what a key does", "Open what is selected") },
                 { keys: i18ndc("emporium", "@info name of a key", "Space"), what: i18ndc("emporium", "@info what a key does", "Press a button, tick a box, flip a switch") },
+            ],
+        },
+        {
+            // Lot 22, part A1 (SoukDialogKeys.qml)
+            title: i18ndc("emporium", "@title:group group of keyboard shortcuts", "In Dialogs"),
+            rows: [
+                { keys: i18ndc("emporium", "@info name of a key", "Enter"), what: i18ndc("emporium", "@info what a key does", "Press the button that has the focus") },
+                { keys: i18ndc("emporium", "@info name of a key", "Escape"), what: i18ndc("emporium", "@info what a key does", "Close the dialog and cancel") },
             ],
         },
     ]
@@ -387,6 +398,12 @@ Kirigami.ApplicationWindow {
     // For tools/tests/interactions.qml
     readonly property alias showReviewsAction: showReviewsAction
 
+    // Lot 22, part A: Return and Enter in the dialogs and the sheets, and where the keyboard
+    // focus goes once they close. Also read by tools/tests/interactions.qml.
+    readonly property SoukDialogKeys dialogKeys: SoukDialogKeys {
+        appWindow: window
+    }
+
     // A click on the tab of the page that is already shown goes back to the
     // top of that page (it used to do nothing when a category or an
     // application was open on it)
@@ -466,6 +483,13 @@ Kirigami.ApplicationWindow {
             property alias description: descriptionLabel.text
             property bool acted: false
 
+            // Emporium (lot 22, part A2): the sheet takes the keyboard. Without "focus", as in
+            // Discover, the focus stayed on the button behind it: Tab never reached "Proceed"
+            // and "Cancel", and Escape did not close it. It opens on "Cancel", never on
+            // "Proceed": a key pressed a moment too late must not remove packages.
+            focus: true
+            onOpened: cancelButton.forceActiveFocus(Qt.PopupFocusReason)
+
             // No need to add our own ScrollView since OverlaySheet includes
             // one automatically.
             // But we do need to put the label into a Layout of some sort so we
@@ -499,6 +523,7 @@ Kirigami.ApplicationWindow {
                 }
 
                 QQC2.Button {
+                    id: cancelButton
                     Layout.alignment: Qt.AlignRight
                     text: i18n("Cancel")
                     icon.name: "dialog-cancel"
@@ -526,6 +551,10 @@ Kirigami.ApplicationWindow {
             id: sheet
             property alias message: messageLabel.text
 
+            // Emporium (lot 22, part A2): the sheet takes the keyboard, so that Escape closes it
+            // and Tab reaches its link
+            focus: true
+
             // No need to add our own ScrollView since OverlaySheet includes
             // one automatically.
             // But we do need to put the label into a Layout of some sort so we
@@ -545,7 +574,9 @@ Kirigami.ApplicationWindow {
 
                 Kirigami.UrlButton {
                     Layout.fillWidth: true
-                    text: i18nc("@info %1 is the name of the operating system", "Report this issue to %1", Discover.ResourcesModel.distroName())
+                    // Emporium (lot 22): "distroName" is a property. Discover calls it as a function
+                    // (DiscoverWindow.qml), which fails: the link had no text.
+                    text: i18nc("@info %1 is the name of the operating system", "Report this issue to %1", Discover.ResourcesModel.distroName)
                     url: Discover.ResourcesModel.distroBugReportUrl()
                 }
             }
@@ -715,7 +746,9 @@ Kirigami.ApplicationWindow {
             }
 
             function onDistroErrorMessage(message, actions) {
-                const dialog = distroErrorMessageDialog.createObject(window, { title: i18n("Error"), transaction, message })
+                // Emporium (lot 22): without "transaction", which this sheet has no property for
+                // (Discover gives it, and the log said "Setting initial properties failed")
+                const dialog = distroErrorMessageDialog.createObject(window, { title: i18n("Error"), message })
                 dialog.open()
                 app.restore()
             }
